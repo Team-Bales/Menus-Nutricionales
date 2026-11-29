@@ -1,0 +1,88 @@
+@* Gráfico de torta (anillo) en SVG, sin dependencias de JavaScript, con su leyenda y los porcentajes.
+   Se usa para las proporciones de un reporte, por ejemplo aprobados frente a rechazados. *@
+@using System.Globalization
+@using Menus.Client.Reportes
+
+@if (_segmentos.Count == 0)
+{
+    <EstadoVacio Texto="No hay datos para graficar." />
+}
+else
+{
+    <figure class="grafico grafico-torta">
+        <figcaption>@Titulo</figcaption>
+        <div class="grafico-torta-cuerpo">
+            <svg viewBox="0 0 160 160" role="img" aria-label="@Titulo">
+                @foreach (var segmento in _segmentos)
+                {
+                    <circle cx="80" cy="80" r="60" fill="none" stroke="@segmento.Color" stroke-width="28"
+                            stroke-dasharray="@segmento.Trazo" stroke-dashoffset="@segmento.Desplazamiento"
+                            transform="rotate(-90 80 80)">
+                        <title>@segmento.Etiqueta: @segmento.Porcentaje</title>
+                    </circle>
+                }
+            </svg>
+            <ul class="grafico-leyenda">
+                @foreach (var segmento in _segmentos)
+                {
+                    <li>
+                        <span class="grafico-color" style="background:@segmento.Color" aria-hidden="true"></span>
+                        <span>@segmento.Etiqueta</span>
+                        <strong>@segmento.Porcentaje</strong>
+                    </li>
+                }
+            </ul>
+        </div>
+    </figure>
+}
+
+@code {
+    private const double Circunferencia = 2 * Math.PI * 60;
+
+    /// <summary>Título que se muestra encima del gráfico.</summary>
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Porciones a dibujar, en el orden en que se muestran.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PorcionDeGrafico> Datos { get; set; } = [];
+
+    private IReadOnlyList<Segmento> _segmentos = [];
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        var total = Datos.Sum(porcion => Math.Max(0, porcion.Valor));
+        if (total <= 0)
+        {
+            _segmentos = [];
+            return;
+        }
+
+        var segmentos = new List<Segmento>();
+        var acumulado = 0.0;
+        for (var i = 0; i < Datos.Count; i++)
+        {
+            var porcion = Datos[i];
+            if (porcion.Valor <= 0)
+            {
+                continue;
+            }
+
+            var proporcion = porcion.Valor / total;
+            segmentos.Add(new Segmento(
+                porcion.Etiqueta,
+                $"{Invariante(proporcion * Circunferencia)} {Invariante(Circunferencia)}",
+                Invariante(-acumulado * Circunferencia),
+                Invariante(proporcion * 100) + "%",
+                PaletaDeGraficos.Color(i)));
+            acumulado += proporcion;
+        }
+
+        _segmentos = segmentos;
+    }
+
+    private static string Invariante(double valor) => valor.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private sealed record Segmento(string Etiqueta, string Trazo, string Desplazamiento, string Porcentaje, string Color);
+}

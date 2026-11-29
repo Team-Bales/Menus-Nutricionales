@@ -1515,3 +1515,136 @@ code { color: var(--brand-700); }
         scroll-behavior: auto !important;
     }
 }
+
+/* --------------------------------------------------------------------------
+   Reportes: tablas ordenables, gráficos y exportación a PDF
+   -------------------------------------------------------------------------- */
+
+.encabezado-ordenable {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.encabezado-ordenable:hover { color: var(--brand-700); }
+.encabezado-ordenable:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; border-radius: 3px; }
+
+.orden-indicador {
+    font-size: .65rem;
+    color: var(--ink-400);
+}
+
+.grafico {
+    margin: 0 0 1rem;
+    padding: 1rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.grafico figcaption {
+    font-weight: 700;
+    font-size: .9rem;
+    margin-bottom: .75rem;
+}
+
+.grafico svg { display: block; width: 100%; height: auto; }
+.grafico-etiqueta { fill: var(--ink-700); }
+.grafico-barra { fill: var(--brand-600); }
+.grafico-valor { fill: var(--ink-600); }
+
+.grafico-nota {
+    margin: .5rem 0 0;
+    font-size: .75rem;
+    color: var(--ink-500);
+}
+
+.grafico-torta-cuerpo {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.grafico-torta svg { width: 160px; flex: none; }
+
+.grafico-leyenda {
+    display: grid;
+    gap: .35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: .82rem;
+}
+
+.grafico-leyenda li { display: flex; align-items: center; gap: .45rem; }
+.grafico-leyenda strong { margin-left: auto; }
+
+.grafico-color {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border-radius: 3px;
+}
+
+.solo-impresion { display: none; }
+
+@media print {
+    @page { size: A4; margin: 12mm; }
+
+    body {
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .app-sidebar,
+    .app-topbar,
+    .no-print,
+    #blazor-error-ui {
+        display: none !important;
+    }
+
+    .app-shell,
+    .app-main { display: block; }
+
+    .app-content {
+        max-width: none;
+        padding: 0;
+    }
+
+    .solo-impresion { display: block; margin-bottom: 1rem; }
+    .solo-impresion h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    .solo-impresion p { margin: 0; font-size: .8rem; color: #555; }
+
+    /* La cabecera de impresión ya repite el título y el subtítulo del reporte. */
+    .page-heading { display: none !important; }
+
+    .card,
+    .panel,
+    .grafico {
+        border: 1px solid #bbb;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    .table-responsive { overflow: visible !important; }
+    .data-table table { font-size: .68rem; }
+    .grafico-torta svg { width: 130px; }
+
+    a[href] { color: inherit; text-decoration: none; }
+
+    .badge {
+        border: 1px solid #666;
+        background: #fff !important;
+        color: #000 !important;
+    }
+}

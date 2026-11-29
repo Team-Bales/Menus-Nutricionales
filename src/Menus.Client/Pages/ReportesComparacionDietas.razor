@@ -1,0 +1,314 @@
+@* Reporte 5 (/reportes/comparacion-dietas): distribución por grupo nutricional y por nivel calórico de dos o
+   más dietas, y criterios de equilibrio de sus menús. Se eligen las dietas con casillas. Tablas ordenables,
+   gráficos comparativos por dieta y exportación a PDF. *@
+@page "/reportes/comparacion-dietas"
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+@inject IReportesApi Api
+@inject ICatalogoApi Catalogo
+
+<PageTitle>Comparación entre dietas</PageTitle>
+
+<EncabezadoDeImpresion Titulo="Comparación entre dietas"
+                       Subtitulo="Distribución por grupo y nivel calórico, y criterios de equilibrio." />
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Comparación entre dietas</h1>
+        <p class="page-subtitle">Distribución por grupo y nivel calórico, y criterios de equilibrio de los menús.</p>
+    </div>
+    <div class="page-actions">
+        <BotonExportarPdf />
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+<div class="card shadow-sm mb-4 no-print">
+    <div class="card-body">
+        <p class="form-label">Dietas a comparar (al menos dos)</p>
+        <div class="row g-2">
+            @foreach (var dieta in _dietas)
+            {
+                <div class="col-12 col-md-6 col-xl-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="dieta-@dieta.Id"
+                               checked="@_seleccionadas.Contains(dieta.Id)"
+                               @onchange="evento => AlternarDieta(dieta.Id, (bool)evento.Value!)" />
+                        <label class="form-check-label" for="dieta-@dieta.Id">@dieta.Nombre</label>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="solo-finales" @bind="_soloFinales" />
+                <label class="form-check-label" for="solo-finales">Solo menús finales</label>
+            </div>
+            <button type="button" class="btn btn-outline-primary" @onclick="CompararAsync">Comparar</button>
+        </div>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Comparando las dietas…" />
+}
+else if (_datos is not null)
+{
+    <section class="mb-4">
+        <h2 class="h4">Distribución por grupo nutricional</h2>
+        <div class="row g-4 mb-3">
+            @foreach (var grafico in _graficosPorGrupo)
+            {
+                <div class="col-12 col-lg-6">
+                    <GraficoDeBarras Titulo="@("Grupos: " + grafico.Dieta)" Datos="grafico.Barras" Sufijo=" %" />
+                </div>
+            }
+        </div>
+        <div class="table-responsive data-table">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <EncabezadoOrdenable Titulo="Dieta" Columna="dieta" Orden="_ordenGrupos" OnOrdenar="OrdenarGruposAsync" />
+                        <EncabezadoOrdenable Titulo="Grupo nutricional" Columna="grupoNutricional" Orden="_ordenGrupos" OnOrdenar="OrdenarGruposAsync" />
+                        <EncabezadoOrdenable Titulo="Ítems" Columna="items" Orden="_ordenGrupos" OnOrdenar="OrdenarGruposAsync" />
+                        <EncabezadoOrdenable Titulo="Porcentaje" Columna="porcentaje" Orden="_ordenGrupos" OnOrdenar="OrdenarGruposAsync" />
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_datos.PorGrupo.Count == 0)
+                    {
+                        <tr><td colspan="4"><EstadoVacio Texto="Las dietas no tienen ítems clasificados." /></td></tr>
+                    }
+                    @foreach (var fila in _datos.PorGrupo)
+                    {
+                        <tr>
+                            <td>@fila.Dieta</td>
+                            <td>@fila.GrupoNutricional</td>
+                            <td>@fila.Items</td>
+                            <td>@fila.Porcentaje.ToString("0.#") %</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="mb-4">
+        <h2 class="h4">Distribución por nivel calórico</h2>
+        <div class="row g-4 mb-3">
+            @foreach (var grafico in _graficosPorNivel)
+            {
+                <div class="col-12 col-lg-6">
+                    <GraficoDeBarras Titulo="@("Niveles: " + grafico.Dieta)" Datos="grafico.Barras" Sufijo=" %" />
+                </div>
+            }
+        </div>
+        <div class="table-responsive data-table">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <EncabezadoOrdenable Titulo="Dieta" Columna="dieta" Orden="_ordenNiveles" OnOrdenar="OrdenarNivelesAsync" />
+                        <EncabezadoOrdenable Titulo="Nivel calórico" Columna="nivelCalorico" Orden="_ordenNiveles" OnOrdenar="OrdenarNivelesAsync" />
+                        <EncabezadoOrdenable Titulo="Ítems" Columna="items" Orden="_ordenNiveles" OnOrdenar="OrdenarNivelesAsync" />
+                        <EncabezadoOrdenable Titulo="Porcentaje" Columna="porcentaje" Orden="_ordenNiveles" OnOrdenar="OrdenarNivelesAsync" />
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_datos.PorNivel.Count == 0)
+                    {
+                        <tr><td colspan="4"><EstadoVacio Texto="Las dietas no tienen ítems clasificados." /></td></tr>
+                    }
+                    @foreach (var fila in _datos.PorNivel)
+                    {
+                        <tr>
+                            <td>@fila.Dieta</td>
+                            <td>@fila.NivelCalorico</td>
+                            <td>@fila.Items</td>
+                            <td>@fila.Porcentaje.ToString("0.#") %</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="mb-4">
+        <h2 class="h4">Criterios de equilibrio</h2>
+        <div class="table-responsive data-table">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <EncabezadoOrdenable Titulo="Dieta" Columna="dieta" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Menú" Columna="menuId" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Estado" Columna="estado" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Ítems" Columna="items" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Declarada" Columna="cantidadDeclarada" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Cantidad" Columna="cantidadCumple" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Proporciones" Columna="proporcionesCumplen" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Tipos fuera" Columna="tiposFueraDeProporcion" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Requeridos" Columna="requeridosCubiertos" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Faltantes" Columna="requeridosFaltantes" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Prohibidos" Columna="prohibidosAusentes" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                        <EncabezadoOrdenable Titulo="Presentes" Columna="prohibidosPresentes" Orden="_ordenCriterios" OnOrdenar="OrdenarCriteriosAsync" />
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_datos.Criterios.Count == 0)
+                    {
+                        <tr><td colspan="12"><EstadoVacio Texto="Las dietas no tienen menús para evaluar." /></td></tr>
+                    }
+                    @foreach (var fila in _datos.Criterios)
+                    {
+                        <tr>
+                            <td>@fila.Dieta</td>
+                            <td><span title="@fila.MenuId">@fila.MenuId.ToString("N")[..8]</span></td>
+                            <td>@fila.Estado</td>
+                            <td>@fila.Items</td>
+                            <td>@fila.CantidadDeclarada</td>
+                            <td>@SiNo(fila.CantidadCumple)</td>
+                            <td>@SiNo(fila.ProporcionesCumplen)</td>
+                            <td>@(string.IsNullOrWhiteSpace(fila.TiposFueraDeProporcion) ? "—" : fila.TiposFueraDeProporcion)</td>
+                            <td>@SiNo(fila.RequeridosCubiertos)</td>
+                            <td>@(string.IsNullOrWhiteSpace(fila.RequeridosFaltantes) ? "—" : fila.RequeridosFaltantes)</td>
+                            <td>@SiNo(fila.ProhibidosAusentes)</td>
+                            <td>@(string.IsNullOrWhiteSpace(fila.ProhibidosPresentes) ? "—" : fila.ProhibidosPresentes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<Dieta> _dietas = [];
+    private readonly HashSet<Guid> _seleccionadas = [];
+    private ComparacionDietas? _datos;
+    private IReadOnlyList<GraficoDeDieta> _graficosPorGrupo = [];
+    private IReadOnlyList<GraficoDeDieta> _graficosPorNivel = [];
+    private bool _soloFinales;
+    private OrdenDeReporte _ordenGrupos = new("dieta", "asc");
+    private OrdenDeReporte _ordenNiveles = new("dieta", "asc");
+    private OrdenDeReporte _ordenCriterios = new("dieta", "asc");
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _dietas = await Catalogo.ListarTodasLasDietasAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = ex is ApiException api ? api.Message : MensajesDeConexion.SinServidor;
+            _cargando = false;
+            return;
+        }
+
+        foreach (var dieta in _dietas.Take(2))
+        {
+            _seleccionadas.Add(dieta.Id);
+        }
+
+        if (_seleccionadas.Count < 2)
+        {
+            _error = "Se necesitan al menos dos dietas para comparar.";
+            _cargando = false;
+            return;
+        }
+
+        await CompararAsync();
+    }
+
+    private void AlternarDieta(Guid dietaId, bool incluida)
+    {
+        if (incluida)
+        {
+            _seleccionadas.Add(dietaId);
+        }
+        else
+        {
+            _seleccionadas.Remove(dietaId);
+        }
+    }
+
+    private async Task CompararAsync()
+    {
+        if (_seleccionadas.Count < 2)
+        {
+            _error = "Elegí al menos dos dietas para comparar.";
+            _datos = null;
+            _graficosPorGrupo = [];
+            _graficosPorNivel = [];
+            return;
+        }
+
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _datos = await Api.ComparacionDietasAsync(
+                [.. _seleccionadas.OrderBy(id => id)],
+                _soloFinales,
+                _ordenGrupos,
+                _ordenNiveles,
+                _ordenCriterios);
+            _graficosPorGrupo = Graficos(_datos.PorGrupo.GroupBy(fila => fila.Dieta)
+                .Select(grupo => new GraficoDeDieta(
+                    grupo.Key,
+                    [.. grupo.Select(fila => new BarraDeGrafico(fila.GrupoNutricional, (double)fila.Porcentaje))])));
+            _graficosPorNivel = Graficos(_datos.PorNivel.GroupBy(fila => fila.Dieta)
+                .Select(grupo => new GraficoDeDieta(
+                    grupo.Key,
+                    [.. grupo.Select(fila => new BarraDeGrafico(fila.NivelCalorico, (double)fila.Porcentaje))])));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _datos = null;
+            _graficosPorGrupo = [];
+            _graficosPorNivel = [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+            _datos = null;
+            _graficosPorGrupo = [];
+            _graficosPorNivel = [];
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task OrdenarGruposAsync(string columna)
+    {
+        _ordenGrupos = _ordenGrupos.AlPulsar(columna);
+        return CompararAsync();
+    }
+
+    private Task OrdenarNivelesAsync(string columna)
+    {
+        _ordenNiveles = _ordenNiveles.AlPulsar(columna);
+        return CompararAsync();
+    }
+
+    private Task OrdenarCriteriosAsync(string columna)
+    {
+        _ordenCriterios = _ordenCriterios.AlPulsar(columna);
+        return CompararAsync();
+    }
+
+    private static string SiNo(bool valor) => valor ? "Sí" : "No";
+
+    private static IReadOnlyList<GraficoDeDieta> Graficos(IEnumerable<GraficoDeDieta> graficos) => [.. graficos];
+
+    private sealed record GraficoDeDieta(string Dieta, IReadOnlyList<BarraDeGrafico> Barras);
+}

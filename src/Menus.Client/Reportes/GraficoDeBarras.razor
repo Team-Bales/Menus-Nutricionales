@@ -1,0 +1,87 @@
+@* Gráfico de barras horizontales en SVG, sin dependencias de JavaScript: se dibuja con los datos que ya
+   devolvió la API y se imprime junto con la tabla. Cada barra muestra su etiqueta y su valor. *@
+@using System.Globalization
+@using Menus.Client.Reportes
+
+@if (_barras.Count == 0)
+{
+    <EstadoVacio Texto="No hay datos para graficar." />
+}
+else
+{
+    <figure class="grafico">
+        <figcaption>@Titulo</figcaption>
+        <svg viewBox="0 0 560 @(16 + (_barras.Count * 24))" role="img" aria-label="@Titulo" preserveAspectRatio="xMinYMin meet">
+            @for (var i = 0; i < _barras.Count; i++)
+            {
+                var barra = _barras[i];
+                var y = 16 + (i * 24);
+                <g>
+                    <title>@barra.Etiqueta: @barra.Valor</title>
+                    <text class="grafico-etiqueta" x="0" y="@y" font-size="11">@barra.EtiquetaRecortada</text>
+                    <rect class="grafico-barra" x="172" y="@(y - 10)" width="@barra.Ancho" height="14" rx="3" />
+                    <text class="grafico-valor" x="@barra.XValor" y="@y" font-size="10">@barra.Valor</text>
+                </g>
+            }
+        </svg>
+        @if (Datos.Count > Maximo)
+        {
+            <p class="grafico-nota">Se muestran los @Maximo primeros de @Datos.Count.</p>
+        }
+    </figure>
+}
+
+@code {
+    /// <summary>Título que se muestra encima del gráfico.</summary>
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Series a dibujar, en el orden en que se muestran.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BarraDeGrafico> Datos { get; set; } = [];
+
+    /// <summary>Sufijo del valor (por ejemplo, <c>%</c>), si lo lleva.</summary>
+    [Parameter]
+    public string Sufijo { get; set; } = string.Empty;
+
+    /// <summary>Cantidad máxima de barras; el resto se resume en una nota.</summary>
+    [Parameter]
+    public int Maximo { get; set; } = 12;
+
+    private const double AnchoMaximo = 300;
+    private const double InicioDeBarra = 172;
+
+    private IReadOnlyList<BarraDibujada> _barras = [];
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        var visibles = Datos.Take(Math.Max(1, Maximo)).ToList();
+        var mayor = visibles.Count == 0 ? 1 : Math.Max(1, visibles.Max(barra => barra.Valor));
+
+        _barras = [.. visibles.Select(barra =>
+        {
+            var ancho = Math.Clamp(barra.Valor, 0, mayor) / mayor * AnchoMaximo;
+            return new BarraDibujada(
+                barra.Etiqueta,
+                Recortar(barra.Etiqueta),
+                Invariante(ancho),
+                Invariante(InicioDeBarra + ancho + 6),
+                Formatear(barra.Valor));
+        })];
+    }
+
+    private static string Invariante(double valor) => valor.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private string Formatear(double valor) => Invariante(valor) + Sufijo;
+
+    private static string Recortar(string texto)
+        => texto.Length <= 26 ? texto : string.Concat(texto.AsSpan(0, 25), "…");
+
+    private sealed record BarraDibujada(
+        string Etiqueta,
+        string EtiquetaRecortada,
+        string Ancho,
+        string XValor,
+        string Valor);
+}

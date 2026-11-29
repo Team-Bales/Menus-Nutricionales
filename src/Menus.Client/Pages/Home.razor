@@ -1,7 +1,7 @@
 ﻿@* Portada (/), para cualquier usuario con sesión (#337). Explica qué es la aplicación y ofrece accesos a las
-   secciones que ya existen, con los mismos criterios de rol que NavMenu: el catálogo al personal (Admin y
-   nutricionista), la administración al Admin y el perfil a todos. Ocultar un acceso no protege la página: cada
-   una declara su propio [Authorize]. El panel del paciente (menús, consumo y valoraciones) es el #88. *@
+   secciones que ya existen, con los mismos criterios de rol que NavMenu: el catálogo y los reportes al personal
+   (Admin y nutricionista), la administración al Admin y el perfil a todos. Ocultar un acceso no protege la página:
+   cada una declara su propio [Authorize]. El panel del paciente (menús, consumo y valoraciones) es el #88. *@
 @page "/"
 @attribute [Authorize]
 
@@ -25,6 +25,17 @@
                     <li><a href="catalogo/alimentos">Alimentos</a>: banco de alimentos para la elaboración de menús.</li>
                     <li><a href="catalogo/platos">Platos</a>: banco de platos y su composición de alimentos.</li>
                     <li><a href="catalogo/dietas">Dietas</a>: planes de alimentación por programa de atención.</li>
+                </ul>
+            </section>
+            <section class="mb-4" aria-labelledby="portada-reportes">
+                <h2 id="portada-reportes" class="h4">Reportes</h2>
+                <ul class="list-unstyled">
+                    <li><a href="reportes/menus-automaticos">Menús automáticos</a>: menús generados para una dieta.</li>
+                    <li><a href="reportes/alimentos-mas-usados">Alimentos más usados</a>: alimentos de los menús finales de una dieta.</li>
+                    <li><a href="reportes/dictamenes">Dictámenes</a>: aprobaciones y rechazos de un revisor.</li>
+                    <li><a href="reportes/desempeno-menu">Desempeño ante un menú</a>: aceptaciones y rechazos por ítem.</li>
+                    <li><a href="reportes/comparacion-dietas">Comparación entre dietas</a>: grupos, niveles calóricos y equilibrio.</li>
+                    <li><a href="reportes/correlacion-nutricional">Correlación nutricional</a>: correlación, rechazos y revalorizaciones.</li>
                 </ul>
             </section>
         }

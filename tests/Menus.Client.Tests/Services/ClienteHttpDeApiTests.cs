@@ -108,6 +108,20 @@ public sealed class ClienteHttpDeApiTests
     }
 
     [Fact]
+    public async Task La_cancelacion_del_llamador_mientras_llega_el_cuerpo_no_se_convierte()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        using var cliente = ClienteHttpDeApi.Crear(
+            new PasoDirecto(),
+            new Transporte(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new CuerpoQueNoTermina() }),
+            Base);
+
+        var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cliente.GetAsync("api/dietas", cts.Token));
+
+        Assert.IsNotType<ApiException>(ex);
+    }
+
+    [Fact]
     public async Task El_handler_de_autorizacion_va_por_fuera_y_recibe_la_peticion()
     {
         var autorizacion = new PasoDirecto();

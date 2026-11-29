@@ -26,6 +26,13 @@ public sealed class PermisosPorRolTests : BunitContext
     [InlineData(typeof(Nutricionistas), RolesDeUsuario.Admin)]
     [InlineData(typeof(DetalleNutricionista), RolesDeUsuario.Admin)]
     [InlineData(typeof(Salas), RolesDeUsuario.Admin)]
+    [InlineData(typeof(PaginaDeReportes), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesMenusAutomaticos), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesAlimentosMasUsados), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesDictamenes), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesDesempenoMenu), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesComparacionDietas), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesCorrelacionNutricional), RolesDeUsuario.Personal)]
     public void Cada_pagina_exige_los_roles_de_la_api(Type pagina, string roles)
     {
         var atributo = pagina.GetCustomAttribute<AuthorizeAttribute>();

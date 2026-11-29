@@ -16,6 +16,16 @@ public sealed class HomeTests : BunitContext
 
     private static readonly string[] EnlacesDeAdministracion = ["admin/nomencladores", "admin/nutricionistas", "admin/salas"];
 
+    private static readonly string[] EnlacesDeReportes =
+    [
+        "reportes/menus-automaticos",
+        "reportes/alimentos-mas-usados",
+        "reportes/dictamenes",
+        "reportes/desempeno-menu",
+        "reportes/comparacion-dietas",
+        "reportes/correlacion-nutricional",
+    ];
+
     private IRenderedComponent<Home> RenderComo(string correo, string rol)
     {
         AddAuthorization().SetAuthorized(correo).SetRoles(rol);
@@ -43,6 +53,14 @@ public sealed class HomeTests : BunitContext
         Assert.All(EnlacesDelCatalogo, e => Assert.Contains(e, enlaces));
         Assert.All(EnlacesDeAdministracion, e => Assert.DoesNotContain(e, enlaces));
         Assert.Contains("perfil", enlaces);
+    }
+
+    [Fact]
+    public void Un_nutricionista_ve_los_reportes()
+    {
+        var enlaces = Enlaces(RenderComo("nutri@centro.test", RolesDeUsuario.Nutricionista));
+
+        Assert.All(EnlacesDeReportes, e => Assert.Contains(e, enlaces));
     }
 
     [Fact]

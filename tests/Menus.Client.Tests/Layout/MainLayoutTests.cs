@@ -36,6 +36,8 @@ public sealed class MainLayoutTests : BunitContext
     [InlineData("catalogo/platos", "Platos")]
     [InlineData("catalogo/dietas", "Dietas")]
     [InlineData("menus", "Menús")]
+    [InlineData("reportes", "Reportes")]
+    [InlineData("reportes/comparacion-dietas", "Reportes")]
     [InlineData("admin/nomencladores", "Nomencladores")]
     [InlineData("admin/nutricionistas", "Nutricionistas")]
     [InlineData("admin/salas", "Salas")]

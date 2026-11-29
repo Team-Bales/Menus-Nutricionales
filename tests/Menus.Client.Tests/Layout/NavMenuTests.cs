@@ -28,6 +28,7 @@ public sealed class NavMenuTests : BunitContext
         Assert.Contains("admin/nomencladores", cut.Markup);
         Assert.Contains("admin/nutricionistas", cut.Markup);
         Assert.Contains("admin/salas", cut.Markup);
+        Assert.Contains("reportes", cut.Markup);
     }
 
     [Fact]
@@ -40,6 +41,7 @@ public sealed class NavMenuTests : BunitContext
 
         Assert.Contains("catalogo/alimentos", cut.Markup);
         Assert.Contains("catalogo/dietas", cut.Markup);
+        Assert.Contains("reportes", cut.Markup);
         Assert.DoesNotContain("admin/nomencladores", cut.Markup);
         Assert.DoesNotContain("admin/nutricionistas", cut.Markup);
         Assert.DoesNotContain("admin/salas", cut.Markup);
@@ -55,6 +57,7 @@ public sealed class NavMenuTests : BunitContext
 
         Assert.DoesNotContain("catalogo/", cut.Markup);
         Assert.DoesNotContain("admin/nomencladores", cut.Markup);
+        Assert.DoesNotContain("reportes", cut.Markup);
         Assert.Contains("perfil", cut.Markup);
         Assert.Contains("Cerrar sesión", cut.Markup);
         Assert.NotNull(cut.Find("button.sidebar-logout"));

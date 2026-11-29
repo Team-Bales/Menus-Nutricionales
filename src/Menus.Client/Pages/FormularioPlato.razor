@@ -1,13 +1,22 @@
+@* Alta (/catalogo/platos/nuevo) y reclasificación (/catalogo/platos/{id}/editar) de
+   un plato, solo nutricionistas. El alta lleva los ingredientes iniciales: al menos
+   uno, sin repetir y con cantidad mayor que cero. Al editar solo cambia la
+   clasificación; la composición se administra desde el detalle. *@
 @page "/catalogo/platos/nuevo"
+@attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/platos/{Id:guid}/editar"
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
 
 <PageTitle>@(_esEdicion ? "Editar plato" : "Nuevo plato")</PageTitle>
 
-<h1 class="h2 mb-4">@(_esEdicion ? "Editar plato" : "Nuevo plato")</h1>
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">@(_esEdicion ? "Editar plato" : "Nuevo plato")</h1>
+    </div>
+</div>
 
-@if (_cargando) { <p class="text-muted">Cargando formulario…</p> }
+@if (_cargando) { <EstadoDeCarga Texto="Cargando formulario…" /> }
 else
 {
     @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger" role="alert">@_error</div> }
@@ -44,6 +53,7 @@ else
 }
 
 @code {
+    /// <summary>Id del plato que se edita, de la ruta; nulo en el alta.</summary>
     [Parameter] public Guid? Id { get; set; }
 
     private readonly ClasificacionFormulario _formulario = new();

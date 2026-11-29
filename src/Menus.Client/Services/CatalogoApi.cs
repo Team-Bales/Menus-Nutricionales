@@ -10,51 +10,83 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Nomenclador>> ListarGruposAsync(CancellationToken ct = default)
         => ObtenerListaAsync("api/nomencladores/grupos-nutricionales", ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Nomenclador>> ListarRestriccionesAsync(CancellationToken ct = default)
         => ObtenerListaAsync("api/nomencladores/restricciones-alimentarias", ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Nomenclador>> ListarProgramasAsync(CancellationToken ct = default)
         => ObtenerListaAsync("api/nomencladores/programas-atencion", ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Nomenclador>> ListarEspecialidadesAsync(CancellationToken ct = default)
         => ObtenerListaAsync("api/nomencladores/especialidades", ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Nomenclador>> ListarTiposPreparacionAsync(CancellationToken ct = default)
         => ObtenerListaAsync("api/nomencladores/tipos-preparacion", ct);
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Nomenclador>> ListarNivelesCaloricosAsync(CancellationToken ct = default)
         => ObtenerListaAsync("api/nomencladores/niveles-caloricos", ct);
 
+    /// <inheritdoc />
     public async Task<Guid> CrearNomencladorAsync(TipoDeNomenclador tipo, NomencladorFormulario formulario, CancellationToken ct = default)
         => (await EnviarAsync<IdCreado>(HttpMethod.Post, RutaNomenclador(tipo), formulario, ct)).Id;
 
+    /// <inheritdoc />
     public Task EliminarNomencladorAsync(TipoDeNomenclador tipo, Guid id, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"{RutaNomenclador(tipo)}/{id}", null, ct);
 
+    /// <inheritdoc />
     public Task<Pagina<Dieta>> ListarDietasAsync(Guid? programa, int page, int size, CancellationToken ct = default)
         => ObtenerAsync<Pagina<Dieta>>(RutaPaginada("api/dietas", "programa", programa, page, size), ct);
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
+    {
+        const int size = 100;
+        var firstPage = await ListarDietasAsync(null, 1, size, ct);
+        var dietas = firstPage.Data.ToList();
+        var pages = (int)Math.Ceiling(firstPage.Total / (double)size);
+
+        for (var page = 2; page <= pages; page++)
+        {
+            dietas.AddRange((await ListarDietasAsync(null, page, size, ct)).Data);
+        }
+
+        return dietas;
+    }
+
+    /// <inheritdoc />
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => ObtenerAsync<DietaDetalle>($"api/dietas/{id}", ct);
 
+    /// <inheritdoc />
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Post, $"api/dietas/{dietaId}/grupos", grupo, ct);
 
+    /// <inheritdoc />
     public Task QuitarGrupoDietaAsync(Guid dietaId, Guid grupoId, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/dietas/{dietaId}/grupos/{grupoId}", null, ct);
 
+    /// <inheritdoc />
     public Task AgregarRestriccionDietaAsync(Guid dietaId, Guid restriccionId, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Post, $"api/dietas/{dietaId}/restricciones", new { RestriccionAlimentariaId = restriccionId }, ct);
 
+    /// <inheritdoc />
     public Task QuitarRestriccionDietaAsync(Guid dietaId, Guid restriccionId, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/dietas/{dietaId}/restricciones/{restriccionId}", null, ct);
 
+    /// <inheritdoc />
     public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
         => ObtenerAsync<Pagina<Alimento>>(RutaPaginada("api/alimentos", grupo, tipo, nivel, page, size), ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Alimento>> ListarTodosLosAlimentosAsync(CancellationToken ct = default)
     {
         const int size = 100;
@@ -70,24 +102,31 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
         return alimentos;
     }
 
+    /// <inheritdoc />
     public Task<Alimento> ObtenerAlimentoAsync(Guid id, CancellationToken ct = default)
         => ObtenerAsync<Alimento>($"api/alimentos/{id}", ct);
 
+    /// <inheritdoc />
     public async Task<Guid> CrearAlimentoAsync(ClasificacionFormulario alimento, CancellationToken ct = default)
         => (await EnviarAsync<IdCreado>(HttpMethod.Post, "api/alimentos", alimento, ct)).Id;
 
+    /// <inheritdoc />
     public Task ActualizarAlimentoAsync(Guid id, ClasificacionFormulario alimento, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Put, $"api/alimentos/{id}", Clasificacion(alimento), ct);
 
+    /// <inheritdoc />
     public Task EliminarAlimentoAsync(Guid id, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/alimentos/{id}", null, ct);
 
+    /// <inheritdoc />
     public Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
         => ObtenerAsync<Pagina<Plato>>(RutaPaginada("api/platos", grupo, tipo, nivel, page, size), ct);
 
+    /// <inheritdoc />
     public Task<PlatoDetalle> ObtenerPlatoAsync(Guid id, CancellationToken ct = default)
         => ObtenerAsync<PlatoDetalle>($"api/platos/{id}", ct);
 
+    /// <inheritdoc />
     public async Task<Guid> CrearPlatoAsync(ClasificacionFormulario plato, IReadOnlyList<IngredienteFormulario> ingredientes, CancellationToken ct = default)
     {
         var request = new
@@ -102,15 +141,19 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
         return (await EnviarAsync<IdCreado>(HttpMethod.Post, "api/platos", request, ct)).Id;
     }
 
+    /// <inheritdoc />
     public Task ActualizarPlatoAsync(Guid id, ClasificacionFormulario plato, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Put, $"api/platos/{id}", Clasificacion(plato), ct);
 
+    /// <inheritdoc />
     public Task EliminarPlatoAsync(Guid id, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/platos/{id}", null, ct);
 
+    /// <inheritdoc />
     public Task AgregarIngredienteAsync(Guid platoId, IngredienteFormulario ingrediente, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Post, $"api/platos/{platoId}/ingredientes", ingrediente, ct);
 
+    /// <inheritdoc />
     public Task QuitarIngredienteAsync(Guid platoId, Guid alimentoId, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/platos/{platoId}/ingredientes/{alimentoId}", null, ct);
 
@@ -120,7 +163,7 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
     private async Task<T> ObtenerAsync<T>(string route, CancellationToken ct)
     {
         using var response = await http.GetAsync(route, ct);
-        await LanzarSiErrorAsync(response, ct);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<T>(Json, ct)
             ?? throw new ApiException(response.StatusCode, "La API devolvió una respuesta vacía.");
     }
@@ -129,7 +172,7 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
     {
         using var request = new HttpRequestMessage(method, route) { Content = JsonContent.Create(body, options: Json) };
         using var response = await http.SendAsync(request, ct);
-        await LanzarSiErrorAsync(response, ct);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<T>(Json, ct)
             ?? throw new ApiException(response.StatusCode, "La API devolvió una respuesta vacía.");
     }
@@ -143,35 +186,7 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
         }
 
         using var response = await http.SendAsync(request, ct);
-        await LanzarSiErrorAsync(response, ct);
-    }
-
-    private static async Task LanzarSiErrorAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        var message = $"La API respondió {(int)response.StatusCode}.";
-        var content = await response.Content.ReadAsStringAsync(ct);
-        if (!string.IsNullOrWhiteSpace(content))
-        {
-            try
-            {
-                using var document = JsonDocument.Parse(content);
-                if (document.RootElement.TryGetProperty("detail", out var detail) && !string.IsNullOrWhiteSpace(detail.GetString()))
-                {
-                    message = detail.GetString()!;
-                }
-            }
-            catch (JsonException)
-            {
-                // La respuesta no usa ProblemDetails; se conserva un mensaje genérico y seguro.
-            }
-        }
-
-        throw new ApiException(response.StatusCode, message);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
     }
 
     private static object Clasificacion(ClasificacionFormulario item) => new
@@ -227,5 +242,6 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
 /// <summary>Error de una respuesta HTTP que puede mostrarse de forma legible en la UI.</summary>
 public sealed class ApiException(HttpStatusCode statusCode, string message) : Exception(message)
 {
+    /// <summary>Código HTTP de la respuesta con error.</summary>
     public HttpStatusCode StatusCode { get; } = statusCode;
 }

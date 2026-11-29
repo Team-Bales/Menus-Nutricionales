@@ -1,15 +1,23 @@
+@* Alta (/catalogo/alimentos/nuevo) y reclasificación
+   (/catalogo/alimentos/{id}/editar) de un alimento, solo nutricionistas. Al editar,
+   el nombre queda fijo, porque la API solo permite cambiar la clasificación. *@
 @page "/catalogo/alimentos/nuevo"
+@attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/alimentos/{Id:guid}/editar"
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
 
 <PageTitle>@(_esEdicion ? "Editar alimento" : "Nuevo alimento")</PageTitle>
 
-<h1 class="h2 mb-4">@(_esEdicion ? "Editar alimento" : "Nuevo alimento")</h1>
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">@(_esEdicion ? "Editar alimento" : "Nuevo alimento")</h1>
+    </div>
+</div>
 
 @if (_cargando)
 {
-    <p class="text-muted">Cargando formulario…</p>
+    <EstadoDeCarga Texto="Cargando formulario…" />
 }
 else
 {
@@ -65,6 +73,7 @@ else
 }
 
 @code {
+    /// <summary>Id del alimento que se edita, de la ruta; nulo en el alta.</summary>
     [Parameter] public Guid? Id { get; set; }
 
     private readonly ClasificacionFormulario _formulario = new();

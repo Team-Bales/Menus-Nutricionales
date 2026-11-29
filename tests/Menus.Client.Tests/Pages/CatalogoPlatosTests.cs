@@ -9,6 +9,12 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de <see cref="CatalogoPlatos"/>: filtros, paginación, navegación y borrado (issue #65).</summary>
 public sealed class CatalogoPlatosTests : BunitContext
 {
+    /// <summary>Las páginas del catálogo exigen un rol; las pruebas entran como Nutricionista.</summary>
+    public CatalogoPlatosTests()
+    {
+        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+    }
+
     [Fact]
     public void Filtrar_pide_la_pagina_con_los_filtros_elegidos()
     {
@@ -61,7 +67,12 @@ public sealed class CatalogoPlatosTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
 
         cut.FindAll("button").Single(b => b.TextContent == "Siguiente").Click();
-        cut.WaitForAssertion(() => Assert.Equal(2, api.UltimaConsultaPlatos!.Value.Page));
+        // La consulta sale antes de que la página termine de cargar: hasta entonces no están los botones (#366).
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(2, api.UltimaConsultaPlatos!.Value.Page);
+            Assert.DoesNotContain("Cargando", cut.Markup);
+        });
 
         cut.FindAll("button").Single(b => b.TextContent == "Anterior").Click();
         cut.WaitForAssertion(() => Assert.Equal(1, api.UltimaConsultaPlatos!.Value.Page));

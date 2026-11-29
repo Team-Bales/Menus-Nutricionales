@@ -15,10 +15,7 @@
     <div><h1 class="h2 mb-1">Pacientes</h1><p class="text-muted mb-0">Pacientes ingresados y sus dietas inscritas.</p></div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
+<AvisoDeError Mensaje="@_error" />
 
 @if (!_esNutricionista || _dietas.Count > 0)
 {
@@ -35,7 +32,7 @@
 }
 else if (_cargando)
 {
-    <p class="text-muted">Cargando pacientes…</p>
+    <EstadoDeCarga Texto="Cargando pacientes…" />
 }
 else if (_esNutricionista && _dietaId is null)
 {

@@ -34,21 +34,40 @@
 </div>
 
 @code {
-    /// <summary>Título de la barra superior, derivado de la ruta actual.</summary>
+    /// <summary>
+    /// Título de cada sección por el prefijo de su ruta. El orden importa: gana el primero que coincide, así que
+    /// los prefijos más largos van antes («mi-perfil» no debe caer en «perfil»).
+    /// </summary>
+    private static readonly (string Prefijo, string Titulo)[] TitulosPorRuta =
+    [
+        ("catalogo/alimentos", "Alimentos"),
+        ("catalogo/platos", "Platos"),
+        ("catalogo/dietas", "Dietas"),
+        ("menus", "Menús"),
+        ("admin/nomencladores", "Nomencladores"),
+        ("admin/nutricionistas", "Nutricionistas"),
+        ("admin/pacientes", "Pacientes"),
+        ("admin/salas", "Salas"),
+        ("mi-perfil", "Mi perfil"),
+        ("perfil", "Mi perfil"),
+        ("login", "Iniciar sesión"),
+        ("not-found", "Página no encontrada"),
+    ];
+
+    /// <summary>Título de la barra superior, derivado de la ruta actual; «Inicio» si ninguna coincide.</summary>
     private string TituloSeccion
     {
         get
         {
             var ruta = Navegacion.ToBaseRelativePath(Navegacion.Uri).TrimStart('/');
-            if (ruta.StartsWith("catalogo/alimentos", StringComparison.Ordinal)) return "Alimentos";
-            if (ruta.StartsWith("catalogo/platos", StringComparison.Ordinal)) return "Platos";
-            if (ruta.StartsWith("catalogo/dietas", StringComparison.Ordinal)) return "Dietas";
-            if (ruta.StartsWith("menus", StringComparison.Ordinal)) return "Menús";
-            if (ruta.StartsWith("admin/nomencladores", StringComparison.Ordinal)) return "Nomencladores";
-            if (ruta.StartsWith("admin/nutricionistas", StringComparison.Ordinal)) return "Nutricionistas";
-            if (ruta.StartsWith("admin/salas", StringComparison.Ordinal)) return "Salas";
-            if (ruta.StartsWith("perfil", StringComparison.Ordinal)) return "Mi perfil";
-            if (ruta.StartsWith("login", StringComparison.Ordinal)) return "Iniciar sesión";
+            foreach (var (prefijo, titulo) in TitulosPorRuta)
+            {
+                if (ruta.StartsWith(prefijo, StringComparison.Ordinal))
+                {
+                    return titulo;
+                }
+            }
+
             return "Inicio";
         }
     }

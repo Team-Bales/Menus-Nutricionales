@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
+using Menus.Client.Administracion;
 using Menus.Client.Catalogo;
 using Menus.Client.GestionDeMenus;
 using Menus.Client.Pages;
@@ -14,7 +16,9 @@ public sealed class GeneracionDeMenusTests : BunitContext
     /// <summary>La API de menús es solo para nutricionistas (ADR-016).</summary>
     public GeneracionDeMenusTests()
     {
-        AddAuthorization().SetAuthorized("nutri@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+        AddAuthorization().SetAuthorized("nutri@centro.test")
+            .SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
     }
 
     [Fact]
@@ -388,13 +392,81 @@ public sealed class GeneracionDeMenusTests : BunitContext
 
     private (MenusApiFalsa Menus, CatalogoApiFalsa Catalogo) Servicios(
         MenusApiFalsa? menusApi = null,
-        CatalogoApiFalsa? catalogo = null)
+        CatalogoApiFalsa? catalogo = null,
+        AdministracionApiFalsa? administracion = null)
     {
         var menus = menusApi ?? new MenusApiFalsa();
         var catalogoApi = catalogo ?? new CatalogoApiFalsa();
         Services.AddSingleton<IMenusApi>(menus);
         Services.AddSingleton<ICatalogoApi>(catalogoApi);
+        Services.AddSingleton<IAdministracionApi>(administracion ?? new AdministracionApiFalsa());
         return (menus, catalogoApi);
+    }
+
+    private static readonly Guid DietaNoAutorizada = Guid.Parse("99999999-0000-4000-8000-000000000001");
+
+    [Fact]
+    public void Solo_ofrece_las_dietas_autorizadas_del_nutricionista_de_la_sesion()
+    {
+        var administracion = new AdministracionApiFalsa();
+        Servicios(
+            catalogo: new CatalogoApiFalsa
+            {
+                Dietas =
+                [
+                    new(DietaNoAutorizada, "Blanda oncológica", CatalogoApiFalsa.Programa, 1, 0),
+                    new(CatalogoApiFalsa.DietaId, "Dieta basal", CatalogoApiFalsa.Programa, 1, 1),
+                ],
+            },
+            administracion: administracion);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForElement("#dieta");
+        var opciones = cut.FindAll("#dieta option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Contains("Dieta basal", opciones);
+        Assert.DoesNotContain("Blanda oncológica", opciones);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, administracion.NutricionistaConsultado);
+        Assert.Equal(CatalogoApiFalsa.DietaId.ToString(), cut.Find("#dieta").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Sin_dietas_autorizadas_avisa_y_no_permite_generar()
+    {
+        var administracion = new AdministracionApiFalsa
+        {
+            Detalle = new NutricionistaDetalle(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, []),
+        };
+        Servicios(administracion: administracion);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains("No tienes dietas autorizadas para generar menús.", cut.Markup));
+        Assert.Empty(cut.FindAll("#cantidad"));
+    }
+
+    [Fact]
+    public void Sin_identificador_en_la_sesion_no_ofrece_dietas_ni_consulta_al_nutricionista()
+    {
+        AddAuthorization().SetClaims();
+        var administracion = new AdministracionApiFalsa();
+        Servicios(administracion: administracion);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains("No tienes dietas autorizadas para generar menús.", cut.Markup));
+        Assert.Null(administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Mientras_carga_usa_el_estado_de_carga_compartido()
+    {
+        Servicios();
+
+        var cut = Render<GeneracionDeMenus>();
+
+        Assert.Contains("loading-state", cut.Markup);
+        Assert.DoesNotContain("<p class=\"text-muted\">Cargando", cut.Markup);
     }
 
     private static void CompletarFormulario(IRenderedComponent<GeneracionDeMenus> cut, int cantidad = 12)

@@ -214,4 +214,15 @@ public sealed class DetallePacienteTests : BunitContext
         => AddAuthorization().SetAuthorized("nutri@centro.test")
             .SetRoles(RolesDeUsuario.Nutricionista)
             .SetClaims(new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+
+    [Fact]
+    public void Mientras_carga_usa_el_estado_de_carga_compartido()
+    {
+        ComoAdmin();
+        Servicios(new AdministracionApiFalsa());
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        Assert.Contains("loading-state", cut.Markup);
+    }
 }

@@ -16,9 +16,7 @@ namespace Menus.Application.IA.Proveedores;
 /// (§5.2).
 /// </para>
 /// <para>
-/// El conteo se pide en dos pasos, porque el transformador es una función pura que recibe una función de conteo
-/// sincrónica. Una primera llamada averigua el rango de edad que va a usar, se cuenta en la base con
-/// <see cref="IConteoDePacientesPorDieta"/>, y una segunda llamada transforma con el conteo real.
+/// La regla vive en <see cref="PrivacidadDeDieta"/>, que comparte con <c>dieta</c> (#382): los dos deciden igual.
 /// </para>
 /// </remarks>
 /// <param name="valoraciones">Repositorio de valoraciones.</param>
@@ -64,8 +62,7 @@ internal sealed class ProveedorDeValoracion(
             return null;
         }
 
-        var paciente = caso.Pacientes.FirstOrDefault(p => p.Id == valoracion.PacienteId)
-            ?? throw new InvalidOperationException("El paciente de la valoración no está entre los pacientes del caso.");
+        var paciente = PrivacidadDeDieta.PacienteDelCaso(caso, valoracion.PacienteId);
 
         var menu = await menus.GetByIdAsync(valoracion.MenuId, ct);
         var dieta = menu is null ? null : await dietas.GetByIdAsync(menu.DietaId, ct);
@@ -76,7 +73,8 @@ internal sealed class ProveedorDeValoracion(
 
         if (dieta is not null)
         {
-            var (dietaTexto, advertenciasDeDieta) = await DietaTransformadaAsync(paciente, caso, dieta.Nombre, ct);
+            var (dietaTexto, _, advertenciasDeDieta) = await PrivacidadDeDieta.TransformarAsync(
+                paciente, caso, dieta.Nombre, opciones.Value.KMinimo, conteo, ct);
             texto += $" Dieta del menú: {dietaTexto}.";
             advertencias.AddRange(advertenciasDeDieta);
         }
@@ -88,40 +86,6 @@ internal sealed class ProveedorDeValoracion(
         };
 
         return new ResultadoDeContexto(new BloqueDeContexto(NombreFuente, VersionDelBloque, texto, cifras), advertencias);
-    }
-
-    /// <summary>
-    /// La dieta del menú tal como puede entrar en el prompt: su nombre, o el marcador de privacidad si es una
-    /// combinación rara sin consentimiento.
-    /// </summary>
-    private async Task<(string Texto, IReadOnlyList<string> Advertencias)> DietaTransformadaAsync(
-        PacienteSnapshot paciente,
-        ContextoDeCaso caso,
-        string nombreDieta,
-        CancellationToken ct)
-    {
-        // Solo la dieta del menú valorado; su tipo clínico, si quien arma el caso lo informó.
-        var tipo = paciente.Dietas.TryGetValue(nombreDieta, out var tipoInformado) ? tipoInformado : "dieta";
-        var soloLaDieta = paciente with { Dietas = new Dictionary<string, string> { [nombreDieta] = tipo } };
-        var kMinimo = opciones.Value.KMinimo;
-
-        // Primer paso: averiguar el rango de edad que usa el transformador, sin contar todavía.
-        string? rango = null;
-        TransformadorDePaciente.Transformar(soloLaDieta, caso, kMinimo, (r, _, _) =>
-        {
-            rango = r;
-            return kMinimo;
-        });
-
-        var (minima, maxima) = RangoDeEdad.Limites(rango!);
-        var pacientes = await conteo.ContarAsync(nombreDieta, minima, maxima, ct);
-
-        // Segundo paso: transformar con el conteo real.
-        var transformado = TransformadorDePaciente.Transformar(soloLaDieta, caso, kMinimo, (_, _, _) => pacientes);
-        var dato = transformado.Dietas.Single();
-        var generalizada = transformado.Advertencias.Count > 0;
-
-        return (generalizada ? dato.ValorFinal : nombreDieta, transformado.Advertencias);
     }
 
     private static string Referencia(ContextoDeCaso caso, Guid pacienteId)

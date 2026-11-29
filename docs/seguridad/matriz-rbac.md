@@ -127,7 +127,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/dietas/{dietaId}/menus/generacion-automatica` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `GET /api/menus` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+| `GET /api/menus` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/menus/{id}` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/validar` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/reemplazo` | — | ✗ | ✓ | ✗ | SoloNutricionista |
@@ -135,7 +135,8 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `POST /api/menus/{id}/asignaciones/{pacienteId}/servicios` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 
 > Generar exige estar autorizado para la dieta (RF-06); validar exige además ser jefe (RS-03) y no ser el
-> creador (RS-05). Lo comprueban los casos de uso.
+> creador (RS-05). Lo comprueban los casos de uso. El Admin solo puede **listar** los menús de una dieta, para
+> elegir el menú del reporte de desempeño (#91); el detalle y las acciones siguen siendo del nutricionista.
 
 ### Pacientes
 

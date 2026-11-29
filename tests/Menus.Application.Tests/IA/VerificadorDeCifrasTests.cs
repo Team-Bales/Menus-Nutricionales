@@ -75,6 +75,13 @@ public sealed class VerificadorDeCifrasTests
         => Assert.True(Verificar(respuesta, cifra).EsConfiable);
 
     [Fact]
+    public void Con_mas_de_tres_digitos_enteros_tres_decimales_no_se_leen_como_miles()
+    {
+        Assert.False(Verificar("La cifra es 1234,567.", 1234567).EsConfiable);
+        Assert.True(Verificar("La cifra es 1234,567.", 1234.567).EsConfiable);
+    }
+
+    [Fact]
     public void Un_decimal_que_empieza_por_cero_no_se_lee_como_miles()
         => Assert.False(Verificar("La cifra es 0,456.", 456).EsConfiable);
 
@@ -170,6 +177,17 @@ public sealed class VerificadorDeCifrasTests
         const string respuesta = "Recomendaciones:\n1. Ofrecer el plato fuerte.\n  2) Revisar el postre.\n3. Tasa: 82 %.";
 
         Assert.True(Verificar(respuesta, 0.82).EsConfiable);
+    }
+
+    [Fact]
+    public void Un_marcador_de_lista_al_principio_de_la_respuesta_se_ignora()
+        => Assert.True(Verificar("1. Ofrecer el plato fuerte.\n2. Revisar el postre.").EsConfiable);
+
+    [Fact]
+    public void Una_cifra_al_principio_de_la_respuesta_se_verifica()
+    {
+        Assert.True(Verificar("82 % de aceptación en el último menú.", 0.82).EsConfiable);
+        Assert.Equal(["90"], Verificar("90 % de aceptación en el último menú.", 0.82).CifrasNoVerificadas);
     }
 
     [Fact]

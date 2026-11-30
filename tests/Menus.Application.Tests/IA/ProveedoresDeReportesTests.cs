@@ -93,6 +93,46 @@ public sealed partial class ProveedoresDeReportesTests
         Assert.Contains("Por fecha: creado hace 12 días (el menú valorado), 2 alimentos, grupos cubiertos: Cereales.", bloque.Resumen);
     }
 
+    // ---- reporte-1: bordes adicionales ----
+
+    [Fact]
+    public async Task Reporte1_con_menu_no_automatico_dice_que_no_se_genero_automaticamente()
+    {
+        _consultas.MenusAutomaticos = [Automatico(Guid.NewGuid(), 2)];
+        var otro = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-5), 2, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        _banco.Menus.Add(otro);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), otro.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaDeAprobacion);
+        _valoraciones.Valoraciones.Add(valoracion);
+
+        var bloque = await BloqueAsync(Proveedores().MenusAutomaticos, Caso(valoracion.Id));
+
+        Assert.Contains("El menú valorado no se generó automáticamente.", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte1_con_distribucion_vacia_o_malformada_omite_la_distribucion()
+    {
+        _consultas.MenusAutomaticos = [Automatico(_menu.Id, 12, distribucion: "sin datos")];
+
+        var bloque = await BloqueAsync(Proveedores().MenusAutomaticos);
+
+        Assert.DoesNotContain("distribución", bloque.Resumen);
+        Assert.Contains("grupos cubiertos: Cereales.", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte1_sin_grupos_cubiertos_omite_esa_parte()
+    {
+        _consultas.MenusAutomaticos = [Automatico(_menu.Id, 12, grupos: "")];
+
+        var bloque = await BloqueAsync(Proveedores().MenusAutomaticos);
+
+        Assert.DoesNotContain("grupos cubiertos", bloque.Resumen);
+    }
+
     // ---- reporte-2 ----
 
     [Fact]
@@ -142,6 +182,27 @@ public sealed partial class ProveedoresDeReportesTests
         Assert.Null(await Proveedores().Dictamenes.ConstruirAsync(Caso(valoracion.Id), CancellationToken.None));
     }
 
+    // ---- reporte-3: bordes adicionales ----
+
+    [Fact]
+    public async Task Reporte3_dictamen_rechazado_informa_rechazado_y_sin_observaciones()
+    {
+        var pendiente = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-1), 1, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        pendiente.Rechazar(_revisorId, FechaDeAprobacion, null);
+        _banco.Menus.Add(pendiente);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), pendiente.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaDeAprobacion);
+        _valoraciones.Valoraciones.Add(valoracion);
+
+        var bloque = await BloqueAsync(Proveedores().Dictamenes, Caso(valoracion.Id));
+
+        Assert.Contains("Dictamen del menú valorado: rechazado", bloque.Resumen);
+        Assert.DoesNotContain("observaciones", bloque.Resumen);
+        Assert.Contains("El revisor que lo dictaminó registró", bloque.Resumen);
+    }
+
     // ---- reporte-4 ----
 
     [Fact]
@@ -167,6 +228,21 @@ public sealed partial class ProveedoresDeReportesTests
         Assert.Null(await Proveedores().DesempenoDelMenu.ConstruirAsync(Caso(), CancellationToken.None));
     }
 
+    // ---- reporte-4: bordes adicionales ----
+
+    [Fact]
+    public async Task Reporte4_con_lista_vacia_de_menos_aceptados_no_agrega_esa_parte()
+    {
+        _consultas.Desempeno =
+        [
+            new DesempenoItemDto(_manzana.Id, "Manzana", "Alimento", "Bajo", 5, 5, 0, 1m),
+        ];
+
+        var bloque = await BloqueAsync(Proveedores().DesempenoDelMenu);
+
+        Assert.DoesNotContain("Ítems con menor aceptación", bloque.Resumen);
+    }
+
     // ---- reporte-5 ----
 
     [Fact]
@@ -185,6 +261,36 @@ public sealed partial class ProveedoresDeReportesTests
             bloque.Resumen);
         Assert.Equal([_dieta.Id], _consultas.DietasComparadas);
         Assert.True(_consultas.SoloFinales);
+    }
+
+    // ---- reporte-5: bordes adicionales ----
+
+    [Fact]
+    public async Task Reporte5_con_cuatro_criterios_en_ambos_resultados_y_listas_vacias()
+    {
+        _consultas.Criterios =
+        [
+            new CriteriosEquilibrioDto(_dieta.Id, Dieta, _menu.Id, "Final", 3, 3, true, true, null, true, null, true, null),
+            new CriteriosEquilibrioDto(_dieta.Id, Dieta, _menu.Id, "Final", 2, 3, false, false, "Postre", false, "Lácteos", false, "Azúcares"),
+        ];
+
+        var bloque = await BloqueAsync(Proveedores().ComparacionDeDietas);
+
+        // El proveedor solo muestra el primer criterio que coincide con el menu.Id
+        Assert.Contains("3 ítems de 3 declarados (cumple)", bloque.Resumen);
+        Assert.Contains("proporciones por tipo de preparación: cumplen", bloque.Resumen);
+        Assert.Contains("grupos requeridos: cubiertos", bloque.Resumen);
+        Assert.Contains("grupos prohibidos: ausentes", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte5_sin_criterios_del_menu_valorado_no_incluye_esa_parte()
+    {
+        _consultas.Criterios = [new CriteriosEquilibrioDto(_dieta.Id, Dieta, Guid.NewGuid(), "Final", 3, 3, true, true, null, true, null, true, null)];
+
+        var bloque = await BloqueAsync(Proveedores().ComparacionDeDietas);
+
+        Assert.DoesNotContain("Criterios de equilibrio del menú valorado", bloque.Resumen);
     }
 
     // ---- reporte-6 ----
@@ -218,6 +324,46 @@ public sealed partial class ProveedoresDeReportesTests
 
         _consultas.Correlaciones = [];
         Assert.Null(await Proveedores().Correlacion.ConstruirAsync(Caso(), CancellationToken.None));
+    }
+
+    // ---- reporte-6: bordes adicionales ----
+
+    [Fact]
+    public async Task Reporte6_con_revalorizaciones_promedio_y_diferencia_presentes()
+    {
+        var bloque = await BloqueAsync(Proveedores().Correlacion);
+
+        Assert.Contains("valor 2 frente a un promedio de 3,45", bloque.Resumen);
+        Assert.Contains("diferencia -1,45", bloque.Resumen);
+        Assert.Equal(2, bloque.Cifras["reporte-6.revalorizacion.1.valor"]);
+        Assert.Equal(3.45, bloque.Cifras["reporte-6.revalorizacion.1.promedio"]);
+        Assert.Equal(-1.45, bloque.Cifras["reporte-6.revalorizacion.1.diferencia"]);
+    }
+
+    [Fact]
+    public async Task Reporte6_con_revalorizacion_sin_promedio_solo_informa_valor()
+    {
+        _consultas.Revalorizados =
+        [
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 3, null, null),
+        ];
+
+        var bloque = await BloqueAsync(Proveedores().Correlacion);
+
+        Assert.Contains("valor 3", bloque.Resumen);
+        Assert.Contains("sin otros pacientes de su sala en esa dieta para comparar", bloque.Resumen);
+        Assert.False(bloque.Cifras.ContainsKey("reporte-6.revalorizacion.1.promedio"));
+        Assert.False(bloque.Cifras.ContainsKey("reporte-6.revalorizacion.1.diferencia"));
+    }
+
+    [Fact]
+    public async Task Reporte6_sin_revalorizaciones_no_incluye_esa_parte()
+    {
+        _consultas.Revalorizados = [];
+
+        var bloque = await BloqueAsync(Proveedores().Correlacion);
+
+        Assert.DoesNotContain("Revalorizaciones", bloque.Resumen);
     }
 
     // ---- comunes a los seis ----
@@ -278,7 +424,6 @@ public sealed partial class ProveedoresDeReportesTests
             Assert.Null(await proveedor.ConstruirAsync(Caso(), CancellationToken.None));
         }
 
-        // El dictamen del menú está en el menú; sin filas del revisor, el bloque queda sin sus conteos.
         var dictamen = await BloqueAsync(Proveedores().Dictamenes);
         Assert.DoesNotContain("revisor", dictamen.Resumen);
     }
@@ -434,6 +579,109 @@ public sealed partial class ProveedoresDeReportesTests
         Assert.Equal(1.5, cifras["x.texto.2"]);
     }
 
+    // ---- TextoDeBloque ----
+
+    [Fact]
+    public void TextoDeBloque_Numero_con_texto_sin_numeros_no_agrega_cifras()
+    {
+        var cifras = new Dictionary<string, double>();
+        var texto = "Sin números aquí";
+
+        TextoDeBloque.NumerosDelTexto(texto, "test", cifras);
+
+        Assert.Empty(cifras);
+    }
+
+    [Fact]
+    public void TextoDeBloque_Numero_con_texto_con_numeros_enteros_y_con_coma_decimal()
+    {
+        var cifras = new Dictionary<string, double>();
+        var texto = "Valor 42 y 3,14 y 2,5";
+
+        TextoDeBloque.NumerosDelTexto(texto, "test", cifras);
+
+        Assert.Equal(3, cifras.Count);
+        Assert.Contains(42.0, cifras.Values);
+        Assert.Contains(3.14, cifras.Values);
+        Assert.Contains(2.5, cifras.Values);
+    }
+
+    [Fact]
+    public void TextoDeBloque_Numero_redondea_con_coma_y_sin_ceros_sobrantes_en_cifras()
+    {
+        var cifras = new Dictionary<string, double>();
+
+        var t1 = TextoDeBloque.Numero(3.14159, 2, "pi", cifras);
+        var t2 = TextoDeBloque.Numero(2.0, 2, "dos", cifras);
+        var t3 = TextoDeBloque.Numero(-0.001, 2, "casiCero", cifras);
+
+        Assert.Equal("3,14", t1);
+        Assert.Equal("2", t2);
+        Assert.Equal("0", t3);
+        Assert.Equal(3.14, cifras["pi"]);
+        Assert.Equal(2.0, cifras["dos"]);
+        Assert.Equal(0.0, cifras["casiCero"]);
+    }
+
+    [Fact]
+    public void TextoDeBloque_PorcentajeConConteos_guarda_las_tres_cifras()
+    {
+        var cifras = new Dictionary<string, double>();
+
+        var texto = TextoDeBloque.PorcentajeConConteos(3, 7, "test", cifras);
+
+        Assert.Equal("43 % (3 de 7)", texto);
+        Assert.Equal(43, cifras["test.porcentaje"]);
+        Assert.Equal(3, cifras["test.parte"]);
+        Assert.Equal(7, cifras["test.total"]);
+    }
+
+    [Fact]
+    public void TextoDeBloque_FechaRelativa_cuenta_dias_y_guarda_en_cifras()
+    {
+        var cifras = new Dictionary<string, double>();
+
+        var ayer = TextoDeBloque.FechaRelativa(Hoy.AddDays(-1), Hoy, "ayer", cifras);
+        var dentro3 = TextoDeBloque.FechaRelativa(Hoy.AddDays(3), Hoy, "dentro3", cifras);
+
+        Assert.Equal("hace 1 día", ayer);
+        Assert.Equal("dentro de 3 días", dentro3);
+        Assert.Equal(1, cifras["ayer"]);
+        Assert.Equal(3, cifras["dentro3"]);
+    }
+
+    [Fact]
+    public void TextoDeBloque_TextoLibre_limpia_y_trunca_con_puntos_suspensivos()
+    {
+        var largo = TextoDeBloque.TextoLibre("  Hola   mundo  ", 20);
+        var truncado = TextoDeBloque.TextoLibre("Este es un texto muy largo que debe ser truncado", 20);
+
+        Assert.Equal("Hola mundo", largo);
+        Assert.True(truncado.EndsWith("…") || truncado.Length <= 20);
+    }
+
+    [Fact]
+    public void TextoDeBloque_Cantidad_singular_y_plural()
+    {
+        var cifras = new Dictionary<string, double>();
+
+        var s = TextoDeBloque.Cantidad(1, "ítem", "ítems", "c1", cifras);
+        var p = TextoDeBloque.Cantidad(5, "ítem", "ítems", "c5", cifras);
+
+        Assert.Equal("1 ítem", s);
+        Assert.Equal("5 ítems", p);
+        Assert.Equal(1, cifras["c1"]);
+        Assert.Equal(5, cifras["c5"]);
+    }
+
+    [Fact]
+    public void TextoDeBloque_DeLaReferencia_el_paciente_y_codigo_opaco()
+    {
+        Assert.Equal("del paciente", TextoDeBloque.DeLaReferencia("el paciente"));
+        Assert.Equal("de P1", TextoDeBloque.DeLaReferencia("P1"));
+        Assert.Equal("de P2", TextoDeBloque.DeLaReferencia("P2"));
+    }
+
     // ---- ayudas ----
 
     private Guid Valorar(Menu menu)
@@ -468,9 +716,9 @@ public sealed partial class ProveedoresDeReportesTests
             new ProveedorDeCorrelacion(_valoraciones, menus, _banco.DietasRepo, _consultas));
     }
 
-    private async Task<BloqueDeContexto> BloqueAsync(IProveedorDeContexto proveedor)
+    private async Task<BloqueDeContexto> BloqueAsync(IProveedorDeContexto proveedor, ContextoDeCaso? caso = null)
     {
-        var resultado = await proveedor.ConstruirAsync(Caso(), CancellationToken.None);
+        var resultado = await proveedor.ConstruirAsync(caso ?? Caso(), CancellationToken.None);
         Assert.NotNull(resultado);
         Assert.Empty(resultado.Advertencias);
         return Assert.IsType<BloqueDeContexto>(resultado.Bloque);
@@ -506,8 +754,8 @@ public sealed partial class ProveedoresDeReportesTests
         return menu;
     }
 
-    private MenuAutomaticoDto Automatico(Guid menuId, int haceDias, int alimentos = 2, string distribucion = "Plato fuerte: 1.00")
-        => new(menuId, Creador, new DateTimeOffset(Hoy.AddDays(-haceDias).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), alimentos, distribucion, "Cereales");
+    private MenuAutomaticoDto Automatico(Guid menuId, int haceDias, int alimentos = 2, string distribucion = "Plato fuerte: 1.00", string grupos = "Cereales")
+        => new(menuId, Creador, new DateTimeOffset(Hoy.AddDays(-haceDias).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), alimentos, distribucion, grupos);
 
     private void SembrarConsultas()
     {
@@ -578,102 +826,51 @@ public sealed partial class ProveedoresDeReportesTests
     [GeneratedRegex(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
     private static partial Regex UnGuid();
 
-    // Como el verificador (#327): enteros o con coma decimal, con su signo si va separado de la palabra anterior.
     [GeneratedRegex(@"(?<![\w-])-?\d+(?:,\d+)?")]
     private static partial Regex UnNumero();
 
-    /// <summary>Consultas informacionales en memoria, que guardan los parámetros con los que se las llamó.</summary>
     private sealed class ConsultasFalsas : IConsultasInformacionales
     {
         public IReadOnlyList<MenuAutomaticoDto> MenusAutomaticos { get; set; } = [];
-
         public IReadOnlyList<AlimentoMasUsadoDto> AlimentosMasUsados { get; set; } = [];
-
         public IReadOnlyList<DictamenDto> Dictamenes { get; set; } = [];
-
         public IReadOnlyList<DesempenoItemDto> Desempeno { get; set; } = [];
-
         public IReadOnlyList<ComparacionPorGrupoDto> PorGrupo { get; set; } = [];
-
         public IReadOnlyList<ComparacionPorNivelDto> PorNivel { get; set; } = [];
-
         public IReadOnlyList<CriteriosEquilibrioDto> Criterios { get; set; } = [];
-
         public IReadOnlyList<CorrelacionPorDietaDto> Correlaciones { get; set; } = [];
-
         public IReadOnlyList<ItemMasRechazadoDto> Rechazados { get; set; } = [];
-
         public IReadOnlyList<RevalorizadoDto> Revalorizados { get; set; } = [];
-
         public Guid? DietaPedida { get; private set; }
-
         public int? LimitePedido { get; private set; }
-
         public Guid? RevisorPedido { get; private set; }
-
         public Guid? MenuPedido { get; private set; }
-
         public IReadOnlyList<Guid>? DietasComparadas { get; private set; }
-
         public bool? SoloFinales { get; private set; }
-
         public void Vaciar()
         {
-            MenusAutomaticos = [];
-            AlimentosMasUsados = [];
-            Dictamenes = [];
-            Desempeno = [];
-            PorGrupo = [];
-            PorNivel = [];
-            Criterios = [];
-            Correlaciones = [];
-            Rechazados = [];
-            Revalorizados = [];
+            MenusAutomaticos = []; AlimentosMasUsados = []; Dictamenes = []; Desempeno = [];
+            PorGrupo = []; PorNivel = []; Criterios = []; Correlaciones = [];
+            Rechazados = []; Revalorizados = [];
         }
-
         public Task<IReadOnlyList<MenuAutomaticoDto>> ConsultarMenusAutomaticosAsync(Guid dietaId, CancellationToken ct = default)
-        {
-            DietaPedida = dietaId;
-            return Task.FromResult(MenusAutomaticos);
-        }
-
+        { DietaPedida = dietaId; return Task.FromResult(MenusAutomaticos); }
         public Task<IReadOnlyList<AlimentoMasUsadoDto>> ConsultarAlimentosMasUsadosAsync(Guid dietaId, int? limite, CancellationToken ct = default)
-        {
-            LimitePedido = limite;
-            return Task.FromResult(AlimentosMasUsados);
-        }
-
+        { LimitePedido = limite; return Task.FromResult(AlimentosMasUsados); }
         public Task<IReadOnlyList<DictamenDto>> ConsultarDictamenesAsync(Guid revisorId, CancellationToken ct = default)
-        {
-            RevisorPedido = revisorId;
-            return Task.FromResult(Dictamenes);
-        }
-
+        { RevisorPedido = revisorId; return Task.FromResult(Dictamenes); }
         public Task<IReadOnlyList<DesempenoItemDto>> ConsultarDesempenoMenuAsync(Guid menuId, CancellationToken ct = default)
-        {
-            MenuPedido = menuId;
-            return Task.FromResult(Desempeno);
-        }
-
+        { MenuPedido = menuId; return Task.FromResult(Desempeno); }
         public Task<IReadOnlyList<ComparacionPorGrupoDto>> ConsultarComparacionPorGrupoAsync(IReadOnlyList<Guid> dietas, bool soloFinales, CancellationToken ct = default)
-        {
-            DietasComparadas = dietas;
-            SoloFinales = soloFinales;
-            return Task.FromResult(PorGrupo);
-        }
-
+        { DietasComparadas = dietas; SoloFinales = soloFinales; return Task.FromResult(PorGrupo); }
         public Task<IReadOnlyList<ComparacionPorNivelDto>> ConsultarComparacionPorNivelAsync(IReadOnlyList<Guid> dietas, bool soloFinales, CancellationToken ct = default)
             => Task.FromResult(PorNivel);
-
         public Task<IReadOnlyList<CriteriosEquilibrioDto>> ConsultarCriteriosEquilibrioAsync(IReadOnlyList<Guid> dietas, bool soloFinales, CancellationToken ct = default)
             => Task.FromResult(Criterios);
-
         public Task<IReadOnlyList<CorrelacionPorDietaDto>> ConsultarCorrelacionPorDietaAsync(DateTimeOffset? desde, DateTimeOffset? hasta, CancellationToken ct = default)
             => Task.FromResult(Correlaciones);
-
         public Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(int limite, int minimoConsumos, CancellationToken ct = default)
             => Task.FromResult(Rechazados);
-
         public Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default)
             => Task.FromResult(Revalorizados);
     }

@@ -46,7 +46,8 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Plato | Crear, editar o borrar | ✗ | ✓ | ✗ |
 | Dieta | Leer | ✓ | ✓ | ✓ |
 | Dieta | Crear, editar o borrar | ✗ | ✗ | ✓ |
-| Menú | Generar, listar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
+| Menú | Listar | ✗ | ✓ | ✓ |
+| Menú | Generar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
 | Paciente | Gestionar | ✗ | ✓ | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
 | Sala | Leer | ✗ | ✓ | ✓ |

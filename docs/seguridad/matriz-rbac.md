@@ -59,6 +59,8 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Nutricionista | Gestionar | ✗ | ✗ | ✓ |
 | Valoración | Registrar | ✗ | ✓ | ✗ |
 | Valoración | Leer | · | ✓ | ✓ |
+| Valoración | Explicación determinista | · | ✓ | ✓ |
+| IA | Consultar tareas (ExplicarAnalisis, SugerirAcciones, GuionParaPaciente) | ✗ | ✓ | ✗ |
 | Revalorización | Solicitar | ✓ | ✗ | ✗ |
 | Revalorización | Ver los nutricionistas que puede elegir (id y nombre) | ✓ | ✗ | ✗ |
 | Revalorización | Leer | · | ✓ | ✓ |
@@ -211,12 +213,26 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 |---|---|---|---|---|---|
 | `POST /api/valoraciones` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `GET /api/valoraciones/{id}` | — | · | ✓ | ✓ | Autenticado |
+| `GET /api/valoraciones/{id}/explicacion` | — | · | ✓ | ✓ | Autenticado |
 | `GET /api/dietas/{dietaId}/valoraciones` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/pacientes/{id}/valoraciones` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 
 > El detalle (`GET /api/valoraciones/{id}`) es para el paciente valorado y el personal; la ruta lleva el id de
 > la valoración y no el del paciente, así que lo comprueba `ObtenerValoracionHandler`. En la lista por paciente,
 > el Paciente solo pasa si es el suyo (`PacientePropioOPersonal`, #285).
+>
+> La explicación determinista (`GET /api/valoraciones/{id}/explicacion`) usa la misma regla que el detalle:
+> paciente valorado y personal. Nunca llama al modelo.
+
+### IA
+
+| Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
+|---|---|---|---|---|---|
+| `POST /api/ia/consultas` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+
+> El nutricionista solicita tareas de IA (`ExplicarAnalisis`, `SugerirAcciones`, `GuionParaPaciente`).
+> Paciente y Admin reciben 403. `ExplicarAnalisis` cae a determinista si la IA falla (200, `generadoPorIA=false`);
+> las otras tareas dan 503 si la IA no está disponible.
 
 ### Revalorizaciones
 
@@ -262,6 +278,7 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. |
 | — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. |
 | — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
+| — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
 
 Todas se traducen a 403 en `ManejadorDeExcepciones`.
 

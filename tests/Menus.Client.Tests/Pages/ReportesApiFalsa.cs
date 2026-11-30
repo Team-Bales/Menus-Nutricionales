@@ -33,7 +33,7 @@ internal sealed class ReportesApiFalsa : IReportesApi
         [new(AlimentoId, "Avena", "Alimento", "Ana Pérez", 5, 2, 0.4m, "Dieta basal")],
         [new(Guid.NewGuid(), Guid.NewGuid(), "Luis Gómez", "Sala 101", "Dieta basal", 4, 3.5m, 0.5m)]);
 
-    public ApiException? Error { get; set; }
+    public Exception? Error { get; set; }
 
     public (Guid DietaId, OrdenDeReporte Orden)? UltimaConsultaMenus { get; private set; }
     public (Guid DietaId, int Top, OrdenDeReporte Orden)? UltimaConsultaAlimentos { get; private set; }

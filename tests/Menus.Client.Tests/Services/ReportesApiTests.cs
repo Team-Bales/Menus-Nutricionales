@@ -121,9 +121,52 @@ public sealed class ReportesApiTests
 
         var invertido = orden.AlPulsar("dieta");
         var otro = invertido.AlPulsar("items");
+        var vuelto = new OrdenDeReporte("dieta", "desc").AlPulsar("dieta");
 
         Assert.Equal(new OrdenDeReporte("dieta", "desc"), invertido);
         Assert.Equal(new OrdenDeReporte("items", "asc"), otro);
+        Assert.Equal(new OrdenDeReporte("dieta", "asc"), vuelto);
+    }
+
+    [Fact]
+    public void Solo_hay_orden_si_la_columna_no_esta_vacia()
+    {
+        Assert.False(new OrdenDeReporte().TieneOrden);
+        Assert.False(new OrdenDeReporte("  ").TieneOrden);
+        Assert.True(new OrdenDeReporte("dieta").TieneOrden);
+    }
+
+    [Fact]
+    public async Task Una_respuesta_json_nula_lanza_api_exception()
+    {
+        var handler = Responder("null");
+
+        var error = await Assert.ThrowsAsync<ApiException>(
+            () => Crear(handler).MenusAutomaticosAsync(Dieta, new()));
+
+        Assert.Equal("La API devolvió una respuesta vacía.", error.Message);
+    }
+
+    [Fact]
+    public async Task La_comparacion_sin_menus_finales_envia_false()
+    {
+        var handler = Responder("""{"porGrupo":[],"porNivel":[],"criterios":[]}""");
+
+        await Crear(handler).ComparacionDietasAsync([Dieta, OtraDieta], soloFinales: false, new(), new(), new());
+
+        Assert.Contains("soloFinales=false", handler.Recibida!.RequestUri!.Query);
+        Assert.DoesNotContain("orden", handler.Recibida.RequestUri.Query);
+    }
+
+    [Fact]
+    public async Task La_correlacion_sin_periodo_no_envia_desde_ni_hasta()
+    {
+        var handler = Responder("""{"correlaciones":[],"itemsMasRechazados":[],"revalorizaciones":[]}""");
+
+        await Crear(handler).CorrelacionNutricionalAsync(null, null, 1, new(), new(), new());
+
+        var ruta = handler.Recibida!.RequestUri!.PathAndQuery;
+        Assert.Equal("/api/reportes/correlacion-nutricional?minimoConsumos=1", ruta);
     }
 
     private static ReportesApi Crear(HttpMessageHandler handler)

@@ -73,14 +73,10 @@ public sealed class NavMenuTests : BunitContext
 
         Assert.DoesNotContain("catalogo/", cut.Markup);
         Assert.DoesNotContain("admin/nomencladores", cut.Markup);
-<<<<<<< HEAD
         Assert.DoesNotContain("reportes", cut.Markup);
-        Assert.Contains("perfil", cut.Markup);
-=======
         Assert.DoesNotContain("admin/pacientes", cut.Markup);
         Assert.DoesNotContain("href=\"menus\"", cut.Markup);
         Assert.Contains("mi-perfil", cut.Markup);
->>>>>>> main
         Assert.Contains("Cerrar sesión", cut.Markup);
         Assert.NotNull(cut.Find("button.sidebar-logout"));
         Assert.Equal("DIV", cut.Find(".sidebar-footer-role").TagName);

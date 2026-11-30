@@ -13,12 +13,13 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div><h1 class="h2 mb-1">Pacientes</h1><p class="text-muted mb-0">Pacientes ingresados y sus dietas inscritas.</p></div>
+    @* El alta es solo del Admin, como el registro en la API (#389). *@
+    <AuthorizeView Roles="@RolesDeUsuario.Admin" Context="permiso">
+        <button class="btn btn-primary" @onclick="Nuevo"><Icon Name="plus" /> Nuevo paciente</button>
+    </AuthorizeView>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
+<AvisoDeError Mensaje="@_error" />
 
 @if (!_esNutricionista || _dietas.Count > 0)
 {
@@ -35,7 +36,7 @@
 }
 else if (_cargando)
 {
-    <p class="text-muted">Cargando pacientes…</p>
+    <EstadoDeCarga Texto="Cargando pacientes…" />
 }
 else if (_esNutricionista && _dietaId is null)
 {
@@ -159,4 +160,6 @@ else if (_pagina is not null)
     private bool TieneDetalle(Guid id) => _detalles.ContainsKey(id);
     private string NombreSala(Guid id) => TieneDetalle(id) ? _detalles[id].Sala.Nombre : "—";
     private int CantidadDietas(Guid id) => TieneDetalle(id) ? _detalles[id].Dietas.Count : 0;
+
+    private void Nuevo() => Navegacion.NavigateTo("/admin/pacientes/nuevo");
 }

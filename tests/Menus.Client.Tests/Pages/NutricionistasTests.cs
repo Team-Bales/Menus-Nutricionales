@@ -153,4 +153,18 @@ public sealed class NutricionistasTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("No se pudieron cargar las especialidades.", cut.Markup));
         Assert.Null(api.UltimaConsultaNutricionistas);
     }
+
+    [Fact]
+    public void Nuevo_nutricionista_lleva_al_formulario_de_alta()
+    {
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+        var cut = Render<Nutricionistas>();
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Nuevo nutricionista").Click();
+
+        Assert.EndsWith("/admin/nutricionistas/nuevo", nav.Uri);
+    }
 }

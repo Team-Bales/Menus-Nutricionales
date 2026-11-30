@@ -56,7 +56,10 @@ public sealed class ConsumoYValoracionDePuntaAPuntaTests : IAsyncLifetime
         public Guid Id { get; } = id;
     }
 
-    /// <summary>La identidad del token de un paciente: la solicitud de revalorización la hace él (RS-09, #267).</summary>
+    /// <summary>
+    /// La identidad del token de un paciente: registra el consumo de su servicio (#385) y solicita la revalorización
+    /// (RS-09, #267).
+    /// </summary>
     private sealed class PacienteDelToken(Guid pacienteId) : IIdentidadAutenticada
     {
         public Guid UsuarioId { get; } = Guid.NewGuid();
@@ -86,11 +89,11 @@ public sealed class ConsumoYValoracionDePuntaAPuntaTests : IAsyncLifetime
 
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        // Consumo (#85): el menú asignado se sirve, con la aceptación del ítem.
+        // Consumo (#85): el menú asignado se sirve, con la aceptación del ítem. Lo registra el propio paciente (#385).
         await using (var ctx = _fixture.CrearContexto())
         {
             var handler = new RegistrarServicioHandler(
-                new MenuRepository(ctx), new PacienteRepository(ctx), new UnitOfWork(ctx));
+                new MenuRepository(ctx), new PacienteRepository(ctx), new UnitOfWork(ctx), new PacienteDelToken(paciente));
             await handler.HandleAsync(
                 new RegistrarServicioCommand(menu, paciente, hoy, [new ConsumoDelServicio(item, Aceptacion: true)]),
                 CancellationToken.None);

@@ -1,0 +1,73 @@
+@* Muestra junto a cada campo los errores de validación que devolvió la API en un 422 (#389). Va dentro de un
+   EditForm: añade los mensajes al EditContext, así los pinta el mismo ValidationMessage que los del cliente.
+   El mensaje de un campo se quita al cambiar ese campo, y todos al volver a validar el formulario. Los nombres
+   que no son propiedades del modelo se ignoran: el mensaje general ya va en el aviso de error. *@
+@implements IDisposable
+
+@code {
+    private EditContext? _contexto;
+    private ValidationMessageStore? _mensajes;
+    private IReadOnlyDictionary<string, string[]>? _aplicados;
+
+    /// <summary>Contexto del formulario que envuelve a este componente.</summary>
+    [CascadingParameter]
+    public EditContext? EditContext { get; set; }
+
+    /// <summary>Errores por nombre de campo de la API (<see cref="ApiException.Errores"/>), o nulo si no hay.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, string[]>? Errores { get; set; }
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        if (EditContext is null)
+        {
+            throw new InvalidOperationException($"{nameof(ErroresDeLaApi)} tiene que ir dentro de un EditForm.");
+        }
+
+        if (!ReferenceEquals(EditContext, _contexto))
+        {
+            Desuscribir();
+            _contexto = EditContext;
+            _mensajes = new ValidationMessageStore(_contexto);
+            _contexto.OnFieldChanged += AlCambiarUnCampo;
+            _contexto.OnValidationRequested += AlValidar;
+            _aplicados = null;
+        }
+
+        // Solo se aplican cuando llegan errores nuevos: volver a pintar la página no debe reponer los que el usuario
+        // ya corrigió.
+        if (!ReferenceEquals(Errores, _aplicados))
+        {
+            _aplicados = Errores;
+            _mensajes!.Clear();
+            var tipo = _contexto.Model.GetType();
+            foreach (var (campo, textos) in Errores ?? new Dictionary<string, string[]>())
+            {
+                if (tipo.GetProperty(campo) is not null)
+                {
+                    _mensajes.Add(_contexto.Field(campo), textos);
+                }
+            }
+
+            _contexto.NotifyValidationStateChanged();
+        }
+    }
+
+    // Solo se suscriben después de crear el almacén de mensajes.
+    private void AlCambiarUnCampo(object? sender, FieldChangedEventArgs e) => _mensajes!.Clear(e.FieldIdentifier);
+
+    private void AlValidar(object? sender, ValidationRequestedEventArgs e) => _mensajes!.Clear();
+
+    private void Desuscribir()
+    {
+        if (_contexto is not null)
+        {
+            _contexto.OnFieldChanged -= AlCambiarUnCampo;
+            _contexto.OnValidationRequested -= AlValidar;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => Desuscribir();
+}

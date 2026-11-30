@@ -14,7 +14,7 @@
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger" role="alert">@_error</div> }
+<AvisoDeError Mensaje="@_error" />
 
 <div class="btn-group mb-3" role="group" aria-label="Tipo de nomenclador">
     @foreach (var seccion in Secciones)

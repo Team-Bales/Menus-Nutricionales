@@ -1,4 +1,5 @@
 using Menus.Application.Comun;
+using Menus.Domain;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Excepciones;
@@ -15,14 +16,20 @@ namespace Menus.Application.GestionDeMenus.RegistrarServicio;
 /// </para>
 /// <para>
 /// Lo registra cualquier nutricionista: es un registro clínico, y la autorización para la dieta delimita crear y
-/// validar menús (RF-06, RF-07), no servirlos. Eso lo decide la API.
+/// validar menús (RF-06, RF-07), no servirlos. También lo registra el propio paciente, que es quien sabe qué aceptó
+/// (#385; glosario, «Consumo»), pero solo de lo suyo. Esa comprobación va aquí y no en una política de la API, porque
+/// en la ruta el paciente no es el parámetro <c>id</c> (que es el menú). El administrador no registra datos clínicos.
 /// </para>
 /// </remarks>
 internal sealed class RegistrarServicioHandler(
     IMenuRepository menus,
     IPacienteRepository pacientes,
-    IUnitOfWork unidadDeTrabajo) : IHandler<RegistrarServicioCommand, Unidad>
+    IUnitOfWork unidadDeTrabajo,
+    IIdentidadAutenticada identidad) : IHandler<RegistrarServicioCommand, Unidad>
 {
+    /// <exception cref="AccesoDenegadoException">
+    /// Si quien registra no es un nutricionista ni el paciente del servicio.
+    /// </exception>
     /// <exception cref="NoEncontradoException">Si el menú o el paciente no existen.</exception>
     /// <exception cref="ReglaDeNegocioException">
     /// Si el menú no es final, si no está asignado al paciente, si ya se le sirvió ese día, si un ítem no está en el
@@ -31,6 +38,13 @@ internal sealed class RegistrarServicioHandler(
     /// <exception cref="DatoInvalidoException">Si el día es futuro o anterior a la aprobación del menú.</exception>
     public async Task<Unidad> HandleAsync(RegistrarServicioCommand solicitud, CancellationToken ct)
     {
+        // Va antes de buscar el menú: el paciente está en la ruta, así que no hace falta leer nada para decidirlo, y
+        // otro paciente no puede averiguar si un menú existe.
+        if (identidad.Rol != RolesUsuario.Nutricionista && !identidad.EsElPaciente(solicitud.PacienteId))
+        {
+            throw new AccesoDenegadoException("Un paciente solo registra el consumo de sus propios servicios.");
+        }
+
         var menu = await menus.GetByIdAsync(solicitud.MenuId, ct)
             ?? throw new NoEncontradoException("menú", solicitud.MenuId);
 

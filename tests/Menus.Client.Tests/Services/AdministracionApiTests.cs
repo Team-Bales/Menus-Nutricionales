@@ -50,6 +50,77 @@ public sealed class AdministracionApiTests
     }
 
     [Fact]
+    public async Task ListarPacientesAsync_usa_la_ruta_paginada_con_los_filtros_de_sala_y_dieta()
+    {
+        var sala = Guid.NewGuid();
+        var dieta = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, """{"data":[],"total":0,"page":1,"size":10}"""));
+
+        await Crear(handler).ListarPacientesAsync(sala, dieta, 1, 10);
+
+        Assert.Equal("/api/pacientes", handler.Recibida!.RequestUri!.AbsolutePath);
+        Assert.Contains($"sala={sala}", handler.Recibida.RequestUri.Query);
+        Assert.Contains($"dieta={dieta}", handler.Recibida.RequestUri.Query);
+        Assert.Contains("page=1", handler.Recibida.RequestUri.Query);
+        Assert.Contains("size=10", handler.Recibida.RequestUri.Query);
+    }
+
+    [Fact]
+    public async Task ListarPacientesAsync_omite_los_filtros_que_no_se_indican()
+    {
+        var handler = new HandlerFalso(req => Json(req, """{"data":[],"total":0,"page":1,"size":10}"""));
+
+        await Crear(handler).ListarPacientesAsync(null, null, 1, 10);
+
+        Assert.DoesNotContain("sala=", handler.Recibida!.RequestUri!.Query);
+        Assert.DoesNotContain("dieta=", handler.Recibida.RequestUri.Query);
+    }
+
+    [Fact]
+    public async Task ObtenerPacienteAsync_deserializa_la_sala_y_las_dietas_inscritas()
+    {
+        var paciente = Guid.NewGuid();
+        var sala = Guid.NewGuid();
+        var dieta = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""{"id":"{{paciente}}","nombre":"Luis","edad":45,"sala":{"id":"{{sala}}","nombre":"Sala 101"},"dietas":[{"id":"{{dieta}}","nombre":"Dieta basal"}]}"""));
+
+        var detalle = await Crear(handler).ObtenerPacienteAsync(paciente);
+
+        Assert.Equal($"/api/pacientes/{paciente}", handler.Recibida!.RequestUri!.AbsolutePath);
+        Assert.Equal(new SalaDelPaciente(sala, "Sala 101"), detalle.Sala);
+        Assert.Equal(new DietaInscrita(dieta, "Dieta basal"), Assert.Single(detalle.Dietas));
+    }
+
+    [Fact]
+    public async Task Inscribir_y_desinscribir_envian_las_rutas_y_el_cuerpo()
+    {
+        var solicitudes = new List<HttpRequestMessage>();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            solicitudes.Add(req);
+            if (req.Method == HttpMethod.Post)
+            {
+                cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var paciente = Guid.NewGuid();
+        var dieta = Guid.NewGuid();
+        var api = Crear(handler);
+
+        await api.InscribirPacienteEnDietaAsync(paciente, dieta);
+        await api.DesinscribirPacienteDeDietaAsync(paciente, dieta);
+
+        Assert.Equal(HttpMethod.Post, solicitudes[0].Method);
+        Assert.Equal($"/api/pacientes/{paciente}/dietas", solicitudes[0].RequestUri!.AbsolutePath);
+        Assert.Contains(dieta.ToString(), cuerpo);
+        Assert.Equal(HttpMethod.Delete, solicitudes[1].Method);
+        Assert.Equal($"/api/pacientes/{paciente}/dietas/{dieta}", solicitudes[1].RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
     public async Task Operaciones_de_autorizacion_y_jefatura_envian_las_rutas_correctas()
     {
         var rutas = new List<(HttpMethod Metodo, string Ruta)>();
@@ -153,6 +224,98 @@ public sealed class AdministracionApiTests
 
         await Assert.ThrowsAsync<ApiException>(() => api.ObtenerNutricionistaAsync(Guid.NewGuid()));
         await Assert.ThrowsAsync<ApiException>(() => api.CrearSalaAsync(new SalaFormulario { Nombre = "Sala 101" }));
+    }
+
+    [Fact]
+    public async Task RegistrarNutricionistaAsync_envia_la_cuenta_y_devuelve_el_id_creado()
+    {
+        var id = Guid.NewGuid();
+        var especialidad = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().Result;
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new { id }) };
+        });
+
+        var creado = await Crear(handler).RegistrarNutricionistaAsync(new NutricionistaNuevoFormulario
+        {
+            Nombre = "Ana Pérez",
+            Email = "ana@centro.test",
+            Password = "Segura123",
+            EspecialidadId = especialidad,
+        });
+
+        Assert.Equal(id, creado);
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal("/api/auth/registro/nutricionista", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Ana Pérez", json.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal("ana@centro.test", json.RootElement.GetProperty("email").GetString());
+        Assert.Equal("Segura123", json.RootElement.GetProperty("password").GetString());
+        Assert.Equal(especialidad, json.RootElement.GetProperty("especialidadId").GetGuid());
+    }
+
+    [Fact]
+    public async Task RegistrarPacienteAsync_envia_la_cuenta_con_edad_y_sala_y_devuelve_el_id_creado()
+    {
+        var id = Guid.NewGuid();
+        var sala = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().Result;
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new { id }) };
+        });
+
+        var creado = await Crear(handler).RegistrarPacienteAsync(new PacienteNuevoFormulario
+        {
+            Nombre = "Luis García",
+            Email = "luis@centro.test",
+            Password = "Segura123",
+            Edad = 70,
+            SalaId = sala,
+        });
+
+        Assert.Equal(id, creado);
+        Assert.Equal("/api/auth/registro/paciente", handler.Recibida!.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Luis García", json.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal("luis@centro.test", json.RootElement.GetProperty("email").GetString());
+        Assert.Equal(70, json.RootElement.GetProperty("edad").GetInt32());
+        Assert.Equal(sala, json.RootElement.GetProperty("salaId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Un_422_lleva_los_errores_por_campo_en_la_ApiException()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+        {
+            Content = new StringContent(
+                """{"status":422,"detail":"Los datos enviados no son válidos.","errores":{"Email":["El email no tiene un formato válido."],"Password":["Corta.","Débil."]}}"""),
+        });
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).RegistrarNutricionistaAsync(new NutricionistaNuevoFormulario()));
+
+        Assert.Equal("Los datos enviados no son válidos.", ex.Message);
+        Assert.Equal(["El email no tiene un formato válido."], ex.Errores["Email"]);
+        Assert.Equal(["Corta.", "Débil."], ex.Errores["Password"]);
+    }
+
+    [Theory]
+    [InlineData("""{"status":409,"detail":"Ya existe un usuario con ese email."}""")]
+    [InlineData("""{"status":422,"detail":"x","errores":"no es un objeto"}""")]
+    [InlineData("""{"status":422,"detail":"x","errores":{"Email":"no es una lista","Nombre":[1,"Válido."]}}""")]
+    [InlineData("no es json")]
+    [InlineData("[\"no es un objeto\"]")]
+    public async Task Sin_errores_por_campo_validos_la_ApiException_no_inventa_ninguno(string contenido)
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(contenido) });
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).RegistrarPacienteAsync(new PacienteNuevoFormulario()));
+
+        Assert.DoesNotContain("Email", ex.Errores.Keys);
+        Assert.All(ex.Errores.Values, mensajes => Assert.All(mensajes, m => Assert.False(string.IsNullOrWhiteSpace(m))));
     }
 
     private static HttpResponseMessage Json(HttpRequestMessage _, string json)

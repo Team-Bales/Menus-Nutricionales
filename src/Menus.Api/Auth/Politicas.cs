@@ -39,6 +39,13 @@ public static class Politicas
     public const string NutricionistaOAdmin = "NutricionistaOAdmin";
 
     /// <summary>
+    /// Un nutricionista o un paciente: el registro del consumo de un menú servido (RF-14, #385). El nutricionista lo
+    /// registra de cualquier paciente, y el paciente, solo de lo suyo, que lo comprueba el caso de uso, porque en esa
+    /// ruta el parámetro <see cref="ParametroDelPaciente"/> es el menú. El administrador no registra datos clínicos.
+    /// </summary>
+    public const string NutricionistaOPaciente = "NutricionistaOPaciente";
+
+    /// <summary>
     /// Lo de un paciente concreto: lo ve el propio paciente, y también el personal (nutricionista o administrador). El
     /// paciente es el del parámetro <see cref="ParametroDelPaciente"/> de la ruta, y tiene que coincidir con el
     /// <c>entidad_id</c> del token (#84).
@@ -61,6 +68,7 @@ public static class Politicas
             .AddPolicy(SoloNutricionista, p => p.RequireRole(RolesUsuario.Nutricionista))
             .AddPolicy(SoloPaciente, p => p.RequireRole(RolesUsuario.Paciente))
             .AddPolicy(NutricionistaOAdmin, p => p.RequireRole(RolesUsuario.Personal))
+            .AddPolicy(NutricionistaOPaciente, p => p.RequireRole(RolesUsuario.Nutricionista, RolesUsuario.Paciente))
             .AddPolicy(PacientePropioOPersonal, p => p.RequireAssertion(EsPersonalOElPropioPaciente));
 
         return services.AddSingleton<IAuthorizationMiddlewareResultHandler, RespuestaDeAutorizacion>();

@@ -13,10 +13,7 @@
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
+<AvisoDeError Mensaje="@_error" />
 
 <div class="card shadow-sm mb-4"><div class="card-body">
     <h2 class="h5">@(_salaEditada is null ? "Nueva sala" : "Editar sala")</h2>

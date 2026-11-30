@@ -7,7 +7,8 @@ internal static class RespuestasDeApi
 {
     /// <summary>
     /// No hace nada si la respuesta es exitosa; si no, lanza <see cref="ApiException"/> con el
-    /// <c>detail</c> del <c>ProblemDetails</c> o, si no lo hay, con un mensaje genérico.
+    /// <c>detail</c> del <c>ProblemDetails</c> o, si no lo hay, con un mensaje genérico, y con los mensajes por campo
+    /// de su clave <c>errores</c> cuando la trae (un 422 de validación).
     /// </summary>
     /// <param name="response">Respuesta recibida de la API.</param>
     /// <param name="ct">Token de cancelación.</param>
@@ -20,18 +21,27 @@ internal static class RespuestasDeApi
         }
 
         var mensaje = $"La API respondió {(int)response.StatusCode}.";
+        Dictionary<string, string[]>? errores = null;
         var contenido = await response.Content.ReadAsStringAsync(ct);
         if (!string.IsNullOrWhiteSpace(contenido))
         {
             try
             {
                 using var documento = JsonDocument.Parse(contenido);
-                if (documento.RootElement.ValueKind == JsonValueKind.Object
-                    && documento.RootElement.TryGetProperty("detail", out var detalle)
-                    && detalle.ValueKind == JsonValueKind.String
-                    && !string.IsNullOrWhiteSpace(detalle.GetString()))
+                var raiz = documento.RootElement;
+                if (raiz.ValueKind == JsonValueKind.Object)
                 {
-                    mensaje = detalle.GetString()!;
+                    if (raiz.TryGetProperty("detail", out var detalle)
+                        && detalle.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(detalle.GetString()))
+                    {
+                        mensaje = detalle.GetString()!;
+                    }
+
+                    if (raiz.TryGetProperty("errores", out var porCampo))
+                    {
+                        errores = LeerErrores(porCampo);
+                    }
                 }
             }
             catch (JsonException)
@@ -40,6 +50,38 @@ internal static class RespuestasDeApi
             }
         }
 
-        throw new ApiException(response.StatusCode, mensaje);
+        throw new ApiException(response.StatusCode, mensaje, null, errores);
+    }
+
+    /// <summary>
+    /// Lee <c>{ "Campo": ["mensaje", …] }</c>. Ignora lo que no tenga esa forma: un campo que no es una lista o
+    /// mensajes que no son texto.
+    /// </summary>
+    private static Dictionary<string, string[]>? LeerErrores(JsonElement porCampo)
+    {
+        if (porCampo.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var errores = new Dictionary<string, string[]>();
+        foreach (var campo in porCampo.EnumerateObject())
+        {
+            if (campo.Value.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            var mensajes = campo.Value.EnumerateArray()
+                .Where(m => m.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(m.GetString()))
+                .Select(m => m.GetString()!)
+                .ToArray();
+            if (mensajes.Length > 0)
+            {
+                errores[campo.Name] = mensajes;
+            }
+        }
+
+        return errores;
     }
 }

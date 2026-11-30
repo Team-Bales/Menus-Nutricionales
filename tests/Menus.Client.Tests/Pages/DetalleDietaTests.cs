@@ -139,9 +139,7 @@ public sealed class DetalleDietaTests : BunitContext
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Restringido", cut.Markup));
 
-        cut.FindAll("button").Single(button => button.TextContent == "Volver a dietas").Click();
-
-        Assert.EndsWith("/catalogo/dietas", nav.Uri);
+        cut.ClicHastaNavegar("Volver a dietas", nav, "/catalogo/dietas");
     }
 
     [Fact]

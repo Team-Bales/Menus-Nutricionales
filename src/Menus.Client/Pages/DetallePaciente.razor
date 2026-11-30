@@ -32,7 +32,9 @@
             <p class="text-muted mb-0">No hay dietas registradas.</p>
         }
     </div></div>
-    <MenusDelPaciente PacienteId="Id" Dietas="_paciente.Dietas" DietasAsignables="_dietasAsignables" PuedeGestionar="_esNutricionista" />
+    <MenusDelPaciente PacienteId="Id" Dietas="_paciente.Dietas" DietasAsignables="_dietasAsignables" PuedeGestionar="_esNutricionista"
+                      AlAsignar="() => _versionDeAsignaciones++" />
+    <ValoracionesDelPaciente PacienteId="Id" Dietas="_paciente.Dietas" PuedeRegistrar="_esNutricionista" Version="_versionDeAsignaciones" />
 }
 else if (!string.IsNullOrWhiteSpace(_error)) { <AvisoDeError Mensaje="@_error" /> }
 else { <EstadoDeCarga Texto="Cargando paciente…" /> }
@@ -46,6 +48,7 @@ else { <EstadoDeCarga Texto="Cargando paciente…" /> }
     private bool _esAdmin;
     private bool _esNutricionista;
     private Guid? _nutricionistaId;
+    private int _versionDeAsignaciones;
     private IReadOnlyList<DietaInscrita> _dietasAsignables = [];
     private string? _error;
     private string? _aviso;

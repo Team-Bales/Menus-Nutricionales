@@ -1,0 +1,196 @@
+@* Valoraciones nutricionales de un paciente, dentro de su detalle (#391). Muestra el historial de la más reciente a
+   la más antigua, con el menú valorado, el resultado y quién lo valoró (R2). El nutricionista, además, registra una
+   valoración nueva sobre uno de los menús asignados, eligiendo el resultado del nomenclador (RF-15). La API vuelve a
+   comprobar cada regla (rol, asignación existente, resultado válido); sus errores se muestran tal cual. *@
+@inject IValoracionesApi Api
+@inject IMenusApi Menus
+
+<section class="card shadow-sm mt-4" aria-labelledby="titulo-valoraciones">
+    <div class="card-body">
+        <h2 id="titulo-valoraciones" class="h5 mb-3">Valoraciones</h2>
+        <AvisoDeError Mensaje="@_error" />
+        @if (!string.IsNullOrWhiteSpace(_aviso))
+        {
+            <div class="alert alert-success" role="status">@_aviso</div>
+        }
+
+        @if (_cargando)
+        {
+            <EstadoDeCarga Texto="Cargando valoraciones…" />
+        }
+        else
+        {
+            @if (PuedeRegistrar)
+            {
+                @if (_menus.Count == 0)
+                {
+                    <p class="text-muted">No tiene menús asignados para valorar.</p>
+                }
+                else
+                {
+                    <form id="formulario-valoracion" class="row g-2 align-items-end mb-4" @onsubmit="Registrar">
+                        <div class="col-12 col-md">
+                            <label class="form-label" for="menu-a-valorar">Menú asignado</label>
+                            <select id="menu-a-valorar" class="form-select" @bind="_menuElegido">
+                                <option value="@Guid.Empty">Elige un menú</option>
+                                @foreach (var menu in _menus)
+                                {
+                                    <option value="@menu.Id">@EtiquetaDe(menu)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md">
+                            <label class="form-label" for="resultado-valoracion">Resultado nutricional</label>
+                            <select id="resultado-valoracion" class="form-select" @bind="_resultadoElegido">
+                                <option value="@Guid.Empty">Elige un resultado</option>
+                                @foreach (var resultado in _resultados)
+                                {
+                                    <option value="@resultado.Id">@resultado.Texto</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <button type="submit" class="btn btn-primary" disabled="@_guardando">Registrar valoración</button>
+                        </div>
+                    </form>
+                }
+            }
+
+            <div id="valoraciones-del-paciente">
+                @if (_valoraciones.Count == 0)
+                {
+                    <EstadoVacio Texto="Sin valoraciones registradas." />
+                }
+                @foreach (var valoracion in _valoraciones)
+                {
+                    <div class="list-row">
+                        <div class="list-row-main">
+                            <div class="list-row-title">@valoracion.Resultado.Texto · @valoracion.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                            <div class="list-row-sub">Menú: @MenuDe(valoracion.MenuId) · Valoró: @valoracion.NombreNutricionista</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private List<Valoracion> _valoraciones = [];
+    private IReadOnlyList<MenuDetalle> _menus = [];
+    private IReadOnlyList<ResultadoNutricional> _resultados = [];
+    private Guid _menuElegido;
+    private Guid _resultadoElegido;
+    private bool _cargando = true;
+    private bool _guardando;
+    private string? _error;
+    private string? _aviso;
+    private Guid _pacienteCargado;
+    private int? _versionCargada;
+    private IReadOnlyList<DietaInscrita>? _dietasCargadas;
+
+    /// <summary>Paciente cuyas valoraciones se muestran.</summary>
+    [Parameter] public Guid PacienteId { get; set; }
+
+    /// <summary>Dietas en las que está inscrito, para nombrar la dieta de cada menú.</summary>
+    [Parameter] public IReadOnlyList<DietaInscrita> Dietas { get; set; } = [];
+
+    /// <summary>Si se muestra el formulario de registro (solo el nutricionista, como la API).</summary>
+    [Parameter] public bool PuedeRegistrar { get; set; }
+
+    /// <summary>
+    /// Cambia cuando el detalle asigna un menú: obliga a volver a pedir los menús asignados, para poder valorar el
+    /// nuevo sin recargar la página.
+    /// </summary>
+    [Parameter] public int Version { get; set; }
+
+    /// <summary>Carga solo si cambia el paciente, sus dietas o la versión de las asignaciones.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (PacienteId == _pacienteCargado && Version == _versionCargada && ReferenceEquals(Dietas, _dietasCargadas))
+        {
+            return;
+        }
+
+        _pacienteCargado = PacienteId;
+        _versionCargada = Version;
+        _dietasCargadas = Dietas;
+        _cargando = true;
+        await EjecutarAsync(Cargar);
+        _cargando = false;
+    }
+
+    private async Task Cargar()
+    {
+        await CargarValoraciones();
+        _menus = await Menus.ListarDePacienteAsync(PacienteId);
+        if (PuedeRegistrar && _resultados.Count == 0)
+        {
+            _resultados = await Api.ListarResultadosAsync();
+        }
+    }
+
+    private async Task CargarValoraciones()
+        => _valoraciones = [.. (await Api.ListarDePacienteAsync(PacienteId)).OrderByDescending(v => v.FechaValoracion)];
+
+    private async Task Registrar()
+    {
+        _aviso = null;
+        if (_guardando)
+        {
+            return;
+        }
+
+        if (_menuElegido == Guid.Empty)
+        {
+            _error = "Elige el menú que se valora.";
+            return;
+        }
+
+        if (_resultadoElegido == Guid.Empty)
+        {
+            _error = "Elige el resultado nutricional.";
+            return;
+        }
+
+        _guardando = true;
+        await EjecutarAsync(async () =>
+        {
+            await Api.RegistrarAsync(_menuElegido, PacienteId, _resultadoElegido);
+            _menuElegido = Guid.Empty;
+            _resultadoElegido = Guid.Empty;
+            await CargarValoraciones();
+            _aviso = "Valoración registrada.";
+        });
+        _guardando = false;
+    }
+
+    /// <summary>Ejecuta una llamada a la API y muestra su error, o el de conexión si no hubo respuesta.</summary>
+    private async Task EjecutarAsync(Func<Task> accion)
+    {
+        _error = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+    }
+
+    /// <summary>La dieta y la fecha de creación del menú, como en «Menús asignados».</summary>
+    private string EtiquetaDe(MenuDetalle menu)
+    {
+        var dieta = Dietas.FirstOrDefault(d => d.Id == menu.DietaId)?.Nombre ?? "Dieta en la que ya no está inscrito";
+        return $"{dieta} · {menu.FechaCreacion.ToLocalTime():dd/MM/yyyy}";
+    }
+
+    /// <summary>El menú valorado entre los asignados; si ya no lo tiene asignado, se dice así.</summary>
+    private string MenuDe(Guid menuId)
+        => _menus.FirstOrDefault(m => m.Id == menuId) is { } menu ? EtiquetaDe(menu) : "Menú que ya no tiene asignado";
+}

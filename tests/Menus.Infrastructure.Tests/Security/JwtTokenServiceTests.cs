@@ -255,12 +255,22 @@ public sealed class JwtTokenServiceTests
                 CreateOptions(clockSkewSeconds: JwtOptions.MaxClockSkewSeconds + 1)));
     }
 
-    [Fact]
-    public void Validate_VigenciaExcesiva_LanzaInvalidOperationException()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(JwtOptions.MaxExpiresMinutes + 1)]
+    public void Validate_VigenciaFueraDeRango_LanzaInvalidOperationException(int expiresMinutes)
     {
         Assert.Throws<InvalidOperationException>(
-            () => JwtBearerConfiguration.Validate(
-                CreateOptions(expiresMinutes: JwtOptions.MaxExpiresMinutes + 1)));
+            () => JwtBearerConfiguration.Validate(CreateOptions(expiresMinutes: expiresMinutes)));
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(JwtOptions.MaxExpiresMinutes, JwtOptions.MaxClockSkewSeconds)]
+    public void Validate_LimitesDelRango_SeAceptan(int expiresMinutes, int clockSkewSeconds)
+    {
+        JwtBearerConfiguration.Validate(CreateOptions(expiresMinutes: expiresMinutes, clockSkewSeconds: clockSkewSeconds));
     }
 
     [Fact]

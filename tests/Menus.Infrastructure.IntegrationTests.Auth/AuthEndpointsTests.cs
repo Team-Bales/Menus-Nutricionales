@@ -450,7 +450,7 @@ public sealed class AuthEndpointsTests : IAsyncLifetime
             TestJwtIssuer,
             TestJwtAudience,
             TestJwtKey,
-            [new Claim(JwtClaimTypes.Subject, Guid.NewGuid().ToString())],
+            [new Claim(JwtClaimTypes.Subject, Guid.NewGuid().ToString()), new Claim(JwtClaimTypes.Role, RolesUsuario.Admin)],
             DateTime.UtcNow.AddMinutes(-10),
             DateTime.UtcNow.AddMinutes(-5));
 
@@ -469,7 +469,7 @@ public sealed class AuthEndpointsTests : IAsyncLifetime
             TestJwtIssuer,
             TestJwtAudience,
             "esta-no-es-la-clave-correcta-1234567890",
-            [new Claim(JwtClaimTypes.Subject, Guid.NewGuid().ToString())],
+            [new Claim(JwtClaimTypes.Subject, Guid.NewGuid().ToString()), new Claim(JwtClaimTypes.Role, RolesUsuario.Admin)],
             DateTime.UtcNow.AddMinutes(-1),
             DateTime.UtcNow.AddMinutes(10));
 

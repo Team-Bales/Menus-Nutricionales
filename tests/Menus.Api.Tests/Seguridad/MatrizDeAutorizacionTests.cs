@@ -157,6 +157,7 @@ public sealed class MatrizDeAutorizacionTests : IClassFixture<MatrizDeAutorizaci
         [Politicas.SoloNutricionista] = [RolesUsuario.Nutricionista],
         [Politicas.SoloPaciente] = [RolesUsuario.Paciente],
         [Politicas.NutricionistaOAdmin] = [RolesUsuario.Nutricionista, RolesUsuario.Admin],
+        [Politicas.NutricionistaOPaciente] = [RolesUsuario.Nutricionista, RolesUsuario.Paciente],
     };
 
     private static IEnumerable<string> RolesQueNoAlcanzan(string politica)

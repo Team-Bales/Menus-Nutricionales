@@ -113,28 +113,17 @@ internal sealed class ProveedorDeMenu(
         Dictionary<Guid, string> nombresDeGrupos,
         Dictionary<string, double> cifras)
         => delMenu
-            .OrderBy(i => OrdenDe(TipoPreparacion.Todos, t => t.Id == i.TipoPreparacionId))
+            .OrderBy(i => TipoPreparacion.Todos.Select(t => t.Id).ToList().IndexOf(i.TipoPreparacionId))
             .ThenBy(i => i.Nombre, StringComparer.Ordinal)
-            .Select((i, n) =>
+            .Select((i, indice) =>
             {
-                var tipo = TipoPreparacion.Todos.FirstOrDefault(t => t.Id == i.TipoPreparacionId)?.Nombre ?? "tipo sin nombre";
-                var nivel = NivelCalorico.Todos.FirstOrDefault(c => c.Id == i.NivelCaloricoId)?.Nombre ?? "sin nivel";
-                var grupo = nombresDeGrupos.GetValueOrDefault(i.GrupoNutricionalId, "grupo sin nombre");
-                var texto = $"{i.Nombre} ({(i is Plato ? "plato" : "alimento")}, {tipo}, nivel {nivel}, grupo {grupo})";
-                TextoDeBloque.NumerosDelTexto(texto, $"menu.item.{n + 1}", cifras);
+                // El tipo y el nivel están siempre en sus nomencladores estáticos: el dominio no admite otros
+                // (ItemAlimentario). El grupo es un catálogo de la base; si no se encuentra, se dice, sin inventarlo.
+                var tipo = TipoPreparacion.Todos.First(t => t.Id == i.TipoPreparacionId).Nombre;
+                var nivel = NivelCalorico.Todos.First(c => c.Id == i.NivelCaloricoId).Nombre;
+                var grupo = nombresDeGrupos.TryGetValue(i.GrupoNutricionalId, out var g) ? $"grupo {g}" : "sin grupo";
+                var texto = $"{i.Nombre} ({(i is Plato ? "plato" : "alimento")}, {tipo}, nivel {nivel}, {grupo})";
+                TextoDeBloque.NumerosDelTexto(texto, $"menu.item.{indice + 1}", cifras);
                 return texto;
             });
-
-    private static int OrdenDe<T>(IReadOnlyList<T> lista, Func<T, bool> criterio)
-    {
-        for (var i = 0; i < lista.Count; i++)
-        {
-            if (criterio(lista[i]))
-            {
-                return i;
-            }
-        }
-
-        return int.MaxValue;
-    }
 }

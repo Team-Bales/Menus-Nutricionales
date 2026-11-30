@@ -21,13 +21,13 @@ public sealed class JwtTokenServiceTests
         string audience = Audience,
         int expiresMinutes = JwtOptions.DefaultExpiresMinutes,
         int clockSkewSeconds = JwtOptions.DefaultClockSkewSeconds) => new()
-    {
-        Key = key,
-        Issuer = Issuer,
-        Audience = audience,
-        ExpiresMinutes = expiresMinutes,
-        ClockSkewSeconds = clockSkewSeconds,
-    };
+        {
+            Key = key,
+            Issuer = Issuer,
+            Audience = audience,
+            ExpiresMinutes = expiresMinutes,
+            ClockSkewSeconds = clockSkewSeconds,
+        };
 
     private static JwtTokenService CreateService(int expiresMinutes = JwtOptions.DefaultExpiresMinutes) =>
         new(Options.Create(CreateOptions(expiresMinutes: expiresMinutes)));

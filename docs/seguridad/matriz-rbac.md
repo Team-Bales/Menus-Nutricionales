@@ -58,6 +58,7 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Valoración | Registrar | ✗ | ✓ | ✗ |
 | Valoración | Leer | · | ✓ | ✓ |
 | Revalorización | Solicitar | ✓ | ✗ | ✗ |
+| Revalorización | Ver los nutricionistas que puede elegir (id y nombre) | ✓ | ✗ | ✗ |
 | Revalorización | Leer | · | ✓ | ✓ |
 | Revalorización | Resolver | ✗ | ✓ | ✗ |
 | Reporte | Consultar (C1–C6) | ✗ | ✓ | ✓ |
@@ -216,12 +217,17 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/revalorizaciones` | — | ✓ | ✗ | ✗ | SoloPaciente |
+| `GET /api/revalorizaciones/nutricionistas` | — | ✓ | ✗ | ✗ | SoloPaciente |
 | `GET /api/revalorizaciones/{id}` | — | · | ✓ | ✓ | Autenticado |
 | `POST /api/revalorizaciones/{id}/resultado` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `GET /api/nutricionistas/{nutricionistaId}/revalorizaciones/pendientes` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 
 > `GET /api/revalorizaciones/{id}`: cualquier autenticado llega, pero el caso de uso devuelve 403 si es un
 > paciente ajeno al de la valoración revisada (`ObtenerRevalorizacionHandler`, #267).
+>
+> `GET /api/revalorizaciones/nutricionistas` (#386): la lista entre la que el paciente elige al ejecutor de su
+> revalorización. Son todos los nutricionistas, como dice el enunciado, pero solo con su id y su nombre: la ficha
+> completa (`GET /api/nutricionistas`, con las dietas autorizadas y el cargo) sigue siendo del Admin.
 
 ### Reportes
 

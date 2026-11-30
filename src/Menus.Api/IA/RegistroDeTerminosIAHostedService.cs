@@ -22,8 +22,9 @@ public sealed class RegistroDeTerminosIAHostedService(
                 "Términos de IA externa aceptados: Version={Version}, AceptadoPor={AceptadoPor}, Fecha={Fecha}.",
                 terminos.Version,
                 terminos.AceptadoPor,
-                // En ISO: es una constancia, y no debe depender de la cultura del servidor («11/28/2026»).
-                terminos.Fecha?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                // En ISO: es una constancia, y no debe depender de la cultura del servidor («11/28/2026»). Con un
+                // proveedor externo la fecha nunca falta: sin ella la validación de arranque ya detuvo la API.
+                terminos.Fecha.GetValueOrDefault().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
 
         return Task.CompletedTask;

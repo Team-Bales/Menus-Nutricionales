@@ -243,6 +243,107 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Dieta_().ConstruirAsync(caso, CancellationToken.None));
     }
 
+    // ---- casos límite ----
+
+    [Fact]
+    public void Cada_proveedor_declara_su_fuente()
+    {
+        Assert.Equal("menu", Menu().Fuente);
+        Assert.Equal("dieta", Dieta_().Fuente);
+    }
+
+    [Fact]
+    public async Task Menu_cuyos_items_no_estan_en_el_catalogo_devuelve_null()
+    {
+        var huerfano = new Menu(
+            Guid.NewGuid(), _banco.Menus[0].DietaId, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        huerfano.AgregarItem(Guid.NewGuid());
+        _banco.Menus.Add(huerfano);
+
+        Assert.Null(await Menu().ConstruirAsync(Caso(Valorar(huerfano)), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Menu_nombra_sin_inventar_un_grupo_que_no_esta_en_el_catalogo()
+    {
+        var raro = _catalogo.Agregar("Ítem raro", NivelCalorico.Bajo.Id, TipoPreparacion.Postre.Id, grupo: Guid.NewGuid());
+        var menu = new Menu(
+            Guid.NewGuid(), _banco.Menus[0].DietaId, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 2, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        menu.AgregarItem(raro.Id);
+        menu.AgregarItem(_catalogo.Items.OfType<Alimento>().Single(a => a.Nombre == "Arroz blanco").Id);
+        _banco.Menus.Add(menu);
+
+        var bloque = (await Menu().ConstruirAsync(Caso(Valorar(menu)), CancellationToken.None))!.Bloque!;
+
+        Assert.EndsWith(
+            "Ítems: Arroz blanco (alimento, Plato fuerte, nivel Medio, grupo Cereales); "
+            + "Ítem raro (alimento, Postre, nivel Bajo, sin grupo).",
+            bloque.Resumen);
+        Assert.DoesNotContain("grupo grupo sin nombre", bloque.Resumen);
+        Assert.EndsWith("sin grupo).", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Menu_con_grupo_ausente_cumple_invariante_cifras()
+    {
+        var raro = _catalogo.Agregar("Ítem raro", NivelCalorico.Bajo.Id, TipoPreparacion.Postre.Id, grupo: Guid.NewGuid());
+        var menu = new Menu(
+            Guid.NewGuid(), _banco.Menus[0].DietaId, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 2, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        menu.AgregarItem(raro.Id);
+        menu.AgregarItem(_catalogo.Items.OfType<Alimento>().Single(a => a.Nombre == "Arroz blanco").Id);
+        _banco.Menus.Add(menu);
+
+        var bloque = (await Menu().ConstruirAsync(Caso(Valorar(menu)), CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Dieta_simple_cumple_invariante_cifras()
+    {
+        var simple = _banco.Agregar("Dieta simple", grupoRequerido: BancoFalso.GrupoCereales);
+        var menu = new Menu(
+            Guid.NewGuid(), simple.Id, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        menu.AgregarItem(_catalogo.Items[0].Id);
+        _banco.Menus.Add(menu);
+
+        var bloque = (await Dieta_().ConstruirAsync(Caso(Valorar(menu)), CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Dieta_sin_restricciones_ni_grupos_prohibidos_omite_esas_listas()
+    {
+        var simple = _banco.Agregar("Dieta simple", grupoRequerido: BancoFalso.GrupoCereales);
+        var menu = new Menu(
+            Guid.NewGuid(), simple.Id, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        menu.AgregarItem(_catalogo.Items[0].Id);
+        _banco.Menus.Add(menu);
+
+        var bloque = (await Dieta_().ConstruirAsync(Caso(Valorar(menu)), CancellationToken.None))!.Bloque!;
+
+        Assert.DoesNotContain("Restricciones alimentarias", bloque.Resumen);
+        Assert.DoesNotContain("no puede tener", bloque.Resumen);
+        Assert.StartsWith("Definición de la dieta del menú. Grupos requeridos: Cereales. Ítems del banco compatibles", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Dieta_de_un_paciente_que_no_informa_la_dieta_aplica_la_regla_igual()
+    {
+        _conteo.Pacientes = 2;
+        var sinDietas = Paciente() with { Dietas = new Dictionary<string, string>() };
+        var caso = new ContextoDeCaso([sinDietas], Hoy, valoracionId: _valoracion.Id);
+
+        var resultado = (await Dieta_().ConstruirAsync(caso, CancellationToken.None))!;
+
+        Assert.Null(resultado.Bloque);
+        Assert.Single(resultado.Advertencias);
+    }
+
     // ---- dieta: bordes adicionales ----
 
     [Fact]
@@ -430,6 +531,16 @@ public sealed partial class ProveedoresDeMenuYDietaTests
 
     [GeneratedRegex(@"(?<![\w-])-?\d+(?:,\d+)?")]
     private static partial Regex UnNumero();
+
+    private void AssertInvarianteCifras(BloqueDeContexto bloque)
+    {
+        var numeros = UnNumero().Matches(bloque.Resumen)
+            .Select(m => double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture))
+            .ToList();
+
+        Assert.NotEmpty(numeros);
+        Assert.All(numeros, n => Assert.Contains(n, bloque.Cifras.Values));
+    }
 
     private sealed class ConteoFalso : IConteoDePacientesPorDieta
     {

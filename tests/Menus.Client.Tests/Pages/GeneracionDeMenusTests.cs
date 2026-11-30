@@ -404,4 +404,28 @@ public sealed class GeneracionDeMenusTests : BunitContext
         cut.Find("#porcentaje-0").Change("100");
         cut.Find("#grupo-0").Change(true);
     }
+
+    [Fact]
+    public void Un_jefe_tiene_un_enlace_a_la_revision_de_cada_menu_pendiente()
+    {
+        AddAuthorization().SetAuthorized("jefa@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(new System.Security.Claims.Claim(RolesDeUsuario.JefeNutricion, bool.TrueString));
+        Servicios();
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup));
+        Assert.DoesNotContain($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_jefatura_no_ve_el_enlace_a_la_revision()
+    {
+        Servicios();
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.DoesNotContain("/revision", cut.Markup);
+    }
 }

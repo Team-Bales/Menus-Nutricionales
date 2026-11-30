@@ -48,6 +48,17 @@ public sealed class MenusApi(HttpClient http) : IMenusApi
         await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
     }
 
+    /// <inheritdoc/>
+    public async Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/menus/{menuNuevoId}/reemplazo")
+        {
+            Content = JsonContent.Create(new { menuRechazadoId }, options: Json),
+        };
+        using var response = await http.SendAsync(request, ct);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
+    }
+
     private async Task<T> ObtenerAsync<T>(string ruta, CancellationToken ct)
     {
         using var response = await http.GetAsync(ruta, ct);

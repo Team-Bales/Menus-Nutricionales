@@ -1,4 +1,8 @@
-@* Revisión de un menú por el jefe de nutrición (#82). La entrada desde el listado se integrará cuando #81 llegue a main. *@
+@* Revisión de un menú por el jefe de nutrición (#82), desde el listado de /menus. Muestra el menú y su dictamen, o el
+   formulario para aprobarlo o rechazarlo si aún no lo tiene. Si está rechazado, registra qué menú pendiente de la misma
+   dieta lo reemplaza (RF-11, relación Origina) o muestra el que ya lo hizo. La confección manual del menú nuevo es del
+   #393. La API vuelve a comprobar cada regla (jefe autorizado, no es el creador, un solo dictamen, RS-17, RS-18,
+   RK-15); sus errores se muestran encima del menú, sin perder lo escrito. *@
 @page "/menus/{Id:guid}/revision"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @inject IMenusApi Api
@@ -10,19 +14,16 @@
 {
     <AccesoDenegado />
 }
-else if (_menu is null && string.IsNullOrWhiteSpace(_error))
+else if (_menu is null)
 {
-    <EstadoDeCarga Texto="Cargando menú para revisión…" />
+    @* Sin menú: o se está cargando o no se pudo cargar. *@
+    <AvisoDeError Mensaje="@_error" />
+    @if (string.IsNullOrWhiteSpace(_error))
+    {
+        <EstadoDeCarga Texto="Cargando menú para revisión…" />
+    }
 }
-else if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
-else if (_exito is not null)
-{
-    <div class="alert alert-success" role="status">@_exito</div>
-}
-else if (_menu is not null)
+else
 {
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
@@ -32,6 +33,13 @@ else if (_menu is not null)
         </div>
         <span class="badge @(ClaseEstado(_menu.Estado))">@_menu.Estado</span>
     </div>
+
+    @* Los errores de enviar se muestran encima: el menú y lo escrito siguen ahí para reintentar. *@
+    <AvisoDeError Mensaje="@_error" />
+    @if (!string.IsNullOrWhiteSpace(_exito))
+    {
+        <div class="alert alert-success" role="status">@_exito</div>
+    }
 
     <div class="row g-4">
         <div class="col-12 col-xl-7">
@@ -63,30 +71,80 @@ else if (_menu is not null)
         </div>
         <div class="col-12 col-xl-5">
             <section class="card" aria-labelledby="dictamen-menu">
-                <div class="card-header"><h2 id="dictamen-menu" class="h5 mb-0">Registrar dictamen</h2></div>
-                <div class="card-body">
-                    <p class="text-muted small">La decisión queda registrada y no podrá modificarse.</p>
-                    <label class="form-label" for="observaciones">Observaciones</label>
-                    <textarea id="observaciones" class="form-control" rows="6" @bind="_formulario.Observaciones" disabled="@_enviando" placeholder="Escribe observaciones clínicas, si son necesarias."></textarea>
-                    <div class="d-grid gap-2 mt-4">
-                        <button class="btn btn-primary" disabled="@_enviando" @onclick="(() => Dictaminar(true))">Aprobar menú</button>
-                        <button class="btn btn-outline-danger" disabled="@_enviando" @onclick="(() => Dictaminar(false))">Rechazar menú</button>
+                @if (_menu.Dictamen is { } dictamen)
+                {
+                    <div class="card-header"><h2 id="dictamen-menu" class="h5 mb-0">Dictamen</h2></div>
+                    <div class="card-body">
+                        <dl class="row mb-0">
+                            <dt class="col-sm-5 text-muted">Resultado</dt><dd class="col-sm-7">@(dictamen.Aprobado ? "Aprobado" : "Rechazado")</dd>
+                            <dt class="col-sm-5 text-muted">Revisor</dt><dd class="col-sm-7">@dictamen.Revisor.Nombre</dd>
+                            <dt class="col-sm-5 text-muted">Fecha</dt><dd class="col-sm-7">@dictamen.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                            <dt class="col-sm-5 text-muted">Observaciones</dt><dd class="col-sm-7">@(string.IsNullOrWhiteSpace(dictamen.Observaciones) ? "—" : dictamen.Observaciones)</dd>
+                        </dl>
+
+                        @if (!dictamen.Aprobado)
+                        {
+                            <hr />
+                            <h3 class="h6 mb-2">Reemplazo</h3>
+                            @if (_reemplazo is { } reemplazo)
+                            {
+                                <p class="mb-0">Reemplazado por el menú del @reemplazo.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm"), de @reemplazo.Creador.Nombre.</p>
+                            }
+                            else if (_candidatos.Count == 0)
+                            {
+                                <p class="text-muted mb-0">No hay menús pendientes de esta dieta para registrarlos como reemplazo.</p>
+                            }
+                            else
+                            {
+                                <p class="text-muted small">Indica qué menú pendiente de esta dieta se confeccionó en su lugar.</p>
+                                <label class="form-label" for="reemplazo">Menú de reemplazo</label>
+                                <select id="reemplazo" class="form-select" @bind="_reemplazoElegido" disabled="@_enviando">
+                                    <option value="@Guid.Empty">Elige un menú pendiente</option>
+                                    @foreach (var candidato in _candidatos)
+                                    {
+                                        <option value="@candidato.Id">@candidato.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @candidato.Creador.Nombre</option>
+                                    }
+                                </select>
+                                <div class="d-grid mt-3">
+                                    <button class="btn btn-primary" disabled="@_enviando" @onclick="RegistrarReemplazo">Registrar reemplazo</button>
+                                </div>
+                            }
+                        }
                     </div>
-                </div>
+                }
+                else
+                {
+                    <div class="card-header"><h2 id="dictamen-menu" class="h5 mb-0">Registrar dictamen</h2></div>
+                    <div class="card-body">
+                        <p class="text-muted small">La decisión queda registrada y no podrá modificarse.</p>
+                        <label class="form-label" for="observaciones">Observaciones</label>
+                        <textarea id="observaciones" class="form-control" rows="6" @bind="_formulario.Observaciones" disabled="@_enviando" placeholder="Escribe observaciones clínicas, si son necesarias."></textarea>
+                        <div class="d-grid gap-2 mt-4">
+                            <button class="btn btn-primary" disabled="@_enviando" @onclick="(() => Dictaminar(true))">Aprobar menú</button>
+                            <button class="btn btn-outline-danger" disabled="@_enviando" @onclick="(() => Dictaminar(false))">Rechazar menú</button>
+                        </div>
+                    </div>
+                }
             </section>
         </div>
     </div>
 }
 
 @code {
+    /// <summary>Id del menú que se revisa, de la ruta.</summary>
     [Parameter] public Guid Id { get; set; }
 
     private MenuDetalle? _menu;
     private readonly DictamenFormulario _formulario = new();
+    private List<MenuResumen> _candidatos = [];
+    private MenuResumen? _reemplazo;
+    private Guid _reemplazoElegido;
     private string? _error;
     private string? _exito;
     private bool _esJefe;
     private bool _enviando;
+
+    private const int TamanoDePagina = 100;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -94,30 +152,97 @@ else if (_menu is not null)
         _esJefe = RolesDeUsuario.EsJefeNutricion(estado.User);
         if (_esJefe)
         {
-            await CargarAsync();
+            await EjecutarAsync(CargarAsync);
         }
     }
 
+    /// <summary>
+    /// Carga el menú y, si está rechazado, los menús de su dieta: el que lo reemplaza (el que lo tiene en
+    /// <c>ReemplazaA</c>) o, si aún no hay, los pendientes que pueden reemplazarlo (RF-11).
+    /// </summary>
     private async Task CargarAsync()
     {
-        _error = null;
-        try { _menu = await Api.ObtenerAsync(Id); }
-        catch (ApiException ex) { _error = ex.Message; }
+        _menu = await Api.ObtenerAsync(Id);
+        _candidatos = [];
+        _reemplazo = null;
+        if (_menu.Dictamen is not { Aprobado: false })
+        {
+            return;
+        }
+
+        // La API sirve como mucho 100 por página: se recorren todas.
+        var menus = new List<MenuResumen>();
+        var numero = 1;
+        Pagina<MenuResumen> pagina;
+        do
+        {
+            pagina = await Api.ListarPorDietaAsync(_menu.DietaId, numero++, TamanoDePagina);
+            menus.AddRange(pagina.Data);
+        }
+        while (pagina.Data.Count > 0 && menus.Count < pagina.Total);
+
+        _reemplazo = menus.FirstOrDefault(m => m.ReemplazaA == Id);
+        _candidatos = [.. menus.Where(m => m.Id != Id && m.Estado == "Pendiente" && m.ReemplazaA is null)];
     }
 
     private async Task Dictaminar(bool aprobado)
     {
-        _error = null;
-        _enviando = true;
-        try
+        _exito = null;
+        await EnviarAsync(async () =>
         {
             await Api.ValidarAsync(Id, aprobado, _formulario);
-            _exito = aprobado
-                ? "El menú fue aprobado correctamente."
-                : "El menú fue rechazado. Podrás confeccionar su reemplazo desde la gestión de menús cuando se integre ese flujo.";
+            await CargarAsync();
+            _exito = aprobado ? "El menú fue aprobado." : "El menú fue rechazado.";
+        });
+    }
+
+    private async Task RegistrarReemplazo()
+    {
+        _exito = null;
+        if (_reemplazoElegido == Guid.Empty)
+        {
+            _error = "Elige el menú que lo reemplaza.";
+            return;
         }
-        catch (ApiException ex) { _error = ex.Message; }
-        finally { _enviando = false; }
+
+        await EnviarAsync(async () =>
+        {
+            await Api.RegistrarReemplazoAsync(_reemplazoElegido, Id);
+            _reemplazoElegido = Guid.Empty;
+            await CargarAsync();
+            _exito = "Reemplazo registrado.";
+        });
+    }
+
+    /// <summary>Envía una sola vez aunque se pulse dos veces.</summary>
+    private async Task EnviarAsync(Func<Task> accion)
+    {
+        if (_enviando)
+        {
+            return;
+        }
+
+        _enviando = true;
+        await EjecutarAsync(accion);
+        _enviando = false;
+    }
+
+    /// <summary>Ejecuta una llamada a la API y muestra su error, o el de conexión si no hubo respuesta.</summary>
+    private async Task EjecutarAsync(Func<Task> accion)
+    {
+        _error = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
     }
 
     private static string ClaseEstado(string estado) => estado switch

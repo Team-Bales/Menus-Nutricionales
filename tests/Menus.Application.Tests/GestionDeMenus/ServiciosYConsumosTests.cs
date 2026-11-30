@@ -3,13 +3,17 @@ using Menus.Application.GestionDeMenus.ListarConsumosDePaciente;
 using Menus.Application.GestionDeMenus.RegistrarServicio;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
+using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Tests.GestionDeMenus;
 
-/// <summary>Pruebas del registro de servicios y consumos, y del histórico de consumo del paciente (#85).</summary>
+/// <summary>
+/// Pruebas del registro de servicios y consumos (#85), de quién puede registrarlos (#385) y del histórico de consumo del
+/// paciente.
+/// </summary>
 public sealed class ServiciosYConsumosTests
 {
     private static readonly DateOnly Hoy = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -60,7 +64,12 @@ public sealed class ServiciosYConsumosTests
         return menu;
     }
 
-    private RegistrarServicioHandler Registrar() => new(_banco.MenusRepo, _banco.PacientesRepo, _banco.UnidadDeTrabajo);
+    /// <summary>El manejador, con la identidad de un nutricionista salvo que la prueba pida otra.</summary>
+    private RegistrarServicioHandler Registrar(IIdentidadAutenticada? identidad = null) => new(
+        _banco.MenusRepo,
+        _banco.PacientesRepo,
+        _banco.UnidadDeTrabajo,
+        identidad ?? new IdentidadFalsa(RolesUsuario.Nutricionista, Guid.NewGuid()));
 
     private ListarConsumosDePacienteHandler Listar() => new(_banco.MenusRepo, _banco.PacientesRepo, _items.ItemsRepo);
 
@@ -85,6 +94,47 @@ public sealed class ServiciosYConsumosTests
             [(_manzana.Id, true), (_sopa.Id, false)],
             servicio.Consumos.Select(c => (c.ItemId, c.Aceptacion)).OrderBy(c => c.ItemId == _sopa.Id));
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task El_propio_paciente_registra_el_consumo_de_su_servicio()
+    {
+        var menu = NuevoMenu(asignados: _paciente);
+
+        await Registrar(new IdentidadFalsa(RolesUsuario.Paciente, _paciente.Id)).HandleAsync(
+            Servicio(menu, _paciente, Hoy, new ConsumoDelServicio(_manzana.Id, false)), CancellationToken.None);
+
+        Assert.False(Assert.Single(ServicioDe(menu, _paciente, Hoy).Consumos).Aceptacion);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_paciente_no_registra_el_consumo_de_otro_y_no_se_guarda_nada()
+    {
+        var menu = NuevoMenu(asignados: _paciente);
+        var otro = new IdentidadFalsa(RolesUsuario.Paciente, Guid.NewGuid());
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => Registrar(otro).HandleAsync(
+            Servicio(menu, _paciente, Hoy, new ConsumoDelServicio(_manzana.Id, true)), CancellationToken.None));
+
+        Assert.Empty(menu.Asignaciones.Single().Servicios);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_paciente_ajeno_recibe_403_antes_de_saber_si_el_menu_existe()
+        => await Assert.ThrowsAsync<AccesoDenegadoException>(() => Registrar(new IdentidadFalsa(RolesUsuario.Paciente, Guid.NewGuid()))
+            .HandleAsync(new RegistrarServicioCommand(Guid.NewGuid(), _paciente.Id, Hoy, []), CancellationToken.None));
+
+    [Theory]
+    [InlineData(RolesUsuario.Admin)]
+    [InlineData("Desconocido")]
+    public async Task Un_rol_que_no_es_nutricionista_ni_el_paciente_no_registra(string rol)
+    {
+        var menu = NuevoMenu(asignados: _paciente);
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => Registrar(new IdentidadFalsa(rol, _paciente.Id))
+            .HandleAsync(Servicio(menu, _paciente, Hoy), CancellationToken.None));
     }
 
     [Fact]

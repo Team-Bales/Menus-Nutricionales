@@ -26,6 +26,11 @@ public sealed class OrquestadorIATests
     private const string NombreDelPaciente = "Juan Pérez Gómez";
     private const string ResumenValoracion = "Valoración nutricional del paciente sobre el menú valorado: Buena (4 de 5).";
     private const string ResumenAceptacion = "Aceptación del paciente en el menú valorado: aceptó el 57 % (4 de 7) de los ítems servidos.";
+
+    /// <summary>La explicación del generador determinista (#328) para esos dos bloques.</summary>
+    private const string ResumenDeterminista =
+        "La valoración nutricional del menú fue «Buena» (4 de 5), un resultado favorable. "
+        + "Se aceptó el 57 % de los ítems servidos (4 de 7), una aceptación media.";
     private const string RespuestaJson =
         """{"resumen": "La valoración fue Buena (4 de 5) y aceptó el 57 % de los ítems.", "secciones": [], "recomendaciones": []}""";
 
@@ -52,8 +57,13 @@ public sealed class OrquestadorIATests
 
         _proveedores = new Dictionary<string, ProveedorFijo>
         {
-            ["valoracion"] = new("valoracion", Bloque("valoracion", ResumenValoracion, 4, 5)),
-            ["aceptacion"] = new("aceptacion", Bloque("aceptacion", ResumenAceptacion, 57, 4, 7)),
+            ["valoracion"] = new("valoracion", BloqueDeValoracion(ResumenValoracion)),
+            ["aceptacion"] = new("aceptacion", Bloque(
+                "aceptacion",
+                ResumenAceptacion,
+                ("aceptacion.global.porcentaje", 57),
+                ("aceptacion.global.aceptados", 4),
+                ("aceptacion.global.total", 7))),
             ["ficha"] = new("ficha", null),
             ["reporte-4"] = new("reporte-4", Bloque("reporte-4", "Desempeño de todos los pacientes: aceptaron el 60 % (9 de 15).", 60, 9, 15)),
         };
@@ -174,7 +184,7 @@ public sealed class OrquestadorIATests
         var respuesta = await Consultar(TareaIA.ExplicarAnalisis);
 
         Assert.False(respuesta.GeneradoPorIA);
-        Assert.Equal($"{ResumenValoracion} {ResumenAceptacion}", respuesta.Resumen);
+        Assert.Equal(ResumenDeterminista, respuesta.Resumen);
         Assert.Contains(ExplicadorIA.AvisoRespaldo, respuesta.Advertencias);
     }
 
@@ -203,7 +213,7 @@ public sealed class OrquestadorIATests
     public async Task Si_el_auditor_aborta_no_se_llama_al_modelo()
     {
         // Un proveedor que, por error, deja el nombre del paciente en su resumen.
-        _proveedores["valoracion"].Resultado = Bloque("valoracion", $"Valoración de {NombreDelPaciente}: Buena (4 de 5).", 4, 5);
+        _proveedores["valoracion"].Resultado = BloqueDeValoracion($"Valoración de {NombreDelPaciente}: Buena (4 de 5).");
 
         await Assert.ThrowsAsync<ServicioNoDisponibleException>(() => Consultar(TareaIA.SugerirAcciones));
         Assert.Equal(0, _asistente.Llamadas);
@@ -277,7 +287,7 @@ public sealed class OrquestadorIATests
         var respuesta = await Explicacion(new IdentidadFalsa(RolesUsuario.Paciente, _paciente.Id), _valoracion.Id);
 
         Assert.False(respuesta.GeneradoPorIA);
-        Assert.Equal($"{ResumenValoracion} {ResumenAceptacion}", respuesta.Resumen);
+        Assert.Equal(ResumenDeterminista, respuesta.Resumen);
         Assert.Equal(0, _asistente.Llamadas);
     }
 
@@ -323,14 +333,14 @@ public sealed class OrquestadorIATests
     }
 
     [Fact]
-    public void AddIA_registra_el_orquestador_y_las_piezas_provisionales()
+    public void AddIA_registra_el_orquestador_sus_piezas_y_el_generador_determinista()
     {
         var servicios = new ServiceCollection().AddIA();
 
         Assert.Contains(servicios, s => s.ServiceType == typeof(ExplicadorIA));
         Assert.Contains(servicios, s => s.ServiceType == typeof(IConstructorDePrompt) && s.ImplementationType == typeof(ConstructorDePromptProvisional));
         Assert.Contains(servicios, s => s.ServiceType == typeof(IAuditorDePrompt) && s.ImplementationType == typeof(AuditorDePromptProvisional));
-        Assert.Contains(servicios, s => s.ServiceType == typeof(IGeneradorDeterminista) && s.ImplementationType == typeof(GeneradorDeterministaProvisional));
+        Assert.Contains(servicios, s => s.ServiceType == typeof(IGeneradorDeterminista) && s.ImplementationType == typeof(GeneradorDeterminista));
         Assert.Contains(servicios, s => s.ServiceType == typeof(ICacheDeRespuestasIA) && s.ImplementationType == typeof(CacheDeRespuestasIANula));
     }
 
@@ -342,7 +352,7 @@ public sealed class OrquestadorIATests
         _proveedores.Values,
         new ConstructorDePromptProvisional(Options.Create(new IAOptions())),
         new AuditorDePromptProvisional(),
-        new GeneradorDeterministaProvisional(),
+        new GeneradorDeterminista(),
         _cache,
         _asistente);
 
@@ -358,6 +368,13 @@ public sealed class OrquestadorIATests
 
     private static ResultadoDeContexto Bloque(string fuente, string resumen, params double[] cifras)
         => new(new BloqueDeContexto(fuente, 1, resumen, cifras.Select((c, i) => (c, i)).ToDictionary(x => $"{fuente}.{x.i}", x => x.c)), []);
+
+    /// <summary>Un bloque con las claves de cifras de su proveedor, que son las que lee el generador determinista.</summary>
+    private static ResultadoDeContexto Bloque(string fuente, string resumen, params (string Clave, double Valor)[] cifras)
+        => new(new BloqueDeContexto(fuente, 1, resumen, cifras.ToDictionary(c => c.Clave, c => c.Valor)), []);
+
+    private static ResultadoDeContexto BloqueDeValoracion(string resumen)
+        => Bloque("valoracion", resumen, ("valoracion.valor", 4), ("valoracion.maximo", 5));
 
     /// <summary>Un proveedor que devuelve siempre el mismo resultado y guarda el caso que recibió.</summary>
     private sealed class ProveedorFijo(string fuente, ResultadoDeContexto? resultado) : IProveedorDeContexto

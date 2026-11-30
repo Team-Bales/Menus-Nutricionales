@@ -85,12 +85,13 @@ public static class DependencyInjection
             services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(IProveedorDeContexto), proveedor));
         }
 
-        // El orquestador (#330) y sus piezas. Las versiones provisionales se registran con TryAdd: cuando el #326, el
-        // #328 o el #329 registren la suya antes, gana la suya; o reemplazan esta línea por la de su clase.
+        // El orquestador (#330) y sus piezas. Las versiones provisionales se registran con TryAdd: cuando el #326 o el
+        // #329 registren la suya antes, gana la suya; o reemplazan esta línea por la de su clase. El generador
+        // determinista ya es el definitivo (#328).
         services.TryAddScoped<ExplicadorIA>();
         services.TryAddScoped<IConstructorDePrompt, ConstructorDePromptProvisional>();
         services.TryAddScoped<IAuditorDePrompt, AuditorDePromptProvisional>();
-        services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterministaProvisional>();
+        services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterminista>();
         services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIANula>();
 
         return services;

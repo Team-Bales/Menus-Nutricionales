@@ -73,21 +73,7 @@ public sealed class PiezasProvisionalesTests
         new AuditorDePromptProvisional().Auditar(prompt, Caso);
     }
 
-    // ---- determinista y caché ----
-
-    [Fact]
-    public void El_determinista_junta_los_resumenes_o_dice_que_no_hay_datos()
-    {
-        var generador = new GeneradorDeterministaProvisional();
-
-        var conDatos = generador.Explicar([Bloque("valoracion", "Buena (4 de 5)."), Bloque("aceptacion", "Aceptó 4 de 7.")]);
-        var sinDatos = generador.Explicar([]);
-
-        Assert.Equal("Buena (4 de 5). Aceptó 4 de 7.", conDatos.Resumen);
-        Assert.Equal(["valoracion", "aceptacion"], conDatos.FuentesUsadas);
-        Assert.False(conDatos.GeneradoPorIA);
-        Assert.Equal(GeneradorDeterministaProvisional.SinDatos, sinDatos.Resumen);
-    }
+    // ---- caché ----
 
     [Fact]
     public async Task La_cache_nula_nunca_encuentra_nada()

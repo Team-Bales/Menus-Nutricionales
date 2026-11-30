@@ -41,6 +41,13 @@ internal sealed class ProveedorDeAceptacion(
     /// <summary>Cuántos ítems rechazados se informan como máximo.</summary>
     public const int MaximoDeRechazados = 5;
 
+    /// <summary>
+    /// Comienzo de la última frase del resumen, la de los ítems más rechazados. Los nombres de los ítems no caben en
+    /// <see cref="BloqueDeContexto.Cifras"/>, así que el generador determinista (#328) los lee de ahí, con esta misma
+    /// constante.
+    /// </summary>
+    internal const string PrefijoDeRechazados = "Ítems más rechazados: ";
+
     /// <inheritdoc />
     public string Fuente => NombreFuente;
 
@@ -169,7 +176,7 @@ internal sealed class ProveedorDeAceptacion(
             cifras[$"aceptacion.rechazado.{i + 1}.servidos"] = servidos;
         }
 
-        texto.Append($" Ítems más rechazados: {string.Join("; ", partes)}.");
+        texto.Append($" {PrefijoDeRechazados}{string.Join("; ", partes)}.");
     }
 
     private static void Registrar(Dictionary<string, double> cifras, string clave, int parte, int total)

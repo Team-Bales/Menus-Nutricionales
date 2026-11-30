@@ -189,9 +189,7 @@ public sealed class FormularioNutricionistaTests : BunitContext
         var cut = Render<FormularioNutricionista>();
         cut.WaitForElement("#especialidad");
 
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancelar").Click();
-
-        Assert.EndsWith("/admin/nutricionistas", nav.Uri);
+        cut.ClicHastaNavegar("Cancelar", nav, "/admin/nutricionistas");
         Assert.Equal(0, api.Registros);
     }
 

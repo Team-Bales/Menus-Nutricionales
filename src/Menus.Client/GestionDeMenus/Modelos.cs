@@ -167,3 +167,32 @@ public sealed class GenerarMenuFormulario : IValidatableObject
         }
     }
 }
+
+/// <summary>Servicio de un menú a un paciente con la aceptación de cada ítem (RF-14, #390).</summary>
+public sealed record ServicioDePaciente(Guid MenuId, Guid DietaId, DateOnly Fecha, IReadOnlyList<ConsumoDeServicio> Consumos);
+
+/// <summary>Si el paciente aceptó o rechazó un ítem en un servicio.</summary>
+public sealed record ConsumoDeServicio(Guid ItemId, string Nombre, bool Aceptacion);
+
+/// <summary>Registro del servicio de un menú asignado: el día y si el paciente aceptó cada ítem (#390).</summary>
+public sealed class ServicioFormulario
+{
+    /// <summary>Día del servicio; no puede ser futuro.</summary>
+    public DateOnly Fecha { get; set; }
+
+    /// <summary>Un consumo por cada ítem del menú.</summary>
+    public List<ConsumoFormulario> Consumos { get; set; } = [];
+}
+
+/// <summary>Aceptación de un ítem del menú en un servicio.</summary>
+public sealed class ConsumoFormulario
+{
+    /// <summary>Alimento o plato del menú.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>Nombre del ítem, solo para mostrarlo; no se envía a la API.</summary>
+    public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Si el paciente lo aceptó; por defecto, sí.</summary>
+    public bool Aceptacion { get; set; } = true;
+}

@@ -1,7 +1,8 @@
 @* Detalle de un paciente (/admin/pacientes/{id}), para Admin y nutricionistas: sus datos, sus dietas
    inscritas, la inscripción en otra dieta y, solo para el Admin, la baja de una dieta. El nutricionista
    solo entra si el paciente está en alguna de sus dietas, y solo puede inscribirlo en ellas. Después de
-   cada cambio vuelve a cargar el detalle desde la API. *@
+   cada cambio vuelve a cargar el detalle desde la API. Debajo, sus menús asignados: el nutricionista asigna menús
+   y registra servicios solo de las dietas del paciente que atiende (#390). *@
 @page "/admin/pacientes/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IAdministracionApi Api
@@ -31,6 +32,7 @@
             <p class="text-muted mb-0">No hay dietas registradas.</p>
         }
     </div></div>
+    <MenusDelPaciente PacienteId="Id" Dietas="_paciente.Dietas" DietasAsignables="_dietasAsignables" PuedeGestionar="_esNutricionista" />
 }
 else if (!string.IsNullOrWhiteSpace(_error)) { <AvisoDeError Mensaje="@_error" /> }
 else { <EstadoDeCarga Texto="Cargando paciente…" /> }
@@ -44,6 +46,7 @@ else { <EstadoDeCarga Texto="Cargando paciente…" /> }
     private bool _esAdmin;
     private bool _esNutricionista;
     private Guid? _nutricionistaId;
+    private IReadOnlyList<DietaInscrita> _dietasAsignables = [];
     private string? _error;
     private string? _aviso;
 
@@ -88,6 +91,7 @@ else { <EstadoDeCarga Texto="Cargando paciente…" /> }
                 }
 
                 _dietas = [.. _dietas.Where(d => autorizadas.Contains(d.Id))];
+                _dietasAsignables = [.. _paciente.Dietas.Where(d => autorizadas.Contains(d.Id))];
             }
         }
         catch (ApiException ex)

@@ -160,9 +160,7 @@ public sealed class FormularioPacienteTests : BunitContext
         var cut = Render<FormularioPaciente>();
         cut.WaitForElement("#sala");
 
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancelar").Click();
-
-        Assert.EndsWith("/admin/pacientes", nav.Uri);
+        cut.ClicHastaNavegar("Cancelar", nav, "/admin/pacientes");
         Assert.Equal(0, api.Registros);
     }
 

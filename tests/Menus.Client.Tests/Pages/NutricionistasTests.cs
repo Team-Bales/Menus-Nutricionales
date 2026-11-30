@@ -51,9 +51,7 @@ public sealed class NutricionistasTests : BunitContext
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent == "Ver detalle").Click();
-
-        Assert.EndsWith($"/admin/nutricionistas/{AdministracionApiFalsa.NutricionistaId}", nav.Uri);
+        cut.ClicHastaNavegar("Ver detalle", nav, $"/admin/nutricionistas/{AdministracionApiFalsa.NutricionistaId}");
     }
 
     [Fact]
@@ -163,8 +161,6 @@ public sealed class NutricionistasTests : BunitContext
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Nuevo nutricionista").Click();
-
-        Assert.EndsWith("/admin/nutricionistas/nuevo", nav.Uri);
+        cut.ClicHastaNavegar("Nuevo nutricionista", nav, "/admin/nutricionistas/nuevo");
     }
 }

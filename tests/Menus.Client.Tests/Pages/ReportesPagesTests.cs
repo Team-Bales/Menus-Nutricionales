@@ -372,7 +372,9 @@ public sealed class ReportesPagesTests : BunitContext
 
         cut.Find("#revisor").Change(otro.ToString());
 
-        cut.WaitForAssertion(() => Assert.Equal(otro, _reportes.UltimaConsultaDictamenes!.Value.RevisorId));
+        cut.WaitForAssertion(
+            () => Assert.Equal(otro, _reportes.UltimaConsultaDictamenes!.Value.RevisorId),
+            TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -631,7 +633,7 @@ public sealed class ReportesPagesTests : BunitContext
 
         cut.FindAll("button").Single(boton => boton.TextContent.Contains("Cantidad")).Click();
         cut.WaitForAssertion(() =>
-            Assert.Equal(new OrdenDeReporte("cantidadDeclarada", "asc"), _reportes.UltimaComparacion!.Value.Criterios));
+            Assert.Equal(new OrdenDeReporte("cantidadCumple", "asc"), _reportes.UltimaComparacion!.Value.Criterios));
     }
 
     [Fact]

@@ -203,8 +203,8 @@ public sealed class HomeTests : BunitContext
     }
 
     [Theory]
-    [InlineData(RolesDeUsuario.Admin, 7)]
-    [InlineData(RolesDeUsuario.Nutricionista, 4)]
+    [InlineData(RolesDeUsuario.Admin, 13)]
+    [InlineData(RolesDeUsuario.Nutricionista, 10)]
     [InlineData(RolesDeUsuario.Paciente, 1)]
     public void Los_accesos_rapidos_son_tarjetas_con_icono_segun_el_rol(string rol, int tarjetas)
     {

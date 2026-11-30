@@ -5,6 +5,7 @@ using Menus.Application.GeneracionDeMenus;
 using Menus.Application.IA;
 using Menus.Application.IA.Orquestacion;
 using Menus.Application.IA.Orquestacion.Provisionales;
+using Menus.Application.Valoraciones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -53,6 +54,7 @@ public static class DependencyInjection
         // Estrategia de generación automática de menús (patrón Strategy, #98; checklist #96). Se registra aparte
         // porque no implementa IHandler<,>: el caso de uso la recibe inyectada, no la crea.
         services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
+        services.AddScoped<NombresDeValoraciones>();
 
         return services;
     }

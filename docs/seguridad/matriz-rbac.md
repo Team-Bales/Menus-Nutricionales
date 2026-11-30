@@ -178,6 +178,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 |---|---|---|---|---|---|
 | `GET /api/nomencladores/tipos-preparacion` | — | ✓ | ✓ | ✓ | Autenticado |
 | `GET /api/nomencladores/niveles-caloricos` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/nomencladores/resultados-nutricionales` | — | ✓ | ✓ | ✓ | Autenticado |
 | `GET /api/nomencladores/grupos-nutricionales` | — | ✓ | ✓ | ✓ | Autenticado |
 | `POST /api/nomencladores/grupos-nutricionales` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nomencladores/grupos-nutricionales/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |

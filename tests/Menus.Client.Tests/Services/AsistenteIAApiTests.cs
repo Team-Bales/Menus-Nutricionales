@@ -58,6 +58,64 @@ public sealed class AsistenteIAApiTests
         Assert.Equal("La IA no está disponible ahora.", error.Message);
     }
 
+    [Fact]
+    public async Task ConsultarAsync_sin_bloques_no_los_envia_para_usar_los_de_la_tarea()
+    {
+        string? cuerpo = null;
+        var handler = new HandlerFalso(request =>
+        {
+            cuerpo = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json("""{"resumen":"R","secciones":[],"recomendaciones":[],"advertencias":[],"fuentesUsadas":[],"generadoPorIA":false}""");
+        });
+        var api = new AsistenteIAApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
+
+        await api.ConsultarAsync(new SolicitudDeIA(TareaDeIA.ExplicarAnalisis, Guid.NewGuid(), [], null));
+
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("bloques").ValueKind);
+    }
+
+    [Fact]
+    public async Task ListarValoracionesAsync_pide_las_del_paciente()
+    {
+        var paciente = Guid.NewGuid();
+        var valoracion = Guid.NewGuid();
+        var handler = new HandlerFalso(_ => Json(
+            $$"""[{"id":"{{valoracion}}","menuId":"{{Guid.NewGuid()}}","pacienteId":"{{paciente}}","resultado":{"id":"{{Guid.NewGuid()}}","nombre":"Buena","valor":4},"fechaValoracion":"2026-11-20T12:00:00Z"}]"""));
+        var api = new AsistenteIAApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
+
+        var valoraciones = await api.ListarValoracionesAsync(paciente);
+
+        Assert.Equal(HttpMethod.Get, handler.Recibida!.Method);
+        Assert.Equal($"/api/pacientes/{paciente}/valoraciones", handler.Recibida.RequestUri!.AbsolutePath);
+        var unica = Assert.Single(valoraciones);
+        Assert.Equal(valoracion, unica.Id);
+        Assert.Equal("Buena", unica.Resultado.Nombre);
+    }
+
+    [Fact]
+    public async Task ExplicarAsync_pide_la_explicacion_de_la_valoracion()
+    {
+        var valoracion = Guid.NewGuid();
+        var handler = new HandlerFalso(_ => Json(
+            """{"resumen":"Explicación","secciones":[],"recomendaciones":[],"advertencias":[],"fuentesUsadas":["valoracion"],"generadoPorIA":false}"""));
+        var api = new AsistenteIAApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
+
+        var respuesta = await api.ExplicarAsync(valoracion);
+
+        Assert.Equal($"/api/valoraciones/{valoracion}/explicacion", handler.Recibida!.RequestUri!.AbsolutePath);
+        Assert.False(respuesta.GeneradoPorIA);
+    }
+
+    [Fact]
+    public async Task Una_respuesta_vacia_se_informa_como_error_de_la_API()
+    {
+        var handler = new HandlerFalso(_ => Json("null"));
+        var api = new AsistenteIAApi(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
+
+        await Assert.ThrowsAsync<ApiException>(() => api.ExplicarAsync(Guid.NewGuid()));
+    }
+
     private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json"),

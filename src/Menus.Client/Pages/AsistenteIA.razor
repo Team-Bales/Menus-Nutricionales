@@ -1,8 +1,10 @@
-@* Pestaña de asistencia para nutricionistas (#332). Solo permite seleccionar los datos que el contrato
-   autoriza enviar; la privacidad, el prompt y cualquier llamada al proveedor se resuelven en el servidor. *@
+@* Pestaña de asistencia de IA para nutricionistas (#332). El nutricionista elige el caso (un paciente y una de sus
+   valoraciones, o la que llega en ?valoracionId= desde otra página), la tarea, las fuentes de contexto y una pregunta
+   opcional. La privacidad, el prompt y la llamada al modelo se resuelven en el servidor (contrato de IA, §3). *@
 @page "/asistente-ia"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @inject IAsistenteIAApi Api
+@inject IAdministracionApi Administracion
 
 <PageTitle>Asistente de IA</PageTitle>
 
@@ -26,6 +28,38 @@
                 <span class="badge badge-neutral">Solo nutricionistas</span>
             </div>
 
+            <div class="mb-3">
+                <label class="form-label" for="paciente-ia">Paciente</label>
+                <select id="paciente-ia" class="form-select" value="@_pacienteId" @onchange="ElegirPaciente" disabled="@_cargandoValoraciones">
+                    <option value="@Guid.Empty">Elige un paciente</option>
+                    @foreach (var paciente in _pacientes)
+                    {
+                        <option value="@paciente.Id">@paciente.Nombre</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="valoracion-ia">Valoración</label>
+                <select id="valoracion-ia" class="form-select" @bind="_valoracionId" disabled="@(_valoraciones.Count == 0)">
+                    <option value="@Guid.Empty">@(_pacienteId == Guid.Empty ? "Primero elige un paciente" : "Elige una valoración")</option>
+                    @foreach (var valoracion in _valoraciones)
+                    {
+                        <option value="@valoracion.Id">@valoracion.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy") · @valoracion.Resultado.Nombre (@valoracion.Resultado.Valor/5)</option>
+                    }
+                </select>
+                <div class="form-text">
+                    @if (_desdeEnlace)
+                    {
+                        <span>Se usa la valoración del enlace. Puedes elegir otra con el paciente.</span>
+                    }
+                    else if (_pacienteId != Guid.Empty && !_cargandoValoraciones && _valoraciones.Count == 0)
+                    {
+                        <span>Este paciente no tiene valoraciones.</span>
+                    }
+                </div>
+            </div>
+
             <div class="mb-4">
                 <label class="form-label" for="tarea-ia">Tarea</label>
                 <select id="tarea-ia" class="form-select" @bind="_tarea" @bind:after="ActualizarPorTarea">
@@ -36,23 +70,17 @@
                 <div class="form-text">@DescripcionDeTarea</div>
             </div>
 
-            <div class="mb-4">
-                <label class="form-label" for="valoracion-ia">Identificador de la valoración</label>
-                <input id="valoracion-ia" class="form-control" @bind="_valoracionId" placeholder="00000000-0000-0000-0000-000000000000" aria-describedby="ayuda-valoracion" />
-                <div id="ayuda-valoracion" class="form-text">Selecciona la valoración desde su ficha y copia su identificador.</div>
-            </div>
-
             <fieldset class="ia-context mb-4">
-                <legend class="form-label">Bloques de contexto</legend>
-                <p class="form-text mt-0 mb-3">Puedes ajustar la información compartida. Una selección vacía usa los valores por defecto del contrato.</p>
+                <legend class="form-label">Fuentes de contexto</legend>
+                <p class="form-text mt-0 mb-3">Vienen marcadas las de la tarea. Si no eliges ninguna, se usan esas.</p>
                 <div class="ia-context-grid">
-                    @foreach (var bloque in BloquesDisponibles)
+                    @foreach (var fuente in FuenteDeContexto.Todas)
                     {
-                        <label class="ia-context-option" @key="bloque.Clave">
-                            <input type="checkbox" value="@bloque.Clave" checked="@_bloquesSeleccionados.Contains(bloque.Clave)" @onchange="(() => AlternarBloque(bloque.Clave))" />
+                        <label class="ia-context-option" @key="fuente.Clave">
+                            <input type="checkbox" value="@fuente.Clave" checked="@_bloques.Contains(fuente.Clave)" @onchange="(() => AlternarBloque(fuente.Clave))" />
                             <span>
-                                <strong>@bloque.Nombre</strong>
-                                <small>@bloque.Detalle</small>
+                                <strong>@fuente.Nombre</strong>
+                                <small>@fuente.Detalle</small>
                             </span>
                         </label>
                     }
@@ -61,14 +89,11 @@
 
             <div class="mb-4">
                 <label class="form-label" for="pregunta-ia">Pregunta opcional</label>
-                <textarea id="pregunta-ia" class="form-control" rows="3" @bind="_pregunta" disabled="@EsGuion" placeholder="¿Qué aspecto deseas aclarar?"></textarea>
-                <div class="form-text">@(EsGuion ? "El guion para paciente no admite pregunta libre." : "Máximo 500 caracteres. No incluyas datos personales.")</div>
+                <textarea id="pregunta-ia" class="form-control" rows="3" maxlength="@LargoMaximoDePregunta" @bind="_pregunta" disabled="@EsGuion" placeholder="¿Qué aspecto deseas aclarar?"></textarea>
+                <div class="form-text">@(EsGuion ? "El guion para paciente no admite pregunta." : $"Máximo {LargoMaximoDePregunta} caracteres. No incluyas datos personales.")</div>
             </div>
 
-            @if (!string.IsNullOrEmpty(_error))
-            {
-                <div class="ia-alert" role="alert"><Icon Name="alert" />@_error</div>
-            }
+            <AvisoDeError Mensaje="@_error" />
 
             <button class="btn btn-primary ia-submit" type="submit" disabled="@_consultando">
                 <Icon Name="sparkles" />@(_consultando ? "Consultando…" : "Generar respuesta")
@@ -79,14 +104,8 @@
             <div class="ia-card-head">
                 <div>
                     <p class="eyebrow">Resultado</p>
-                    <h2 id="titulo-resultado">@(_respuesta is null ? "Aún no hay una consulta" : "Respuesta verificada")</h2>
+                    <h2 id="titulo-resultado">@(_respuesta is null ? "Aún no hay una consulta" : "Respuesta")</h2>
                 </div>
-                @if (_respuesta is not null)
-                {
-                    <span class="badge @(_respuesta.GeneradoPorIA ? "badge-success" : "badge-neutral")">
-                        @(_respuesta.GeneradoPorIA ? "Asistencia de IA" : "Explicación determinista")
-                    </span>
-                }
             </div>
 
             @if (_consultando)
@@ -99,58 +118,34 @@
             }
             else
             {
-                @if (_respuesta.GeneradoPorIA)
-                {
-                    <div class="ia-disclaimer"><Icon Name="shield" />generado con asistencia de IA, revisado por el nutricionista</div>
-                }
-
-                <div class="ia-summary">@_respuesta.Resumen</div>
-
-                @if (_respuesta.Secciones.Count > 0)
-                {
-                    <div class="ia-result-section">
-                        <h3>Secciones</h3>
-                        @foreach (var seccion in _respuesta.Secciones)
-                        {
-                            <article class="ia-section" @key="seccion.Titulo"><h4>@seccion.Titulo</h4><p>@seccion.Texto</p></article>
-                        }
-                    </div>
-                }
-
-                @if (_respuesta.Recomendaciones.Count > 0)
-                {
-                    <div class="ia-result-section"><h3>Recomendaciones</h3><ul class="ia-list">@foreach (var recomendacion in _respuesta.Recomendaciones) { <li>@recomendacion</li> }</ul></div>
-                }
-
-                @if (_respuesta.Advertencias.Count > 0)
-                {
-                    <div class="ia-result-section ia-warnings"><h3><Icon Name="alert" />Advertencias</h3><ul class="ia-list">@foreach (var advertencia in _respuesta.Advertencias) { <li>@advertencia</li> }</ul></div>
-                }
-
-                <div class="ia-sources"><span>Fuentes usadas</span>@foreach (var fuente in _respuesta.FuentesUsadas) { <span class="ia-source" @key="fuente">@fuente</span> }</div>
+                <RespuestaDeIAVista Respuesta="_respuesta" />
             }
         </section>
     </div>
 </section>
 
 @code {
-    private static readonly IReadOnlyList<BloqueDisponible> BloquesDisponibles =
-    [
-        new("valoracion", "Valoración", "Resultado nutricional y dieta"),
-        new("aceptacion", "Aceptación", "Consumo y alimentos rechazados"),
-        new("ficha", "Ficha nutricional", "Nutrientes, alérgenos y preparación"),
-        new("menu", "Menú", "Composición del menú asignado"),
-        new("dieta", "Dieta", "Niveles calóricos y restricciones"),
-        new("reporte-1", "Reporte", "Resumen de un reporte disponible"),
-    ];
+    /// <summary>Largo máximo de la pregunta (contrato de IA, §11.1).</summary>
+    private const int LargoMaximoDePregunta = 500;
 
+    private const int TamanoDePagina = 100;
+
+    private IReadOnlyList<Paciente> _pacientes = [];
+    private IReadOnlyList<ValoracionDelPaciente> _valoraciones = [];
+    private Guid _pacienteId;
+    private Guid _valoracionId;
+    private bool _desdeEnlace;
+    private bool _cargandoValoraciones;
     private TareaDeIA _tarea = TareaDeIA.ExplicarAnalisis;
-    private string _valoracionId = string.Empty;
     private string? _pregunta;
-    private HashSet<string> _bloquesSeleccionados = ValoresPorDefecto(TareaDeIA.ExplicarAnalisis);
+    private HashSet<string> _bloques = PorDefecto(TareaDeIA.ExplicarAnalisis);
     private RespuestaDeIA? _respuesta;
     private string? _error;
     private bool _consultando;
+
+    /// <summary>Valoración que llega desde un enlace (?valoracionId=), ya elegida.</summary>
+    [SupplyParameterFromQuery(Name = "valoracionId")]
+    public Guid? ValoracionDelEnlace { get; set; }
 
     private bool EsGuion => _tarea == TareaDeIA.GuionParaPaciente;
 
@@ -161,9 +156,69 @@
         _ => "Crea pasos claros para que el paciente comprenda su valoración.",
     };
 
+    /// <summary>Carga los pacientes, todas las páginas, y toma la valoración del enlace si la hay.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        if (ValoracionDelEnlace is { } desdeEnlace && desdeEnlace != Guid.Empty)
+        {
+            _valoracionId = desdeEnlace;
+            _desdeEnlace = true;
+        }
+
+        try
+        {
+            var pacientes = new List<Paciente>();
+            var numero = 1;
+            Pagina<Paciente> pagina;
+            do
+            {
+                pagina = await Administracion.ListarPacientesAsync(null, null, numero++, TamanoDePagina);
+                pacientes.AddRange(pagina.Data);
+            }
+            while (pagina.Data.Count > 0 && pacientes.Count < pagina.Total);
+
+            _pacientes = [.. pacientes.OrderBy(p => p.Nombre, StringComparer.CurrentCultureIgnoreCase)];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task ElegirPaciente(ChangeEventArgs e)
+    {
+        _error = null;
+        _pacienteId = Guid.TryParse(Convert.ToString(e.Value), out var id) ? id : Guid.Empty;
+        _valoraciones = [];
+        _valoracionId = Guid.Empty;
+        _desdeEnlace = false;
+        if (_pacienteId == Guid.Empty)
+        {
+            return;
+        }
+
+        _cargandoValoraciones = true;
+        try
+        {
+            _valoraciones = await Api.ListarValoracionesAsync(_pacienteId);
+            if (_valoraciones.Count > 0)
+            {
+                _valoracionId = _valoraciones[0].Id;
+            }
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cargandoValoraciones = false;
+        }
+    }
+
     private void ActualizarPorTarea()
     {
-        _bloquesSeleccionados = ValoresPorDefecto(_tarea);
+        _bloques = PorDefecto(_tarea);
         if (EsGuion)
         {
             _pregunta = null;
@@ -172,9 +227,9 @@
 
     private void AlternarBloque(string bloque)
     {
-        if (!_bloquesSeleccionados.Add(bloque))
+        if (!_bloques.Add(bloque))
         {
-            _bloquesSeleccionados.Remove(bloque);
+            _bloques.Remove(bloque);
         }
     }
 
@@ -182,34 +237,26 @@
     {
         _error = null;
         _respuesta = null;
-        if (!Guid.TryParse(_valoracionId, out var valoracionId))
+        if (_valoracionId == Guid.Empty)
         {
-            _error = "Indica un identificador de valoración válido.";
-            return;
-        }
-
-        if (!EsGuion && _pregunta?.Length > 500)
-        {
-            _error = "La pregunta no puede superar los 500 caracteres.";
+            _error = "Elige el paciente y la valoración.";
             return;
         }
 
         _consultando = true;
         try
         {
+            // En el orden en que se muestran, que es su prioridad para los topes del servidor (§4).
+            var bloques = FuenteDeContexto.Todas.Select(f => f.Clave).Where(_bloques.Contains).ToArray();
             _respuesta = await Api.ConsultarAsync(new SolicitudDeIA(
                 _tarea,
-                valoracionId,
-                _bloquesSeleccionados.ToArray(),
-                EsGuion ? null : string.IsNullOrWhiteSpace(_pregunta) ? null : _pregunta.Trim()));
+                _valoracionId,
+                bloques,
+                EsGuion || string.IsNullOrWhiteSpace(_pregunta) ? null : _pregunta.Trim()));
         }
         catch (ApiException ex)
         {
             _error = ex.Message;
-        }
-        catch (HttpRequestException)
-        {
-            _error = "La IA no está disponible ahora. Inténtalo de nuevo más tarde.";
         }
         finally
         {
@@ -217,11 +264,10 @@
         }
     }
 
-    private static HashSet<string> ValoresPorDefecto(TareaDeIA tarea) => tarea switch
+    /// <summary>Las fuentes por defecto de cada tarea (§4).</summary>
+    private static HashSet<string> PorDefecto(TareaDeIA tarea) => tarea switch
     {
         TareaDeIA.SugerirAcciones => ["valoracion", "aceptacion", "ficha"],
         _ => ["valoracion", "aceptacion"],
     };
-
-    private sealed record BloqueDisponible(string Clave, string Nombre, string Detalle);
 }

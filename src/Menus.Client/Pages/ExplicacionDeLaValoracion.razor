@@ -1,0 +1,22 @@
+@* Página de la explicación de una valoración (#332). La ve el paciente valorado y el personal: la API devuelve 403 a
+   cualquier otro, y el componente muestra ese error. *@
+@page "/valoraciones/{Id:guid}/explicacion"
+@attribute [Authorize]
+
+<PageTitle>Explicación de la valoración</PageTitle>
+
+<section class="ia-card ia-result" aria-labelledby="titulo-explicacion">
+    <div class="ia-card-head">
+        <div>
+            <p class="eyebrow">Mi valoración</p>
+            <h1 id="titulo-explicacion" class="h2">Explicación de la valoración</h1>
+        </div>
+    </div>
+    <ExplicacionDeValoracion ValoracionId="Id" />
+</section>
+
+@code {
+    /// <summary>La valoración.</summary>
+    [Parameter]
+    public Guid Id { get; set; }
+}

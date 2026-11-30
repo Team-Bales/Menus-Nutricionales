@@ -11,7 +11,7 @@
 | Rol | Descripción |
 |---|---|
 | Anónimo | Sin token. Solo `POST /api/auth/login` (y el documento OpenAPI en Development). |
-| Paciente | Consulta lo suyo, sus valoraciones y solicita revalorizaciones. |
+| Paciente | Consulta lo suyo, registra el consumo de sus servicios, sus valoraciones y solicita revalorizaciones. |
 | Nutricionista | Gestiona el banco, los menús, los pacientes y las valoraciones; valida menús si es jefe. |
 | Admin | Administra dietas, nomencladores, salas y usuarios. No actúa como nutricionista. |
 
@@ -23,6 +23,7 @@
 | `SoloNutricionista` | Nutricionista |
 | `SoloPaciente` | Paciente |
 | `NutricionistaOAdmin` | Nutricionista o Admin |
+| `NutricionistaOPaciente` | Nutricionista o Paciente (el paciente, solo lo suyo, lo comprueba el caso de uso) |
 | `PacientePropioOPersonal` | Paciente dueño, Nutricionista o Admin |
 | (reserva) | Cualquier rol autenticado |
 | `[AllowAnonymous]` | Sin token |
@@ -47,6 +48,7 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Dieta | Leer | ✓ | ✓ | ✓ |
 | Dieta | Crear, editar o borrar | ✗ | ✗ | ✓ |
 | Menú | Generar, listar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
+| Servicio y consumo | Registrar | · | ✓ | ✗ |
 | Paciente | Gestionar | ✗ | ✓ | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
 | Sala | Leer | ✗ | ✓ | ✓ |
@@ -132,10 +134,14 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `POST /api/menus/{id}/validar` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/reemplazo` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/asignaciones` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `POST /api/menus/{id}/asignaciones/{pacienteId}/servicios` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+| `POST /api/menus/{id}/asignaciones/{pacienteId}/servicios` | — | · | ✓ | ✗ | NutricionistaOPaciente |
 
 > Generar exige estar autorizado para la dieta (RF-06); validar exige además ser jefe (RS-03) y no ser el
 > creador (RS-05). Lo comprueban los casos de uso.
+>
+> El servicio con su consumo lo registra cualquier nutricionista, o el propio paciente (#385). Que un paciente solo
+> registre lo suyo lo comprueba `RegistrarServicioHandler`, antes de buscar nada, porque en esta ruta el parámetro
+> `id` es el menú y no el paciente; por eso no sirve `PacientePropioOPersonal`, que además dejaría pasar al Admin.
 
 ### Pacientes
 
@@ -278,7 +284,8 @@ Fuera de este archivo, ya cubierto por otros tests:
 
 - **Sin token (401):** `AutorizacionEnLaApiTests.Sin_token_responde_401_con_ProblemDetails_y_WWW_Authenticate`.
 - **Paciente ajeno (403):** `AutorizacionEnLaApiTests.Un_paciente_que_pide_los_menus_de_otro_recibe_403`,
-  `..._el_historico_de_consumo_de_otro_recibe_403` y `..._las_valoraciones_de_otro_recibe_403`.
+  `..._el_historico_de_consumo_de_otro_recibe_403`, `..._las_valoraciones_de_otro_recibe_403` y
+  `..._registra_el_servicio_de_otro_recibe_403` (#385).
 - **403 que dependen de los datos (RS-02, RS-03, RS-05, RS-09):** necesitan base de datos y viven en
   `Menus.Application.Tests` — por ejemplo `ManejadoresDeRevalorizacionesTests`,
   `ManejadoresDeNutricionistasTests` y `ManejadoresDeValoracionesTests`.

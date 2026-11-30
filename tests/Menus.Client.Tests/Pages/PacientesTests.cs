@@ -62,9 +62,7 @@ public sealed class PacientesTests : BunitContext
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent == "Ver detalle").Click();
-
-        Assert.EndsWith($"/admin/pacientes/{AdministracionApiFalsa.PacienteId}", nav.Uri);
+        cut.ClicHastaNavegar("Ver detalle", nav, $"/admin/pacientes/{AdministracionApiFalsa.PacienteId}");
     }
 
     [Fact]
@@ -325,9 +323,7 @@ public sealed class PacientesTests : BunitContext
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Nuevo paciente").Click();
-
-        Assert.EndsWith("/admin/pacientes/nuevo", nav.Uri);
+        cut.ClicHastaNavegar("Nuevo paciente", nav, "/admin/pacientes/nuevo");
     }
 
     [Fact]

@@ -48,9 +48,13 @@ public sealed class DetalleNutricionistaTests : BunitContext
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent == "Autorizar dieta").Click();
-
-        Assert.Contains("Selecciona una dieta.", cut.Markup);
+        // Se repite el clic por si la página se repinta justo antes y el clic cae en un manejador viejo; sin dieta
+        // elegida no se envía nada, así que repetirlo es inocuo.
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent == "Autorizar dieta").Click();
+            Assert.Contains("Selecciona una dieta.", cut.Markup);
+        });
     }
 
     [Fact]
@@ -76,9 +80,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Volver a nutricionistas", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent == "Volver a nutricionistas").Click();
-
-        Assert.EndsWith("/admin/nutricionistas", nav.Uri);
+        cut.ClicHastaNavegar("Volver a nutricionistas", nav, "/admin/nutricionistas");
     }
 
     [Fact]

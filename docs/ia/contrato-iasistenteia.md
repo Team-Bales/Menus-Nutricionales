@@ -70,7 +70,7 @@ public sealed record PromptIA(string Sistema, string Usuario);
 - **No se registra el prompt ni la respuesta** (ni en logs ni en la caché de la base); solo la tarea, los bloques
   usados, la latencia y el resultado.
 
-Lo que orquesta el servicio `ExplicadorIA` (en `Menus.Application/IA/`, lo llama el manejador de #304):
+Lo que orquesta el servicio `ExplicadorIA` (#330, en `Menus.Application/IA/Orquestacion/`). Lo llaman `ConsultarIAQuery` (§11.1) y `ObtenerExplicacionQuery` (§11.2). Sus piezas son interfaces de ese mismo espacio de nombres, con versiones provisionales en `Orquestacion/Provisionales/` que cada issue reemplaza sin tocar el orquestador: `IConstructorDePrompt` y `IAuditorDePrompt` (#326), `IGeneradorDeterminista` (#328) e `ICacheDeRespuestasIA` (#329). El modelo responde un JSON con la forma de `RespuestaIADto`; si no lo hace, su texto va a `Resumen` con una advertencia.
 
 ```csharp
 public enum TareaIA { ExplicarAnalisis, SugerirAcciones, GuionParaPaciente }
@@ -253,7 +253,7 @@ Es el requisito central de «explicaciones confiables».
 2. **`VerificadorDeCifras` (determinista, después del LLM; #327):** extrae los números del texto y comprueba que
    cada uno está en la entrada: en `Cifras` de algún bloque o en su `Resumen`, que es el texto que recibió el
    modelo (así un rango de edad «18-39» o «hace 3 días» no se rechazan). Si alguno no aparece, la respuesta se
-   **descarta** y se cae al determinista, o se devuelve con advertencia donde no hay determinista.
+   **descarta** y se cae al determinista, o, donde no hay determinista (`SugerirAcciones` y `GuionParaPaciente`), se responde «IA no disponible» (§7, 503 en §11.1; #330).
    Los números de los bloques van con coma decimal y a lo sumo un decimal («31,5 g», #336), así que el verificador
    lee la coma como separador decimal.
 

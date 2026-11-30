@@ -68,7 +68,15 @@
                                         <label class="form-label" for="fecha-servicio">Día del servicio</label>
                                         <input id="fecha-servicio" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"
                                                min="@(AprobadoEl(menu)?.ToString("yyyy-MM-dd"))"
+                                               aria-describedby="@(AprobadoEl(menu) is null ? null : "ayuda-fecha-servicio")"
                                                value="@_servicio.Fecha.ToString("yyyy-MM-dd")" @onchange="CambiarFecha" />
+                                        @if (AprobadoEl(menu) is { } aprobado)
+                                        {
+                                            <div id="ayuda-fecha-servicio" class="form-text">
+                                                Desde el @aprobado.ToString("dd/MM/yyyy"), día de la aprobación en hora UTC, como lo cuenta el
+                                                servidor: un menú aprobado por la noche puede no servirse hasta el día siguiente.
+                                            </div>
+                                        }
                                     </div>
                                     @foreach (var consumo in _servicio.Consumos)
                                     {
@@ -279,7 +287,12 @@
     private static DateOnly? AprobadoEl(MenuDetalle menu)
         => menu.Dictamen is { } dictamen ? DateOnly.FromDateTime(dictamen.Fecha) : null;
 
-    private string NombreDeDieta(Guid dietaId) => Dietas.FirstOrDefault(d => d.Id == dietaId)?.Nombre ?? "Dieta";
+    /// <summary>
+    /// Nombre de la dieta del menú entre las del paciente. Si se dio de baja de ella después de la asignación, el menú
+    /// sigue siendo suyo y se dice así, porque <see cref="MenuDetalle"/> no trae el nombre de la dieta.
+    /// </summary>
+    private string NombreDeDieta(Guid dietaId)
+        => Dietas.FirstOrDefault(d => d.Id == dietaId)?.Nombre ?? "Dieta en la que ya no está inscrito";
 
     private List<string> DiasServidos(Guid menuId)
         => [.. _servicios.Where(s => s.MenuId == menuId).OrderBy(s => s.Fecha).Select(s => s.Fecha.ToString("dd/MM/yyyy"))];

@@ -359,14 +359,16 @@ public sealed class MenusDelPacienteTests : BunitContext
     }
 
     [Fact]
-    public void Un_menu_de_una_dieta_que_ya_no_tiene_se_muestra_sin_nombre_de_dieta()
+    public void Un_menu_de_una_dieta_en_la_que_ya_no_esta_inscrito_lo_dice()
     {
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal, dieta: Guid.NewGuid())];
 
         var cut = Render(puedeGestionar: false);
 
-        cut.WaitForAssertion(() => Assert.StartsWith("Dieta ·", cut.Find("#menus-asignados .list-row-title").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.StartsWith(
+            "Dieta en la que ya no está inscrito ·",
+            cut.Find("#menus-asignados .list-row-title").TextContent.Trim()));
     }
 
     [Fact]
@@ -378,11 +380,25 @@ public sealed class MenusDelPacienteTests : BunitContext
         var cut = Render();
         AbrirServicio(cut);
         Assert.Equal(aprobado.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("min"));
+        Assert.Equal("ayuda-fecha-servicio", cut.Find("#fecha-servicio").GetAttribute("aria-describedby"));
+        Assert.Contains("UTC", cut.Find("#ayuda-fecha-servicio").TextContent);
         cut.Find("#fecha-servicio").Change(aprobado.AddDays(-1).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-servicio").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains($"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.", cut.Markup));
         Assert.Null(api.UltimoServicio);
+    }
+
+    [Fact]
+    public void Un_menu_sin_dictamen_no_muestra_la_ayuda_de_la_aprobacion()
+    {
+        var api = Servicios();
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
+        var cut = Render();
+        AbrirServicio(cut);
+
+        Assert.Empty(cut.FindAll("#ayuda-fecha-servicio"));
+        Assert.Null(cut.Find("#fecha-servicio").GetAttribute("aria-describedby"));
     }
 
     [Fact]

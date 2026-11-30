@@ -94,7 +94,6 @@ public sealed partial class ProveedorDeFichaTests
         Assert.DoesNotContain("años", json);
         Assert.DoesNotContain("sala", json, StringComparison.OrdinalIgnoreCase);
 
-        // Ni los pasos de la preparación (texto libre) ni el desglose por ingrediente del plato.
         Assert.DoesNotContain("Cebolla", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Reposar", json);
         Assert.DoesNotContain("ingrediente", json, StringComparison.OrdinalIgnoreCase);
@@ -217,6 +216,116 @@ public sealed partial class ProveedorDeFichaTests
             s => s.ServiceType == typeof(IProveedorDeContexto) && s.ImplementationType == typeof(ProveedorDeFicha));
     }
 
+    // ---- ProveedorDeFicha: bordes adicionales ----
+
+    [Fact]
+    public void ProveedorDeFicha_Fuente_es_ficha()
+    {
+        Assert.Equal("ficha", Proveedor().Fuente);
+    }
+
+    [Fact]
+    public async Task Ficha_con_tecnica_no_textual_y_sin_tiempo_no_emite_preparacion()
+    {
+        Guardar(new FichaNutricionalDto(
+            _pan.Id, "Alimento", "simple", null,
+            Bloque("""{ "energiaKcal": 250 }"""),
+            null, null,
+            Bloque("""{ "tecnica": 123 }"""),
+            null, DateTime.UtcNow));
+        var valoracion = Valorar(MenuCon(_pan));
+
+        var resumen = (await Proveedor().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!.Resumen;
+
+        Assert.DoesNotContain("preparación:", resumen);
+        Assert.Contains("energía 250 kcal", resumen);
+    }
+
+    [Fact]
+    public async Task Ficha_con_tecnica_vacia_y_tiempo_presente_emite_solo_tiempo()
+    {
+        Guardar(new FichaNutricionalDto(
+            _pan.Id, "Alimento", "simple", null,
+            Bloque("""{ "energiaKcal": 250 }"""),
+            null, null,
+            Bloque("""{ "tecnica": "", "tiempoTotalMin": 30 }"""),
+            null, DateTime.UtcNow));
+        var valoracion = Valorar(MenuCon(_pan));
+
+        var resumen = (await Proveedor().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!.Resumen;
+
+        Assert.Contains("preparación: 30 min", resumen);
+        Assert.DoesNotContain("preparación: ,", resumen);
+    }
+
+    [Fact]
+    public async Task Ficha_con_tecnica_presente_y_sin_tiempo_emite_solo_tecnica()
+    {
+        Guardar(new FichaNutricionalDto(
+            _pan.Id, "Alimento", "simple", null,
+            Bloque("""{ "energiaKcal": 250 }"""),
+            null, null,
+            Bloque("""{ "tecnica": "horneado", "tiempoTotalMin": null }"""),
+            null, DateTime.UtcNow));
+        var valoracion = Valorar(MenuCon(_pan));
+
+        var resumen = (await Proveedor().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!.Resumen;
+
+        Assert.Contains("preparación: horneado", resumen);
+        Assert.DoesNotContain("min", resumen);
+    }
+
+    [Fact]
+    public async Task Ficha_sin_bloque_preparacion_no_emite_la_seccion()
+    {
+        Guardar(new FichaNutricionalDto(
+            _pan.Id, "Alimento", "simple", null,
+            Bloque("""{ "energiaKcal": 250 }"""),
+            null, null,
+            null,
+            null, DateTime.UtcNow));
+        var valoracion = Valorar(MenuCon(_pan));
+
+        var resumen = (await Proveedor().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!.Resumen;
+
+        Assert.DoesNotContain("preparación:", resumen);
+        Assert.Contains("energía 250 kcal", resumen);
+    }
+
+    [Fact]
+    public async Task Ficha_sin_datos_aprovechables_emite_alérgenos_no_registrados()
+    {
+        Guardar(new FichaNutricionalDto(
+            _pan.Id, "Alimento", "simple", null,
+            null, null, null, null, null, DateTime.UtcNow));
+        var valoracion = Valorar(MenuCon(_pan));
+
+        var resultado = await Proveedor().ConstruirAsync(Caso(valoracion), CancellationToken.None);
+
+        Assert.NotNull(resultado);
+        Assert.Contains("alérgenos no registrados", resultado.Bloque!.Resumen);
+        Assert.Empty(resultado.Bloque.Cifras);
+    }
+
+    [Fact]
+    public async Task Ficha_item_sin_macronutrientes_ni_micronutrientes_emite_solo_alérgenos_y_preparacion()
+    {
+        Guardar(new FichaNutricionalDto(
+            _pan.Id, "Alimento", "simple", null,
+            null, null,
+            ["gluten"],
+            Bloque("""{ "tecnica": "horneado", "tiempoTotalMin": 20 }"""),
+            null, DateTime.UtcNow));
+        var valoracion = Valorar(MenuCon(_pan));
+
+        var resumen = (await Proveedor().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!.Resumen;
+
+        Assert.Contains("alérgenos: gluten", resumen);
+        Assert.Contains("preparación: horneado, 20 min", resumen);
+        Assert.DoesNotContain("energía", resumen);
+        Assert.DoesNotContain("proteínas", resumen);
+    }
+
     [Theory]
     [InlineData("energiaKcal", "energía", "kcal")]
     [InlineData("grasasSaturadasG", "grasas saturadas", "g")]
@@ -276,7 +385,6 @@ public sealed partial class ProveedorDeFichaTests
 
     private static JsonObject Bloque(string json) => JsonNode.Parse(json)!.AsObject();
 
-    /// <summary>La ficha del plato del documento 1 (§4), con sus pasos y su desglose por ingrediente.</summary>
     private static FichaNutricionalDto FichaDelPlato(Guid platoId, Guid polloId) => new(
         platoId,
         "Plato",
@@ -299,7 +407,6 @@ public sealed partial class ProveedorDeFichaTests
         [new IngredienteDeFichaDto(polloId, "Pollo", Bloque("""{ "energiaKcal": 248, "proteinasG": 27.0 }"""))],
         DateTime.UtcNow);
 
-    /// <summary>La ficha del alimento simple del documento 1 (§3).</summary>
     private static FichaNutricionalDto FichaDeLaManzana(Guid manzanaId) => new(
         manzanaId,
         "Alimento",
@@ -315,7 +422,6 @@ public sealed partial class ProveedorDeFichaTests
     [GeneratedRegex(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
     private static partial Regex UnGuid();
 
-    // Como el verificador (#327): enteros, o con coma decimal.
     [GeneratedRegex(@"\d+(?:,\d+)?")]
     private static partial Regex UnNumero();
 }

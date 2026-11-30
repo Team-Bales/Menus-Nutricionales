@@ -53,11 +53,8 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
         _pollo = _catalogo.Agregar("Pollo asado", NivelCalorico.Alto.Id);
 
         _menu = MenuServido(dieta.Id, _arroz, _manzana, _leche, _pollo);
-        // Día 1: arroz rechazado; manzana, leche y pollo aceptados.
         Consumir(Dia1, (_arroz, false), (_manzana, true), (_leche, true), (_pollo, true));
-        // Día 2: arroz y manzana rechazados; pollo aceptado.
         Consumir(Dia2, (_arroz, false), (_manzana, false), (_pollo, true));
-        // Después de la valoración: no cuenta.
         Consumir(DiaPosterior, (_pollo, false));
 
         _valoracion = new ValoracionNutricional(
@@ -141,6 +138,49 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Valoracion().ConstruirAsync(caso, CancellationToken.None));
     }
 
+    // ---- valoracion: bordes adicionales ----
+
+    [Fact]
+    public async Task Valoracion_con_menu_inexistente_devuelve_bloque_sin_dieta()
+    {
+        _conteo.Pacientes = 12;
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id, pacienteId: _pacienteId);
+
+        var resultado = await Valoracion().ConstruirAsync(caso, CancellationToken.None);
+        Assert.NotNull(resultado);
+        Assert.Equal("valoracion", resultado.Bloque!.Fuente);
+        Assert.DoesNotContain("Dieta del menú", resultado.Bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Valoracion_con_dieta_inexistente_informa_solo_la_valoracion()
+    {
+        _conteo.Pacientes = 12;
+        var dieta = _banco.Agregar(Dieta);
+        var menu = new Menu(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), FechaValoracion.AddDays(-10), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        menu.Aprobar(Guid.NewGuid(), FechaValoracion.AddDays(-9));
+        menu.AsignarPaciente(_pacienteId);
+        _banco.Menus.Add(menu);
+
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menu.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id, pacienteId: _pacienteId);
+
+        var resultado = await Valoracion().ConstruirAsync(caso, CancellationToken.None);
+
+        Assert.NotNull(resultado);
+        Assert.Equal("valoracion", resultado.Bloque!.Fuente);
+        Assert.DoesNotContain("Dieta del menú", resultado.Bloque.Resumen);
+        Assert.Equal(4, resultado.Bloque.Cifras["valoracion.valor"]);
+        Assert.Empty(resultado.Advertencias);
+    }
+
     // ---- aceptacion ----
 
     [Fact]
@@ -150,7 +190,6 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
 
         var bloque = resultado!.Bloque!;
         Assert.Equal("aceptacion", bloque.Fuente);
-        // 7 consumos hasta el día de la valoración: 4 aceptados. El rechazo del día posterior no cuenta.
         Assert.Contains("aceptó el 57 % (4 de 7) de los ítems servidos", bloque.Resumen);
         Assert.Contains("Por nivel calórico: Bajo 67 % (2 de 3); Medio 0 % (0 de 2); Alto 100 % (2 de 2).", bloque.Resumen);
         Assert.Contains(
@@ -201,6 +240,31 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
     public async Task Aceptacion_sin_valoracion_en_el_caso_devuelve_null()
         => Assert.Null(await Aceptacion().ConstruirAsync(
             new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion)), CancellationToken.None));
+
+    // ---- aceptacion: bordes adicionales ----
+
+    [Fact]
+    public async Task Aceptacion_con_menu_inexistente_devuelve_null()
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id, pacienteId: _pacienteId);
+
+        Assert.Null(await Aceptacion().ConstruirAsync(caso, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Aceptacion_con_paciente_sin_codigo_en_el_contexto_usa_el_paciente()
+    {
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: _valoracion.Id);
+
+        var resultado = await Aceptacion().ConstruirAsync(caso, CancellationToken.None);
+
+        Assert.NotNull(resultado);
+        Assert.Contains("del paciente", resultado.Bloque!.Resumen);
+        Assert.DoesNotContain("de P1", resultado.Bloque.Resumen);
+    }
 
     // ---- comunes a los dos ----
 
@@ -290,7 +354,6 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
     private ContextoDeCaso Caso(EstadoConsentimientoIA consentimiento = EstadoConsentimientoIA.NoRegistrado)
         => new([Paciente(consentimiento)], DateOnly.FromDateTime(FechaValoracion), valoracionId: _valoracion.Id, pacienteId: _pacienteId);
 
-    /// <summary>Un menú final con esos ítems, asignado al paciente y guardado en el banco.</summary>
     private Menu MenuServido(Guid dietaId, params Alimento[] items)
     {
         var menu = new Menu(
@@ -326,13 +389,10 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
     [GeneratedRegex(@"\d+")]
     private static partial Regex UnNumero();
 
-    /// <summary>Conteo de pacientes fijo, que guarda cada consulta.</summary>
     private sealed class ConteoFalso : IConteoDePacientesPorDieta
     {
         public int Pacientes { get; set; } = 10;
-
         public List<(string Dieta, int Minima, int? Maxima)> Consultas { get; } = [];
-
         public Task<int> ContarAsync(string nombreDieta, int edadMinima, int? edadMaxima, CancellationToken ct)
         {
             Consultas.Add((nombreDieta, edadMinima, edadMaxima));

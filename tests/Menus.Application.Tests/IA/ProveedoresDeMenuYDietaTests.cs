@@ -49,7 +49,6 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         var azucares = Grupo(Guid.NewGuid(), "Azúcares");
         var sinLactosa = _nomencladores.AgregarRestriccion("Sin lactosa");
 
-        // La dieta requiere cereales, restringe azúcares y su restricción excluye lácteos.
         var dieta = _banco.Agregar(Dieta, grupoRequerido: cereales);
         dieta.AgregarGrupo(azucares, TipoCobertura.Restringido);
         dieta.AgregarRestriccion(sinLactosa.Id);
@@ -60,7 +59,6 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         var pollo = new Plato(Guid.NewGuid(), "Pollo asado", carnes, TipoPreparacion.PlatoFuerte.Id, NivelCalorico.Alto.Id, BancoFalso.Descriptor);
         _catalogo.Items.Add(pollo);
 
-        // Del banco, fuera del menú: un compatible y dos prohibidos.
         _catalogo.Agregar("Pan", NivelCalorico.Medio.Id, TipoPreparacion.Entrante.Id, cereales);
         _catalogo.Agregar("Leche", NivelCalorico.Bajo.Id, TipoPreparacion.Bebida.Id, lacteos);
         _catalogo.Agregar("Dulce de leche", NivelCalorico.Alto.Id, TipoPreparacion.Postre.Id, azucares);
@@ -128,6 +126,68 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         Assert.Null(await Menu().ConstruirAsync(Caso(Valorar(vacio)), CancellationToken.None));
     }
 
+    // ---- menu: bordes adicionales ----
+
+    [Fact]
+    public async Task Menu_con_catalogo_vacio_devuelve_null()
+    {
+        var catalogoVacio = new BancoFalso();
+        var proveedor = new ProveedorDeMenu(_valoraciones, _banco.MenusRepo, catalogoVacio.ItemsRepo, _nomencladores.GruposRepo);
+
+        Assert.Null(await proveedor.ConstruirAsync(Caso(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Menu_con_tipo_preparacion_existente_usa_nombre_correcto()
+    {
+        var tipoEntrante = TipoPreparacion.Entrante.Id;
+        var item = _catalogo.Agregar("Item entrante", NivelCalorico.Medio.Id, tipoEntrante, BancoFalso.GrupoCereales);
+        var menu = _banco.Menus[0];
+        menu.AgregarItem(item.Id);
+        var valoracion = Valorar(menu);
+
+        var bloque = (await Menu().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!;
+
+        Assert.Contains("Entrante", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Menu_con_nivel_calorico_existente_usa_nombre_correcto()
+    {
+        var item = _catalogo.Agregar("Item alto", NivelCalorico.Alto.Id, TipoPreparacion.PlatoFuerte.Id, BancoFalso.GrupoCereales);
+        var menu = _banco.Menus[0];
+        menu.AgregarItem(item.Id);
+        var valoracion = Valorar(menu);
+
+        var bloque = (await Menu().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!;
+
+        Assert.Contains("nivel Alto", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Menu_con_grupo_nutricional_existente_usa_nombre_correcto()
+    {
+        var grupoFrutas = Grupo(Guid.NewGuid(), "Frutas");
+        var item = _catalogo.Agregar("Item frutas", NivelCalorico.Medio.Id, TipoPreparacion.PlatoFuerte.Id, grupoFrutas);
+        var menu = _banco.Menus[0];
+        menu.AgregarItem(item.Id);
+        var valoracion = Valorar(menu);
+
+        var bloque = (await Menu().ConstruirAsync(Caso(valoracion), CancellationToken.None))!.Bloque!;
+
+        Assert.Contains("grupo Frutas", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Menu_ordena_tipos_segun_nomenclador()
+    {
+        var bloque = (await Menu().ConstruirAsync(Caso(), CancellationToken.None))!.Bloque!;
+
+        var idxPlatoFuerte = bloque.Resumen.IndexOf("Plato fuerte", StringComparison.Ordinal);
+        var idxPostre = bloque.Resumen.IndexOf("Postre", StringComparison.Ordinal);
+        Assert.True(idxPlatoFuerte < idxPostre);
+    }
+
     // ---- dieta ----
 
     [Fact]
@@ -145,7 +205,6 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         Assert.Equal(2, bloque.Cifras["dieta.compatibles.Medio"]);
         Assert.Empty(resultado.Advertencias);
 
-        // El conteo de privacidad usa el rango de edad del paciente (83 años: 65+).
         Assert.Equal((Dieta, 65, (int?)null), Assert.Single(_conteo.Consultas));
     }
 
@@ -160,7 +219,6 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         Assert.Null(dieta.Bloque);
         Assert.Equal("Se generalizó información clínica poco frecuente por privacidad.", Assert.Single(dieta.Advertencias));
 
-        // Las dos fuentes deciden igual: si «valoracion» oculta la dieta, «dieta» no la delata.
         Assert.Contains("dato clínico no detallado por privacidad", valoracion.Bloque!.Resumen);
         Assert.Equal(dieta.Advertencias, valoracion.Advertencias);
     }
@@ -183,6 +241,80 @@ public sealed partial class ProveedoresDeMenuYDietaTests
         var caso = new ContextoDeCaso([ajeno], Hoy, valoracionId: _valoracion.Id);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Dieta_().ConstruirAsync(caso, CancellationToken.None));
+    }
+
+    // ---- dieta: bordes adicionales ----
+
+    [Fact]
+    public async Task Dieta_sin_grupos_requeridos_informa_restricciones_y_compatibles()
+    {
+        var dietaVacia = _banco.Agregar("Vacía");
+        dietaVacia.AgregarRestriccion(_nomencladores.AgregarRestriccion("Sin gluten").Id);
+        var grupoOtro = Grupo(Guid.NewGuid(), "OtroGrupo");
+        var menu = new Menu(
+            Guid.NewGuid(), dietaVacia.Id, Guid.NewGuid(), Hoy.AddDays(-10).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [grupoOtro]);
+        _banco.Menus.Add(menu);
+        var valoracion = Valorar(menu);
+
+        var resultado = (await Dieta_().ConstruirAsync(Caso(valoracion), CancellationToken.None))!;
+
+        Assert.NotNull(resultado.Bloque);
+        Assert.Contains("Restricciones alimentarias: Sin gluten.", resultado.Bloque.Resumen);
+        Assert.Contains("Ítems del banco compatibles con la dieta, por nivel calórico:", resultado.Bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Dieta_sin_tipo_clinico_en_snapshot_usa_dieta_como_tipo_por_defecto()
+    {
+        var paciente = new PacienteSnapshot
+        {
+            Id = _pacienteId,
+            Nombre = NombreDelPaciente,
+            Edad = EdadDelPaciente,
+            SalaId = _salaId,
+            ConsentimientoIA = EstadoConsentimientoIA.NoRegistrado,
+            Dietas = new Dictionary<string, string> { [Dieta] = string.Empty }
+        };
+        var caso = new ContextoDeCaso([paciente], Hoy, valoracionId: _valoracion.Id, pacienteId: _pacienteId);
+        _conteo.Pacientes = 2;
+
+        var dieta = (await Dieta_().ConstruirAsync(caso, CancellationToken.None))!;
+        var valoracion = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!;
+
+        Assert.Null(dieta.Bloque);
+        Assert.Equal("Se generalizó información clínica poco frecuente por privacidad.", Assert.Single(dieta.Advertencias));
+        Assert.Contains("dato clínico no detallado por privacidad", valoracion.Bloque!.Resumen);
+    }
+
+    [Fact]
+    public async Task Dieta_rara_sin_consentimiento_mantiene_regla_compartida_con_valoracion()
+    {
+        _conteo.Pacientes = 2;
+        var caso = Caso();
+
+        var dieta = (await Dieta_().ConstruirAsync(caso, CancellationToken.None))!;
+        var valoracion = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!;
+
+        Assert.Null(dieta.Bloque);
+        Assert.Equal("Se generalizó información clínica poco frecuente por privacidad.", Assert.Single(dieta.Advertencias));
+        Assert.Contains("dato clínico no detallado por privacidad", valoracion.Bloque!.Resumen);
+        Assert.Equal(dieta.Advertencias, valoracion.Advertencias);
+    }
+
+    [Fact]
+    public async Task Dieta_rara_con_consentimiento_entrega_bloque_y_valoracion_tambien()
+    {
+        _conteo.Pacientes = 1;
+        var caso = Caso(EstadoConsentimientoIA.Si);
+
+        var dieta = (await Dieta_().ConstruirAsync(caso, CancellationToken.None))!;
+        var valoracion = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!;
+
+        Assert.NotNull(dieta.Bloque);
+        Assert.Empty(dieta.Advertencias);
+        Assert.Contains($"Dieta del menú: {Dieta}.", valoracion.Bloque!.Resumen);
+        Assert.Empty(valoracion.Advertencias);
     }
 
     // ---- comunes ----
@@ -299,13 +431,10 @@ public sealed partial class ProveedoresDeMenuYDietaTests
     [GeneratedRegex(@"(?<![\w-])-?\d+(?:,\d+)?")]
     private static partial Regex UnNumero();
 
-    /// <summary>Conteo de pacientes fijo, que guarda cada consulta.</summary>
     private sealed class ConteoFalso : IConteoDePacientesPorDieta
     {
         public int Pacientes { get; set; }
-
         public List<(string Dieta, int Minima, int? Maxima)> Consultas { get; } = [];
-
         public Task<int> ContarAsync(string nombreDieta, int edadMinima, int? edadMaxima, CancellationToken ct)
         {
             Consultas.Add((nombreDieta, edadMinima, edadMaxima));

@@ -203,9 +203,32 @@ Es el requisito central de «explicaciones confiables».
 
 1. **Prompt restringido:** el modelo usa solo los bloques dados, no inventa cifras, no diagnostica, y marca como
    «a confirmar por el nutricionista» lo que sea una sugerencia.
-2. **`VerificadorDeCifras` (determinista, después del LLM):** extrae los números del texto y comprueba que cada uno
-   aparece en `Cifras` de algún bloque (con tolerancia de redondeo). Si alguno no aparece, la respuesta se
+2. **`VerificadorDeCifras` (determinista, después del LLM; #327):** extrae los números del texto y comprueba que
+   cada uno está en la entrada: en `Cifras` de algún bloque o en su `Resumen`, que es el texto que recibió el
+   modelo (así un rango de edad «18-39» o «hace 3 días» no se rechazan). Si alguno no aparece, la respuesta se
    **descarta** y se cae al determinista, o se devuelve con advertencia donde no hay determinista.
+
+   ```csharp
+   ResultadoDeVerificacion VerificadorDeCifras.Verificar(
+       string respuesta, IEnumerable<double> cifras, IEnumerable<string>? textosDeEntrada = null);
+   // EsConfiable; CifrasNoVerificadas (tal como aparecen en el texto)
+   ```
+
+   - **Tolerancia de redondeo:** según los decimales escritos, como mucho media unidad de la última cifra («46» vale
+     para 45,6; «45,7» para 45,68; «3,66» no vale para 3,6666). Se compara el valor absoluto.
+   - **Formatos:** decimal con coma o punto, también sin cero inicial («,5» es 0,5); separador de miles
+     («1.234,5», «1,234.5»); si un número admite dos lecturas («1.234»), basta con una.
+   - **Porcentajes** («45 %», «45 por ciento»): valen para la cifra 45 y para 0,45. Un número sin «%» no se lee
+     como fracción.
+   - **Se ignoran:** marcadores de lista al principio de línea («1.», «2)»), ordinales («1.º», «2ª», «3er»),
+     numeración en palabras («Paso 2», «punto 3», «opción 1») y números pegados a letras o unidos por guion a una
+     palabra («P1», «reporte-4», «B12»).
+   - **No se detectan** los números escritos con letras («tres»). Una fecha absoluta se rechaza: la entrada solo lleva
+     fechas relativas (§5). Los miles con espacio («1 234») se leen como dos números y los dígitos no ASCII («٤٥»)
+     no se interpretan: en ambos casos la cifra se rechaza, que es lo seguro. El verificador nunca lanza por el
+     contenido de la respuesta.
+   - Recibe números y textos sueltos para no depender del tipo del bloque: quien orquesta (#330) le pasa
+     `bloques.SelectMany(b => b.Cifras.Values)` y `bloques.Select(b => b.Resumen)`.
 3. **Trazabilidad:** `FuentesUsadas` dice qué bloques entraron; la UI los muestra.
 4. **Aviso fijo** en la UI: «generado con asistencia de IA, revisado por el nutricionista».
 5. Las sugerencias son **borradores**: nada se aplica solo ni se guarda en la base.
@@ -277,7 +300,8 @@ Texto vigente (versión `1`):
 
 - Manejadores y endpoint con un `IAsistenteIA` falso. **Cero llamadas reales al proveedor en CI.**
 - Adaptador con `HttpClient` simulado: éxito, timeout, respuesta vacía, 5xx; y que la `ApiKey` va solo en la cabecera.
-- `VerificadorDeCifras`: cifra inventada (rechaza) y cifra redondeada (acepta).
+- `VerificadorDeCifras`: cifra inventada (rechaza) y cifra redondeada (acepta); coma y punto decimal, porcentajes,
+  números ignorados y números del `Resumen` (`VerificadorDeCifrasTests`).
 - Las pruebas de privacidad de §5.4, con y sin consentimiento (la combinación rara entra solo con él).
 - Validación de opciones: proveedor externo sin términos aceptados no arranca; con Ollama local sí.
 - La demo y las pruebas manuales usan **Ollama**, que se ejecuta en otra máquina (`IA:BaseUrl`).

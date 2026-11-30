@@ -14,12 +14,12 @@
         <h1 class="page-title">Nutricionistas</h1>
         <p class="page-subtitle">Profesionales registrados y sus dietas autorizadas.</p>
     </div>
+    <div class="page-actions">
+        <button class="btn btn-primary" @onclick="Nuevo"><Icon Name="plus" /> Nuevo nutricionista</button>
+    </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
+<AvisoDeError Mensaje="@_error" />
 
 <div class="card shadow-sm mb-4"><div class="card-body"><div class="row g-3 align-items-end">
     <div class="col-12 col-md-5"><label class="form-label" for="especialidad">Especialidad</label><select id="especialidad" class="form-select" @bind="_especialidad"><option value="">Todas</option>@foreach (var especialidad in _especialidades) { <option value="@especialidad.Id">@especialidad.Nombre</option> }</select></div>
@@ -78,6 +78,8 @@ else if (_pagina is not null)
     private Task PaginaAnterior() => CargarPagina(Math.Max(1, _pagina!.Page - 1));
     private Task PaginaSiguiente() => CargarPagina(_pagina!.Page + 1);
     private void VerDetalle(Guid id) => Navegacion.NavigateTo($"/admin/nutricionistas/{id}");
+
+    private void Nuevo() => Navegacion.NavigateTo("/admin/nutricionistas/nuevo");
     private int CantidadDietas(Guid id) => _cantidadDietas.GetValueOrDefault(id);
     private string NombreEspecialidad(Guid id) => _especialidades.FirstOrDefault(e => e.Id == id)?.Nombre ?? "—";
 }

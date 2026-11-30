@@ -53,10 +53,7 @@
                 <p>Ingresa a tu cuenta para continuar.</p>
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(_error))
-            {
-                <div class="alert alert-danger" role="alert">@_error</div>
-            }
+            <AvisoDeError Mensaje="@_error" />
 
             <EditForm Model="_credenciales" OnValidSubmit="IniciarSesion" class="login-form">
                 <DataAnnotationsValidator />

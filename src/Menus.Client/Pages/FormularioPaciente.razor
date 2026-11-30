@@ -1,0 +1,138 @@
+@* Alta de un paciente (/admin/pacientes/nuevo), solo Admin, como la API (#389). Crea su cuenta con nombre,
+   correo, contraseña inicial, edad y sala; al terminar lleva a su detalle para inscribirlo en dietas. *@
+@page "/admin/pacientes/nuevo"
+@attribute [Authorize(Roles = RolesDeUsuario.Admin)]
+@inject IAdministracionApi Api
+@inject NavigationManager Navegacion
+
+<PageTitle>Nuevo paciente</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Nuevo paciente</h1>
+        <p class="page-subtitle">Crea su cuenta; después podrás inscribirlo en dietas desde su detalle.</p>
+    </div>
+</div>
+
+<AvisoDeError Mensaje="@_error" />
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (_salas is { Count: 0 })
+{
+    <div class="alert alert-info" role="status">
+        No hay salas registradas. <a href="admin/salas">Crea una sala</a> antes de dar de alta pacientes.
+    </div>
+}
+else if (_salas is not null)
+{
+    <EditForm Model="_formulario" OnValidSubmit="Registrar" class="card shadow-sm">
+        <DataAnnotationsValidator />
+        <ErroresDeLaApi Errores="@_errores" />
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="nombre">Nombre</label>
+                <InputText id="nombre" class="form-control" @bind-Value="_formulario.Nombre" />
+                <ValidationMessage For="@(() => _formulario.Nombre)" />
+            </div>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="email">Correo electrónico</label>
+                    <InputText id="email" type="email" autocomplete="off" class="form-control" @bind-Value="_formulario.Email" />
+                    <ValidationMessage For="@(() => _formulario.Email)" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="password">Contraseña inicial</label>
+                    <InputText id="password" type="password" autocomplete="new-password" class="form-control" @bind-Value="_formulario.Password" />
+                    <ValidationMessage For="@(() => _formulario.Password)" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="edad">Edad</label>
+                    <InputNumber id="edad" class="form-control" @bind-Value="_formulario.Edad" ParsingErrorMessage="La edad tiene que ser un número entero." />
+                    <ValidationMessage For="@(() => _formulario.Edad)" />
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label" for="sala">Sala</label>
+                    <InputSelect id="sala" class="form-select" @bind-Value="_formulario.SalaId">
+                        <option value="@Guid.Empty">Elige una sala</option>
+                        @foreach (var sala in _salas)
+                        {
+                            <option value="@sala.Id">@sala.Nombre</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => _formulario.SalaId)" />
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_guardando">Crear paciente</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private readonly PacienteNuevoFormulario _formulario = new();
+    private IReadOnlyList<Sala>? _salas;
+    private IReadOnlyDictionary<string, string[]>? _errores;
+    private bool _cargando = true;
+    private bool _guardando;
+    private string? _error;
+
+    /// <summary>Carga las salas; si fallan no se muestra el formulario, porque no se podría completar.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _salas = await Api.ListarSalasAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task Registrar()
+    {
+        // Un segundo envío (doble clic o Enter) mientras se registra crearía otra cuenta o daría un 409 confuso.
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        _error = null;
+        _errores = null;
+        try
+        {
+            var id = await Api.RegistrarPacienteAsync(_formulario);
+            Navegacion.NavigateTo($"/admin/pacientes/{id}");
+        }
+        catch (ApiException ex)
+        {
+            // 409 (correo repetido), 422 (errores por campo) o sin servidor: lo escrito se conserva.
+            _error = ex.Message;
+            _errores = ex.Errores;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Volver() => Navegacion.NavigateTo("/admin/pacientes");
+}

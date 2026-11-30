@@ -614,10 +614,15 @@ public sealed class ContratosIA324Tests
     {
         var services = new ServiceCollection();
         services.AddIA(typeof(ContratosIA324Tests).Assembly);
+        var tras1 = services.Where(d => d.ServiceType == typeof(IProveedorDeContexto)).ToArray();
         services.AddIA(typeof(ContratosIA324Tests).Assembly);
+        var tras2 = services.Where(d => d.ServiceType == typeof(IProveedorDeContexto)).ToArray();
 
-        var proveedores = services.Where(d => d.ServiceType == typeof(IProveedorDeContexto)).ToArray();
-        Assert.Equal(2, proveedores.Length); // Solo los dos proveedores falsos, sin duplicados
+        // La segunda llamada no agrega nada. Se compara con la primera, y no con un número fijo, porque el ensamblado
+        // de pruebas tiene otros proveedores falsos (los del orquestador, #330).
+        Assert.Equal(tras1.Length, tras2.Length);
+        Assert.Contains(tras2, d => d.ImplementationType == typeof(ProveedorFalso1));
+        Assert.Contains(tras2, d => d.ImplementationType == typeof(ProveedorFalso2));
     }
 
     [Fact]

@@ -3,6 +3,8 @@ using FluentValidation;
 using Menus.Application.Comun;
 using Menus.Application.GeneracionDeMenus;
 using Menus.Application.IA;
+using Menus.Application.IA.Orquestacion;
+using Menus.Application.IA.Orquestacion.Provisionales;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -82,6 +84,14 @@ public static class DependencyInjection
         {
             services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(IProveedorDeContexto), proveedor));
         }
+
+        // El orquestador (#330) y sus piezas. Las versiones provisionales se registran con TryAdd: cuando el #326, el
+        // #328 o el #329 registren la suya antes, gana la suya; o reemplazan esta línea por la de su clase.
+        services.TryAddScoped<ExplicadorIA>();
+        services.TryAddScoped<IConstructorDePrompt, ConstructorDePromptProvisional>();
+        services.TryAddScoped<IAuditorDePrompt, AuditorDePromptProvisional>();
+        services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterministaProvisional>();
+        services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIANula>();
 
         return services;
     }

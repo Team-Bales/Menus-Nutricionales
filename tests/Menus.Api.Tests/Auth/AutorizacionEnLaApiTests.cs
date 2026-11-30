@@ -6,6 +6,7 @@ using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus.RegistrarServicio;
 using Menus.Application.Pacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
+using Menus.Application.Revalorizaciones.ListarNutricionistasElegibles;
 using Menus.Application.Valoraciones;
 using Menus.Application.Valoraciones.ListarValoracionesPorDieta;
 using Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
@@ -131,6 +132,8 @@ public sealed class AutorizacionEnLaApiTests
         ["GET api/pacientes/{id:guid}/valoraciones"] = PacientePropioOPersonal,
 
         ["POST api/revalorizaciones"] = SoloPaciente,
+
+        ["GET api/revalorizaciones/nutricionistas"] = SoloPaciente,
         ["GET api/revalorizaciones/{id:guid}"] = Autenticado,
         ["POST api/revalorizaciones/{id:guid}/resultado"] = SoloNutricionista,
         ["GET api/nutricionistas/{nutricionistaId:guid}/revalorizaciones/pendientes"] = SoloNutricionista,
@@ -451,6 +454,34 @@ public sealed class AutorizacionEnLaApiTests
     }
 
     /// <summary>Caso de uso del detalle del paciente que no va a la base y recuerda qué se pidió.</summary>
+    [Fact]
+    public async Task Un_paciente_recibe_los_nutricionistas_que_puede_elegir_con_solo_id_y_nombre()
+    {
+        // #386. El caso de uso se reemplaza porque aquí no hay base.
+        var nutricionista = new NutricionistaElegibleDto(Guid.NewGuid(), "Ana Pérez");
+        await using var api = ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios =>
+            servicios.AddScoped<IHandler<ListarNutricionistasElegiblesQuery, IReadOnlyList<NutricionistaElegibleDto>>>(
+                _ => new ListarNutricionistasElegiblesFalso([nutricionista]))));
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/revalorizaciones/nutricionistas");
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()));
+
+        using var respuesta = await api.CreateClient().SendAsync(peticion);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        var elemento = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(["id", "nombre"], elemento.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(nutricionista.Id, elemento.GetProperty("id").GetGuid());
+        Assert.Equal("Ana Pérez", elemento.GetProperty("nombre").GetString());
+    }
+
+    private sealed class ListarNutricionistasElegiblesFalso(IReadOnlyList<NutricionistaElegibleDto> lista)
+        : IHandler<ListarNutricionistasElegiblesQuery, IReadOnlyList<NutricionistaElegibleDto>>
+    {
+        public Task<IReadOnlyList<NutricionistaElegibleDto>> HandleAsync(ListarNutricionistasElegiblesQuery solicitud, CancellationToken ct)
+            => Task.FromResult(lista);
+    }
+
     private sealed class ObtenerPacienteFalso : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
     {
         public Guid? PacientePedido { get; private set; }

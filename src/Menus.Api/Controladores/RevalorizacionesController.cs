@@ -1,5 +1,6 @@
 using Menus.Api.Auth;
 using Menus.Application.Comun;
+using Menus.Application.Revalorizaciones.ListarNutricionistasElegibles;
 using Menus.Application.Revalorizaciones.ListarPendientes;
 using Menus.Application.Revalorizaciones.RegistrarResultadoRevalorizacion;
 using Menus.Application.Revalorizaciones.SolicitarRevalorizacion;
@@ -17,7 +18,7 @@ namespace Menus.Api.Controladores;
 /// Registrar el resultado y listar las pendientes son para un nutricionista (#74). Solicitar es solo para un paciente,
 /// y el caso de uso comprueba que la valoración revisada sea suya (RS-09, #267). Consultar lo pueden el personal y el
 /// paciente de la valoración revisada: como el id de la ruta es el de la revalorización, eso también lo comprueba el
-/// caso de uso.
+/// caso de uso. La lista de nutricionistas que el paciente puede elegir es solo para un paciente (#386).
 /// </remarks>
 [ApiController]
 [Route("api/revalorizaciones")]
@@ -41,6 +42,23 @@ public sealed class RevalorizacionesController(IDespachador despachador) : Contr
         var creado = await despachador.EnviarAsync(comando, ct);
         return CreatedAtAction(nameof(Obtener), new { id = creado.Id }, creado);
     }
+
+    /// <summary>
+    /// Los nutricionistas entre los que el paciente elige al ejecutor de su revalorización: id y nombre, ordenados por
+    /// nombre (#386).
+    /// </summary>
+    /// <remarks>
+    /// Es una ruta propia y no <c>GET api/nutricionistas</c>, que es del Admin y devuelve la ficha completa (dietas
+    /// autorizadas y cargo de jefe).
+    /// </remarks>
+    /// <response code="200">Los nutricionistas, con su id y su nombre.</response>
+    /// <response code="403">No es un paciente.</response>
+    [Authorize(Policy = Politicas.SoloPaciente)]
+    [HttpGet("nutricionistas")]
+    [ProducesResponseType<IReadOnlyList<NutricionistaElegibleDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public Task<IReadOnlyList<NutricionistaElegibleDto>> ListarNutricionistasElegibles(CancellationToken ct)
+        => despachador.EnviarAsync(new ListarNutricionistasElegiblesQuery(), ct);
 
     /// <summary>Obtiene una revalorización por su identificador.</summary>
     /// <response code="200">La revalorización.</response>

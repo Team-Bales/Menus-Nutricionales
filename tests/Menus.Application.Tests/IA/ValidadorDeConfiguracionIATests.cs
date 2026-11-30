@@ -65,6 +65,53 @@ public sealed class ValidadorDeConfiguracionIATests
         Assert.True(ValidadorDeConfiguracionIA.UsaProveedorExterno(opciones));
     }
 
+    [Theory]
+    [InlineData("version-2", "IA:Terminos:Version=1")]
+    [InlineData("version-vacia", "IA:Terminos:Version=1")]
+    [InlineData("sin-responsable", "IA:Terminos:AceptadoPor")]
+    [InlineData("sin-fecha", "IA:Terminos:Fecha")]
+    [InlineData("con-retencion", "IA:Terminos:RetencionDesactivada=true")]
+    public void Basta_con_que_falte_un_termino_para_que_no_arranque_y_el_error_lo_nombra(string caso, string falta)
+    {
+        // Parte de los cuatro términos completos y quita uno por caso: así cada comprobación tiene su prueba.
+        var terminos = TerminosCompletos();
+        switch (caso)
+        {
+            case "version-2": terminos.Version = "2"; break;
+            case "version-vacia": terminos.Version = string.Empty; break;
+            case "sin-responsable": terminos.AceptadoPor = "  "; break;
+            case "sin-fecha": terminos.Fecha = null; break;
+            case "con-retencion": terminos.RetencionDesactivada = false; break;
+        }
+
+        var opciones = new IAOptions { Habilitada = true, BaseUrl = "https://api.proveedor.test/v1", Terminos = terminos };
+
+        var valida = ValidadorDeConfiguracionIA.TryValidar(opciones, out var error);
+
+        Assert.False(valida);
+        Assert.EndsWith($"Falta: {falta}.", error);
+    }
+
+    [Fact]
+    public void Sin_ningun_termino_el_error_los_nombra_todos()
+    {
+        var opciones = new IAOptions { Habilitada = true, BaseUrl = "https://api.proveedor.test/v1" };
+
+        ValidadorDeConfiguracionIA.TryValidar(opciones, out var error);
+
+        Assert.EndsWith(
+            "Falta: IA:Terminos:Version=1, IA:Terminos:AceptadoPor, IA:Terminos:Fecha, IA:Terminos:RetencionDesactivada=true.",
+            error);
+    }
+
+    private static TerminosIAOptions TerminosCompletos() => new()
+    {
+        Version = ValidadorDeConfiguracionIA.VersionDeTerminosVigente,
+        AceptadoPor = "Responsable del despliegue",
+        Fecha = new DateOnly(2026, 11, 28),
+        RetencionDesactivada = true,
+    };
+
     [Fact]
     public void BaseUrl_invalida_falla_cerrada_cuando_se_habilita_la_ia()
     {

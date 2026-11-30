@@ -49,13 +49,32 @@ public static class ValidadorDeConfiguracionIA
             return false;
         }
 
-        var terminos = opciones.Terminos ?? new TerminosIAOptions();
-        if (!string.Equals(terminos.Version, VersionDeTerminosVigente, StringComparison.Ordinal)
-            || string.IsNullOrWhiteSpace(terminos.AceptadoPor)
-            || terminos.Fecha is null
-            || !terminos.RetencionDesactivada)
+        // Se nombra cada término que falta, para que quien configura sepa qué corregir sin adivinar (#333).
+        var terminos = opciones.Terminos;
+        var faltan = new List<string>();
+        if (!string.Equals(terminos.Version, VersionDeTerminosVigente, StringComparison.Ordinal))
         {
-            error = "Un proveedor de IA externo exige IA:Terminos:Version=1, AceptadoPor, Fecha y RetencionDesactivada=true.";
+            faltan.Add($"IA:Terminos:Version={VersionDeTerminosVigente}");
+        }
+
+        if (string.IsNullOrWhiteSpace(terminos.AceptadoPor))
+        {
+            faltan.Add("IA:Terminos:AceptadoPor");
+        }
+
+        if (terminos.Fecha is null)
+        {
+            faltan.Add("IA:Terminos:Fecha");
+        }
+
+        if (!terminos.RetencionDesactivada)
+        {
+            faltan.Add("IA:Terminos:RetencionDesactivada=true");
+        }
+
+        if (faltan.Count > 0)
+        {
+            error = $"Un proveedor de IA externo exige aceptar los términos de uso (contrato de IA, §8.1). Falta: {string.Join(", ", faltan)}.";
             return false;
         }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Menus.Application.IA;
 using Microsoft.Extensions.Options;
 
@@ -21,7 +22,8 @@ public sealed class RegistroDeTerminosIAHostedService(
                 "Términos de IA externa aceptados: Version={Version}, AceptadoPor={AceptadoPor}, Fecha={Fecha}.",
                 terminos.Version,
                 terminos.AceptadoPor,
-                terminos.Fecha);
+                // En ISO: es una constancia, y no debe depender de la cultura del servidor («11/28/2026»).
+                terminos.Fecha?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
 
         return Task.CompletedTask;

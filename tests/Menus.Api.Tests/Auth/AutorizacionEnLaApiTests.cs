@@ -4,8 +4,8 @@ using System.Net.Http.Json;
 using Menus.Api.Auth;
 using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus.RegistrarServicio;
-using Menus.Application.IA.ObtenerExplicacion;
 using Menus.Application.IA;
+using Menus.Application.IA.ObtenerExplicacion;
 using Menus.Application.Pacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
 using Menus.Application.Revalorizaciones.ListarNutricionistasElegibles;
@@ -219,12 +219,18 @@ public sealed class AutorizacionEnLaApiTests
             if (soloEnEsperado.Count > 0)
             {
                 mensaje.AppendLine("Solo en esperado:");
-                foreach (var e in soloEnEsperado) mensaje.AppendLine($"  {e.Key} = {e.Value}");
+                foreach (var e in soloEnEsperado)
+                {
+                    mensaje.AppendLine($"  {e.Key} = {e.Value}");
+                }
             }
             if (soloEnReales.Count > 0)
             {
                 mensaje.AppendLine("Solo en reales:");
-                foreach (var r in soloEnReales) mensaje.AppendLine($"  {r.Key} = {r.Value}");
+                foreach (var r in soloEnReales)
+                {
+                    mensaje.AppendLine($"  {r.Key} = {r.Value}");
+                }
             }
             Assert.Fail(mensaje.ToString());
         }

@@ -12,9 +12,9 @@ using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
 using Menus.Domain.Nomenclators;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -292,10 +292,10 @@ public sealed class IAEndpointsIntegracionTests
             fecha,
             10, // cantidadTotalAlimentos
             false, // esAutomatico
-            new[] 
-            { 
-                (TipoPreparacion.Entrante.Id, 0.5m), 
-                (TipoPreparacion.PlatoFuerte.Id, 0.5m) 
+            new[]
+            {
+                (TipoPreparacion.Entrante.Id, 0.5m),
+                (TipoPreparacion.PlatoFuerte.Id, 0.5m)
             }, // distribucion
             new[] { Guid.NewGuid() } // gruposNutricionalesIds
         );

@@ -270,6 +270,106 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
     public void Porcentaje_redondea_al_entero(int parte, int total, int esperado)
         => Assert.Equal(esperado, TextoDeBloque.Porcentaje(parte, total));
 
+    // ---- casos límite ----
+
+    [Fact]
+    public void Cada_proveedor_declara_su_fuente()
+    {
+        Assert.Equal("valoracion", Valoracion().Fuente);
+        Assert.Equal("aceptacion", Aceptacion().Fuente);
+    }
+
+    [Fact]
+    public async Task Valoracion_cuyo_menu_no_existe_informa_el_resultado_sin_la_dieta()
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        var bloque = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+
+        Assert.EndsWith("Buena (4 de 5).", bloque.Resumen);
+        Assert.Empty(_conteo.Consultas);
+    }
+
+    [Fact]
+    public async Task Valoracion_de_un_paciente_que_no_informa_la_dieta_la_cuenta_igual()
+    {
+        _conteo.Pacientes = 12;
+        var sinDietas = Paciente() with { Dietas = new Dictionary<string, string>() };
+        var caso = new ContextoDeCaso([sinDietas], DateOnly.FromDateTime(FechaValoracion), valoracionId: _valoracion.Id);
+
+        var bloque = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+
+        Assert.Contains($"Dieta del menú: {Dieta}.", bloque.Resumen);
+        Assert.Equal((Dieta, 18, (int?)39), Assert.Single(_conteo.Consultas));
+    }
+
+    [Fact]
+    public async Task Aceptacion_con_una_valoracion_inexistente_devuelve_null()
+        => Assert.Null(await Aceptacion().ConstruirAsync(
+            new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: Guid.NewGuid()),
+            CancellationToken.None));
+
+    [Fact]
+    public async Task Aceptacion_cuyo_menu_no_existe_devuelve_null()
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        Assert.Null(await Aceptacion().ConstruirAsync(caso, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Aceptacion_sin_rechazos_lo_dice()
+    {
+        var menu = MenuServido(_banco.Dietas[0].Id, _manzana);
+        menu.RegistrarConsumo(_pacienteId, Dia1, _manzana.Id, true);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menu.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        var bloque = (await Aceptacion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+
+        Assert.EndsWith("No hay ítems rechazados.", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Aceptacion_con_un_item_que_ya_no_esta_en_el_catalogo_no_lo_cuenta_por_nivel_ni_lo_nombra()
+    {
+        var retirado = _catalogo.Agregar("Ítem retirado", NivelCalorico.Bajo.Id);
+        var menu = MenuServido(_banco.Dietas[0].Id, retirado);
+        menu.RegistrarConsumo(_pacienteId, Dia1, retirado.Id, false);
+        _catalogo.Items.Remove(retirado);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menu.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Mala.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        var bloque = (await Aceptacion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+
+        // El consumo cuenta en la tasa global, pero sin el ítem en el catálogo no hay nivel ni nombre que dar.
+        Assert.Contains("aceptó el 0 % (0 de 1)", bloque.Resumen);
+        Assert.DoesNotContain("Por nivel calórico", bloque.Resumen);
+        Assert.DoesNotContain("Ítem retirado", bloque.Resumen);
+        Assert.DoesNotContain("No hay ítems rechazados", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Aceptacion_de_un_paciente_que_no_esta_en_el_caso_usa_la_referencia_generica()
+    {
+        var otro = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Otra Persona", Edad = 50, SalaId = Guid.NewGuid() };
+        var caso = new ContextoDeCaso([otro], DateOnly.FromDateTime(FechaValoracion), valoracionId: _valoracion.Id);
+
+        var bloque = (await Aceptacion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+
+        Assert.StartsWith("Aceptación del paciente en el menú valorado", bloque.Resumen);
+    }
+
     // ---- ayudas ----
 
     private ProveedorDeValoracion Valoracion() => new(

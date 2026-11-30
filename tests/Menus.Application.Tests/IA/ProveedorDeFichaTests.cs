@@ -207,6 +207,23 @@ public sealed partial class ProveedorDeFichaTests
     }
 
     [Fact]
+    public void Declara_su_fuente() => Assert.Equal("ficha", Proveedor().Fuente);
+
+    [Theory]
+    [InlineData("""{ "tecnica": 3, "pasos": [] }""", "Pan integral (alimento): alérgenos no registrados.")]
+    [InlineData("""{ "tecnica": "   ", "tiempoTotalMin": 20 }""", "Pan integral (alimento): alérgenos no registrados; preparación: 20 min.")]
+    [InlineData("""{ "pasos": [ { "descripcion": "Hornear" } ] }""", "Pan integral (alimento): alérgenos no registrados.")]
+    [InlineData("""{ "tecnica": { "nombre": "horneado" } }""", "Pan integral (alimento): alérgenos no registrados.")]
+    public async Task La_preparacion_solo_entra_con_una_tecnica_de_texto_o_un_tiempo(string modo, string esperado)
+    {
+        Guardar(new FichaNutricionalDto(_pan.Id, "Alimento", "simple", null, null, null, null, Bloque(modo), null, DateTime.UtcNow));
+
+        var bloque = (await Proveedor().ConstruirAsync(Caso(Valorar(MenuCon(_pan))), CancellationToken.None))!.Bloque!;
+
+        Assert.EndsWith(esperado, bloque.Resumen);
+    }
+
+    [Fact]
     public void AddIA_registra_el_proveedor()
     {
         var servicios = new ServiceCollection();

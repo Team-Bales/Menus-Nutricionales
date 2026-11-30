@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Bunit;
-using Menus.Client.GestionMenus;
+using Menus.Client.GestionDeMenus;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -54,23 +54,5 @@ public sealed class RevisionMenuTests : BunitContext
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync()
             => Task.FromResult(new AuthenticationState(usuario));
-    }
-
-    private sealed class MenusApiFalsa : IMenusApi
-    {
-        public static readonly Guid MenuId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        public (Guid MenuId, bool Aprobado, string? Observaciones)? UltimoDictamen { get; private set; }
-
-        public Task<MenuDetalle> ObtenerAsync(Guid menuId, CancellationToken ct = default)
-            => Task.FromResult(new MenuDetalle(
-                menuId, Guid.NewGuid(), DateTime.UtcNow, new NutricionistaDelMenu(Guid.NewGuid(), "Ana Pérez"), true, 6,
-                "Pendiente", null, null, [new(Guid.NewGuid(), "Plato fuerte", .5m)],
-                [new(Guid.NewGuid(), "Proteínas")], [new(Guid.NewGuid(), "Pollo")])) ;
-
-        public Task ValidarAsync(Guid menuId, bool aprobado, DictamenFormulario formulario, CancellationToken ct = default)
-        {
-            UltimoDictamen = (menuId, aprobado, formulario.Observaciones);
-            return Task.CompletedTask;
-        }
     }
 }

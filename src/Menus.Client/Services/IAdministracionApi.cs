@@ -51,4 +51,14 @@ public interface IAdministracionApi
 
     /// <summary>Elimina una sala (<c>DELETE api/salas/{id}</c>).</summary>
     Task EliminarSalaAsync(Guid salaId, CancellationToken ct = default);
+
+    /// <summary>Da de alta la cuenta de un nutricionista (<c>POST api/auth/registro/nutricionista</c>, solo Admin).</summary>
+    /// <returns>El identificador del nutricionista creado.</returns>
+    /// <exception cref="ApiException">409 si el correo ya existe; 422 con los errores por campo.</exception>
+    Task<Guid> RegistrarNutricionistaAsync(NutricionistaNuevoFormulario formulario, CancellationToken ct = default);
+
+    /// <summary>Da de alta la cuenta de un paciente (<c>POST api/auth/registro/paciente</c>, solo Admin).</summary>
+    /// <returns>El identificador del paciente creado.</returns>
+    /// <exception cref="ApiException">409 si el correo ya existe; 422 con los errores por campo.</exception>
+    Task<Guid> RegistrarPacienteAsync(PacienteNuevoFormulario formulario, CancellationToken ct = default);
 }

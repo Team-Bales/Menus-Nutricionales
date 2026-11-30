@@ -314,4 +314,32 @@ public sealed class PacientesTests : BunitContext
 
         Assert.Contains("loading-state", cut.Markup);
     }
+
+    [Fact]
+    public void Un_admin_ve_nuevo_paciente_y_lleva_al_formulario_de_alta()
+    {
+        ComoAdmin();
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+        var cut = Render<Pacientes>();
+        cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Nuevo paciente").Click();
+
+        Assert.EndsWith("/admin/pacientes/nuevo", nav.Uri);
+    }
+
+    [Fact]
+    public void Un_nutricionista_no_ve_el_alta_de_pacientes()
+    {
+        ComoNutricionista();
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<Pacientes>();
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("loading-state", cut.Markup));
+        Assert.DoesNotContain("Nuevo paciente", cut.Markup);
+    }
 }

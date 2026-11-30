@@ -125,11 +125,11 @@ Fuentes previstas:
 
 | Fuente | Contenido | Disponible |
 |---|---|---|
-| `valoracion` | Resultado (nombre y valor 1 a 5), dieta | Ya |
-| `aceptacion` | Tasa de aceptación global y por nivel calórico; ítems más rechazados (máx. 5) | Ya |
-| `reporte-1` … `reporte-6` | Resumen de cada consulta informacional (#90) | Con #90 |
+| `valoracion` | Resultado (nombre y valor 1 a 5), dieta | Ya (#325) |
+| `aceptacion` | Tasa de aceptación global y por nivel calórico; ítems más rechazados (máx. 5) | Ya (#325) |
+| `reporte-1` … `reporte-6` | Resumen de cada consulta informacional (#90), con los parámetros tomados del caso: la dieta del menú valorado, su revisor o el propio menú | Ya (#335) |
 | `ficha` | Macro y micronutrientes, alérgenos, técnica y tiempo de preparación de cada ítem del menú valorado | Ya (#336) |
-| `menu` / `dieta` | Composición y niveles calóricos | Ya |
+| `menu` / `dieta` | Composición del menú valorado (distribución declarada y real, niveles, grupos, ítems) / definición de su dieta (grupos requeridos y prohibidos, restricciones, ítems compatibles por nivel) | Ya (#382) |
 
 ### Qué bloques entran en cada petición
 

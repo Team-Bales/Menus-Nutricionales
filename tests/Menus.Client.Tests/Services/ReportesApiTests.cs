@@ -115,17 +115,6 @@ public sealed class ReportesApiTests
     }
 
     [Fact]
-    public async Task El_listado_de_menus_pide_la_primera_pagina_completa()
-    {
-        var handler = Responder("""{"data":[],"total":0,"page":1,"size":100}""");
-
-        var menus = await CrearMenus(handler).ListarMenusAsync(Dieta);
-
-        Assert.Empty(menus);
-        Assert.Equal($"/api/menus?dietaId={Dieta}&page=1&size=100", handler.Recibida!.RequestUri!.PathAndQuery);
-    }
-
-    [Fact]
     public void Al_pulsar_la_misma_columna_invierte_la_direccion_y_al_cambiar_empieza_ascendente()
     {
         var orden = new OrdenDeReporte("dieta", "asc");
@@ -138,9 +127,6 @@ public sealed class ReportesApiTests
     }
 
     private static ReportesApi Crear(HttpMessageHandler handler)
-        => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
-
-    private static MenusApi CrearMenus(HttpMessageHandler handler)
         => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     private static HandlerFalso Responder(string json)

@@ -26,13 +26,6 @@ public sealed record OrdenDeReporte(string? Columna = null, string Direccion = "
             : new(columna, "asc");
 }
 
-/// <summary>Menú de una dieta, resumido para el selector del reporte de desempeño.</summary>
-/// <param name="Id">Identificador del menú.</param>
-/// <param name="FechaCreacion">Fecha y hora en que se creó.</param>
-/// <param name="Estado">Estado: <c>Pendiente</c>, <c>Final</c> o <c>Rechazado</c>.</param>
-/// <param name="EsAutomatico">Si el menú se generó automáticamente.</param>
-public sealed record MenuResumen(Guid Id, DateTime FechaCreacion, string Estado, bool EsAutomatico);
-
 /// <summary>Fila del reporte 1: menús generados automáticamente para una dieta.</summary>
 /// <param name="MenuId">Identificador del menú.</param>
 /// <param name="Creador">Nombre del nutricionista creador.</param>

@@ -102,25 +102,3 @@ internal sealed class ReportesApiFalsa : IReportesApi
         return valor;
     }
 }
-
-/// <summary>Falso de <see cref="IMenusApi"/> para el selector del reporte de desempeño.</summary>
-internal sealed class MenusApiFalsa : IMenusApi
-{
-    public List<MenuResumen> Menus { get; set; } =
-        [new(ReportesApiFalsa.MenuId, new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc), "Final", true)];
-
-    public ApiException? Error { get; set; }
-    public Guid? UltimaDieta { get; private set; }
-
-    public async Task<IReadOnlyList<MenuResumen>> ListarMenusAsync(Guid dietaId, CancellationToken ct = default)
-    {
-        UltimaDieta = dietaId;
-        await Task.Yield();
-        if (Error is not null)
-        {
-            throw Error;
-        }
-
-        return [.. Menus];
-    }
-}

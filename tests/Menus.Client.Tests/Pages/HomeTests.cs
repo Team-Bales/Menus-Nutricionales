@@ -41,6 +41,8 @@ public sealed class HomeTests : BunitContext
 
         Assert.All(EnlacesDelCatalogo, e => Assert.Contains(e, enlaces));
         Assert.All(EnlacesDeAdministracion, e => Assert.Contains(e, enlaces));
+        Assert.Contains("admin/pacientes", enlaces);
+        Assert.DoesNotContain("menus", enlaces);
         Assert.Contains("perfil", enlaces);
     }
 
@@ -51,15 +53,17 @@ public sealed class HomeTests : BunitContext
 
         Assert.All(EnlacesDelCatalogo, e => Assert.Contains(e, enlaces));
         Assert.All(EnlacesDeAdministracion, e => Assert.DoesNotContain(e, enlaces));
+        Assert.Contains("admin/pacientes", enlaces);
+        Assert.Contains("menus", enlaces);
         Assert.Contains("perfil", enlaces);
     }
 
     [Fact]
-    public void Un_paciente_solo_ve_el_perfil()
+    public void Un_paciente_solo_ve_su_perfil_con_el_mismo_destino_que_el_menu_lateral()
     {
         var enlaces = Enlaces(RenderComo("paciente@centro.test", RolesDeUsuario.Paciente));
 
-        Assert.Equal(new[] { "perfil" }, enlaces);
+        Assert.Equal(new[] { "mi-perfil" }, enlaces);
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public sealed class HomeTests : BunitContext
         var cut = RenderComo("paciente@centro.test", RolesDeUsuario.Paciente);
 
         Assert.Empty(cut.FindAll(".stat-card"));
-        Assert.Equal(new[] { "perfil" }, Enlaces(cut));
+        Assert.Equal(new[] { "mi-perfil" }, Enlaces(cut));
     }
 
     [Fact]
@@ -185,8 +189,8 @@ public sealed class HomeTests : BunitContext
     }
 
     [Theory]
-    [InlineData(RolesDeUsuario.Admin, 7)]
-    [InlineData(RolesDeUsuario.Nutricionista, 4)]
+    [InlineData(RolesDeUsuario.Admin, 8)]
+    [InlineData(RolesDeUsuario.Nutricionista, 6)]
     [InlineData(RolesDeUsuario.Paciente, 1)]
     public void Los_accesos_rapidos_son_tarjetas_con_icono_segun_el_rol(string rol, int tarjetas)
     {

@@ -34,3 +34,74 @@ public sealed class SalaFormulario
     [StringLength(100, ErrorMessage = "El nombre no puede superar 100 caracteres.")]
     public string Nombre { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Alta de un nutricionista por el Admin (#389). Las reglas son las de la API (<c>RegistrarNutricionistaValidator</c>)
+/// para avisar antes de enviar; la API vuelve a validarlas y sus errores 422 se muestran junto a cada campo.
+/// </summary>
+public sealed class NutricionistaNuevoFormulario
+{
+    /// <summary>Nombre del nutricionista; obligatorio, hasta 150 caracteres.</summary>
+    [Required(ErrorMessage = "El nombre es obligatorio.")]
+    [StringLength(150, ErrorMessage = "El nombre no puede superar 150 caracteres.")]
+    public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Correo con el que inicia sesión; obligatorio, con formato de correo y hasta 254 caracteres.</summary>
+    [Required(ErrorMessage = "El correo es obligatorio.")]
+    [EmailAddress(ErrorMessage = "El correo no tiene un formato válido.")]
+    [StringLength(254, ErrorMessage = "El correo no puede superar 254 caracteres.")]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>Contraseña inicial; entre 8 y 100 caracteres.</summary>
+    [Required(ErrorMessage = "La contraseña es obligatoria.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "La contraseña debe tener entre 8 y 100 caracteres.")]
+    public string Password { get; set; } = string.Empty;
+
+    /// <summary>Especialidad elegida; <see cref="Guid.Empty"/> mientras no se elige.</summary>
+    [IdElegido(ErrorMessage = "Elige una especialidad.")]
+    public Guid EspecialidadId { get; set; }
+
+}
+
+/// <summary>
+/// Alta de un paciente por el Admin (#389). Las reglas son las de la API (<c>RegistrarPacienteValidator</c>) para
+/// avisar antes de enviar; la API vuelve a validarlas y sus errores 422 se muestran junto a cada campo.
+/// </summary>
+public sealed class PacienteNuevoFormulario
+{
+    /// <summary>Nombre del paciente; obligatorio, hasta 150 caracteres.</summary>
+    [Required(ErrorMessage = "El nombre es obligatorio.")]
+    [StringLength(150, ErrorMessage = "El nombre no puede superar 150 caracteres.")]
+    public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Correo con el que inicia sesión; obligatorio, con formato de correo y hasta 254 caracteres.</summary>
+    [Required(ErrorMessage = "El correo es obligatorio.")]
+    [EmailAddress(ErrorMessage = "El correo no tiene un formato válido.")]
+    [StringLength(254, ErrorMessage = "El correo no puede superar 254 caracteres.")]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>Contraseña inicial; entre 8 y 100 caracteres.</summary>
+    [Required(ErrorMessage = "La contraseña es obligatoria.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "La contraseña debe tener entre 8 y 100 caracteres.")]
+    public string Password { get; set; } = string.Empty;
+
+    /// <summary>Edad en años; entre 1 y 150.</summary>
+    [Range(1, 150, ErrorMessage = "La edad debe estar entre 1 y 150 años.")]
+    public int Edad { get; set; }
+
+    /// <summary>Sala de hospitalización elegida; <see cref="Guid.Empty"/> mientras no se elige.</summary>
+    [IdElegido(ErrorMessage = "Elige una sala.")]
+    public Guid SalaId { get; set; }
+
+}
+
+/// <summary>
+/// Exige que un selector tenga un valor elegido, es decir, un identificador distinto de <see cref="Guid.Empty"/>.
+/// Como atributo se valida junto con los demás campos, así el formulario muestra todos sus errores a la vez (#389).
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class IdElegidoAttribute : ValidationAttribute
+{
+    /// <inheritdoc/>
+    public override bool IsValid(object? value) => value is Guid id && id != Guid.Empty;
+}

@@ -148,7 +148,13 @@ internal sealed class ProveedorDeAceptacion(
 
         if (rechazados.Count == 0)
         {
-            texto.Append(" No hay ítems rechazados.");
+            // Solo si de verdad no hubo rechazos: uno de un ítem que ya no está en el catálogo no se puede nombrar,
+            // pero tampoco se puede negar, porque la tasa global ya lo cuenta.
+            if (consumos.All(c => c.Aceptacion))
+            {
+                texto.Append(" No hay ítems rechazados.");
+            }
+
             return;
         }
 
@@ -156,9 +162,9 @@ internal sealed class ProveedorDeAceptacion(
         for (var i = 0; i < rechazados.Count; i++)
         {
             var (item, rechazos, servidos) = rechazados[i];
-            var nivel = NivelCalorico.Todos.FirstOrDefault(n => n.Id == item.NivelCaloricoId)?.Nombre;
-            var conNivel = nivel is null ? item.Nombre : $"{item.Nombre} (nivel {nivel})";
-            partes.Add($"{conNivel}, rechazado {rechazos} de {servidos} veces");
+            // El dominio no admite un ítem con un nivel fuera del nomenclador (ItemAlimentario), así que siempre lo hay.
+            var nivel = NivelCalorico.Todos.First(n => n.Id == item.NivelCaloricoId).Nombre;
+            partes.Add($"{item.Nombre} (nivel {nivel}), rechazado {rechazos} de {servidos} veces");
             cifras[$"aceptacion.rechazado.{i + 1}.rechazos"] = rechazos;
             cifras[$"aceptacion.rechazado.{i + 1}.servidos"] = servidos;
         }

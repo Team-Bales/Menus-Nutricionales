@@ -3,8 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Menus.Api.Auth;
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus.RegistrarServicio;
 using Menus.Application.Pacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
+using Menus.Application.Revalorizaciones.ListarNutricionistasElegibles;
 using Menus.Application.Valoraciones;
 using Menus.Application.Valoraciones.ListarValoracionesPorDieta;
 using Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
@@ -31,6 +33,7 @@ public sealed class AutorizacionEnLaApiTests
     private const string SoloNutricionista = Politicas.SoloNutricionista;
     private const string SoloPaciente = Politicas.SoloPaciente;
     private const string NutricionistaOAdmin = Politicas.NutricionistaOAdmin;
+    private const string NutricionistaOPaciente = Politicas.NutricionistaOPaciente;
     private const string PacientePropioOPersonal = Politicas.PacientePropioOPersonal;
 
     /// <summary>
@@ -121,7 +124,7 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/menus/{id:guid}/validar"] = SoloNutricionista,
         ["POST api/menus/{id:guid}/reemplazo"] = SoloNutricionista,
         ["POST api/menus/{id:guid}/asignaciones"] = SoloNutricionista,
-        ["POST api/menus/{id:guid}/asignaciones/{pacienteId:guid}/servicios"] = SoloNutricionista,
+        ["POST api/menus/{id:guid}/asignaciones/{pacienteId:guid}/servicios"] = NutricionistaOPaciente,
 
         ["POST api/valoraciones"] = SoloNutricionista,
         ["GET api/valoraciones/{id:guid}"] = Autenticado,
@@ -129,6 +132,8 @@ public sealed class AutorizacionEnLaApiTests
         ["GET api/pacientes/{id:guid}/valoraciones"] = PacientePropioOPersonal,
 
         ["POST api/revalorizaciones"] = SoloPaciente,
+
+        ["GET api/revalorizaciones/nutricionistas"] = SoloPaciente,
         ["GET api/revalorizaciones/{id:guid}"] = Autenticado,
         ["POST api/revalorizaciones/{id:guid}/resultado"] = SoloNutricionista,
         ["GET api/nutricionistas/{nutricionistaId:guid}/revalorizaciones/pendientes"] = SoloNutricionista,
@@ -296,14 +301,38 @@ public sealed class AutorizacionEnLaApiTests
     }
 
     [Fact]
-    public async Task Un_paciente_no_registra_servicios_y_recibe_403()
+    public async Task Un_paciente_que_registra_el_servicio_de_otro_recibe_403()
     {
+        // La política deja pasar al paciente (#385); lo para el caso de uso, antes de buscar nada en la base.
         using var respuesta = await PedirAsync(
             HttpMethod.Post,
             $"/api/menus/{Guid.NewGuid()}/asignaciones/{Guid.NewGuid()}/servicios",
-            ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()));
+            ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()),
+            new { fecha = DateOnly.FromDateTime(DateTime.UtcNow), consumos = Array.Empty<object>() });
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
+    public async Task Un_paciente_registra_el_consumo_de_su_propio_servicio()
+    {
+        // Antes la política de la clase (SoloNutricionista) se sumaba a la de la acción y el paciente recibía 403. El
+        // caso de uso se reemplaza porque aquí no hay base.
+        var paciente = Guid.NewGuid();
+        var registrar = new RegistrarServicioFalso();
+        await using var api = ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios =>
+            servicios.AddScoped<IHandler<RegistrarServicioCommand, Unidad>>(_ => registrar)));
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"/api/menus/{Guid.NewGuid()}/asignaciones/{paciente}/servicios")
+        {
+            Content = JsonContent.Create(new { fecha = DateOnly.FromDateTime(DateTime.UtcNow), consumos = Array.Empty<object>() }),
+        };
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Paciente, paciente));
+
+        using var respuesta = await api.CreateClient().SendAsync(peticion);
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.Equal(paciente, registrar.PacientePedido);
     }
 
     [Fact]
@@ -425,6 +454,34 @@ public sealed class AutorizacionEnLaApiTests
     }
 
     /// <summary>Caso de uso del detalle del paciente que no va a la base y recuerda qué se pidió.</summary>
+    [Fact]
+    public async Task Un_paciente_recibe_los_nutricionistas_que_puede_elegir_con_solo_id_y_nombre()
+    {
+        // #386. El caso de uso se reemplaza porque aquí no hay base.
+        var nutricionista = new NutricionistaElegibleDto(Guid.NewGuid(), "Ana Pérez");
+        await using var api = ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios =>
+            servicios.AddScoped<IHandler<ListarNutricionistasElegiblesQuery, IReadOnlyList<NutricionistaElegibleDto>>>(
+                _ => new ListarNutricionistasElegiblesFalso([nutricionista]))));
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/revalorizaciones/nutricionistas");
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()));
+
+        using var respuesta = await api.CreateClient().SendAsync(peticion);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        var elemento = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(["id", "nombre"], elemento.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(nutricionista.Id, elemento.GetProperty("id").GetGuid());
+        Assert.Equal("Ana Pérez", elemento.GetProperty("nombre").GetString());
+    }
+
+    private sealed class ListarNutricionistasElegiblesFalso(IReadOnlyList<NutricionistaElegibleDto> lista)
+        : IHandler<ListarNutricionistasElegiblesQuery, IReadOnlyList<NutricionistaElegibleDto>>
+    {
+        public Task<IReadOnlyList<NutricionistaElegibleDto>> HandleAsync(ListarNutricionistasElegiblesQuery solicitud, CancellationToken ct)
+            => Task.FromResult(lista);
+    }
+
     private sealed class ObtenerPacienteFalso : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
     {
         public Guid? PacientePedido { get; private set; }
@@ -442,6 +499,17 @@ public sealed class AutorizacionEnLaApiTests
     }
 
     /// <summary>Casos de uso de las listas de valoraciones que no van a la base y recuerdan qué se pidió.</summary>
+    private sealed class RegistrarServicioFalso : IHandler<RegistrarServicioCommand, Unidad>
+    {
+        public Guid? PacientePedido { get; private set; }
+
+        public Task<Unidad> HandleAsync(RegistrarServicioCommand solicitud, CancellationToken ct)
+        {
+            PacientePedido = solicitud.PacienteId;
+            return Task.FromResult(Unidad.Valor);
+        }
+    }
+
     private sealed class ListarValoracionesFalso
         : IHandler<ListarValoracionesPorPacienteQuery, IReadOnlyList<ValoracionDto>>,
           IHandler<ListarValoracionesPorDietaQuery, IReadOnlyList<ValoracionDto>>

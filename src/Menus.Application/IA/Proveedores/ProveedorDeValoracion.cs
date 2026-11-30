@@ -88,6 +88,7 @@ internal sealed class ProveedorDeValoracion(
         return new ResultadoDeContexto(new BloqueDeContexto(NombreFuente, VersionDelBloque, texto, cifras), advertencias);
     }
 
+    // El paciente ya está en el caso (PrivacidadDeDieta.PacienteDelCaso lo exige), así que siempre tiene referencia.
     private static string Referencia(ContextoDeCaso caso, Guid pacienteId)
-        => caso.ObtenerCodigoPaciente(pacienteId) ?? "el paciente";
+        => caso.ObtenerCodigoPaciente(pacienteId)!;
 }

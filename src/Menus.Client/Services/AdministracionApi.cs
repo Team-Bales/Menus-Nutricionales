@@ -129,5 +129,13 @@ public sealed class AdministracionApi(HttpClient http) : IAdministracionApi
         return $"{route}?{string.Join("&", query)}";
     }
 
+    /// <inheritdoc />
+    public async Task<Guid> RegistrarNutricionistaAsync(NutricionistaNuevoFormulario formulario, CancellationToken ct = default)
+        => (await EnviarAsync<IdCreado>(HttpMethod.Post, "api/auth/registro/nutricionista", formulario, ct)).Id;
+
+    /// <inheritdoc />
+    public async Task<Guid> RegistrarPacienteAsync(PacienteNuevoFormulario formulario, CancellationToken ct = default)
+        => (await EnviarAsync<IdCreado>(HttpMethod.Post, "api/auth/registro/paciente", formulario, ct)).Id;
+
     private sealed record IdCreado(Guid Id);
 }

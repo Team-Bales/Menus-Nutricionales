@@ -1,7 +1,8 @@
 @* Detalle de un paciente (/admin/pacientes/{id}), para Admin y nutricionistas: sus datos, sus dietas
    inscritas, la inscripción en otra dieta y, solo para el Admin, la baja de una dieta. El nutricionista
    solo entra si el paciente está en alguna de sus dietas, y solo puede inscribirlo en ellas. Después de
-   cada cambio vuelve a cargar el detalle desde la API. *@
+   cada cambio vuelve a cargar el detalle desde la API. Debajo, sus menús asignados: el nutricionista asigna menús
+   y registra servicios solo de las dietas del paciente que atiende (#390). *@
 @page "/admin/pacientes/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IAdministracionApi Api
@@ -14,7 +15,7 @@
 @if (_paciente is not null)
 {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><div><h1 class="h2 mb-1">@_paciente.Nombre</h1><p class="text-muted mb-0">@_paciente.Edad años · @_paciente.Sala.Nombre</p></div><button class="btn btn-outline-secondary" @onclick="Volver">Volver a pacientes</button></div>
-    @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger" role="alert">@_error</div> }
+    <AvisoDeError Mensaje="@_error" />
     @if (!string.IsNullOrWhiteSpace(_aviso)) { <div class="alert alert-success" role="alert">@_aviso</div> }
     <div class="card shadow-sm"><div class="card-body">
         <h2 class="h5 mb-4">Dietas inscritas</h2>
@@ -31,9 +32,10 @@
             <p class="text-muted mb-0">No hay dietas registradas.</p>
         }
     </div></div>
+    <MenusDelPaciente PacienteId="Id" Dietas="_paciente.Dietas" DietasAsignables="_dietasAsignables" PuedeGestionar="_esNutricionista" />
 }
-else if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger" role="alert">@_error</div> }
-else { <p class="text-muted">Cargando paciente…</p> }
+else if (!string.IsNullOrWhiteSpace(_error)) { <AvisoDeError Mensaje="@_error" /> }
+else { <EstadoDeCarga Texto="Cargando paciente…" /> }
 
 @code {
     /// <summary>Id del paciente, de la ruta.</summary>
@@ -44,6 +46,7 @@ else { <p class="text-muted">Cargando paciente…</p> }
     private bool _esAdmin;
     private bool _esNutricionista;
     private Guid? _nutricionistaId;
+    private IReadOnlyList<DietaInscrita> _dietasAsignables = [];
     private string? _error;
     private string? _aviso;
 
@@ -88,6 +91,7 @@ else { <p class="text-muted">Cargando paciente…</p> }
                 }
 
                 _dietas = [.. _dietas.Where(d => autorizadas.Contains(d.Id))];
+                _dietasAsignables = [.. _paciente.Dietas.Where(d => autorizadas.Contains(d.Id))];
             }
         }
         catch (ApiException ex)

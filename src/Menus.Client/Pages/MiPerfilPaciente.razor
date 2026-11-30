@@ -12,11 +12,11 @@
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
-    <div class="alert alert-danger" role="alert">@_error</div>
+    <AvisoDeError Mensaje="@_error" />
 }
 else if (_paciente is null)
 {
-    <p class="text-muted">Cargando tus datos…</p>
+    <EstadoDeCarga Texto="Cargando tus datos…" />
 }
 else
 {

@@ -226,6 +226,98 @@ public sealed class AdministracionApiTests
         await Assert.ThrowsAsync<ApiException>(() => api.CrearSalaAsync(new SalaFormulario { Nombre = "Sala 101" }));
     }
 
+    [Fact]
+    public async Task RegistrarNutricionistaAsync_envia_la_cuenta_y_devuelve_el_id_creado()
+    {
+        var id = Guid.NewGuid();
+        var especialidad = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().Result;
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new { id }) };
+        });
+
+        var creado = await Crear(handler).RegistrarNutricionistaAsync(new NutricionistaNuevoFormulario
+        {
+            Nombre = "Ana Pérez",
+            Email = "ana@centro.test",
+            Password = "Segura123",
+            EspecialidadId = especialidad,
+        });
+
+        Assert.Equal(id, creado);
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal("/api/auth/registro/nutricionista", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Ana Pérez", json.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal("ana@centro.test", json.RootElement.GetProperty("email").GetString());
+        Assert.Equal("Segura123", json.RootElement.GetProperty("password").GetString());
+        Assert.Equal(especialidad, json.RootElement.GetProperty("especialidadId").GetGuid());
+    }
+
+    [Fact]
+    public async Task RegistrarPacienteAsync_envia_la_cuenta_con_edad_y_sala_y_devuelve_el_id_creado()
+    {
+        var id = Guid.NewGuid();
+        var sala = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().Result;
+            return new HttpResponseMessage(HttpStatusCode.Created) { Content = JsonContent.Create(new { id }) };
+        });
+
+        var creado = await Crear(handler).RegistrarPacienteAsync(new PacienteNuevoFormulario
+        {
+            Nombre = "Luis García",
+            Email = "luis@centro.test",
+            Password = "Segura123",
+            Edad = 70,
+            SalaId = sala,
+        });
+
+        Assert.Equal(id, creado);
+        Assert.Equal("/api/auth/registro/paciente", handler.Recibida!.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Luis García", json.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal("luis@centro.test", json.RootElement.GetProperty("email").GetString());
+        Assert.Equal(70, json.RootElement.GetProperty("edad").GetInt32());
+        Assert.Equal(sala, json.RootElement.GetProperty("salaId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Un_422_lleva_los_errores_por_campo_en_la_ApiException()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+        {
+            Content = new StringContent(
+                """{"status":422,"detail":"Los datos enviados no son válidos.","errores":{"Email":["El email no tiene un formato válido."],"Password":["Corta.","Débil."]}}"""),
+        });
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).RegistrarNutricionistaAsync(new NutricionistaNuevoFormulario()));
+
+        Assert.Equal("Los datos enviados no son válidos.", ex.Message);
+        Assert.Equal(["El email no tiene un formato válido."], ex.Errores["Email"]);
+        Assert.Equal(["Corta.", "Débil."], ex.Errores["Password"]);
+    }
+
+    [Theory]
+    [InlineData("""{"status":409,"detail":"Ya existe un usuario con ese email."}""")]
+    [InlineData("""{"status":422,"detail":"x","errores":"no es un objeto"}""")]
+    [InlineData("""{"status":422,"detail":"x","errores":{"Email":"no es una lista","Nombre":[1,"Válido."]}}""")]
+    [InlineData("no es json")]
+    [InlineData("[\"no es un objeto\"]")]
+    public async Task Sin_errores_por_campo_validos_la_ApiException_no_inventa_ninguno(string contenido)
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(contenido) });
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).RegistrarPacienteAsync(new PacienteNuevoFormulario()));
+
+        Assert.DoesNotContain("Email", ex.Errores.Keys);
+        Assert.All(ex.Errores.Values, mensajes => Assert.All(mensajes, m => Assert.False(string.IsNullOrWhiteSpace(m))));
+    }
+
     private static HttpResponseMessage Json(HttpRequestMessage _, string json)
         => new(HttpStatusCode.OK) { Content = JsonContent.Create(JsonDocument.Parse(json).RootElement) };
 

@@ -39,6 +39,16 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public string? SalaCreada { get; private set; }
     public (Guid Id, string Nombre)? SalaActualizada { get; private set; }
     public Guid? SalaEliminada { get; private set; }
+    public static readonly Guid NutricionistaCreadoId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+    public static readonly Guid PacienteCreadoId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+    public ApiException? ErrorAlRegistrar { get; set; }
+    public Exception? ErrorDeConexionAlRegistrar { get; set; }
+
+    // Si se asigna, el registro espera a que se complete: sirve para probar el doble envío.
+    public TaskCompletionSource? PausaAlRegistrar { get; set; }
+    public NutricionistaNuevoFormulario? NutricionistaRegistrado { get; private set; }
+    public PacienteNuevoFormulario? PacienteRegistrado { get; private set; }
+    public int Registros { get; private set; }
 
     public Task<Pagina<Nutricionista>> ListarNutricionistasAsync(Guid? especialidadId, int page, int size, CancellationToken ct = default)
     {
@@ -83,14 +93,61 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public Task AutorizarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default) { UltimaAutorizacion = (nutricionistaId, dietaId); return Resultado(); }
     public Task RevocarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default) { UltimaRevocacion = (nutricionistaId, dietaId); return Resultado(); }
     public Task AsignarRolJefeAsync(Guid nutricionistaId, CancellationToken ct = default) { UltimoJefe = nutricionistaId; return Resultado(); }
-    public Task<IReadOnlyList<Sala>> ListarSalasAsync(CancellationToken ct = default)
-        => ErrorDeConexion is not null
-            ? Task.FromException<IReadOnlyList<Sala>>(ErrorDeConexion)
-            : Resultado(ErrorAlListarSalas ?? Error, (IReadOnlyList<Sala>)[.. Salas]);
+    // Si se asigna, el listado de salas espera a que se complete: sirve para ver el estado de carga.
+    public TaskCompletionSource? PausaAlListarSalas { get; set; }
+
+    public async Task<IReadOnlyList<Sala>> ListarSalasAsync(CancellationToken ct = default)
+    {
+        if (PausaAlListarSalas is not null)
+        {
+            await PausaAlListarSalas.Task;
+        }
+
+        if (ErrorDeConexion is not null)
+        {
+            throw ErrorDeConexion;
+        }
+
+        return await Resultado(ErrorAlListarSalas ?? Error, (IReadOnlyList<Sala>)[.. Salas]);
+    }
     public Task<int> ContarPacientesEnSalaAsync(Guid salaId, CancellationToken ct = default) => Resultado(PacientesPorSala.GetValueOrDefault(salaId));
     public Task<Guid> CrearSalaAsync(SalaFormulario formulario, CancellationToken ct = default) { SalaCreada = formulario.Nombre; return Resultado(ErrorAlGuardarSala, Guid.NewGuid()); }
     public Task ActualizarSalaAsync(Guid salaId, SalaFormulario formulario, CancellationToken ct = default) { SalaActualizada = (salaId, formulario.Nombre); return Resultado(ErrorAlGuardarSala); }
     public Task EliminarSalaAsync(Guid salaId, CancellationToken ct = default) { SalaEliminada = salaId; return Resultado(ErrorAlEliminarSala); }
+
+    public async Task<Guid> RegistrarNutricionistaAsync(NutricionistaNuevoFormulario formulario, CancellationToken ct = default)
+    {
+        Registros++;
+        NutricionistaRegistrado = formulario;
+        if (PausaAlRegistrar is not null)
+        {
+            await PausaAlRegistrar.Task;
+        }
+
+        if (ErrorDeConexionAlRegistrar is not null)
+        {
+            throw ErrorDeConexionAlRegistrar;
+        }
+
+        return await Resultado(ErrorAlRegistrar, NutricionistaCreadoId);
+    }
+
+    public async Task<Guid> RegistrarPacienteAsync(PacienteNuevoFormulario formulario, CancellationToken ct = default)
+    {
+        Registros++;
+        PacienteRegistrado = formulario;
+        if (PausaAlRegistrar is not null)
+        {
+            await PausaAlRegistrar.Task;
+        }
+
+        if (ErrorDeConexionAlRegistrar is not null)
+        {
+            throw ErrorDeConexionAlRegistrar;
+        }
+
+        return await Resultado(ErrorAlRegistrar, PacienteCreadoId);
+    }
 
     private async Task<T> Resultado<T>(T valor) { await Task.Yield(); if (Error is not null) { throw Error; } return valor; }
     private async Task Resultado() { await Task.Yield(); if (Error is not null) { throw Error; } }

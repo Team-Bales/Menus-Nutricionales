@@ -468,6 +468,206 @@ public sealed partial class ProveedoresDeReportesTests
     public void FechaRelativa_cuenta_los_dias_desde_la_fecha_del_caso(int dias, string esperado)
         => Assert.Equal(esperado, TextoDeBloque.FechaRelativa(Hoy.AddDays(dias), Hoy, "x", new Dictionary<string, double>()));
 
+    // ---- casos límite ----
+
+    [Fact]
+    public async Task Reporte1_de_un_menu_manual_sin_distribucion_ni_grupos_lo_dice_y_los_omite()
+    {
+        var manual = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-1), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        _banco.Menus.Add(manual);
+        _consultas.MenusAutomaticos = [Automatico(Guid.NewGuid(), 5, distribucion: " ") with { GruposCubiertos = "" }];
+
+        var resultado = await Proveedores().MenusAutomaticos.ConstruirAsync(Caso(Valorar(manual)), CancellationToken.None);
+
+        Assert.Equal(
+            "Menús generados automáticamente en la dieta del menú: 1 menú. El menú valorado no se generó automáticamente. "
+            + "Por fecha: creado hace 5 días, 2 alimentos.",
+            resultado!.Bloque!.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte3_de_un_menu_rechazado_y_de_un_reemplazo_lo_dice()
+    {
+        var rechazado = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-3), 1, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        rechazado.AgregarItem(_arroz.Id);
+        rechazado.Rechazar(_revisorId, FechaDeAprobacion.AddDays(-2));
+        var reemplazo = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-1), 1, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        reemplazo.AgregarItem(_manzana.Id);
+        reemplazo.RegistrarComoReemplazo(rechazado);
+        reemplazo.Aprobar(_revisorId, FechaDeAprobacion);
+        _banco.Menus.AddRange([rechazado, reemplazo]);
+
+        var delRechazado = (await Proveedores().Dictamenes.ConstruirAsync(Caso(Valorar(rechazado)), CancellationToken.None))!.Bloque!;
+        var delReemplazo = (await Proveedores().Dictamenes.ConstruirAsync(Caso(Valorar(reemplazo)), CancellationToken.None))!.Bloque!;
+
+        Assert.StartsWith("Dictamen del menú valorado: rechazado hace 14 días.", delRechazado.Resumen);
+        Assert.Contains("El menú valorado se generó para reemplazar un menú rechazado.", delReemplazo.Resumen);
+        Assert.DoesNotContain("reemplazar", delRechazado.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte4_pone_al_final_un_nivel_que_no_esta_en_el_nomenclador()
+    {
+        _consultas.Desempeno = [.. _consultas.Desempeno, new DesempenoItemDto(Guid.NewGuid(), "Caldo", "Plato", "Sin clasificar", 2, 2, 0, 1m)];
+
+        var bloque = await BloqueAsync(Proveedores().DesempenoDelMenu);
+
+        Assert.Contains("Por nivel calórico: Bajo 100 % (5 de 5); Medio 40 % (4 de 10); Sin clasificar 100 % (2 de 2).", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte5_con_los_criterios_al_reves_y_un_nivel_desconocido()
+    {
+        _consultas.PorNivel = [.. _consultas.PorNivel, new ComparacionPorNivelDto(_dieta.Id, Dieta, "Sin clasificar", 1, 2.86m)];
+        _consultas.Criterios = [new CriteriosEquilibrioDto(_dieta.Id, Dieta, _menu.Id, "Final", 1, 2, false, true, null, true, null, false, null)];
+
+        var bloque = await BloqueAsync(Proveedores().ComparacionDeDietas);
+
+        Assert.Contains("Por nivel calórico: Bajo 40 % (14 ítems); Medio 34 % (12 ítems); Alto 26 % (9 ítems); Sin clasificar 3 % (1 ítem).", bloque.Resumen);
+        Assert.EndsWith(
+            "Criterios de equilibrio del menú valorado: 1 ítem de 2 declarados (no cumple); proporciones por tipo de preparación: cumplen; "
+            + "grupos requeridos: cubiertos; grupos prohibidos: presentes.",
+            bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte6_sin_promedio_o_sin_diferencia_y_con_un_paciente_fuera_del_caso()
+    {
+        _consultas.Revalorizados =
+        [
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 2, null, null),
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 3, 3m, null),
+        ];
+        var otro = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Otra Persona", Edad = 50, SalaId = Guid.NewGuid() };
+        var caso = new ContextoDeCaso([otro], Hoy, valoracionId: _valoracion.Id);
+
+        var bloque = (await Proveedores().Correlacion.ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+
+        Assert.EndsWith(
+            "Revalorizaciones del paciente en la dieta del menú: valor 2, sin otros pacientes de su sala en esa dieta para comparar; "
+            + "valor 3 frente a un promedio de 3 de los demás pacientes de su sala en esa dieta.",
+            bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Reporte1_manual_cumple_invariante_cifras()
+    {
+        var manual = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-1), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        _banco.Menus.Add(manual);
+        _consultas.MenusAutomaticos = [Automatico(Guid.NewGuid(), 5, distribucion: " ") with { GruposCubiertos = "" }];
+
+        var bloque = (await Proveedores().MenusAutomaticos.ConstruirAsync(Caso(Valorar(manual)), CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Reporte3_rechazado_y_reemplazo_cumplen_invariante_cifras()
+    {
+        var rechazado = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-3), 1, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        rechazado.AgregarItem(_arroz.Id);
+        rechazado.Rechazar(_revisorId, FechaDeAprobacion.AddDays(-2));
+        var reemplazo = new Menu(
+            Guid.NewGuid(), _dieta.Id, Guid.NewGuid(), FechaDeAprobacion.AddDays(-1), 1, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        reemplazo.AgregarItem(_manzana.Id);
+        reemplazo.RegistrarComoReemplazo(rechazado);
+        reemplazo.Aprobar(_revisorId, FechaDeAprobacion);
+        _banco.Menus.AddRange([rechazado, reemplazo]);
+
+        var delRechazado = (await Proveedores().Dictamenes.ConstruirAsync(Caso(Valorar(rechazado)), CancellationToken.None))!.Bloque!;
+        var delReemplazo = (await Proveedores().Dictamenes.ConstruirAsync(Caso(Valorar(reemplazo)), CancellationToken.None))!.Bloque!;
+
+        AssertInvarianteCifras(delRechazado);
+        AssertInvarianteCifras(delReemplazo);
+    }
+
+    [Fact]
+    public async Task Reporte4_con_nivel_desconocido_cumple_invariante_cifras()
+    {
+        _consultas.Desempeno = [.. _consultas.Desempeno, new DesempenoItemDto(Guid.NewGuid(), "Caldo", "Plato", "Sin clasificar", 2, 2, 0, 1m)];
+
+        var bloque = await BloqueAsync(Proveedores().DesempenoDelMenu);
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Reporte5_con_nivel_desconocido_cumple_invariante_cifras()
+    {
+        _consultas.PorNivel = [.. _consultas.PorNivel, new ComparacionPorNivelDto(_dieta.Id, Dieta, "Sin clasificar", 1, 2.86m)];
+        _consultas.Criterios = [new CriteriosEquilibrioDto(_dieta.Id, Dieta, _menu.Id, "Final", 1, 2, false, true, null, true, null, false, null)];
+
+        var bloque = await BloqueAsync(Proveedores().ComparacionDeDietas);
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Reporte6_con_paciente_ajeno_cumple_invariante_cifras()
+    {
+        _consultas.Revalorizados =
+        [
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 2, null, null),
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 3, 3m, null),
+        ];
+        var otro = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Otra Persona", Edad = 50, SalaId = Guid.NewGuid() };
+        var caso = new ContextoDeCaso([otro], Hoy, valoracionId: _valoracion.Id);
+
+        var bloque = (await Proveedores().Correlacion.ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Reporte6_con_paciente_ajeno_no_filtra_datos_privados()
+    {
+        _consultas.Revalorizados =
+        [
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 2, null, null),
+            new RevalorizadoDto(Guid.NewGuid(), _pacienteId, NombreDelPaciente, Sala, Dieta, 3, 3m, null),
+        ];
+        var otro = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Otra Persona", Edad = 50, SalaId = Guid.NewGuid() };
+        var caso = new ContextoDeCaso([otro], Hoy, valoracionId: _valoracion.Id);
+
+        var bloque = (await Proveedores().Correlacion.ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        var json = JsonSerializer.Serialize(bloque);
+
+        Assert.DoesNotContain("Otra Persona", json);
+        Assert.DoesNotContain(otro.Id.ToString(), json);
+        Assert.DoesNotContain(Sala, json);
+    }
+
+    [Fact]
+    public async Task Una_valoracion_cuyo_menu_no_existe_no_da_ningun_reporte()
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaDeAprobacion);
+        _valoraciones.Valoraciones.Add(valoracion);
+
+        foreach (var proveedor in Proveedores().Todos)
+        {
+            Assert.Null(await proveedor.ConstruirAsync(Caso(valoracion.Id), CancellationToken.None));
+        }
+    }
+
+    [Fact]
+    public void NumerosDelTexto_guarda_los_enteros_y_los_decimales_con_coma()
+    {
+        var cifras = new Dictionary<string, double>();
+
+        TextoDeBloque.NumerosDelTexto("Leche 2 % y 1,5 tazas", "x", cifras);
+
+        Assert.Equal(2, cifras["x.texto.1"]);
+        Assert.Equal(1.5, cifras["x.texto.2"]);
+    }
+
     // ---- TextoDeBloque ----
 
     [Fact]
@@ -573,6 +773,14 @@ public sealed partial class ProveedoresDeReportesTests
 
     // ---- ayudas ----
 
+    private Guid Valorar(Menu menu)
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menu.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaDeAprobacion.AddDays(10));
+        _valoraciones.Valoraciones.Add(valoracion);
+        return valoracion.Id;
+    }
+
     private sealed record LosSeis(
         ProveedorDeMenusAutomaticos MenusAutomaticos,
         ProveedorDeAlimentosMasUsados AlimentosMasUsados,
@@ -637,6 +845,16 @@ public sealed partial class ProveedoresDeReportesTests
 
     private MenuAutomaticoDto Automatico(Guid menuId, int haceDias, int alimentos = 2, string distribucion = "Plato fuerte: 1.00", string grupos = "Cereales")
         => new(menuId, Creador, new DateTimeOffset(Hoy.AddDays(-haceDias).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), alimentos, distribucion, grupos);
+
+    private void AssertInvarianteCifras(BloqueDeContexto bloque)
+    {
+        var numeros = UnNumero().Matches(bloque.Resumen)
+            .Select(m => double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture))
+            .ToList();
+
+        Assert.NotEmpty(numeros);
+        Assert.All(numeros, n => Assert.Contains(n, bloque.Cifras.Values));
+    }
 
     private void SembrarConsultas()
     {

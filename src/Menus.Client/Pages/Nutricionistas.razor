@@ -16,10 +16,7 @@
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
+<AvisoDeError Mensaje="@_error" />
 
 <div class="card shadow-sm mb-4"><div class="card-body"><div class="row g-3 align-items-end">
     <div class="col-12 col-md-5"><label class="form-label" for="especialidad">Especialidad</label><select id="especialidad" class="form-select" @bind="_especialidad"><option value="">Todas</option>@foreach (var especialidad in _especialidades) { <option value="@especialidad.Id">@especialidad.Nombre</option> }</select></div>

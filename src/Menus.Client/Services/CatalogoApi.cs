@@ -240,8 +240,26 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
 }
 
 /// <summary>Error de una respuesta HTTP que puede mostrarse de forma legible en la UI.</summary>
-public sealed class ApiException(HttpStatusCode statusCode, string message) : Exception(message)
+public sealed class ApiException : Exception
 {
+    /// <summary>Crea el error con su código y el mensaje para la UI.</summary>
+    /// <param name="statusCode">Código HTTP de la respuesta.</param>
+    /// <param name="message">Mensaje legible para mostrar.</param>
+    public ApiException(HttpStatusCode statusCode, string message)
+        : this(statusCode, message, null)
+    {
+    }
+
+    /// <summary>Crea el error conservando la excepción que lo causó (p. ej., un fallo de conexión).</summary>
+    /// <param name="statusCode">Código HTTP de la respuesta, o el que representa el fallo.</param>
+    /// <param name="message">Mensaje legible para mostrar.</param>
+    /// <param name="innerException">Causa original, o nula.</param>
+    public ApiException(HttpStatusCode statusCode, string message, Exception? innerException)
+        : base(message, innerException)
+    {
+        StatusCode = statusCode;
+    }
+
     /// <summary>Código HTTP de la respuesta con error.</summary>
-    public HttpStatusCode StatusCode { get; } = statusCode;
+    public HttpStatusCode StatusCode { get; }
 }

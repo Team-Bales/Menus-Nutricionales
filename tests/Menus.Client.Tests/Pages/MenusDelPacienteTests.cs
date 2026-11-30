@@ -73,7 +73,7 @@ public sealed class MenusDelPacienteTests : BunitContext
 
         var cut = Render();
 
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
         var opciones = cut.FindAll("#menu-a-asignar option").Select(o => o.GetAttribute("value")).ToList();
         Assert.Contains(MenuFinal.ToString(), opciones);
         Assert.DoesNotContain(MenusApiFalsa.MenuId.ToString(), opciones);
@@ -98,7 +98,7 @@ public sealed class MenusDelPacienteTests : BunitContext
     {
         var api = Servicios();
         var cut = Render();
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
 
         cut.Find("#menu-a-asignar").Change(MenuFinal.ToString());
         Boton(cut, "Asignar").Click();
@@ -116,11 +116,11 @@ public sealed class MenusDelPacienteTests : BunitContext
     {
         var api = Servicios();
         var cut = Render();
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
 
         Boton(cut, "Asignar").Click();
 
-        Assert.Contains("Elige un menú.", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains("Elige un menú.", cut.Markup));
         Assert.Null(api.UltimaAsignacion);
     }
 
@@ -130,7 +130,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.ErrorAlAsignar = new ApiException(HttpStatusCode.Conflict, "El paciente no está inscrito en la dieta del menú.");
         var cut = Render();
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
 
         cut.Find("#menu-a-asignar").Change(MenuFinal.ToString());
         Boton(cut, "Asignar").Click();
@@ -144,9 +144,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find("#fecha-servicio").Change(Ayer);
         cut.Find($"#acepto-{CatalogoApiFalsa.PlatoId}").Change(false);
         cut.Find("#formulario-servicio").Submit();
@@ -168,9 +166,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
 
         Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("value"));
         Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("max"));
@@ -183,13 +179,11 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find("#fecha-servicio").Change(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-servicio").Submit();
 
-        Assert.Contains("La fecha del servicio no puede ser futura.", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains("La fecha del servicio no puede ser futura.", cut.Markup));
         Assert.Null(api.UltimoServicio);
     }
 
@@ -200,9 +194,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         api.ErrorAlRegistrarServicio = new ApiException(HttpStatusCode.Conflict, "Ya se le sirvió ese día.");
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find("#fecha-servicio").Change(Ayer);
         cut.Find($"#acepto-{CatalogoApiFalsa.PlatoId}").Change(false);
         cut.Find("#formulario-servicio").Submit();
@@ -218,12 +210,10 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         Boton(cut, "Cancelar").Click();
 
-        Assert.Empty(cut.FindAll("#formulario-servicio"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#formulario-servicio")));
         Assert.Null(api.UltimoServicio);
     }
 
@@ -261,7 +251,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.ErrorAlAsignar = new TaskCanceledException();
         var cut = Render();
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
 
         cut.Find("#menu-a-asignar").Change(MenuFinal.ToString());
         Boton(cut, "Asignar").Click();
@@ -289,9 +279,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find($"#acepto-{CatalogoApiFalsa.PlatoId}").Change(false);
         cut.Find($"#acepto-{CatalogoApiFalsa.PlatoId}").Change(true);
         cut.Find("#formulario-servicio").Submit();
@@ -306,9 +294,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find("#fecha-servicio").Change("");
         cut.Find("#formulario-servicio").Submit();
 
@@ -323,7 +309,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.PausaAlAsignar = pausa;
         var cut = Render();
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
         cut.Find("#menu-a-asignar").Change(MenuFinal.ToString());
 
         Boton(cut, "Asignar").Click();
@@ -390,14 +376,12 @@ public sealed class MenusDelPacienteTests : BunitContext
         var api = Servicios();
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal, aprobadoEl: aprobado)];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         Assert.Equal(aprobado.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("min"));
         cut.Find("#fecha-servicio").Change(aprobado.AddDays(-1).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-servicio").Submit();
 
-        Assert.Contains($"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains($"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.", cut.Markup));
         Assert.Null(api.UltimoServicio);
     }
 
@@ -409,13 +393,11 @@ public sealed class MenusDelPacienteTests : BunitContext
         var ayer = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
         api.ServiciosDelPaciente = [new(MenuFinal, CatalogoApiFalsa.DietaId, ayer, [])];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find("#fecha-servicio").Change(Ayer);
         cut.Find("#formulario-servicio").Submit();
 
-        Assert.Contains($"Ya hay un servicio registrado el {ayer:dd/MM/yyyy}.", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains($"Ya hay un servicio registrado el {ayer:dd/MM/yyyy}.", cut.Markup));
         Assert.Null(api.UltimoServicio);
     }
 
@@ -430,7 +412,7 @@ public sealed class MenusDelPacienteTests : BunitContext
 
         var cut = Render();
 
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
         Assert.Equal(130, cut.FindAll("#menu-a-asignar option").Count - 1);
         Assert.Equal(2, api.UltimaConsulta!.Value.Page);
     }
@@ -448,9 +430,7 @@ public sealed class MenusDelPacienteTests : BunitContext
             new(otroMenu, CatalogoApiFalsa.DietaId, ayer, []),
         ];
         var cut = Render();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar servicio"));
-
-        Boton(cut, "Registrar servicio").Click();
+        AbrirServicio(cut);
         cut.Find("#fecha-servicio").Change(Ayer);
         cut.Find("#formulario-servicio").Submit();
 
@@ -467,7 +447,7 @@ public sealed class MenusDelPacienteTests : BunitContext
 
         var cut = Render();
 
-        cut.WaitForElement("#menu-a-asignar");
+        cut.WaitForAssertion(() => { Assert.DoesNotContain("loading-state", cut.Markup); cut.Find("#menu-a-asignar"); });
         Assert.Equal(2, api.UltimaConsulta!.Value.Page);
     }
 
@@ -484,6 +464,21 @@ public sealed class MenusDelPacienteTests : BunitContext
             .Add(p => p.Dietas, DietaBasal)
             .Add(p => p.DietasAsignables, puedeGestionar ? DietaBasal : [])
             .Add(p => p.PuedeGestionar, puedeGestionar));
+
+    /// <summary>
+    /// Abre el formulario del servicio con la sección ya cargada: el falso responde de forma asíncrona, como la API, y
+    /// un clic antes de que termine de pintar puede llegar a un manejador que ya no existe (#366/#369).
+    /// </summary>
+    private static void AbrirServicio(IRenderedComponent<MenusDelPaciente> cut)
+    {
+        cut.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain("loading-state", cut.Markup);
+            Assert.NotNull(Boton(cut, "Registrar servicio"));
+        });
+        Boton(cut, "Registrar servicio").Click();
+        cut.WaitForElement("#formulario-servicio");
+    }
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<MenusDelPaciente> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);

@@ -203,9 +203,13 @@ public sealed class DetallePacienteTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Volver a pacientes", cut.Markup));
         EsperarMenus(cut);
 
-        cut.FindAll("button").Single(b => b.TextContent == "Volver a pacientes").Click();
-
-        Assert.EndsWith("/admin/pacientes", nav.Uri);
+        // Si la página vuelve a pintarse justo antes del clic, este llega a un manejador viejo y no navega: se repite
+        // hasta que navega, lo que es inocuo porque volver al listado siempre lleva al mismo sitio.
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent == "Volver a pacientes").Click();
+            Assert.EndsWith("/admin/pacientes", nav.Uri);
+        });
     }
 
     /// <summary>

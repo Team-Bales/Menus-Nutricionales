@@ -24,9 +24,9 @@ else
                 </g>
             }
         </svg>
-        @if (Datos.Count > Maximo)
+        @if (Datos.Count > _barras.Count)
         {
-            <p class="grafico-nota">Se muestran los @Maximo primeros de @Datos.Count.</p>
+            <p class="grafico-nota">Se muestran los @_barras.Count primeros de @Datos.Count.</p>
         }
     </figure>
 }

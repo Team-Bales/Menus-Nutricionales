@@ -129,6 +129,8 @@ La IA queda deshabilitada por defecto. Para desarrollo local con Ollama, configu
 dotnet user-secrets set "IA:ApiKey" "tu-clave-local" --project src/Menus.Api
 ```
 
+Cuentan como locales `localhost`, `127.0.0.1` y el servicio `ollama` de Docker. Si la API corre en Docker y Ollama en el equipo (`http://host.docker.internal:11434/v1`), el sistema lo trata como un proveedor externo y exige los términos: es lo seguro, porque desde la API no se puede saber que esa dirección es local.
+
 Un proveedor externo solo puede habilitarse tras aceptar el texto vigente de [los términos de la integración](docs/ia/contrato-iasistenteia.md#81-términos-de-uso-y-condiciones-de-la-configuración-de-ia) y desactivar en ese proveedor la retención y el entrenamiento. Entonces deben definirse `IA__Terminos__Version=1`, `IA__Terminos__AceptadoPor`, `IA__Terminos__Fecha` e `IA__Terminos__RetencionDesactivada=true`. La API falla al arrancar si falta una de esas confirmaciones. No publiques ni compartas la API key.
 
 ### Datos de ejemplo

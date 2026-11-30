@@ -222,6 +222,16 @@ public sealed partial class ProveedorDeFichaTests
         Assert.EndsWith(esperado, bloque.Resumen);
     }
 
+    [Theory]
+    [InlineData("""{ "tecnica": "   ", "tiempoTotalMin": 20 }""")]
+    public async Task Ficha_con_tiempo_de_preparacion_cumple_invariante_cifras(string modo)
+    {
+        Guardar(new FichaNutricionalDto(_pan.Id, "Alimento", "simple", null, null, null, null, Bloque(modo), null, DateTime.UtcNow));
+
+        var bloque = (await Proveedor().ConstruirAsync(Caso(Valorar(MenuCon(_pan))), CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
     [Fact]
     public void AddIA_registra_el_proveedor()
     {
@@ -441,4 +451,14 @@ public sealed partial class ProveedorDeFichaTests
 
     [GeneratedRegex(@"\d+(?:,\d+)?")]
     private static partial Regex UnNumero();
+
+    private void AssertInvarianteCifras(BloqueDeContexto bloque)
+    {
+        var numeros = UnNumero().Matches(bloque.Resumen)
+            .Select(m => double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture))
+            .ToList();
+
+        Assert.NotEmpty(numeros);
+        Assert.All(numeros, n => Assert.Contains(n, bloque.Cifras.Values));
+    }
 }

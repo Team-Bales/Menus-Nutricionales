@@ -281,6 +281,37 @@ public sealed partial class ProveedoresDeMenuYDietaTests
             "Ítems: Arroz blanco (alimento, Plato fuerte, nivel Medio, grupo Cereales); "
             + "Ítem raro (alimento, Postre, nivel Bajo, sin grupo).",
             bloque.Resumen);
+        Assert.DoesNotContain("grupo grupo sin nombre", bloque.Resumen);
+        Assert.EndsWith("sin grupo).", bloque.Resumen);
+    }
+
+    [Fact]
+    public async Task Menu_con_grupo_ausente_cumple_invariante_cifras()
+    {
+        var raro = _catalogo.Agregar("Ítem raro", NivelCalorico.Bajo.Id, TipoPreparacion.Postre.Id, grupo: Guid.NewGuid());
+        var menu = new Menu(
+            Guid.NewGuid(), _banco.Menus[0].DietaId, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 2, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        menu.AgregarItem(raro.Id);
+        menu.AgregarItem(_catalogo.Items.OfType<Alimento>().Single(a => a.Nombre == "Arroz blanco").Id);
+        _banco.Menus.Add(menu);
+
+        var bloque = (await Menu().ConstruirAsync(Caso(Valorar(menu)), CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Dieta_simple_cumple_invariante_cifras()
+    {
+        var simple = _banco.Agregar("Dieta simple", grupoRequerido: BancoFalso.GrupoCereales);
+        var menu = new Menu(
+            Guid.NewGuid(), simple.Id, Guid.NewGuid(), Hoy.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoFalso.GrupoCereales]);
+        menu.AgregarItem(_catalogo.Items[0].Id);
+        _banco.Menus.Add(menu);
+
+        var bloque = (await Dieta_().ConstruirAsync(Caso(Valorar(menu)), CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
     }
 
     [Fact]
@@ -500,6 +531,16 @@ public sealed partial class ProveedoresDeMenuYDietaTests
 
     [GeneratedRegex(@"(?<![\w-])-?\d+(?:,\d+)?")]
     private static partial Regex UnNumero();
+
+    private void AssertInvarianteCifras(BloqueDeContexto bloque)
+    {
+        var numeros = UnNumero().Matches(bloque.Resumen)
+            .Select(m => double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture))
+            .ToList();
+
+        Assert.NotEmpty(numeros);
+        Assert.All(numeros, n => Assert.Contains(n, bloque.Cifras.Values));
+    }
 
     private sealed class ConteoFalso : IConteoDePacientesPorDieta
     {

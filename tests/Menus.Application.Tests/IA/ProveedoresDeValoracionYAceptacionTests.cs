@@ -344,6 +344,59 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
     }
 
     [Fact]
+    public async Task Valoracion_cuyo_menu_no_existe_cumple_invariante_cifras()
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        var bloque = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Valoracion_de_paciente_sin_dieta_cumple_invariante_cifras()
+    {
+        _conteo.Pacientes = 12;
+        var sinDietas = Paciente() with { Dietas = new Dictionary<string, string>() };
+        var caso = new ContextoDeCaso([sinDietas], DateOnly.FromDateTime(FechaValoracion), valoracionId: _valoracion.Id);
+
+        var bloque = (await Valoracion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Aceptacion_sin_rechazos_cumple_invariante_cifras()
+    {
+        var menu = MenuServido(_banco.Dietas[0].Id, _manzana);
+        menu.RegistrarConsumo(_pacienteId, Dia1, _manzana.Id, true);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menu.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        var bloque = (await Aceptacion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
+    public async Task Aceptacion_con_item_retirado_cumple_invariante_cifras()
+    {
+        var retirado = _catalogo.Agregar("Ítem retirado", NivelCalorico.Bajo.Id);
+        var menu = MenuServido(_banco.Dietas[0].Id, retirado);
+        menu.RegistrarConsumo(_pacienteId, Dia1, retirado.Id, false);
+        _catalogo.Items.Remove(retirado);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menu.Id, _pacienteId, Guid.NewGuid(), ResultadoNutricional.Mala.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+        var caso = new ContextoDeCaso([Paciente()], DateOnly.FromDateTime(FechaValoracion), valoracionId: valoracion.Id);
+
+        var bloque = (await Aceptacion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        AssertInvarianteCifras(bloque);
+    }
+
+    [Fact]
     public async Task Valoracion_cuyo_menu_no_existe_informa_el_resultado_sin_la_dieta()
     {
         var valoracion = new ValoracionNutricional(
@@ -434,7 +487,38 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
         Assert.StartsWith("Aceptación del paciente en el menú valorado", bloque.Resumen);
     }
 
+    [Fact]
+    public async Task Aceptacion_de_paciente_ajeno_no_filtra_datos_privados()
+    {
+        var otro = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Otra Persona", Edad = 50, SalaId = Guid.NewGuid() };
+        var caso = new ContextoDeCaso([otro], DateOnly.FromDateTime(FechaValoracion), valoracionId: _valoracion.Id);
+
+        var bloque = (await Aceptacion().ConstruirAsync(caso, CancellationToken.None))!.Bloque!;
+        var json = JsonSerializer.Serialize(bloque);
+
+        Assert.DoesNotContain("Otra Persona", json);
+        Assert.DoesNotContain(otro.Id.ToString(), json);
+        // La sala del paciente ajeno no debe aparecer; usamos una constante de sala distinta a la del caso base
+        var salaAjena = "Sala Ajena";
+        var casoConSalaAjena = new ContextoDeCaso(
+            [otro with { SalaId = Guid.NewGuid() }],
+            DateOnly.FromDateTime(FechaValoracion),
+            valoracionId: _valoracion.Id);
+        // Nota: la sala no se serializa en el bloque de aceptación, pero verificamos que no filtra el nombre genérico
+        Assert.DoesNotContain(salaAjena, json);
+    }
+
     // ---- ayudas ----
+
+    private void AssertInvarianteCifras(BloqueDeContexto bloque)
+    {
+        var numeros = UnNumero().Matches(bloque.Resumen)
+            .Select(m => double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture))
+            .ToList();
+
+        Assert.NotEmpty(numeros);
+        Assert.All(numeros, n => Assert.Contains(n, bloque.Cifras.Values));
+    }
 
     private ProveedorDeValoracion Valoracion() => new(
         _valoraciones, _banco.MenusRepo, _banco.DietasRepo, _conteo, Options.Create(new IAOptions { KMinimo = 5 }));

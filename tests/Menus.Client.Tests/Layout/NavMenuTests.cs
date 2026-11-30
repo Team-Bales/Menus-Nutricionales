@@ -28,6 +28,8 @@ public sealed class NavMenuTests : BunitContext
         Assert.Contains("admin/nomencladores", cut.Markup);
         Assert.Contains("admin/nutricionistas", cut.Markup);
         Assert.Contains("admin/salas", cut.Markup);
+        Assert.Contains("admin/pacientes", cut.Markup);
+        Assert.DoesNotContain("href=\"menus\"", cut.Markup);
     }
 
     [Fact]
@@ -40,10 +42,24 @@ public sealed class NavMenuTests : BunitContext
 
         Assert.Contains("catalogo/alimentos", cut.Markup);
         Assert.Contains("catalogo/dietas", cut.Markup);
+        Assert.Contains("admin/pacientes", cut.Markup);
         Assert.Contains("asistente-ia", cut.Markup);
         Assert.DoesNotContain("admin/nomencladores", cut.Markup);
         Assert.DoesNotContain("admin/nutricionistas", cut.Markup);
         Assert.DoesNotContain("admin/salas", cut.Markup);
+    }
+
+    [Fact]
+    public void Solo_un_nutricionista_ve_el_enlace_a_los_menus()
+    {
+        Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
+        AddAuthorization().SetAuthorized("nutri@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<NavMenu>();
+
+        var enlace = cut.Find("a[href=\"menus\"]");
+        Assert.Contains("sidebar-link", enlace.ClassName);
+        Assert.NotNull(enlace.QuerySelector("svg.icon"));
     }
 
     [Fact]
@@ -56,8 +72,10 @@ public sealed class NavMenuTests : BunitContext
 
         Assert.DoesNotContain("catalogo/", cut.Markup);
         Assert.DoesNotContain("admin/nomencladores", cut.Markup);
+        Assert.DoesNotContain("admin/pacientes", cut.Markup);
+        Assert.DoesNotContain("href=\"menus\"", cut.Markup);
+        Assert.Contains("mi-perfil", cut.Markup);
         Assert.DoesNotContain("asistente-ia", cut.Markup);
-        Assert.Contains("perfil", cut.Markup);
         Assert.Contains("Cerrar sesión", cut.Markup);
         Assert.NotNull(cut.Find("button.sidebar-logout"));
         Assert.Equal("DIV", cut.Find(".sidebar-footer-role").TagName);

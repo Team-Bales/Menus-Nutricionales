@@ -1,0 +1,299 @@
+@* Menús asignados a un paciente, dentro de su detalle (#390). Muestra cada menú con su dieta, sus ítems y los días
+   en que se sirvió. El nutricionista, además, asigna menús finales de las dietas que atiende y que el paciente aún
+   no tiene (RF-13), y registra cada servicio con si aceptó o rechazó cada ítem (RF-14). La API vuelve a comprobar
+   cada regla (autorización, inscripción, menú final, un servicio por día); sus errores se muestran tal cual. *@
+@inject IMenusApi Api
+
+<section class="card shadow-sm mt-4" aria-labelledby="titulo-menus-asignados">
+    <div class="card-body">
+        <h2 id="titulo-menus-asignados" class="h5 mb-3">Menús asignados</h2>
+        <AvisoDeError Mensaje="@_error" />
+        @if (!string.IsNullOrWhiteSpace(_aviso))
+        {
+            <div class="alert alert-success" role="status">@_aviso</div>
+        }
+
+        @if (_cargando)
+        {
+            <EstadoDeCarga Texto="Cargando menús asignados…" />
+        }
+        else
+        {
+            @if (PuedeGestionar)
+            {
+                @if (_candidatos.Count == 0)
+                {
+                    <p class="text-muted">No hay menús finales para asignar.</p>
+                }
+                else
+                {
+                    <div class="row g-2 align-items-end mb-4">
+                        <div class="col">
+                            <label class="form-label" for="menu-a-asignar">Asignar un menú final</label>
+                            <select id="menu-a-asignar" class="form-select" @bind="_menuElegido">
+                                <option value="@Guid.Empty">Elige un menú</option>
+                                @foreach (var menu in _candidatos)
+                                {
+                                    <option value="@menu.Id">@NombreDeDieta(menu.DietaId) · @menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @menu.Creador.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <button type="button" class="btn btn-primary" disabled="@_guardando" @onclick="Asignar">Asignar</button>
+                        </div>
+                    </div>
+                }
+            }
+
+            <div id="menus-asignados">
+                @if (_menus.Count == 0)
+                {
+                    <EstadoVacio Texto="No tiene menús asignados." />
+                }
+                @foreach (var menu in _menus)
+                {
+                    var servidos = DiasServidos(menu.Id);
+                    <div class="list-row align-items-start">
+                        <div class="list-row-main">
+                            <div class="list-row-title">@NombreDeDieta(menu.DietaId) · @menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                            <div class="list-row-sub">@menu.Estado · @string.Join(", ", menu.Items.Select(i => i.Nombre))</div>
+                            <div class="list-row-sub">
+                                @(servidos.Count == 0 ? "Sin servicios registrados." : $"Servido: {string.Join(", ", servidos)}")
+                            </div>
+
+                            @if (_abierto == menu.Id)
+                            {
+                                <form id="formulario-servicio" class="mt-3" @onsubmit="Registrar">
+                                    <div class="mb-2">
+                                        <label class="form-label" for="fecha-servicio">Día del servicio</label>
+                                        <input id="fecha-servicio" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"
+                                               min="@(AprobadoEl(menu)?.ToString("yyyy-MM-dd"))"
+                                               aria-describedby="@(AprobadoEl(menu) is null ? null : "ayuda-fecha-servicio")"
+                                               value="@_servicio.Fecha.ToString("yyyy-MM-dd")" @onchange="CambiarFecha" />
+                                        @if (AprobadoEl(menu) is { } aprobado)
+                                        {
+                                            <div id="ayuda-fecha-servicio" class="form-text">
+                                                Desde el @aprobado.ToString("dd/MM/yyyy"), día de la aprobación en hora UTC, como lo cuenta el
+                                                servidor: un menú aprobado por la noche puede no servirse hasta el día siguiente.
+                                            </div>
+                                        }
+                                    </div>
+                                    @foreach (var consumo in _servicio.Consumos)
+                                    {
+                                        <div class="form-check">
+                                            <input id="acepto-@consumo.ItemId" type="checkbox" class="form-check-input" checked="@consumo.Aceptacion"
+                                                   @onchange="@(e => consumo.Aceptacion = (bool)e.Value!)" />
+                                            <label class="form-check-label" for="acepto-@consumo.ItemId">Aceptó @consumo.Nombre</label>
+                                        </div>
+                                    }
+                                    <div class="d-flex gap-2 mt-2">
+                                        <button type="submit" class="btn btn-primary btn-sm" disabled="@_guardando">Guardar servicio</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CerrarServicio">Cancelar</button>
+                                    </div>
+                                </form>
+                            }
+                        </div>
+                        @if (PuedeGestionar && menu.Estado == "Final" && _abierto != menu.Id)
+                        {
+                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => AbrirServicio(menu))">Registrar servicio</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<MenuDetalle> _menus = [];
+    private IReadOnlyList<ServicioDePaciente> _servicios = [];
+    private List<MenuResumen> _candidatos = [];
+    private Guid _menuElegido;
+    private Guid? _abierto;
+    private ServicioFormulario _servicio = new();
+    private bool _cargando = true;
+    private bool _guardando;
+    private string? _error;
+    private string? _aviso;
+    private Guid _pacienteCargado;
+    private IReadOnlyList<DietaInscrita>? _dietasCargadas;
+
+    /// <summary>Paciente cuyos menús se muestran.</summary>
+    [Parameter] public Guid PacienteId { get; set; }
+
+    /// <summary>Dietas en las que está inscrito, para nombrar la dieta de cada menú.</summary>
+    [Parameter] public IReadOnlyList<DietaInscrita> Dietas { get; set; } = [];
+
+    /// <summary>Dietas de las que se ofrecen menús para asignar: las del paciente que atiende el nutricionista.</summary>
+    [Parameter] public IReadOnlyList<DietaInscrita> DietasAsignables { get; set; } = [];
+
+    /// <summary>Si se muestran las acciones de asignar y registrar servicios (solo el nutricionista, como la API).</summary>
+    [Parameter] public bool PuedeGestionar { get; set; }
+
+    private const int TamanoDePagina = 100;
+
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>
+    /// Carga solo si cambia el paciente o sus dietas (el detalle las vuelve a pedir tras inscribirlo o darlo de baja, y con
+    /// ellas cambian las asignables): volver a pintar la página no repite las consultas.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(Dietas, _dietasCargadas) && PacienteId == _pacienteCargado)
+        {
+            return;
+        }
+
+        _pacienteCargado = PacienteId;
+        _dietasCargadas = Dietas;
+        _cargando = true;
+        await EjecutarAsync(Cargar);
+        _cargando = false;
+    }
+
+    private async Task Cargar()
+    {
+        _menus = await Api.ListarDePacienteAsync(PacienteId);
+        _servicios = await Api.ListarServiciosDePacienteAsync(PacienteId);
+        _candidatos = [];
+        if (!PuedeGestionar)
+        {
+            return;
+        }
+
+        var asignados = _menus.Select(m => m.Id).ToHashSet();
+        foreach (var dieta in DietasAsignables)
+        {
+            // La API sirve como mucho 100 por página: se recorren todas para no perder menús finales antiguos.
+            var numero = 1;
+            var leidos = 0;
+            Pagina<MenuResumen> pagina;
+            do
+            {
+                pagina = await Api.ListarPorDietaAsync(dieta.Id, numero++, TamanoDePagina);
+                leidos += pagina.Data.Count;
+                _candidatos.AddRange(pagina.Data.Where(m => m.Estado == "Final" && !asignados.Contains(m.Id)));
+            }
+            while (pagina.Data.Count > 0 && leidos < pagina.Total);
+        }
+    }
+
+    private async Task Asignar()
+    {
+        _aviso = null;
+        if (_menuElegido == Guid.Empty)
+        {
+            _error = "Elige un menú.";
+            return;
+        }
+
+        await GuardarAsync(async () =>
+        {
+            await Api.AsignarAsync(_menuElegido, PacienteId);
+            _menuElegido = Guid.Empty;
+            await Cargar();
+            _aviso = "Menú asignado.";
+        });
+    }
+
+    private void AbrirServicio(MenuDetalle menu)
+    {
+        _error = null;
+        _aviso = null;
+        _abierto = menu.Id;
+        _servicio = new ServicioFormulario
+        {
+            Fecha = Hoy,
+            Consumos = [.. menu.Items.Select(i => new ConsumoFormulario { ItemId = i.Id, Nombre = i.Nombre })],
+        };
+    }
+
+    private void CerrarServicio() => _abierto = null;
+
+    private void CambiarFecha(ChangeEventArgs e)
+    {
+        // Si se borra la fecha, el campo llega vacío y se conserva la anterior.
+        if (DateOnly.TryParseExact(Convert.ToString(e.Value), "yyyy-MM-dd", out var fecha))
+        {
+            _servicio.Fecha = fecha;
+        }
+    }
+
+    private async Task Registrar()
+    {
+        _aviso = null;
+        if (_servicio.Fecha > Hoy)
+        {
+            _error = "La fecha del servicio no puede ser futura.";
+            return;
+        }
+
+        var menuId = _abierto!.Value;
+        // Las mismas reglas que comprueba la API (RS-14 y un servicio por día), para avisar antes de enviar.
+        if (AprobadoEl(_menus.First(m => m.Id == menuId)) is { } aprobado && _servicio.Fecha < aprobado)
+        {
+            _error = $"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.";
+            return;
+        }
+
+        if (_servicios.Any(s => s.MenuId == menuId && s.Fecha == _servicio.Fecha))
+        {
+            _error = $"Ya hay un servicio registrado el {_servicio.Fecha:dd/MM/yyyy}.";
+            return;
+        }
+
+        await GuardarAsync(async () =>
+        {
+            await Api.RegistrarServicioAsync(menuId, PacienteId, _servicio);
+            _abierto = null;
+            await Cargar();
+            _aviso = "Servicio registrado.";
+        });
+    }
+
+    /// <summary>Ejecuta una acción de escritura una sola vez aunque se pulse dos veces.</summary>
+    private async Task GuardarAsync(Func<Task> accion)
+    {
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        await EjecutarAsync(accion);
+        _guardando = false;
+    }
+
+    /// <summary>Ejecuta una llamada a la API y muestra su error, o el de conexión si no hubo respuesta.</summary>
+    private async Task EjecutarAsync(Func<Task> accion)
+    {
+        _error = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+    }
+
+    /// <summary>Día de la aprobación del menú, en el calendario UTC como la API; nulo si no tiene dictamen.</summary>
+    private static DateOnly? AprobadoEl(MenuDetalle menu)
+        => menu.Dictamen is { } dictamen ? DateOnly.FromDateTime(dictamen.Fecha) : null;
+
+    /// <summary>
+    /// Nombre de la dieta del menú entre las del paciente. Si se dio de baja de ella después de la asignación, el menú
+    /// sigue siendo suyo y se dice así, porque <see cref="MenuDetalle"/> no trae el nombre de la dieta.
+    /// </summary>
+    private string NombreDeDieta(Guid dietaId)
+        => Dietas.FirstOrDefault(d => d.Id == dietaId)?.Nombre ?? "Dieta en la que ya no está inscrito";
+
+    private List<string> DiasServidos(Guid menuId)
+        => [.. _servicios.Where(s => s.MenuId == menuId).OrderBy(s => s.Fecha).Select(s => s.Fecha.ToString("dd/MM/yyyy"))];
+}

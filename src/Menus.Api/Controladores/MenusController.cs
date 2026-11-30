@@ -20,11 +20,17 @@ namespace Menus.Api.Controladores;
 /// traduce el manejador global.
 /// </summary>
 /// <remarks>
-/// Todas las acciones son para un nutricionista (#74). Además, generar exige que esté autorizado para la dieta (RF-06)
-/// y dictaminar, que sea jefe de nutrición autorizado para la dieta (RS-03); eso lo comprueban los casos de uso.
+/// <para>
+/// Las acciones son para un nutricionista (#74), salvo registrar el servicio, que también lo hace el propio paciente
+/// (#385). Por eso la política va en cada acción y no en la clase: la de la clase se sumaría a la de la acción, y un
+/// paciente nunca pasaría (lo mismo que arregló el #285 en las valoraciones).
+/// </para>
+/// <para>
+/// Además, generar exige que el nutricionista esté autorizado para la dieta (RF-06) y dictaminar, que sea jefe de
+/// nutrición autorizado para la dieta (RS-03); eso lo comprueban los casos de uso.
+/// </para>
 /// </remarks>
 [ApiController]
-[Authorize(Policy = Politicas.SoloNutricionista)]
 [Route("api/menus")]
 [Produces("application/json")]
 public sealed class MenusController(IDespachador despachador) : ControllerBase
@@ -38,6 +44,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// El nutricionista no está autorizado para la dieta (RF-06), o no hay ítems compatibles suficientes.
     /// </response>
     /// <response code="422">La entrada no es válida (por ejemplo, proporciones que no suman 1).</response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpPost("~/api/dietas/{dietaId:guid}/menus/generacion-automatica")]
     [ProducesResponseType<IdCreadoDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -74,6 +81,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <response code="200">La página, en el sobre <c>{ data, total, page, size }</c>.</response>
     /// <response code="404">La dieta no existe.</response>
     /// <response code="422">Falta la dieta, o la paginación no es válida.</response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpGet]
     [ProducesResponseType<ResultadoPaginado<MenuDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -89,6 +97,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <summary>Detalle de un menú, con su parametrización, sus ítems y su dictamen, todo con nombre.</summary>
     /// <response code="200">El menú.</response>
     /// <response code="404">No existe.</response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpGet("{id:guid}")]
     [ProducesResponseType<MenuDetalleDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -105,6 +114,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// El actor no es jefe de nutrición autorizado para la dieta (RS-03), es quien creó el menú (RS-05), o el menú ya
     /// tiene dictamen (RS-15).
     /// </response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpPost("{id:guid}/validar")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -123,6 +133,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// o el rechazo ya originó otro menú (RK-15).
     /// </response>
     /// <response code="422">Falta el menú rechazado.</response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpPost("{id:guid}/reemplazo")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -144,6 +155,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// no es final (RS-16) o ya está asignado a ese paciente (RC-13).
     /// </response>
     /// <response code="422">Falta el paciente.</response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpPost("{id:guid}/asignaciones")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -157,8 +169,9 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
 
     /// <summary>
     /// Registra que el menú asignado se le sirvió al paciente ese día y, en el mismo paso, si aceptó o rechazó cada ítem.
-    /// Lo registra cualquier nutricionista.
+    /// Lo registra cualquier nutricionista, o el propio paciente (#385).
     /// </summary>
+    /// <response code="403">Un paciente registra el servicio de otro, o el rol no es nutricionista ni paciente.</response>
     /// <response code="204">Registrado.</response>
     /// <response code="404">El menú o el paciente no existen.</response>
     /// <response code="409">
@@ -168,8 +181,10 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <response code="422">
     /// Falta el día, un ítem se repite (RC-14), o el día es futuro o anterior a la aprobación del menú (RS-14).
     /// </response>
+    [Authorize(Policy = Politicas.NutricionistaOPaciente)]
     [HttpPost("{id:guid}/asignaciones/{pacienteId:guid}/servicios")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]

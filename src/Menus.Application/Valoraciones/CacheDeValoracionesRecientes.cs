@@ -13,6 +13,10 @@ internal static class CacheDeValoracionesRecientes
     public static readonly TimeSpan TiempoDeVida = TimeSpan.FromHours(1);
 
     /// <summary>Clave de caché de las valoraciones más recientes de un paciente.</summary>
+    /// <remarks>
+    /// Lleva versión: el #391 añadió los nombres al DTO, y una entrada guardada con la forma anterior se leería con
+    /// los nombres vacíos. Cambiar la versión hace que esas entradas se ignoren hasta que caduquen.
+    /// </remarks>
     /// <param name="pacienteId">Identificador del paciente.</param>
-    public static string Clave(Guid pacienteId) => $"paciente:{pacienteId}:valoraciones-recientes";
+    public static string Clave(Guid pacienteId) => $"paciente:{pacienteId}:valoraciones-recientes:v2";
 }

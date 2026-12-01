@@ -1,0 +1,80 @@
+@* Valoraciones de los menús de una dieta, dentro de su detalle (#391): de la más reciente a la más antigua, con el
+   paciente, el resultado y quién lo valoró. Solo lectura: las valoraciones se registran desde el detalle del
+   paciente. *@
+@inject IValoracionesApi Api
+
+<section class="card shadow-sm mt-4" aria-labelledby="titulo-valoraciones-dieta">
+    <div class="card-body">
+        <h2 id="titulo-valoraciones-dieta" class="h5 mb-3">Valoraciones</h2>
+        <div id="valoraciones-de-la-dieta">
+            <AvisoDeError Mensaje="@_error" />
+            @if (_cargando)
+            {
+                <EstadoDeCarga Texto="Cargando valoraciones…" />
+            }
+            else if (_valoraciones.Count == 0)
+            {
+                @if (_error is null)
+                {
+                    <EstadoVacio Texto="Sin valoraciones registradas." />
+                }
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Fecha</th><th>Paciente</th><th>Resultado</th><th>Nutricionista</th></tr></thead>
+                        <tbody>
+                            @foreach (var valoracion in _valoraciones)
+                            {
+                                <tr>
+                                    <td>@valoracion.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@valoracion.NombrePaciente</td>
+                                    <td>@valoracion.Resultado.Texto</td>
+                                    <td>@valoracion.NombreNutricionista</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    private List<Valoracion> _valoraciones = [];
+    private bool _cargando = true;
+    private string? _error;
+    private Guid _dietaCargada;
+
+    /// <summary>Dieta cuyas valoraciones se muestran.</summary>
+    [Parameter] public Guid DietaId { get; set; }
+
+    /// <summary>Carga solo si cambia la dieta: volver a pintar el detalle no repite la consulta.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (DietaId == _dietaCargada)
+        {
+            return;
+        }
+
+        _dietaCargada = DietaId;
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _valoraciones = [.. (await Api.ListarDeDietaAsync(DietaId)).OrderByDescending(v => v.FechaValoracion)];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+
+        _cargando = false;
+    }
+}

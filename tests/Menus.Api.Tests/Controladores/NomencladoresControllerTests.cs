@@ -5,8 +5,10 @@ using Menus.Application.Catalogo.Nomencladores.GruposNutricionales;
 using Menus.Application.Catalogo.Nomencladores.NivelesCaloricos;
 using Menus.Application.Catalogo.Nomencladores.ProgramasAtencion;
 using Menus.Application.Catalogo.Nomencladores.RestriccionesAlimentarias;
+using Menus.Application.Catalogo.Nomencladores.ResultadosNutricionales;
 using Menus.Application.Catalogo.Nomencladores.TiposPreparacion;
 using Menus.Application.Comun;
+using Menus.Application.Valoraciones;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Menus.Api.Tests.Controladores;
@@ -45,6 +47,18 @@ public sealed class NomencladoresControllerTests
 
         Assert.Same(lista, respuesta);
         Assert.Equal(new ListarNivelesCaloricosQuery(), _despachador.Recibida);
+    }
+
+    [Fact]
+    public async Task ListarResultadosNutricionales_envia_la_consulta()
+    {
+        var lista = new List<ResultadoNutricionalDto> { new(Guid.NewGuid(), "Buena", 4) };
+        _despachador.Resultado = lista;
+
+        var respuesta = await Controlador.ListarResultadosNutricionales(CancellationToken.None);
+
+        Assert.Same(lista, respuesta);
+        Assert.Equal(new ListarResultadosNutricionalesQuery(), _despachador.Recibida);
     }
 
     // ---- Grupos nutricionales ----

@@ -80,6 +80,7 @@ public sealed class AutorizacionEnLaApiTests
 
         ["GET api/nomencladores/tipos-preparacion"] = Autenticado,
         ["GET api/nomencladores/niveles-caloricos"] = Autenticado,
+        ["GET api/nomencladores/resultados-nutricionales"] = Autenticado,
         ["GET api/nomencladores/grupos-nutricionales"] = Autenticado,
         ["POST api/nomencladores/grupos-nutricionales"] = SoloAdmin,
         ["DELETE api/nomencladores/grupos-nutricionales/{id:guid}"] = SoloAdmin,
@@ -465,8 +466,11 @@ public sealed class AutorizacionEnLaApiTests
     public async Task Cualquier_usuario_autenticado_lee_los_catalogos_cerrados(string rol)
     {
         using var respuesta = await PedirAsync(HttpMethod.Get, "/api/nomencladores/niveles-caloricos", ApiEnMemoria.Token(rol));
+        using var resultados = await PedirAsync(
+            HttpMethod.Get, "/api/nomencladores/resultados-nutricionales", ApiEnMemoria.Token(rol));
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, resultados.StatusCode);
     }
 
     [Fact]

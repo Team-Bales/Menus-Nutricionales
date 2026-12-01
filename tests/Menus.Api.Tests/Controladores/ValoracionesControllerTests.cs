@@ -45,7 +45,8 @@ public sealed class ValoracionesControllerTests
     public async Task Obtener_arma_la_consulta_con_el_id_de_la_ruta()
     {
         var id = Guid.NewGuid();
-        var dto = new ValoracionDto(id, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Resultado, DateTime.UtcNow);
+        var dto = new ValoracionDto(
+            id, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Resultado, DateTime.UtcNow, "Lucía Pérez", "Ana Gómez");
         _despachador.Resultado = dto;
 
         var respuesta = await Controlador.Obtener(id, CancellationToken.None);

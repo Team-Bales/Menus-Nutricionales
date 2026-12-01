@@ -87,6 +87,7 @@ public sealed class PermisosPorRolTests : BunitContext
     {
         Entrar(RolesDeUsuario.Nutricionista);
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AddSingleton<IValoracionesApi>(new ValoracionesApiFalsa());
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
 

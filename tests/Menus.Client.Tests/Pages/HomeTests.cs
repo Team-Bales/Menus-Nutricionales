@@ -43,6 +43,7 @@ public sealed class HomeTests : BunitContext
         Assert.All(EnlacesDeAdministracion, e => Assert.Contains(e, enlaces));
         Assert.Contains("admin/pacientes", enlaces);
         Assert.DoesNotContain("menus", enlaces);
+        Assert.DoesNotContain("revalorizaciones", enlaces);
         Assert.Contains("perfil", enlaces);
     }
 
@@ -55,6 +56,7 @@ public sealed class HomeTests : BunitContext
         Assert.All(EnlacesDeAdministracion, e => Assert.DoesNotContain(e, enlaces));
         Assert.Contains("admin/pacientes", enlaces);
         Assert.Contains("menus", enlaces);
+        Assert.Contains("revalorizaciones", enlaces);
         Assert.Contains("perfil", enlaces);
     }
 
@@ -190,7 +192,7 @@ public sealed class HomeTests : BunitContext
 
     [Theory]
     [InlineData(RolesDeUsuario.Admin, 8)]
-    [InlineData(RolesDeUsuario.Nutricionista, 6)]
+    [InlineData(RolesDeUsuario.Nutricionista, 7)]
     [InlineData(RolesDeUsuario.Paciente, 1)]
     public void Los_accesos_rapidos_son_tarjetas_con_icono_segun_el_rol(string rol, int tarjetas)
     {

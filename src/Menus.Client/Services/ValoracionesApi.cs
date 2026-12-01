@@ -27,6 +27,10 @@ public sealed class ValoracionesApi(HttpClient http) : IValoracionesApi
     }
 
     /// <inheritdoc/>
+    public Task<Valoracion> ObtenerAsync(Guid id, CancellationToken ct = default)
+        => ObtenerAsync<Valoracion>($"api/valoraciones/{id}", ct);
+
+    /// <inheritdoc/>
     public Task<IReadOnlyList<Valoracion>> ListarDePacienteAsync(Guid pacienteId, CancellationToken ct = default)
         => ObtenerAsync<IReadOnlyList<Valoracion>>($"api/pacientes/{pacienteId}/valoraciones", ct);
 

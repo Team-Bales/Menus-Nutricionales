@@ -55,6 +55,12 @@ internal sealed class ValoracionesApiFalsa : IValoracionesApi
         return Resultado<IReadOnlyList<Valoracion>>(ErrorAlListar, [.. DelPaciente]);
     }
 
+    /// <summary>Las valoraciones que devuelve el detalle, por id.</summary>
+    public Dictionary<Guid, Valoracion> PorId { get; } = [];
+
+    public Task<Valoracion> ObtenerAsync(Guid id, CancellationToken ct = default)
+        => Resultado(ErrorAlListar, PorId[id]);
+
     public int ListadosDeLaDieta { get; private set; }
 
     public Task<IReadOnlyList<Valoracion>> ListarDeDietaAsync(Guid dietaId, CancellationToken ct = default)

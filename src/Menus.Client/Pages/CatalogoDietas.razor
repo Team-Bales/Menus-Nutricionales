@@ -1,6 +1,6 @@
 @* Lista paginada de dietas (/catalogo/dietas), filtrable por programa de atención, con
    la cantidad de grupos y de restricciones de cada una. La ven el Admin y los
-   nutricionistas. *@
+   nutricionistas; solo el Admin tiene el enlace para crear una nueva (#425). *@
 @page "/catalogo/dietas"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject ICatalogoApi Api
@@ -13,6 +13,11 @@
         <h1 class="page-title">Dietas</h1>
         <p class="page-subtitle">Planes de alimentación definidos por programa de atención.</p>
     </div>
+    <AuthorizeView Roles="@RolesDeUsuario.Admin" Context="permiso">
+        <div class="page-actions">
+            <a class="btn btn-primary" href="catalogo/dietas/nueva"><Icon Name="plus" /> Nueva dieta</a>
+        </div>
+    </AuthorizeView>
 </div>
 
 <AvisoDeError Mensaje="@_error" />

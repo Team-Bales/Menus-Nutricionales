@@ -1,0 +1,200 @@
+@* Alta de una dieta (/catalogo/dietas/nueva), solo Admin, como la API (#425, RF-09). Pide el nombre, el programa de
+   atención, los grupos que cubre (requeridos o restringidos, con al menos uno requerido, RK-07) y las restricciones
+   alimentarias que aplica. Al terminar lleva a su detalle. *@
+@page "/catalogo/dietas/nueva"
+@attribute [Authorize(Roles = RolesDeUsuario.Admin)]
+@inject ICatalogoApi Api
+@inject NavigationManager Navegacion
+
+<PageTitle>Nueva dieta</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Nueva dieta</h1>
+        <p class="page-subtitle">Define su programa, los grupos que cubre y sus restricciones alimentarias.</p>
+    </div>
+</div>
+
+<AvisoDeError Mensaje="@_error" />
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (_cargado)
+{
+    <EditForm id="formulario-dieta" Model="_formulario" OnValidSubmit="Crear" class="card shadow-sm">
+        <DataAnnotationsValidator />
+        <ErroresDeLaApi Errores="@_errores" />
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="nombre-dieta">Nombre</label>
+                    <InputText id="nombre-dieta" class="form-control" @bind-Value="_formulario.Nombre" />
+                    <ValidationMessage For="@(() => _formulario.Nombre)" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="programa-dieta">Programa de atención</label>
+                    <InputSelect id="programa-dieta" class="form-select" @bind-Value="_formulario.ProgramaAtencionId">
+                        <option value="@Guid.Empty">Elige un programa</option>
+                        @foreach (var programa in _programas)
+                        {
+                            <option value="@programa.Id">@programa.Nombre</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => _formulario.ProgramaAtencionId)" />
+                </div>
+            </div>
+
+            <h2 class="h6 mt-4">Grupos nutricionales que cubre</h2>
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md">
+                    <label class="form-label" for="grupo-a-cubrir">Grupo</label>
+                    <select id="grupo-a-cubrir" class="form-select" @bind="_grupoElegido">
+                        <option value="@Guid.Empty">Elige un grupo</option>
+                        @foreach (var grupo in _grupos.Where(g => _formulario.Grupos.All(c => c.GrupoNutricionalId != g.Id)))
+                        {
+                            <option value="@grupo.Id">@grupo.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md">
+                    <label class="form-label" for="tipo-de-cobertura">Tipo</label>
+                    <select id="tipo-de-cobertura" class="form-select" @bind="_tipoElegido">
+                        <option value="@TipoCobertura.Requerido">Requerido</option>
+                        <option value="@TipoCobertura.Restringido">Restringido</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="button" class="btn btn-outline-primary" @onclick="AgregarGrupo">Agregar grupo</button>
+                </div>
+            </div>
+            <ul id="grupos-de-la-dieta" class="list-unstyled mt-2 mb-0">
+                @foreach (var grupo in _formulario.Grupos)
+                {
+                    <li class="d-flex justify-content-between align-items-center border-bottom py-1">
+                        <span>@NombreDeGrupo(grupo.GrupoNutricionalId) · @(grupo.Tipo == TipoCobertura.Requerido ? "Requerido" : "Restringido")</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => QuitarGrupo(grupo)">Quitar</button>
+                    </li>
+                }
+            </ul>
+            <ValidationMessage For="@(() => _formulario.Grupos)" />
+
+            <h2 class="h6 mt-4">Restricciones alimentarias</h2>
+            @if (_restricciones.Count == 0)
+            {
+                <p class="text-muted mb-0">No hay restricciones registradas.</p>
+            }
+            @foreach (var restriccion in _restricciones)
+            {
+                <div class="form-check">
+                    <input id="restriccion-@restriccion.Id" type="checkbox" class="form-check-input"
+                           checked="@_formulario.Restricciones.Contains(restriccion.Id)"
+                           @onchange="e => AlternarRestriccion(restriccion.Id, (bool)e.Value!)" />
+                    <label class="form-check-label" for="restriccion-@restriccion.Id">@restriccion.Nombre</label>
+                </div>
+            }
+        </div>
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_guardando">Crear dieta</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private readonly DietaFormulario _formulario = new();
+    private IReadOnlyList<Nomenclador> _programas = [];
+    private IReadOnlyList<Nomenclador> _grupos = [];
+    private IReadOnlyList<Nomenclador> _restricciones = [];
+    private IReadOnlyDictionary<string, string[]>? _errores;
+    private Guid _grupoElegido;
+    private TipoCobertura _tipoElegido = TipoCobertura.Requerido;
+    private bool _cargando = true;
+    private bool _cargado;
+    private bool _guardando;
+    private string? _error;
+
+    /// <summary>Carga los programas, los grupos y las restricciones; si fallan no se muestra el formulario.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _programas = await Api.ListarProgramasAsync();
+            _grupos = await Api.ListarGruposAsync();
+            _restricciones = await Api.ListarRestriccionesAsync();
+            _cargado = true;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void AgregarGrupo()
+    {
+        if (_grupoElegido == Guid.Empty)
+        {
+            return;
+        }
+
+        _formulario.Grupos.Add(new GrupoCubiertoFormulario { GrupoNutricionalId = _grupoElegido, Tipo = _tipoElegido });
+        _grupoElegido = Guid.Empty;
+    }
+
+    private void QuitarGrupo(GrupoCubiertoFormulario grupo) => _formulario.Grupos.Remove(grupo);
+
+    private void AlternarRestriccion(Guid id, bool marcada)
+    {
+        _formulario.Restricciones.Remove(id);
+        if (marcada)
+        {
+            _formulario.Restricciones.Add(id);
+        }
+    }
+
+    private async Task Crear()
+    {
+        // Un segundo envío mientras se crea daría un 409 por el nombre repetido.
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        _error = null;
+        _errores = null;
+        try
+        {
+            var id = await Api.CrearDietaAsync(_formulario);
+            Navegacion.NavigateTo($"/catalogo/dietas/{id}");
+        }
+        catch (ApiException ex)
+        {
+            // 409 (nombre repetido o RS-11) o 422 (errores por campo): lo escrito se conserva.
+            _error = ex.Message;
+            _errores = ex.Errores;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    // Siempre está: solo se agregan grupos elegidos de esta misma lista.
+    private string NombreDeGrupo(Guid id) => _grupos.First(g => g.Id == id).Nombre;
+
+    private void Volver() => Navegacion.NavigateTo("/catalogo/dietas");
+}

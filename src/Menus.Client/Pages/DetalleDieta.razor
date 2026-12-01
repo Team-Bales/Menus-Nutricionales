@@ -1,6 +1,6 @@
 @* Detalle de una dieta (/catalogo/dietas/{id}): los grupos nutricionales que cubre,
    requeridos o restringidos, y sus restricciones alimentarias. La ven el Admin y los
-   nutricionistas; agregar y quitar, solo el Admin. *@
+   nutricionistas; agregar y quitar, editar el nombre y el programa, y darla de baja, solo el Admin (#425). *@
 @page "/catalogo/dietas/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject ICatalogoApi Api
@@ -12,8 +12,52 @@
 {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div><h1 class="h2 mb-1">@_dieta.Nombre</h1><p class="text-muted mb-0">Programa: @Nombre(_programas, _dieta.ProgramaAtencionId)</p></div>
-        <button class="btn btn-outline-secondary" @onclick="Volver">Volver a dietas</button>
+        <div class="d-flex gap-2">
+            <AuthorizeView Roles="@RolesDeUsuario.Admin" Context="permiso">
+                <button class="btn btn-outline-primary" @onclick="AbrirEdicion">Editar</button>
+                <button class="btn btn-outline-danger" @onclick="PedirBaja">Dar de baja</button>
+            </AuthorizeView>
+            <button class="btn btn-outline-secondary" @onclick="Volver">Volver a dietas</button>
+        </div>
     </div>
+
+    @if (_confirmandoBaja)
+    {
+        <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+            <span>¿Dar de baja la dieta «@_dieta.Nombre»? Solo se puede si no tiene menús, pacientes ni nutricionistas.</span>
+            <span class="d-flex gap-2">
+                <button class="btn btn-sm btn-danger" disabled="@_guardando" @onclick="DarDeBaja">Sí, dar de baja</button>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => _confirmandoBaja = false">No, conservarla</button>
+            </span>
+        </div>
+    }
+
+    @if (_edicion is not null)
+    {
+        <EditForm id="formulario-edicion-dieta" Model="_edicion" OnValidSubmit="GuardarEdicion" class="card shadow-sm mb-4">
+            <DataAnnotationsValidator />
+            <div class="card-body row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label class="form-label" for="nombre-edicion">Nombre</label>
+                    <InputText id="nombre-edicion" class="form-control" @bind-Value="_edicion.Nombre" />
+                    <ValidationMessage For="@(() => _edicion.Nombre)" />
+                </div>
+                <div class="col-12 col-md-5">
+                    <label class="form-label" for="programa-edicion">Programa de atención</label>
+                    <InputSelect id="programa-edicion" class="form-select" @bind-Value="_edicion.ProgramaAtencionId">
+                        @foreach (var programa in _programas)
+                        {
+                            <option value="@programa.Id">@programa.Nombre</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-auto d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" disabled="@_guardando">Guardar</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => _edicion = null">Cancelar</button>
+                </div>
+            </div>
+        </EditForm>
+    }
 
     <AvisoDeError Mensaje="@_error" />
 
@@ -63,6 +107,9 @@ else
     private IReadOnlyList<Nomenclador> _restricciones = [];
     private IReadOnlyList<Nomenclador> _programas = [];
     private GrupoCubiertoFormulario _nuevoGrupo = new();
+    private DatosDeDietaFormulario? _edicion;
+    private bool _confirmandoBaja;
+    private bool _guardando;
     private Guid _nuevaRestriccion;
     private string? _error;
 
@@ -107,6 +154,64 @@ else
         _error = null;
         try { await accion(); await Cargar(); }
         catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    private void AbrirEdicion()
+    {
+        _error = null;
+        _confirmandoBaja = false;
+        _edicion = new DatosDeDietaFormulario { Nombre = _dieta!.Nombre, ProgramaAtencionId = _dieta.ProgramaAtencionId };
+    }
+
+    /// <summary>Guarda el nombre y el programa; el resto de la dieta se edita en sus tarjetas (#425).</summary>
+    private async Task GuardarEdicion()
+    {
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        var edicion = _edicion!;
+        await EjecutarYRecargar(async () =>
+        {
+            await Api.ActualizarDietaAsync(Id, edicion);
+            _edicion = null;
+        });
+        _guardando = false;
+    }
+
+    private void PedirBaja()
+    {
+        _error = null;
+        _edicion = null;
+        _confirmandoBaja = true;
+    }
+
+    /// <summary>Da de baja la dieta y vuelve al listado; si está en uso (409), lo explica y se queda.</summary>
+    private async Task DarDeBaja()
+    {
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        _error = null;
+        try
+        {
+            await Api.EliminarDietaAsync(Id);
+            Navegacion.NavigateTo("/catalogo/dietas");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _confirmandoBaja = false;
+        }
+        finally
+        {
+            _guardando = false;
+        }
     }
 
     private void Volver() => Navegacion.NavigateTo("/catalogo/dietas");

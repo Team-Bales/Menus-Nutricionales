@@ -162,4 +162,14 @@ public sealed class CatalogoDietasTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("No se pudieron cargar los programas.", cut.Markup));
         Assert.Null(api.UltimaConsultaDietas);
     }
+
+    [Fact]
+    public void El_admin_tiene_el_enlace_a_nueva_dieta()
+    {
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<CatalogoDietas>();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("a[href=\"catalogo/dietas/nueva\"]")));
+    }
 }

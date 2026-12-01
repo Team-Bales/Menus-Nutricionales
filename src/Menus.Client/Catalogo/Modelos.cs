@@ -53,6 +53,61 @@ public sealed class GrupoCubiertoFormulario
     public TipoCobertura Tipo { get; set; } = TipoCobertura.Requerido;
 }
 
+/// <summary>
+/// Alta de una dieta (#425, RF-09): nombre, programa de atención, los grupos que cubre y sus restricciones. Como la API
+/// (RK-07), exige al menos un grupo requerido.
+/// </summary>
+public sealed class DietaFormulario
+{
+    /// <summary>Nombre de la dieta.</summary>
+    [Required(ErrorMessage = "El nombre es obligatorio.")]
+    [StringLength(100, ErrorMessage = "El nombre no puede superar 100 caracteres.")]
+    public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Programa de atención al que pertenece.</summary>
+    [Administracion.IdElegido(ErrorMessage = "Elige el programa de atención.")]
+    public Guid ProgramaAtencionId { get; set; }
+
+    /// <summary>Grupos nutricionales que cubre, con su tipo de cobertura.</summary>
+    [AlMenosUnGrupoRequerido(ErrorMessage = "Agrega al menos un grupo requerido.")]
+    public List<GrupoCubiertoFormulario> Grupos { get; set; } = [];
+
+    /// <summary>Restricciones alimentarias que aplica.</summary>
+    public List<Guid> Restricciones { get; set; } = [];
+}
+
+/// <summary>
+/// Exige que la lista de grupos tenga al menos uno requerido (RK-07). Es un atributo y no
+/// <see cref="IValidatableObject"/> para que se valide junto con los demás campos y el formulario muestre todos sus
+/// errores a la vez: la validación por objeto solo corre si los campos ya son válidos.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class AlMenosUnGrupoRequeridoAttribute : ValidationAttribute
+{
+    /// <inheritdoc/>
+    public override bool IsValid(object? value)
+        => value is IEnumerable<GrupoCubiertoFormulario> grupos && grupos.Any(g => g.Tipo == TipoCobertura.Requerido);
+}
+
+/// <summary>Los datos que se editan de una dieta ya creada: su nombre y su programa (#425).</summary>
+public sealed class DatosDeDietaFormulario
+{
+    /// <summary>Nombre de la dieta.</summary>
+    [Required(ErrorMessage = "El nombre es obligatorio.")]
+    [StringLength(100, ErrorMessage = "El nombre no puede superar 100 caracteres.")]
+    public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Programa de atención al que pertenece.</summary>
+    [Administracion.IdElegido(ErrorMessage = "Elige el programa de atención.")]
+    public Guid ProgramaAtencionId { get; set; }
+}
+
+/// <summary>Una restricción alimentaria con los grupos nutricionales que excluye (relación «Excluye», #425).</summary>
+/// <param name="Id">Identificador de la restricción.</param>
+/// <param name="Nombre">Nombre de la restricción.</param>
+/// <param name="GruposExcluidos">Los grupos que excluye.</param>
+public sealed record RestriccionAlimentariaDetalle(Guid Id, string Nombre, IReadOnlyList<Nomenclador> GruposExcluidos);
+
 /// <summary>Formulario mínimo para crear un elemento de nomenclador.</summary>
 public sealed class NomencladorFormulario
 {

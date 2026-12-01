@@ -83,6 +83,12 @@ public sealed class CatalogoPagesTests : BunitContext
         public Task QuitarGrupoDietaAsync(Guid dietaId, Guid grupoId, CancellationToken ct = default) => Task.CompletedTask;
         public Task AgregarRestriccionDietaAsync(Guid dietaId, Guid restriccionId, CancellationToken ct = default) => Task.CompletedTask;
         public Task QuitarRestriccionDietaAsync(Guid dietaId, Guid restriccionId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid());
+        public Task ActualizarDietaAsync(Guid id, DatosDeDietaFormulario dieta, CancellationToken ct = default) => Task.CompletedTask;
+        public Task EliminarDietaAsync(Guid id, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<RestriccionAlimentariaDetalle> ObtenerRestriccionAsync(Guid id, CancellationToken ct = default) => Task.FromResult(new RestriccionAlimentariaDetalle(id, "Sin gluten", []));
+        public Task ExcluirGrupoAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task QuitarExclusionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default) => Task.CompletedTask;
         public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default) => Task.FromResult(new Pagina<Alimento>([new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())], 1, page, size));
         public Task<IReadOnlyList<Alimento>> ListarTodosLosAlimentosAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Alimento>>([new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())]);
         public Task<Alimento> ObtenerAlimentoAsync(Guid id, CancellationToken ct = default) => Task.FromResult(new Alimento(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid()));

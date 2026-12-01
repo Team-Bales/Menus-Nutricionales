@@ -1,0 +1,51 @@
+@* Una respuesta de la IA (#332), la del modelo o la explicación determinista: resumen, secciones, recomendaciones,
+   advertencias y fuentes. El aviso fijo «generado con asistencia de IA» sale solo si el texto vino del modelo
+   (contrato de IA, §6.4 y §11.1). La comparten la pestaña del nutricionista y la explicación del paciente. *@
+
+<div class="d-flex justify-content-end mb-2">
+    <span class="badge @(Respuesta.GeneradoPorIA ? "badge-success" : "badge-neutral")">
+        @(Respuesta.GeneradoPorIA ? "Asistencia de IA" : "Explicación automática")
+    </span>
+</div>
+
+@if (Respuesta.GeneradoPorIA)
+{
+    <div class="ia-disclaimer"><Icon Name="shield" />generado con asistencia de IA, revisado por el nutricionista</div>
+}
+
+<div class="ia-summary">@Respuesta.Resumen</div>
+
+@if (Respuesta.Secciones.Count > 0)
+{
+    <div class="ia-result-section">
+        <h3>Secciones</h3>
+        @foreach (var seccion in Respuesta.Secciones)
+        {
+            <article class="ia-section"><h4>@seccion.Titulo</h4><p>@seccion.Texto</p></article>
+        }
+    </div>
+}
+
+@if (Respuesta.Recomendaciones.Count > 0)
+{
+    <div class="ia-result-section"><h3>Recomendaciones</h3><ul class="ia-list">@foreach (var recomendacion in Respuesta.Recomendaciones) { <li>@recomendacion</li> }</ul></div>
+}
+
+@if (Respuesta.Advertencias.Count > 0)
+{
+    <div class="ia-result-section ia-warnings"><h3><Icon Name="alert" />Advertencias</h3><ul class="ia-list">@foreach (var advertencia in Respuesta.Advertencias) { <li>@advertencia</li> }</ul></div>
+}
+
+@if (Respuesta.FuentesUsadas.Count > 0)
+{
+    <div class="ia-sources"><span>Fuentes usadas</span>@foreach (var fuente in Respuesta.FuentesUsadas) { <span class="ia-source">@NombreDeFuente(fuente)</span> }</div>
+}
+
+@code {
+    /// <summary>La respuesta que se muestra.</summary>
+    [Parameter, EditorRequired]
+    public RespuestaDeIA Respuesta { get; set; } = null!;
+
+    private static string NombreDeFuente(string clave)
+        => FuenteDeContexto.Todas.FirstOrDefault(f => f.Clave == clave)?.Nombre ?? clave;
+}

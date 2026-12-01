@@ -1,5 +1,7 @@
 using Menus.Api.Auth;
 using Menus.Application.Comun;
+using Menus.Application.IA;
+using Menus.Application.IA.ObtenerExplicacion;
 using Menus.Application.Valoraciones;
 using Menus.Application.Valoraciones.ListarValoracionesPorDieta;
 using Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
@@ -53,6 +55,22 @@ public sealed class ValoracionesController(IDespachador despachador) : Controlle
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<ValoracionDto> Obtener(Guid id, CancellationToken ct)
         => despachador.EnviarAsync(new ObtenerValoracionQuery(id), ct);
+
+    /// <summary>
+    /// Explicación determinista de una valoración, desde los números de la valoración y de la aceptación.
+    /// La ven el paciente valorado y el personal (nutricionista o Admin). Nunca llama al modelo.
+    /// </summary>
+    /// <response code="200"><c>RespuestaIADto</c> con <c>generadoPorIA = false</c>.</response>
+    /// <response code="401">Sin token.</response>
+    /// <response code="403">La pide un paciente que no es el valorado.</response>
+    /// <response code="404">No existe.</response>
+    [HttpGet("{id:guid}/explicacion")]
+    [ProducesResponseType<RespuestaIADto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<RespuestaIADto> Explicacion(Guid id, CancellationToken ct)
+        => despachador.EnviarAsync(new ObtenerExplicacionQuery(id), ct);
 
     /// <summary>Valoraciones de los menús de una dieta, de todos sus pacientes inscritos, de la más reciente a la más antigua.</summary>
     /// <response code="200">Las valoraciones.</response>

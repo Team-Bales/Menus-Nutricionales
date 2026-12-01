@@ -187,6 +187,9 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/nomencladores/restricciones-alimentarias` | — | ✓ | ✓ | ✓ | Autenticado |
 | `POST /api/nomencladores/restricciones-alimentarias` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nomencladores/restricciones-alimentarias/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `GET /api/nomencladores/restricciones-alimentarias/{id}` | — | ✓ | ✓ | ✓ | Autenticado |
+| `POST /api/nomencladores/restricciones-alimentarias/{id}/grupos-excluidos` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/nomencladores/restricciones-alimentarias/{id}/grupos-excluidos/{grupoId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/nomencladores/programas-atencion` | — | ✓ | ✓ | ✓ | Autenticado |
 | `POST /api/nomencladores/programas-atencion` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nomencladores/programas-atencion/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |

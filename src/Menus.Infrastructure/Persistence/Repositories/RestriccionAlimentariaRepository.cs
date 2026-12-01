@@ -7,12 +7,18 @@ namespace Menus.Infrastructure.Persistence.Repositories;
 
 /// <summary>Repositorio de <see cref="RestriccionAlimentaria"/> sobre EF Core.</summary>
 public sealed class RestriccionAlimentariaRepository
-    : Repository<RestriccionAlimentaria, Guid>, INomencladorRepository<RestriccionAlimentaria>
+    : Repository<RestriccionAlimentaria, Guid>, IRestriccionAlimentariaRepository
 {
     /// <param name="context">Contexto de persistencia.</param>
     public RestriccionAlimentariaRepository(MenusDbContext context) : base(context)
     {
     }
+
+    /// <inheritdoc/>
+    public async Task<RestriccionAlimentaria?> GetConExclusionesAsync(Guid id, CancellationToken cancellationToken = default)
+        => await Context.RestriccionesAlimentarias
+            .Include(r => r.GruposExcluidos)
+            .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
 
     /// <inheritdoc/>
     public async Task<bool> ExisteNombreAsync(string nombre, CancellationToken cancellationToken = default)

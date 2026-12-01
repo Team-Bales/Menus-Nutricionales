@@ -135,6 +135,48 @@ public sealed class NomencladoresController(IDespachador despachador) : Controll
         return NoContent();
     }
 
+    /// <summary>Una restricción alimentaria con los grupos nutricionales que excluye (relación «Excluye», #425).</summary>
+    /// <response code="200">La restricción, con sus grupos excluidos por nombre.</response>
+    /// <response code="404">No existe.</response>
+    [HttpGet("restricciones-alimentarias/{id:guid}")]
+    [ProducesResponseType<RestriccionAlimentariaDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<RestriccionAlimentariaDto> ObtenerRestriccionAlimentaria(Guid id, CancellationToken ct)
+        => despachador.EnviarAsync(new ObtenerRestriccionAlimentariaQuery(id), ct);
+
+    /// <summary>
+    /// Registra que la restricción excluye un grupo nutricional (RF-09, #425). Idempotente. Invalida la disponibilidad
+    /// calórica de las dietas.
+    /// </summary>
+    /// <response code="204">Excluido (o ya lo estaba).</response>
+    /// <response code="404">La restricción o el grupo no existen.</response>
+    /// <response code="409">Alguna dieta con esa restricción exige cubrir el grupo (RS-11).</response>
+    /// <response code="422">Falta el grupo.</response>
+    [Authorize(Policy = Politicas.SoloAdmin)]
+    [HttpPost("restricciones-alimentarias/{id:guid}/grupos-excluidos")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ExcluirGrupo(Guid id, GrupoAExcluir cuerpo, CancellationToken ct)
+    {
+        await despachador.EnviarAsync(new ExcluirGrupoDeRestriccionCommand(id, cuerpo.GrupoNutricionalId), ct);
+        return NoContent();
+    }
+
+    /// <summary>Quita la exclusión de un grupo nutricional en la restricción (#425). Idempotente.</summary>
+    /// <response code="204">Quitada (o no estaba).</response>
+    /// <response code="404">La restricción no existe.</response>
+    [Authorize(Policy = Politicas.SoloAdmin)]
+    [HttpDelete("restricciones-alimentarias/{id:guid}/grupos-excluidos/{grupoId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> QuitarExclusion(Guid id, Guid grupoId, CancellationToken ct)
+    {
+        await despachador.EnviarAsync(new QuitarExclusionDeRestriccionCommand(id, grupoId), ct);
+        return NoContent();
+    }
+
     // ---- Programas de atención ----
 
     /// <summary>Lista completa de los programas de atención.</summary>

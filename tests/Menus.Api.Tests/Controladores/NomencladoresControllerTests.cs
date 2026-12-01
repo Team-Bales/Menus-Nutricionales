@@ -139,6 +139,45 @@ public sealed class NomencladoresControllerTests
         Assert.Equal(new EliminarRestriccionAlimentariaCommand(id), _despachador.Recibida);
     }
 
+    [Fact]
+    public async Task ObtenerRestriccionAlimentaria_envia_la_consulta()
+    {
+        var id = Guid.NewGuid();
+        var dto = new RestriccionAlimentariaDto(id, "Sin gluten", [new(Guid.NewGuid(), "Cereales")]);
+        _despachador.Resultado = dto;
+
+        var respuesta = await Controlador.ObtenerRestriccionAlimentaria(id, CancellationToken.None);
+
+        Assert.Same(dto, respuesta);
+        Assert.Equal(new ObtenerRestriccionAlimentariaQuery(id), _despachador.Recibida);
+    }
+
+    [Fact]
+    public async Task ExcluirGrupo_envia_el_comando_y_responde_204()
+    {
+        var restriccion = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        _despachador.Resultado = Unidad.Valor;
+
+        var respuesta = await Controlador.ExcluirGrupo(restriccion, new GrupoAExcluir(grupo), CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(respuesta);
+        Assert.Equal(new ExcluirGrupoDeRestriccionCommand(restriccion, grupo), _despachador.Recibida);
+    }
+
+    [Fact]
+    public async Task QuitarExclusion_envia_el_comando_y_responde_204()
+    {
+        var restriccion = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        _despachador.Resultado = Unidad.Valor;
+
+        var respuesta = await Controlador.QuitarExclusion(restriccion, grupo, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(respuesta);
+        Assert.Equal(new QuitarExclusionDeRestriccionCommand(restriccion, grupo), _despachador.Recibida);
+    }
+
     // ---- Programas de atención ----
 
     [Fact]

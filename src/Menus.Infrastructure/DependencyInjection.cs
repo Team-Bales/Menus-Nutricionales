@@ -57,7 +57,9 @@ public static class DependencyInjection
         services.AddScoped<IPlatoRepository, PlatoRepository>();
         services.AddScoped<IDietaRepository, DietaRepository>();
         services.AddScoped<INomencladorRepository<GrupoNutricional>, GrupoNutricionalRepository>();
-        services.AddScoped<INomencladorRepository<RestriccionAlimentaria>, RestriccionAlimentariaRepository>();
+        services.AddScoped<RestriccionAlimentariaRepository>();
+        services.AddScoped<IRestriccionAlimentariaRepository>(sp => sp.GetRequiredService<RestriccionAlimentariaRepository>());
+        services.AddScoped<INomencladorRepository<RestriccionAlimentaria>>(sp => sp.GetRequiredService<RestriccionAlimentariaRepository>());
         services.AddScoped<INomencladorRepository<ProgramaAtencion>, ProgramaAtencionRepository>();
         services.AddScoped<INomencladorRepository<Especialidad>, EspecialidadRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

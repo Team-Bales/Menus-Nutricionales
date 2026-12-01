@@ -54,6 +54,28 @@ public interface ICatalogoApi
     /// <summary>Quita una restricción alimentaria de la dieta (<c>DELETE api/dietas/{id}/restricciones/{restriccionId}</c>).</summary>
     Task QuitarRestriccionDietaAsync(Guid dietaId, Guid restriccionId, CancellationToken ct = default);
 
+    /// <summary>Crea una dieta con su cobertura y sus restricciones (<c>POST api/dietas</c>, solo Admin, #425).</summary>
+    /// <returns>El identificador de la dieta creada.</returns>
+    /// <exception cref="ApiException">422 si los datos no son válidos; 409 si el nombre ya existe.</exception>
+    Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default);
+
+    /// <summary>Cambia el nombre y el programa de una dieta (<c>PUT api/dietas/{id}</c>, solo Admin, #425).</summary>
+    Task ActualizarDietaAsync(Guid id, DatosDeDietaFormulario dieta, CancellationToken ct = default);
+
+    /// <summary>Da de baja una dieta (<c>DELETE api/dietas/{id}</c>, solo Admin, #425).</summary>
+    /// <exception cref="ApiException">409 si la dieta está en uso (menús, pacientes o nutricionistas).</exception>
+    Task EliminarDietaAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Una restricción alimentaria con los grupos que excluye (<c>GET api/nomencladores/restricciones-alimentarias/{id}</c>).</summary>
+    Task<RestriccionAlimentariaDetalle> ObtenerRestriccionAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Registra que la restricción excluye un grupo (<c>POST …/{id}/grupos-excluidos</c>, solo Admin, #425).</summary>
+    /// <exception cref="ApiException">409 si alguna dieta con esa restricción exige cubrir el grupo (RS-11).</exception>
+    Task ExcluirGrupoAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default);
+
+    /// <summary>Quita la exclusión de un grupo en la restricción (<c>DELETE …/{id}/grupos-excluidos/{grupoId}</c>, solo Admin, #425).</summary>
+    Task QuitarExclusionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default);
+
     /// <summary>Una página de alimentos, filtrable por grupo, tipo de preparación y nivel calórico (<c>GET api/alimentos</c>).</summary>
     Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default);
 

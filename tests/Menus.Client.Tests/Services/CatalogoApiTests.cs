@@ -194,6 +194,123 @@ public sealed class CatalogoApiTests
     }
 
     [Fact]
+    public async Task CrearDietaAsync_envia_nombre_programa_grupos_y_restricciones_y_devuelve_el_id()
+    {
+        var creada = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var restriccion = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json(req, $$"""{"id":"{{creada}}"}""");
+        });
+
+        var id = await Crear(handler).CrearDietaAsync(new DietaFormulario
+        {
+            Nombre = "Dieta renal",
+            ProgramaAtencionId = programa,
+            Grupos = [new() { GrupoNutricionalId = grupo, Tipo = TipoCobertura.Requerido }],
+            Restricciones = [restriccion],
+        });
+
+        Assert.Equal(creada, id);
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal("/api/dietas", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Dieta renal", json.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal(programa, json.RootElement.GetProperty("programaAtencionId").GetGuid());
+        var grupos = json.RootElement.GetProperty("grupos");
+        Assert.Equal(grupo, grupos[0].GetProperty("grupoNutricionalId").GetGuid());
+        Assert.Equal((int)TipoCobertura.Requerido, grupos[0].GetProperty("tipo").GetInt32());
+        Assert.Equal(restriccion, json.RootElement.GetProperty("restricciones")[0].GetGuid());
+    }
+
+    [Fact]
+    public async Task ActualizarDietaAsync_envia_put_con_el_nombre_y_el_programa()
+    {
+        var dietaId = Guid.NewGuid();
+        var programa = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await Crear(handler).ActualizarDietaAsync(dietaId, new DatosDeDietaFormulario { Nombre = "Dieta blanda", ProgramaAtencionId = programa });
+
+        Assert.Equal(HttpMethod.Put, handler.Recibida!.Method);
+        Assert.Equal($"/api/dietas/{dietaId}", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Dieta blanda", json.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal(programa, json.RootElement.GetProperty("programaAtencionId").GetGuid());
+    }
+
+    [Fact]
+    public async Task EliminarDietaAsync_envia_delete_a_la_ruta_de_la_dieta()
+    {
+        var dietaId = Guid.NewGuid();
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        await Crear(handler).EliminarDietaAsync(dietaId);
+
+        Assert.Equal(HttpMethod.Delete, handler.Recibida!.Method);
+        Assert.Equal($"/api/dietas/{dietaId}", handler.Recibida.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task ObtenerRestriccionAsync_trae_la_restriccion_con_sus_grupos_excluidos()
+    {
+        var id = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req,
+            $$"""{"id":"{{id}}","nombre":"Sin gluten","gruposExcluidos":[{"id":"{{grupo}}","nombre":"Cereales"}]}"""));
+
+        var restriccion = await Crear(handler).ObtenerRestriccionAsync(id);
+
+        Assert.Equal($"/api/nomencladores/restricciones-alimentarias/{id}", handler.Recibida!.RequestUri!.AbsolutePath);
+        Assert.Equal("Sin gluten", restriccion.Nombre);
+        Assert.Equal([new Nomenclador(grupo, "Cereales")], restriccion.GruposExcluidos);
+    }
+
+    [Fact]
+    public async Task ExcluirGrupoAsync_envia_el_grupo_a_la_restriccion()
+    {
+        var restriccion = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await Crear(handler).ExcluirGrupoAsync(restriccion, grupo);
+
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal($"/api/nomencladores/restricciones-alimentarias/{restriccion}/grupos-excluidos", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal(grupo, json.RootElement.GetProperty("grupoNutricionalId").GetGuid());
+    }
+
+    [Fact]
+    public async Task QuitarExclusionAsync_envia_delete_con_el_grupo_en_la_ruta()
+    {
+        var restriccion = Guid.NewGuid();
+        var grupo = Guid.NewGuid();
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        await Crear(handler).QuitarExclusionAsync(restriccion, grupo);
+
+        Assert.Equal(HttpMethod.Delete, handler.Recibida!.Method);
+        Assert.Equal(
+            $"/api/nomencladores/restricciones-alimentarias/{restriccion}/grupos-excluidos/{grupo}",
+            handler.Recibida.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
     public async Task AgregarRestriccionDietaAsync_envia_post_a_la_ruta_de_la_dieta()
     {
         var dietaId = Guid.NewGuid();

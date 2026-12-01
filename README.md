@@ -69,6 +69,16 @@ docker compose up --build
 
 Servicios que levanta `docker-compose.yml`: `api` (ASP.NET Core), `client` (Blazor WebAssembly servido por nginx), `postgres`, `mongo`, `redis`.
 
+**Solo se publica nginx** (puerto 5000), que sirve el cliente y pasa `/api/` a la API. PostgreSQL, MongoDB, Redis y la API quedan en la red interna de Docker y no se alcanzan desde fuera del equipo. Redis exige contraseña: `REDIS_PASSWORD` es obligatoria en `.env` (sin ella, `docker compose up` se detiene con un aviso) y la API la toma de `ConnectionStrings__Redis`.
+
+Para desarrollar con las bases accesibles desde el equipo (aplicar las migraciones, correr la API con `dotnet run` o abrirlas con un cliente), se añade `docker-compose.dev.yml`, que publica PostgreSQL, MongoDB, Redis y la API **solo en `127.0.0.1`**:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+`scripts/verificar-docker-compose.sh` comprueba estas reglas; lo ejecuta el CI.
+
 La API **no aplica las migraciones al arrancar**. La primera vez, y después de cada migración nueva, hay que aplicarlas a la base del contenedor como se explica en [Aplicar las migraciones](#aplicar-las-migraciones). Después, la aplicación queda en http://localhost:5000.
 
 ### Aplicar las migraciones
@@ -81,7 +91,7 @@ dotnet ef database update \
   --connection "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"
 ```
 
-Termina con `Done.`. El mismo comando sirve con Docker y sin él: en los dos casos PostgreSQL escucha en `localhost:5432`.
+Termina con `Done.`. Con Docker, PostgreSQL solo escucha en `localhost:5432` si se levantó con `docker-compose.dev.yml` (ver arriba); sin Docker, con un PostgreSQL propio, el comando es el mismo.
 
 ### Correr la API y el cliente sin Docker (desarrollo)
 
@@ -90,7 +100,7 @@ Para depurar la API o trabajar en el cliente con recarga, se corren los dos con 
 1. **Levantar las bases** y [aplicar las migraciones](#aplicar-las-migraciones):
 
    ```bash
-   docker compose up -d postgres mongo redis
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres mongo redis
    ```
 
    Sirve también un PostgreSQL propio. Mongo y Redis son opcionales: sin sus cadenas de conexión, la API arranca sin fichas nutricionales y sin caché.
@@ -102,7 +112,7 @@ Para depurar la API o trabajar en el cliente con recarga, se corren los dos con 
    export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"
    # Opcionales:
    # export ConnectionStrings__Mongo="mongodb://menus_app:change_me@localhost:27017/fichas_nutricionales?authSource=admin"
-   # export ConnectionStrings__Redis="localhost:6379"
+   # export ConnectionStrings__Redis="localhost:6379,password=<REDIS_PASSWORD de tu .env>"
    # export AuthBootstrap__Email="admin@ejemplo.com" AuthBootstrap__Password="cambiar_por_password_seguro"
    dotnet run --project src/Menus.Api --launch-profile http
    ```

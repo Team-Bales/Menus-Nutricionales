@@ -108,7 +108,7 @@ else
     private IReadOnlyList<ServicioDePaciente> _servicios = [];
     private IReadOnlyList<ValoracionDePaciente> _valoraciones = [];
     private readonly HashSet<Guid> _solicitadas = [];
-    private ConsumoFormulario _consumo = new();
+    private ConsumoDelPacienteFormulario _consumo = new();
     private Guid _pacienteId;
     private Guid? _abierto;
     private string? _error;
@@ -151,7 +151,7 @@ else
         _error = null;
         _aviso = null;
         _abierto = menu.Id;
-        _consumo = new ConsumoFormulario
+        _consumo = new ConsumoDelPacienteFormulario
         {
             Fecha = Hoy,
             Items = [.. menu.Items.Select(i => new ItemConsumido { ItemId = i.Id, Nombre = i.Nombre })],

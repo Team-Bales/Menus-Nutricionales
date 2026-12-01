@@ -56,7 +56,7 @@ public sealed class PanelPacienteApiTests
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
 
-        await Crear(handler).RegistrarConsumoAsync(menu, paciente, new ConsumoFormulario
+        await Crear(handler).RegistrarConsumoAsync(menu, paciente, new ConsumoDelPacienteFormulario
         {
             Fecha = new DateOnly(2026, 11, 29),
             Items = [new() { ItemId = item, Nombre = "Pollo", Aceptacion = false }],
@@ -101,7 +101,7 @@ public sealed class PanelPacienteApiTests
             Content = new StringContent("""{"status":409,"detail":"Ya se le sirvió ese día."}"""),
         });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).RegistrarConsumoAsync(Guid.NewGuid(), Guid.NewGuid(), new ConsumoFormulario()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).RegistrarConsumoAsync(Guid.NewGuid(), Guid.NewGuid(), new ConsumoDelPacienteFormulario()));
 
         Assert.Equal("Ya se le sirvió ese día.", error.Message);
     }

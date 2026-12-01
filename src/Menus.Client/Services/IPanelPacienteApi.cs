@@ -20,7 +20,7 @@ public interface IPanelPacienteApi
     /// la API lo permite al paciente desde el #385, solo para sí mismo).
     /// </summary>
     /// <exception cref="ApiException">409 si ya se sirvió ese día o el menú no está asignado; 422 si la fecha no es válida.</exception>
-    Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoFormulario consumo, CancellationToken ct = default);
+    Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoDelPacienteFormulario consumo, CancellationToken ct = default);
 
     /// <summary>Solicita la revalorización de una valoración propia a un nutricionista (<c>POST api/revalorizaciones</c>, RF-16).</summary>
     /// <exception cref="ApiException">403 si la valoración no es suya; 404 si la valoración o el nutricionista no existen.</exception>

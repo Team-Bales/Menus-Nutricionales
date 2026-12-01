@@ -347,7 +347,7 @@ public sealed class PanelPacienteTests : BunitContext
         public Exception? ErrorAlSolicitar { get; set; }
         public TaskCompletionSource? PausaAlEnviar { get; set; }
         public int Envios { get; private set; }
-        public (Guid MenuId, Guid PacienteId, ConsumoFormulario Consumo)? UltimoConsumo { get; private set; }
+        public (Guid MenuId, Guid PacienteId, ConsumoDelPacienteFormulario Consumo)? UltimoConsumo { get; private set; }
         public (Guid Valoracion, Guid Nutricionista)? UltimaRevalorizacion { get; private set; }
 
         public List<MenuDetalle> Menus { get; set; } =
@@ -380,11 +380,11 @@ public sealed class PanelPacienteTests : BunitContext
         public Task<IReadOnlyList<ValoracionDePaciente>> ListarValoracionesAsync(Guid pacienteId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ValoracionDePaciente>>([.. Valoraciones]);
 
-        public async Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoFormulario consumo, CancellationToken ct = default)
+        public async Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoDelPacienteFormulario consumo, CancellationToken ct = default)
         {
             await Enviar(ErrorAlRegistrar);
             UltimoConsumo = (menuId, pacienteId, consumo);
-            Servicios.Add(new(menuId, Guid.NewGuid(), consumo.Fecha, [.. consumo.Items.Select(i => new ConsumoDePaciente(i.ItemId, i.Nombre, i.Aceptacion))]));
+            Servicios.Add(new(menuId, Guid.NewGuid(), consumo.Fecha, [.. consumo.Items.Select(i => new ConsumoDeServicio(i.ItemId, i.Nombre, i.Aceptacion))]));
         }
 
         public async Task SolicitarRevalorizacionAsync(Guid valoracionId, Guid nutricionistaId, CancellationToken ct = default)

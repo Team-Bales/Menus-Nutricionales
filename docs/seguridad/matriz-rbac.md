@@ -132,8 +132,8 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/dietas/{dietaId}/menus/generacion-automatica` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `GET /api/menus` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `GET /api/menus/{id}` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+| `GET /api/menus` | — | ✗ | · | ✗ | SoloNutricionista |
+| `GET /api/menus/{id}` | — | ✗ | · | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/validar` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/reemplazo` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/asignaciones` | — | ✗ | ✓ | ✗ | SoloNutricionista |
@@ -141,6 +141,10 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 
 > Generar exige estar autorizado para la dieta (RF-06); validar exige además ser jefe (RS-03) y no ser el
 > creador (RS-05). Lo comprueban los casos de uso.
+>
+> Ver los menús, en el listado o en el detalle, también exige estar autorizado en la dieta (RF-07, #410): un
+> nutricionista ve los menús de cualquier nutricionista, pero solo de las dietas que atiende. Lo comprueban
+> `ListarMenusHandler` y `ObtenerMenuHandler` con `AutorizacionPorDieta`, después del 404 de la dieta o del menú.
 >
 > El servicio con su consumo lo registra cualquier nutricionista, o el propio paciente (#385). Que un paciente solo
 > registre lo suyo lo comprueba `RegistrarServicioHandler`, antes de buscar nada, porque en esta ruta el parámetro
@@ -280,6 +284,7 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. |
 | — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
 | — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
+| RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. |
 
 Todas se traducen a 403 en `ManejadorDeExcepciones`.
 

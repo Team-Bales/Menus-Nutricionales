@@ -1,0 +1,374 @@
+% Informe técnico de software del proyecto (#286). Parte de la plantilla oficial de la escuela,
+% docs/plantilla/plantilla-informe-tecnico.tex, sin los textos guía ni los ejemplos.
+% Compilar desde esta carpeta: latexmk -pdf informe-tecnico.tex
+\documentclass[a4paper,11pt,spanish]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{verbatim}
+\usepackage{listings}
+\usepackage{xcolor}
+\definecolor{codebg}{gray}{0.95}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+
+\geometry{margin=2.5cm}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Informe Técnico de Software --- Gestión para la generación automática de menús nutricionales},
+    pdfauthor={Team-Bales},
+    pdfsubject={Documento Técnico / Informe Técnico de Software},
+    pdfkeywords={informe técnico, software, documentación}
+}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\itshape}{\thesubsubsection}{0.5em}{}
+
+\setlist[itemize]{leftmargin=*, topsep=0.3em, itemsep=0.2em}
+\setlist[enumerate]{leftmargin=*, topsep=0.3em, itemsep=0.2em}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    framerule=0.5pt,
+    backgroundcolor=\color{codebg},
+    numbers=left,
+    numberstyle=\tiny,
+    numbersep=5pt,
+    tabsize=2,
+    showstringspaces=false,
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1 {¿}{{?`}}1 {¡}{{!`}}1
+}
+
+\captionsetup{labelfont=bf, textfont=it, skip=0.5em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\thepage\ de \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlength{\headheight}{14pt}
+
+% Marca de una sección que todavía no tiene contenido aprobado.
+\newcommand{\pendiente}{\textcolor{gray}{\textit{Pendiente.}}}
+
+\begin{document}
+
+\thispagestyle{empty}
+
+\begin{center}
+    \vspace*{3cm}
+    {\LARGE \bfseries Documento Técnico}\\[0.5em]
+    {\LARGE \bfseries Informe Técnico de Software}\\[2cm]
+
+    \begin{tabular}{ll}
+        \textbf{Proyecto:} & Gestión para la generación automática de menús nutricionales \\
+        \textbf{Organización:} & Team-Bales \\
+        \textbf{Fecha:} & \\
+        \textbf{Clasificación:} & \\
+    \end{tabular}
+\end{center}
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+\section*{Control de Versiones}
+\addcontentsline{toc}{section}{Control de Versiones}
+\markboth{CONTROL DE VERSIONES}{}
+
+\begin{table}[H]
+\centering
+\caption{Historial de cambios del documento}
+\label{tab:historial-cambios}
+\begin{tabular}{@{}lllp{6cm}@{}}
+\toprule
+\textbf{Versión} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripción del cambio} \\
+\midrule
+0.1.0 & 01/12/2026 & Heily Rodríguez Rodríguez & Creación inicial del documento con estructura base \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\newpage
+
+\section{Resumen Ejecutivo}
+
+\pendiente
+
+\newpage
+
+\section{Alcance y Objetivos}
+
+\subsection{Propósito del sistema}
+
+\pendiente
+
+\subsection{Alcance del proyecto}
+
+\pendiente
+
+\newpage
+
+\section{Requisitos del Sistema}
+
+\subsection{Requisitos funcionales}
+
+\pendiente
+
+\subsection{Requisitos no funcionales}
+
+\pendiente
+
+\subsection{Requisitos de entorno}
+
+\pendiente
+
+\subsection{Matriz de trazabilidad de requisitos}
+
+\pendiente
+
+\newpage
+
+\section{Contexto y Casos de Uso}
+
+\subsection{Descripción del sistema}
+
+\pendiente
+
+\subsection{Usuarios objetivo}
+
+\pendiente
+
+\subsection{Diagrama de casos de uso}
+
+\pendiente
+
+\subsection{Especificación de casos de uso principales}
+
+\pendiente
+
+\newpage
+
+\section{Arquitectura del Sistema}
+
+\subsection{Vista arquitectónica general}
+
+\pendiente
+
+\subsection{Componentes principales}
+
+\pendiente
+
+\subsection{Patrones de diseño aplicados}
+
+\pendiente
+
+\subsection{Comunicación entre componentes}
+
+\pendiente
+
+\subsection{Diagrama de despliegue}
+
+\pendiente
+
+\newpage
+
+\section{Tecnologías y Dependencias}
+
+\subsection{Stack tecnológico}
+
+\pendiente
+
+\subsection{Dependencias externas}
+
+\pendiente
+
+\subsection{Justificación técnica}
+
+\pendiente
+
+\newpage
+
+\section{Estructura del Código Fuente}
+
+\subsection{Organización de directorios}
+
+\pendiente
+
+\subsection{Convenciones de código}
+
+\pendiente
+
+\subsection{Gestión de repositorio}
+
+\pendiente
+
+\newpage
+
+\section{Configuración y Entorno}
+
+\subsection{Requisitos de hardware}
+
+\pendiente
+
+\subsection{Variables de entorno}
+
+\pendiente
+
+\subsection{Automatización de tareas}
+
+\pendiente
+
+\newpage
+
+\section{Modelo de Datos y Persistencia}
+
+\subsection{Diagrama entidad-relación}
+
+\pendiente
+
+\subsection{Esquema de base de datos}
+
+\pendiente
+
+\subsection{Estrategia de respaldo}
+
+\pendiente
+
+\newpage
+
+\section{API e Integraciones}
+
+\subsection{Diseño de API}
+
+\pendiente
+
+\subsection{Documentación de endpoints}
+
+\pendiente
+
+\subsection{Integraciones externas}
+
+\pendiente
+
+\newpage
+
+\section{Pruebas y Calidad}
+
+\subsection{Estrategia de pruebas}
+
+\pendiente
+
+\subsection{Cobertura de código}
+
+\pendiente
+
+\subsection{Resultados y métricas}
+
+\pendiente
+
+\newpage
+
+\section{Rendimiento y Escalabilidad}
+
+\subsection{Métricas de rendimiento}
+
+\pendiente
+
+\subsection{Estrategia de escalabilidad}
+
+\pendiente
+
+\subsection{Pruebas de carga}
+
+\pendiente
+
+\newpage
+
+\section{Seguridad}
+
+\subsection{Autenticación y autorización}
+
+\pendiente
+
+\subsection{Protección de datos}
+
+\pendiente
+
+\subsection{Prevención de vulnerabilidades}
+
+\pendiente
+
+\subsection{Gestión de secretos}
+
+\pendiente
+
+\newpage
+
+\section{Gestión de Riesgos}
+
+\subsection{Identificación de riesgos}
+
+\pendiente
+
+\subsection{Planes de mitigación}
+
+\pendiente
+
+\newpage
+
+\section{Limitaciones y Trabajo Futuro}
+
+\subsection{Limitaciones conocidas}
+
+\pendiente
+
+\subsection{Roadmap de mejoras}
+
+\pendiente
+
+\newpage
+
+\appendix
+
+\section{Manual de Instalación para Evaluadores}
+
+\pendiente
+
+\newpage
+
+\section{Glosario de Términos Técnicos}
+
+\pendiente
+
+\newpage
+
+\section{Referencias Bibliográficas y Normativas}
+
+\pendiente
+
+\end{document}

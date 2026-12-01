@@ -38,6 +38,28 @@ public sealed class MenusApi(HttpClient http) : IMenusApi
         => ObtenerAsync<MenuDetalle>($"api/menus/{id}", ct);
 
     /// <inheritdoc/>
+    public async Task ValidarAsync(Guid menuId, bool aprobado, DictamenFormulario formulario, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/menus/{menuId}/validar")
+        {
+            Content = JsonContent.Create(new { aprobado, observaciones = formulario.Observaciones }, options: Json),
+        };
+        using var response = await http.SendAsync(request, ct);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/menus/{menuNuevoId}/reemplazo")
+        {
+            Content = JsonContent.Create(new { menuRechazadoId }, options: Json),
+        };
+        using var response = await http.SendAsync(request, ct);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
+    }
+
+    /// <inheritdoc/>
     public Task<IReadOnlyList<MenuDetalle>> ListarDePacienteAsync(Guid pacienteId, CancellationToken ct = default)
         => ObtenerAsync<IReadOnlyList<MenuDetalle>>($"api/pacientes/{pacienteId}/menus", ct);
 

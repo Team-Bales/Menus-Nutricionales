@@ -130,7 +130,19 @@ else
                             <td>@fila.Menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                             <td>@fila.Menu.Creador.Nombre</td>
                             <td>@(fila.Menu.EsAutomatico ? "Automático" : "Manual")</td>
-                            <td>@fila.Menu.Estado</td>
+                            <td>
+                                @fila.Menu.Estado
+                                @* El jefe de nutrición revisa los menús pendientes (#82); la API vuelve a comprobar que pueda. *@
+                                @if (fila.Menu.Estado == "Pendiente")
+                                {
+                                    <AuthorizeView Context="sesion">
+                                        @if (RolesDeUsuario.EsJefeNutricion(sesion.User))
+                                        {
+                                            <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Revisar</a>
+                                        }
+                                    </AuthorizeView>
+                                }
+                            </td>
                             <td>
                                 <div>Cantidad total: @fila.Menu.CantidadTotalAlimentos</div>
                                 <div>Proporciones: @string.Join(", ", fila.Detalle.Distribucion.Select(d => $"{d.Nombre}: {d.Proporcion:P0}"))</div>

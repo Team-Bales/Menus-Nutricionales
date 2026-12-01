@@ -168,6 +168,13 @@ public sealed class GenerarMenuFormulario : IValidatableObject
     }
 }
 
+/// <summary>Observaciones del dictamen que registra el jefe de nutrición (#82).</summary>
+public sealed class DictamenFormulario
+{
+    /// <summary>Observaciones clínicas del revisor.</summary>
+    public string? Observaciones { get; set; }
+}
+
 /// <summary>Servicio de un menú a un paciente con la aceptación de cada ítem (RF-14, #390).</summary>
 public sealed record ServicioDePaciente(Guid MenuId, Guid DietaId, DateOnly Fecha, IReadOnlyList<ConsumoDeServicio> Consumos);
 

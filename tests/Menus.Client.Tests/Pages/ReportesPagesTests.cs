@@ -342,7 +342,8 @@ public sealed class ReportesPagesTests : BunitContext
 
         var cut = Render<ReportesDictamenes>();
 
-        cut.WaitForAssertion(() => {
+        cut.WaitForAssertion(() =>
+        {
             Assert.NotNull(cut.Find("#revisor"));
             Assert.Equal(AdministracionApiFalsa.NutricionistaId, _reportes.UltimaConsultaDictamenes!.Value.RevisorId);
             Assert.Contains("Ana Pérez", cut.Markup);

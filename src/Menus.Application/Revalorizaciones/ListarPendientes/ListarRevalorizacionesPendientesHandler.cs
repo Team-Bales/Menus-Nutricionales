@@ -9,14 +9,25 @@ namespace Menus.Application.Revalorizaciones.ListarPendientes;
 /// <summary>Manejador de <see cref="ListarRevalorizacionesPendientesQuery"/>.</summary>
 internal sealed class ListarRevalorizacionesPendientesHandler(
     IRevalorizacionRepository revalorizaciones,
-    INutricionistaRepository nutricionistas) : IHandler<ListarRevalorizacionesPendientesQuery, IReadOnlyList<RevalorizacionDto>>
+    INutricionistaRepository nutricionistas,
+    IIdentidadAutenticada identidad) : IHandler<ListarRevalorizacionesPendientesQuery, IReadOnlyList<RevalorizacionDto>>
 {
     /// <inheritdoc/>
+    /// <exception cref="NoEncontradoException">Si el nutricionista no existe.</exception>
+    /// <exception cref="AccesoDenegadoException">
+    /// Si las pide otro nutricionista (#392): cada uno atiende solo las que le pidieron a él. La ruta lleva el id, así
+    /// que la política no alcanza y se compara con el <c>entidad_id</c> del token.
+    /// </exception>
     public async Task<IReadOnlyList<RevalorizacionDto>> HandleAsync(ListarRevalorizacionesPendientesQuery consulta, CancellationToken ct)
     {
         // Verificar que el nutricionista existe
         var nutricionista = await nutricionistas.GetByIdAsync(consulta.NutricionistaId, ct)
             ?? throw new NoEncontradoException("nutricionista", consulta.NutricionistaId);
+
+        if (identidad.EntidadId != consulta.NutricionistaId)
+        {
+            throw new AccesoDenegadoException("Solo puedes ver las revalorizaciones que te pidieron a ti.");
+        }
 
         // Obtener las pendientes
         var pendientes = await revalorizaciones.GetPendientesByNutricionistaAsync(consulta.NutricionistaId, ct);

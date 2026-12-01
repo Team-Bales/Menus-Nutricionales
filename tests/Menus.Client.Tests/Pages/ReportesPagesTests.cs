@@ -342,9 +342,11 @@ public sealed class ReportesPagesTests : BunitContext
 
         var cut = Render<ReportesDictamenes>();
 
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#revisor")));
-        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _reportes.UltimaConsultaDictamenes!.Value.RevisorId);
-        Assert.Contains("Ana Pérez", cut.Markup);
+        cut.WaitForAssertion(() => {
+            Assert.NotNull(cut.Find("#revisor"));
+            Assert.Equal(AdministracionApiFalsa.NutricionistaId, _reportes.UltimaConsultaDictamenes!.Value.RevisorId);
+            Assert.Contains("Ana Pérez", cut.Markup);
+        });
     }
 
     [Fact]
@@ -757,6 +759,29 @@ public sealed class ReportesPagesTests : BunitContext
         cut.FindAll("button").Single(boton => boton.TextContent == "Comparar").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("Distribución por grupo nutricional", cut.Markup));
+    }
+
+    [Fact]
+    public void La_comparacion_muestra_los_textos_de_los_criterios_y_el_no()
+    {
+        Configurar();
+        AgregarSegundaDieta(_catalogo);
+        _reportes.Comparacion = new(
+            [],
+            [],
+            [
+                new(CatalogoApiFalsa.DietaId, "Dieta basal", ReportesApiFalsa.MenuId, "Final", 3, 4, false,
+                    false, "Fritos", false, "Cereales", false, "Frutos secos"),
+            ]);
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Fritos", cut.Markup);
+            Assert.Contains("Cereales", cut.Markup);
+            Assert.Contains("Frutos secos", cut.Markup);
+            Assert.Contains("No", cut.Markup);
+        });
     }
 
     [Fact]

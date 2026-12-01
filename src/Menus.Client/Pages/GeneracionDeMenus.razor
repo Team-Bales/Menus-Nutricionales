@@ -1,10 +1,14 @@
 @* Generación y consulta de menús (#81), solo nutricionistas: la API de menús exige ese rol (ADR-016).
    El formulario pide dieta, cantidad total, porcentaje por tipo de preparación y grupos a cubrir; el listado
-   de esa dieta muestra creador, fecha, estado y los parámetros con que se generó cada menú (F1). *@
+   de esa dieta muestra creador, fecha, estado y los parámetros con que se generó cada menú (F1). Solo se ofrecen
+   las dietas para las que el nutricionista de la sesión está autorizado (RS-03, #388): con otra, la API rechaza
+   la generación. *@
 @page "/menus"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @inject IMenusApi ApiDeMenus
 @inject ICatalogoApi Catalogo
+@inject IAdministracionApi Administracion
+@inject AuthenticationStateProvider Estado
 
 <PageTitle>Generación de menús</PageTitle>
 
@@ -15,10 +19,7 @@
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <div class="alert alert-danger" role="alert">@_error</div>
-}
+<AvisoDeError Mensaje="@_error" />
 @if (!string.IsNullOrWhiteSpace(_aviso))
 {
     <div class="alert alert-success" role="status">@_aviso</div>
@@ -26,11 +27,15 @@
 
 @if (_cargando)
 {
-    <p class="text-muted">Cargando formulario…</p>
+    <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (!_hayDietas)
+{
+    <div class="alert alert-info" role="status">No hay dietas configuradas; no se puede generar un menú.</div>
 }
 else if (_dietas.Count == 0)
 {
-    <div class="alert alert-info" role="status">No hay dietas configuradas; no se puede generar un menú.</div>
+    <div class="alert alert-info" role="status">No tienes dietas autorizadas para generar menús.</div>
 }
 else
 {
@@ -101,7 +106,7 @@ else
 
     @if (_cargandoMenus)
     {
-        <p class="text-muted">Cargando menús…</p>
+        <EstadoDeCarga Texto="Cargando menús…" />
     }
     else if (_pagina is null)
     {
@@ -161,6 +166,7 @@ else
 @code {
     private readonly GenerarMenuFormulario _formulario = new();
     private IReadOnlyList<Dieta> _dietas = [];
+    private bool _hayDietas;
     private IReadOnlyList<Nomenclador> _tipos = [];
     private IReadOnlyList<Nomenclador> _grupos = [];
     private IReadOnlyList<FilaDeMenu> _filas = [];
@@ -173,6 +179,22 @@ else
     private string? _aviso;
 
     /// <summary>
+    /// Dietas para las que está autorizado el nutricionista de la sesión, según su detalle en la API. Sin
+    /// identificador en la sesión no hay ninguna.
+    /// </summary>
+    private async Task<IReadOnlySet<Guid>> DietasAutorizadasAsync()
+    {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        if (!Guid.TryParse(usuario.FindFirst("entidad_id")?.Value, out var nutricionistaId))
+        {
+            return new HashSet<Guid>();
+        }
+
+        var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
+        return detalle.DietasAutorizadas.Select(d => d.DietaId).ToHashSet();
+    }
+
+    /// <summary>
     /// Carga los selectores y, con ellos, el listado de la primera dieta. Los menús del listado trayendo su detalle
     /// para poder mostrar los parámetros completos (F1): el endpoint de listado solo trae la cantidad total.
     /// </summary>
@@ -183,9 +205,11 @@ else
             var dietas = Catalogo.ListarTodasLasDietasAsync();
             var tipos = Catalogo.ListarTiposPreparacionAsync();
             var grupos = Catalogo.ListarGruposAsync();
-            await Task.WhenAll(dietas, tipos, grupos);
+            var autorizadas = DietasAutorizadasAsync();
+            await Task.WhenAll(dietas, tipos, grupos, autorizadas);
 
-            _dietas = dietas.Result;
+            _hayDietas = dietas.Result.Count > 0;
+            _dietas = [.. dietas.Result.Where(d => autorizadas.Result.Contains(d.Id))];
             _tipos = tipos.Result;
             _grupos = grupos.Result;
             if (_dietas.Count > 0)

@@ -140,6 +140,97 @@ public sealed class MenusApiTests
     }
 
     [Fact]
+    public async Task ListarDePacienteAsync_pide_los_menus_asignados_al_paciente()
+    {
+        var paciente = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""[{"id":"{{Menu}}","dietaId":"{{Dieta}}","fechaCreacion":"2026-11-20T10:00:00Z","creador":{"id":"{{Guid.NewGuid()}}","nombre":"Ana"},"esAutomatico":true,"cantidadTotalAlimentos":2,"estado":"Final","dictamen":null,"reemplazaA":null,"distribucion":[],"gruposNutricionales":[],"items":[{"id":"{{Grupo}}","nombre":"Avena"}]}]"""));
+
+        var menus = await Crear(handler).ListarDePacienteAsync(paciente);
+
+        Assert.Equal($"/api/pacientes/{paciente}/menus", handler.Recibida!.RequestUri!.AbsolutePath);
+        var menu = Assert.Single(menus);
+        Assert.Equal(Menu, menu.Id);
+        Assert.Equal("Avena", Assert.Single(menu.Items).Nombre);
+    }
+
+    [Fact]
+    public async Task ListarServiciosDePacienteAsync_pide_los_servicios_con_sus_consumos()
+    {
+        var paciente = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""[{"menuId":"{{Menu}}","dietaId":"{{Dieta}}","fecha":"2026-11-25","consumos":[{"itemId":"{{Grupo}}","nombre":"Avena","aceptacion":false}]}]"""));
+
+        var servicios = await Crear(handler).ListarServiciosDePacienteAsync(paciente);
+
+        Assert.Equal($"/api/pacientes/{paciente}/consumos", handler.Recibida!.RequestUri!.AbsolutePath);
+        var servicio = Assert.Single(servicios);
+        Assert.Equal(new DateOnly(2026, 11, 25), servicio.Fecha);
+        Assert.False(Assert.Single(servicio.Consumos).Aceptacion);
+    }
+
+    [Fact]
+    public async Task AsignarAsync_envia_el_paciente_a_las_asignaciones_del_menu()
+    {
+        var paciente = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await Crear(handler).AsignarAsync(Menu, paciente);
+
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal($"/api/menus/{Menu}/asignaciones", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal(paciente, json.RootElement.GetProperty("pacienteId").GetGuid());
+    }
+
+    [Fact]
+    public async Task RegistrarServicioAsync_envia_la_fecha_y_la_aceptacion_de_cada_item()
+    {
+        var paciente = Guid.NewGuid();
+        var otroItem = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var formulario = new ServicioFormulario
+        {
+            Fecha = new DateOnly(2026, 11, 25),
+            Consumos = [new() { ItemId = Grupo, Nombre = "Avena", Aceptacion = true }, new() { ItemId = otroItem, Nombre = "Té", Aceptacion = false }],
+        };
+
+        await Crear(handler).RegistrarServicioAsync(Menu, paciente, formulario);
+
+        Assert.Equal($"/api/menus/{Menu}/asignaciones/{paciente}/servicios", handler.Recibida!.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("2026-11-25", json.RootElement.GetProperty("fecha").GetString());
+        var consumos = json.RootElement.GetProperty("consumos").EnumerateArray().ToList();
+        Assert.Equal(2, consumos.Count);
+        Assert.Equal(Grupo, consumos[0].GetProperty("itemId").GetGuid());
+        Assert.True(consumos[0].GetProperty("aceptacion").GetBoolean());
+        Assert.False(consumos[1].GetProperty("aceptacion").GetBoolean());
+        Assert.False(consumos[0].TryGetProperty("nombre", out _));
+    }
+
+    [Fact]
+    public async Task Un_409_al_asignar_llega_como_ApiException_con_su_detalle()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = new StringContent("""{"status":409,"detail":"El menú ya está asignado a ese paciente."}"""),
+        });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).AsignarAsync(Menu, Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.Conflict, error.StatusCode);
+        Assert.Equal("El menú ya está asignado a ese paciente.", error.Message);
+    }
+
+    [Fact]
     public async Task ValidarAsync_envia_el_dictamen_a_la_ruta_correcta()
     {
         var menuId = Guid.NewGuid();

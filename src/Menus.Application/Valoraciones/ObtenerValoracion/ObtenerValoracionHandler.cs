@@ -9,7 +9,10 @@ namespace Menus.Application.Valoraciones.ObtenerValoracion;
 /// de la valoración, así que la API no puede saber de quién es: lo comprueba este caso de uso con la identidad del
 /// token. Es la valoración que el paciente revisa cuando pide su revalorización (RS-09, #267).
 /// </remarks>
-internal sealed class ObtenerValoracionHandler(IValoracionRepository valoraciones, IIdentidadAutenticada identidad)
+internal sealed class ObtenerValoracionHandler(
+    IValoracionRepository valoraciones,
+    NombresDeValoraciones nombres,
+    IIdentidadAutenticada identidad)
     : IHandler<ObtenerValoracionQuery, ValoracionDto>
 {
     /// <exception cref="NoEncontradoException">Si la valoración no existe.</exception>
@@ -24,6 +27,6 @@ internal sealed class ObtenerValoracionHandler(IValoracionRepository valoracione
             throw new AccesoDenegadoException("Solo el paciente valorado y el personal ven esta valoración.");
         }
 
-        return ValoracionDto.Desde(valoracion);
+        return await nombres.ConNombresAsync(valoracion, ct);
     }
 }

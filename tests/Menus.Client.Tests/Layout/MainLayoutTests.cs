@@ -41,6 +41,13 @@ public sealed class MainLayoutTests : BunitContext
     [InlineData("admin/salas", "Salas")]
     [InlineData("perfil", "Mi perfil")]
     [InlineData("login", "Iniciar sesión")]
+    [InlineData("admin/pacientes", "Pacientes")]
+    [InlineData("admin/pacientes/0a7e0000-0000-4000-8000-000000000001", "Pacientes")]
+    [InlineData("admin/nutricionistas/0a7e0000-0000-4000-8000-000000000001", "Nutricionistas")]
+    [InlineData("mi-perfil", "Mi perfil")]
+    [InlineData("mi-atencion", "Mi atención")]
+    [InlineData("not-found", "Página no encontrada")]
+    [InlineData("", "Inicio")]
     public void Muestra_el_titulo_de_la_seccion_actual(string ruta, string titulo)
     {
         Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
@@ -50,6 +57,6 @@ public sealed class MainLayoutTests : BunitContext
 
         var cut = Render<MainLayout>(ps => ps.Add(p => p.Body, body));
 
-        Assert.Contains(titulo, cut.Find(".topbar-title").TextContent);
+        Assert.Equal(titulo, cut.Find(".topbar-title").TextContent.Trim());
     }
 }

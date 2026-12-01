@@ -5,8 +5,10 @@ using Menus.Application.Catalogo.Nomencladores.GruposNutricionales;
 using Menus.Application.Catalogo.Nomencladores.NivelesCaloricos;
 using Menus.Application.Catalogo.Nomencladores.ProgramasAtencion;
 using Menus.Application.Catalogo.Nomencladores.RestriccionesAlimentarias;
+using Menus.Application.Catalogo.Nomencladores.ResultadosNutricionales;
 using Menus.Application.Catalogo.Nomencladores.TiposPreparacion;
 using Menus.Application.Comun;
+using Menus.Application.Valoraciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -43,6 +45,16 @@ public sealed class NomencladoresController(IDespachador despachador) : Controll
     [ProducesResponseType<IReadOnlyList<NomencladorDto>>(StatusCodes.Status200OK)]
     public Task<IReadOnlyList<NomencladorDto>> ListarNivelesCaloricos(CancellationToken ct)
         => despachador.EnviarAsync(new ListarNivelesCaloricosQuery(), ct);
+
+    /// <summary>
+    /// Los resultados nutricionales del catálogo cerrado (RD-14), con su valor de 1 a 5: las opciones para registrar
+    /// una valoración (RF-15, #391).
+    /// </summary>
+    /// <response code="200">La lista, de «Muy mala» a «Excelente».</response>
+    [HttpGet("resultados-nutricionales")]
+    [ProducesResponseType<IReadOnlyList<ResultadoNutricionalDto>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<ResultadoNutricionalDto>> ListarResultadosNutricionales(CancellationToken ct)
+        => despachador.EnviarAsync(new ListarResultadosNutricionalesQuery(), ct);
 
     // ---- Grupos nutricionales ----
 

@@ -27,7 +27,9 @@ public sealed class ManejadoresDeValoracionesTests
 
     /// <summary>El detalle, pedido por un nutricionista salvo que se indique otro rol.</summary>
     private ObtenerValoracionHandler Obtener(string rol = RolesUsuario.Nutricionista, Guid? entidadId = null)
-        => new(_valoraciones, new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
+        => new(_valoraciones, Nombres(), new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
+
+    private NombresDeValoraciones Nombres() => new(_banco.NutricionistasRepo, _banco.PacientesRepo);
 
     private ValoracionNutricional NuevaValoracion(Guid pacienteId)
     {
@@ -37,9 +39,25 @@ public sealed class ManejadoresDeValoracionesTests
         return valoracion;
     }
 
-    private ListarValoracionesPorDietaHandler ListarPorDieta() => new(_banco.DietasRepo, _valoraciones);
+    private ListarValoracionesPorDietaHandler ListarPorDieta() => new(_banco.DietasRepo, _valoraciones, Nombres());
 
-    private ListarValoracionesPorPacienteHandler ListarPorPaciente() => new(_banco.PacientesRepo, _valoraciones, _cache);
+    private ListarValoracionesPorPacienteHandler ListarPorPaciente()
+        => new(_banco.PacientesRepo, _valoraciones, Nombres(), _cache);
+
+    /// <summary>Un nutricionista y un paciente registrados, y una valoración del primero sobre el segundo.</summary>
+    private (Nutricionista Nutricionista, Paciente Paciente, ValoracionNutricional Valoracion) ValoracionConNombres(
+        Guid? dietaId = null)
+    {
+        var nutricionista = new Nutricionista(Guid.NewGuid(), "Lucía Pérez", Guid.NewGuid());
+        var paciente = new Paciente(Guid.NewGuid(), "Ana Gómez", 30, Guid.NewGuid());
+        _banco.Nutricionistas.Add(nutricionista);
+        _banco.Pacientes.Add(paciente);
+        var menuId = dietaId is { } dieta ? NuevoMenuAsignado(dieta, paciente.Id).Id : Guid.NewGuid();
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), menuId, paciente.Id, nutricionista.Id, ResultadoNutricional.Buena.Id, DateTime.UtcNow);
+        _valoraciones.Valoraciones.Add(valoracion);
+        return (nutricionista, paciente, valoracion);
+    }
 
     /// <summary>Un menú final de la dieta, ya asignado al paciente (la asignación que evalúa la valoración).</summary>
     private Menu NuevoMenuAsignado(Guid dietaId, Guid pacienteId, DateTime? fechaCreacion = null)
@@ -131,6 +149,29 @@ public sealed class ManejadoresDeValoracionesTests
     }
 
     [Fact]
+    public async Task Obtener_incluye_el_nombre_del_nutricionista_y_del_paciente()
+    {
+        var (_, _, valoracion) = ValoracionConNombres();
+
+        var detalle = await Obtener().HandleAsync(new ObtenerValoracionQuery(valoracion.Id), CancellationToken.None);
+
+        Assert.Equal(valoracion.FechaValoracion, detalle.FechaValoracion);
+        Assert.Equal("Lucía Pérez", detalle.NombreNutricionista);
+        Assert.Equal("Ana Gómez", detalle.NombrePaciente);
+    }
+
+    [Fact]
+    public async Task Obtener_sin_nutricionista_ni_paciente_registrados_deja_los_nombres_vacios()
+    {
+        var valoracion = NuevaValoracion(Guid.NewGuid());
+
+        var detalle = await Obtener().HandleAsync(new ObtenerValoracionQuery(valoracion.Id), CancellationToken.None);
+
+        Assert.Equal(string.Empty, detalle.NombreNutricionista);
+        Assert.Equal(string.Empty, detalle.NombrePaciente);
+    }
+
+    [Fact]
     public async Task Obtener_una_valoracion_que_no_existe_es_404()
     {
         var id = Guid.NewGuid();
@@ -181,7 +222,7 @@ public sealed class ManejadoresDeValoracionesTests
     public async Task Obtener_un_paciente_sin_entidad_en_el_token_lanza_AccesoDenegado()
     {
         var valoracion = NuevaValoracion(Guid.NewGuid());
-        var handler = new ObtenerValoracionHandler(_valoraciones, new IdentidadFalsa(RolesUsuario.Paciente, null));
+        var handler = new ObtenerValoracionHandler(_valoraciones, Nombres(), new IdentidadFalsa(RolesUsuario.Paciente, null));
 
         await Assert.ThrowsAsync<AccesoDenegadoException>(
             () => handler.HandleAsync(new ObtenerValoracionQuery(valoracion.Id), CancellationToken.None));
@@ -221,6 +262,19 @@ public sealed class ManejadoresDeValoracionesTests
         var resultado = await ListarPorDieta().HandleAsync(new ListarValoracionesPorDietaQuery(renal.Id), CancellationToken.None);
 
         Assert.Equal([reciente.Id, antigua.Id], resultado.Select(v => v.Id));
+    }
+
+    [Fact]
+    public async Task ListarPorDieta_incluye_el_nombre_del_nutricionista_y_del_paciente()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        ValoracionConNombres(dieta.Id);
+
+        var resultado = await ListarPorDieta().HandleAsync(new ListarValoracionesPorDietaQuery(dieta.Id), CancellationToken.None);
+
+        var valoracion = Assert.Single(resultado);
+        Assert.Equal("Lucía Pérez", valoracion.NombreNutricionista);
+        Assert.Equal("Ana Gómez", valoracion.NombrePaciente);
     }
 
     [Fact]
@@ -267,6 +321,20 @@ public sealed class ManejadoresDeValoracionesTests
     }
 
     [Fact]
+    public async Task ListarPorPaciente_incluye_el_nombre_del_nutricionista_y_del_paciente()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var (_, paciente, _) = ValoracionConNombres(dieta.Id);
+
+        var resultado = await ListarPorPaciente().HandleAsync(
+            new ListarValoracionesPorPacienteQuery(paciente.Id), CancellationToken.None);
+
+        var valoracion = Assert.Single(resultado);
+        Assert.Equal("Lucía Pérez", valoracion.NombreNutricionista);
+        Assert.Equal("Ana Gómez", valoracion.NombrePaciente);
+    }
+
+    [Fact]
     public async Task ListarPorPaciente_de_un_paciente_que_no_existe_es_404()
     {
         var id = Guid.NewGuid();
@@ -298,7 +366,8 @@ public sealed class ManejadoresDeValoracionesTests
         var cacheada = new List<ValoracionDto>
         {
             new(Guid.NewGuid(), Guid.NewGuid(), pacienteId, Guid.NewGuid(),
-                new ResultadoNutricionalDto(ResultadoNutricional.Buena.Id, "Buena", 4), DateTime.UtcNow),
+                new ResultadoNutricionalDto(ResultadoNutricional.Buena.Id, "Buena", 4), DateTime.UtcNow,
+                "Lucía Pérez", "Ana Gómez"),
         };
         await _cache.GuardarAsync(
             CacheDeValoracionesRecientes.Clave(pacienteId), cacheada, TimeSpan.FromHours(1));

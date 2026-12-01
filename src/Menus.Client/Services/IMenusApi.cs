@@ -42,4 +42,18 @@ public interface IMenusApi
     /// rechazo ya originó otro menú (RK-15).
     /// </exception>
     Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default);
+
+    /// <summary>Menús asignados a un paciente, con sus ítems (<c>GET api/pacientes/{id}/menus</c>, #390).</summary>
+    Task<IReadOnlyList<MenuDetalle>> ListarDePacienteAsync(Guid pacienteId, CancellationToken ct = default);
+
+    /// <summary>Servicios de los menús de un paciente con la aceptación de cada ítem (<c>GET api/pacientes/{id}/consumos</c>).</summary>
+    Task<IReadOnlyList<ServicioDePaciente>> ListarServiciosDePacienteAsync(Guid pacienteId, CancellationToken ct = default);
+
+    /// <summary>Asigna un menú final a un paciente inscrito en su dieta (RF-13, <c>POST api/menus/{id}/asignaciones</c>).</summary>
+    /// <exception cref="ApiException">409 si no es final, el paciente no está inscrito, ya lo tiene o el nutricionista no está autorizado.</exception>
+    Task AsignarAsync(Guid menuId, Guid pacienteId, CancellationToken ct = default);
+
+    /// <summary>Registra el servicio de un día y si se aceptó cada ítem (RF-14, <c>POST …/asignaciones/{pacienteId}/servicios</c>).</summary>
+    /// <exception cref="ApiException">409 si ya se sirvió ese día o el menú no está asignado; 422 si la fecha no es válida.</exception>
+    Task RegistrarServicioAsync(Guid menuId, Guid pacienteId, ServicioFormulario servicio, CancellationToken ct = default);
 }

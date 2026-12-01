@@ -16,6 +16,7 @@ namespace Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
 internal sealed class ListarValoracionesPorPacienteHandler(
     IPacienteRepository pacientes,
     IValoracionRepository valoraciones,
+    NombresDeValoraciones nombres,
     ICache cache) : IHandler<ListarValoracionesPorPacienteQuery, IReadOnlyList<ValoracionDto>>
 {
     /// <exception cref="NoEncontradoException">Si el paciente no existe.</exception>
@@ -33,7 +34,7 @@ internal sealed class ListarValoracionesPorPacienteHandler(
             ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
 
         var resultado = await valoraciones.GetByPacienteAsync(solicitud.PacienteId, ct);
-        List<ValoracionDto> dtos = [.. resultado.Select(ValoracionDto.Desde)];
+        var dtos = await nombres.ConNombresAsync(resultado, ct);
 
         await cache.GuardarAsync(clave, dtos, CacheDeValoracionesRecientes.TiempoDeVida, ct);
 

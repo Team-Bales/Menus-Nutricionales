@@ -234,11 +234,15 @@ public sealed class RevisionMenuTests : BunitContext
     [Fact]
     public void Mientras_carga_usa_el_estado_de_carga_compartido()
     {
-        Servicios(esJefe: true, new MenusApiFalsa());
+        // El detalle no responde hasta después de comprobar: si respondiera antes, el estado de carga ya no estaría.
+        var api = new MenusApiFalsa { PausaAlObtener = new TaskCompletionSource() };
+        Servicios(esJefe: true, api);
 
         var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
 
-        Assert.Contains("loading-state", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains("loading-state", cut.Markup));
+        api.PausaAlObtener.SetResult();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("loading-state", cut.Markup));
     }
 
     [Fact]

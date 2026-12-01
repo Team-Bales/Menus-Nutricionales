@@ -13,6 +13,20 @@ public sealed class DetalleDietaTests : BunitContext
     public DetalleDietaTests()
     {
         AddAuthorization().SetAuthorized("admin@centro.test").SetRoles(RolesDeUsuario.Admin);
+        Services.AddSingleton<IValoracionesApi>(_valoraciones);
+    }
+
+    private readonly ValoracionesApiFalsa _valoraciones = new();
+
+    [Fact]
+    public void Muestra_las_valoraciones_de_la_dieta()
+    {
+        _valoraciones.DeLaDieta = [ValoracionesApiFalsa.Nueva(Guid.NewGuid(), DateTime.UtcNow)];
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+
+        cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Find("#valoraciones-de-la-dieta").TextContent));
     }
 
     [Fact]
@@ -139,9 +153,7 @@ public sealed class DetalleDietaTests : BunitContext
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Restringido", cut.Markup));
 
-        cut.FindAll("button").Single(button => button.TextContent == "Volver a dietas").Click();
-
-        Assert.EndsWith("/catalogo/dietas", nav.Uri);
+        cut.ClicHastaNavegar("Volver a dietas", nav, "/catalogo/dietas");
     }
 
     [Fact]

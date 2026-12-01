@@ -69,7 +69,8 @@
     </section>
 }
 
-@* Accesos rápidos: los mismos enlaces y criterios de rol que la portada de #337, ahora como tarjetas. *@
+@* Accesos rápidos: los mismos enlaces, secciones y criterios de rol que el menú lateral (NavMenu), como tarjetas.
+   Pacientes es del personal y Menús solo del nutricionista (#388). *@
 <AuthorizeView Context="estado">
     <Authorized>
         @if (RolesDeUsuario.EsPersonal(estado.User))
@@ -80,6 +81,16 @@
                     @AccesoRapido("catalogo/alimentos", "basket", "Alimentos", "Banco de alimentos para los menús")
                     @AccesoRapido("catalogo/platos", "utensils", "Platos", "Platos y su composición")
                     @AccesoRapido("catalogo/dietas", "clipboard", "Dietas", "Planes por programa de atención")
+                    @AccesoRapido("admin/pacientes", "users", "Pacientes", "Pacientes ingresados y sus dietas")
+                </div>
+            </section>
+        }
+        @if (estado.User.IsInRole(RolesDeUsuario.Nutricionista))
+        {
+            <section aria-labelledby="portada-generacion">
+                <h2 id="portada-generacion" class="section-title">Generación</h2>
+                <div class="quick-grid">
+                    @AccesoRapido("menus", "sparkles", "Menús", "Generar menús y consultar los creados")
                 </div>
             </section>
         }
@@ -97,7 +108,7 @@
         <section aria-labelledby="portada-cuenta">
             <h2 id="portada-cuenta" class="section-title">Tu cuenta</h2>
             <div class="quick-grid">
-                @AccesoRapido("perfil", "user", "Mi perfil", "Tu correo y tu rol")
+                @AccesoRapido(estado.User.IsInRole(RolesDeUsuario.Paciente) ? "mi-perfil" : "perfil", "user", "Mi perfil", "Tus datos de la cuenta")
             </div>
         </section>
     </Authorized>

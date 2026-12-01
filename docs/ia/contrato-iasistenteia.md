@@ -1,6 +1,6 @@
 # Contrato de la integración de IA: `IAsistenteIA`
 
-**Estado:** Aceptado con el ADR-015 (actualización del 2026-11-24). Desarrolla el ADR-015 y amplía su alcance (ver §1).
+**Estado:** Aceptado con el ADR-015 (actualización del 2026-11-28). Desarrolla el ADR-015 y amplía su alcance (ver §1).
 **Entrega:** la IA entra en v1.0 (informe final: 17-12-2026).
 
 Este documento fija **la interfaz, los datos y la regla de privacidad**, no la implementación. Quien tome una
@@ -41,7 +41,7 @@ No hay hoy cifras de cobertura por nutriente; los bloques que las necesiten lleg
 ```text
 datos reales ─► proveedores de contexto ─► ConstructorDePrompt ─► AuditorDePrompt ─► IAsistenteIA ─► texto
  (BD, Mongo)     (transforman: §5)          (único que arma        (red de seguridad,   (solo        │
-                                             el texto)             §5.3)                transporte)  ▼
+                                             el texto)             §5.4)                transporte)  ▼
                                                                                       VerificadorDeCifras ─► RespuestaIADto
 ```
 
@@ -70,7 +70,7 @@ public sealed record PromptIA(string Sistema, string Usuario);
 - **No se registra el prompt ni la respuesta** (ni en logs ni en la caché de la base); solo la tarea, los bloques
   usados, la latencia y el resultado.
 
-Lo que orquesta el servicio `ExplicadorIA` (en `Menus.Application/IA/`, lo llama el manejador de #304):
+Lo que orquesta el servicio `ExplicadorIA` (#330, en `Menus.Application/IA/Orquestacion/`). Lo llaman `ConsultarIAQuery` (§11.1) y `ObtenerExplicacionQuery` (§11.2). Sus piezas son interfaces de ese mismo espacio de nombres, con versiones provisionales en `Orquestacion/Provisionales/` que cada issue reemplaza sin tocar el orquestador: `IConstructorDePrompt` y `IAuditorDePrompt` (#326), `IGeneradorDeterminista` (#328) e `ICacheDeRespuestasIA` (#329). El modelo responde un JSON con la forma de `RespuestaIADto`; si no lo hace, su texto va a `Resumen` con una advertencia.
 
 ```csharp
 public enum TareaIA { ExplicarAnalisis, SugerirAcciones, GuionParaPaciente }
@@ -97,10 +97,14 @@ public sealed record BloqueDeContexto(
     string Resumen,                                 // forma compacta en texto, la que va al prompt
     IReadOnlyDictionary<string, double> Cifras);    // las cifras que contiene, para verificar (§6)
 
+public sealed record ResultadoDeContexto(
+    BloqueDeContexto? Bloque,                       // null si no hay datos para esta fuente
+    IReadOnlyList<string> Advertencias);            // advertencias de construcción (p. ej., generalización por privacidad)
+
 public interface IProveedorDeContexto
 {
     string Fuente { get; }
-    Task<BloqueDeContexto?> ConstruirAsync(ContextoDeCaso caso, CancellationToken ct);  // null si no hay datos
+    Task<ResultadoDeContexto?> ConstruirAsync(ContextoDeCaso caso, CancellationToken ct = default);
 }
 ```
 
@@ -110,16 +114,22 @@ public interface IProveedorDeContexto
   Application**: el proveedor lo usa para leer y devuelve solo el bloque ya transformado.
 - **Cada proveedor aplica las reglas de §5 a su fuente.** Las transformaciones comunes (edad → categoría, código
   opaco, fechas relativas) viven en un único `TransformadorDePaciente` que todos reutilizan, para que la regla sea una sola.
+- **`ResultadoDeContexto` es el envoltorio que devuelve el proveedor.** Contiene el `BloqueDeContexto` (o `null` si no hay datos)
+  y las `Advertencias` generadas durante la construcción (p. ej., por generalización de datos poco frecuentes).
+  **Las advertencias no forman parte de `Resumen` ni llegan al modelo**: son metadatos para el orquestador y la UI.
+- **`BloqueDeContexto` conserva exactamente cuatro campos:** `Fuente`, `Version`, `Resumen`, `Cifras`.
+  Rechaza fuente vacía, versión < 1 y cifras NaN/Infinity. Copia defensivamente `Cifras`.
+  Su `ToString` no expone `Resumen` ni `Cifras`.
 
 Fuentes previstas:
 
 | Fuente | Contenido | Disponible |
 |---|---|---|
-| `valoracion` | Resultado (nombre y valor 1 a 5), dieta | Ya |
-| `aceptacion` | Tasa de aceptación global y por nivel calórico; ítems más rechazados (máx. 5) | Ya |
-| `reporte-1` … `reporte-6` | Resumen de cada consulta informacional (#90) | Con #90 |
-| `ficha` | Macro y micronutrientes, alérgenos, preparación | Con #283 |
-| `menu` / `dieta` | Composición y niveles calóricos | Ya |
+| `valoracion` | Resultado (nombre y valor 1 a 5), dieta | Ya (#325) |
+| `aceptacion` | Tasa de aceptación global y por nivel calórico; ítems más rechazados (máx. 5) | Ya (#325) |
+| `reporte-1` … `reporte-6` | Resumen de cada consulta informacional (#90), con los parámetros tomados del caso: la dieta del menú valorado, su revisor o el propio menú | Ya (#335) |
+| `ficha` | Macro y micronutrientes, alérgenos, técnica y tiempo de preparación de cada ítem del menú valorado | Ya (#336) |
+| `menu` / `dieta` | Composición del menú valorado (distribución declarada y real, niveles, grupos, ítems) / definición de su dieta (grupos requeridos y prohibidos, restricciones, ítems compatibles por nivel) | Ya (#382) |
 
 ### Qué bloques entran en cada petición
 
@@ -129,7 +139,7 @@ reduce coste, latencia y ruido; enviar más da más contexto. No hay una cantida
 1. El **nutricionista elige** los bloques en la pestaña de IA, cualquiera de los disponibles (por defecto, los de la
    tabla siguiente).
 2. Un tope técnico, para no pasar el límite del modelo: `IA:MaxBloques` y `IA:MaxCaracteresDeContexto`. Si se pasa,
-   se descartan los de menor prioridad y se avisa en `Advertencias`. Se pueden subir según el modelo que se use.
+   se descartan los de menor prioridad y se avisa en `Advertencias` de la respuesta final. Se pueden subir según el modelo que se use.
 3. Fase 2: un clasificador de intención sugiere los bloques a partir de la pregunta (ADR-015 §6).
 
 | Tarea | Bloques por defecto |
@@ -169,7 +179,7 @@ clínica, en el soporte de IA.
 | Paciente | Qué entra en el prompt |
 |---|---|
 | **Con consentimiento** (`ConsentimientoIA` = sí) | Todos los datos clínicos, incluidas las combinaciones raras (§5.1) |
-| **Sin consentimiento** (por defecto) | Los mismos datos, pero las combinaciones que aparecen en menos de `IA:KMinimo` pacientes (propuesta: 5) se generalizan o se omiten, y se anota en `Advertencias` |
+| **Sin consentimiento** (por defecto) | Los mismos datos, pero las combinaciones que aparecen en menos de `IA:KMinimo` pacientes (propuesta: 5) se generalizan o se omiten, y se anota en `Advertencias` de `ResultadoDeContexto` |
 
 - El **consentimiento es un dato del paciente**: sí/no, fecha y quién lo registró. **El defecto es «no»**, y se puede
   revocar; al revocarlo deja de aplicarse desde la siguiente petición (la caché no lo impide, porque su clave es el
@@ -180,7 +190,44 @@ clínica, en el soporte de IA.
   cuentan como «sin consentimiento».
 - Además, el prompt nunca se registra (§3). Con **Ollama local** no sale del servidor.
 
-### 5.3 Red de seguridad: `AuditorDePrompt`
+### 5.3 Transformador de paciente (`TransformadorDePaciente`)
+
+Función pura, sin DI, reloj, repositorios ni estado mutable. Recibe un `PacienteSnapshot` con:
+- id, nombre, edad, sala, fechas exactas, consentimiento y datos clínicos tipados (dietas y alérgenos).
+- **No existe campo de texto libre.**
+
+Los snapshots nunca salen del servidor: `ContextoDeCaso.Pacientes` es `internal` y `[JsonIgnore]`, y el `ToString` de
+`PacienteSnapshot` solo muestra conteos (no nombre, ids, edad, sala, fechas ni datos clínicos). Los mensajes de error del
+transformador tampoco incluyen el valor clínico, porque pueden acabar en logs.
+
+`EstadoConsentimientoIA` tiene `NoRegistrado`, `No` y `Si`. El valor omitido es `NoRegistrado`, tratado igual que `No`.
+
+Cada dato clínico transformado es un `DatoClinicoTransformado` con **solo** `Tipo` (`Dieta` o `Alergeno`) y
+`ValorFinal`. No conserva el nombre ni el tipo clínico originales ni el conteo: si el valor se generalizó, nada en el
+objeto, en su JSON ni en su `ToString` permite recuperarlo, y un conteo bajo (p. ej. 1) delataría que el dato es raro.
+La combinación para el conteo es rango de edad + tipo + valor clínico, y el conteo es de pacientes distintos de todo el
+sistema. El cálculo del conteo queda para los proveedores; #324 solo lo recibe a través de la función de frecuencia.
+
+- Conteo ausente equivale a 0.
+- Conteo negativo o `KMinimo < 2` lanza error antes de producir salida.
+- Con consentimiento `Si`, el valor pasa.
+- Sin consentimiento, si el conteo es menor que K, sustituirlo por el marcador fijo
+  «dato clínico no detallado por privacidad» y emitir la advertencia fija
+  «Se generalizó información clínica poco frecuente por privacidad.»
+  - La advertencia **nunca incluye el valor, nombre, id ni tipo concreto**.
+  - El marcador **nunca significa ausencia**.
+- Con conteo >= K, el valor pasa.
+
+El resultado solo contiene: referencia opaca, rango de edad, datos clínicos transformados, fechas relativas y advertencias.
+**Nunca** nombre, Guid, sala, edad exacta ni texto libre.
+
+#### Edades y fechas
+
+Rangos exactos: 0-12, 13-17, 18-39, 40-64 y 65+. Edad negativa falla.
+Fechas se expresan respecto a `FechaReferencia` como «hoy», «hace N días» o «dentro de N días».
+«Semana N del menú» queda para el proveedor que conozca el inicio del menú.
+
+### 5.4 Red de seguridad: `AuditorDePrompt`
 
 Después de construir el texto y antes de enviarlo, un auditor determinista comprueba que **no contiene**:
 - ningún `Guid`;
@@ -190,7 +237,7 @@ Después de construir el texto y antes de enviarlo, un auditor determinista comp
 
 Si encuentra algo, **aborta la llamada** con `AsistenteIANoDisponibleException` y deja una advertencia: no envía.
 
-### 5.4 Pruebas de privacidad
+### 5.5 Pruebas de privacidad
 
 - Por proveedor: serializa el bloque y falla si hay `Guid`, nombre, edad en años o sala.
 - Del constructor: con un paciente de prueba cuyos datos se conocen, el prompt completo no contiene ninguno.
@@ -203,9 +250,34 @@ Es el requisito central de «explicaciones confiables».
 
 1. **Prompt restringido:** el modelo usa solo los bloques dados, no inventa cifras, no diagnostica, y marca como
    «a confirmar por el nutricionista» lo que sea una sugerencia.
-2. **`VerificadorDeCifras` (determinista, después del LLM):** extrae los números del texto y comprueba que cada uno
-   aparece en `Cifras` de algún bloque (con tolerancia de redondeo). Si alguno no aparece, la respuesta se
-   **descarta** y se cae al determinista, o se devuelve con advertencia donde no hay determinista.
+2. **`VerificadorDeCifras` (determinista, después del LLM; #327):** extrae los números del texto y comprueba que
+   cada uno está en la entrada: en `Cifras` de algún bloque o en su `Resumen`, que es el texto que recibió el
+   modelo (así un rango de edad «18-39» o «hace 3 días» no se rechazan). Si alguno no aparece, la respuesta se
+   **descarta** y se cae al determinista, o, donde no hay determinista (`SugerirAcciones` y `GuionParaPaciente`), se responde «IA no disponible» (§7, 503 en §11.1; #330).
+   Los números de los bloques van con coma decimal y a lo sumo un decimal («31,5 g», #336), así que el verificador
+   lee la coma como separador decimal.
+
+   ```csharp
+   ResultadoDeVerificacion VerificadorDeCifras.Verificar(
+       string respuesta, IEnumerable<double> cifras, IEnumerable<string>? textosDeEntrada = null);
+   // EsConfiable; CifrasNoVerificadas (tal como aparecen en el texto)
+   ```
+
+   - **Tolerancia de redondeo:** según los decimales escritos, como mucho media unidad de la última cifra («46» vale
+     para 45,6; «45,7» para 45,68; «3,66» no vale para 3,6666). Se compara el valor absoluto.
+   - **Formatos:** decimal con coma o punto, también sin cero inicial («,5» es 0,5); separador de miles
+     («1.234,5», «1,234.5»); si un número admite dos lecturas («1.234»), basta con una.
+   - **Porcentajes** («45 %», «45 por ciento»): valen para la cifra 45 y para 0,45. Un número sin «%» no se lee
+     como fracción.
+   - **Se ignoran:** marcadores de lista al principio de línea («1.», «2)»), ordinales («1.º», «2ª», «3er»),
+     numeración en palabras («Paso 2», «punto 3», «opción 1») y números pegados a letras o unidos por guion a una
+     palabra («P1», «reporte-4», «B12»).
+   - **No se detectan** los números escritos con letras («tres»). Una fecha absoluta se rechaza: la entrada solo lleva
+     fechas relativas (§5). Los miles con espacio («1 234») se leen como dos números y los dígitos no ASCII («٤٥»)
+     no se interpretan: en ambos casos la cifra se rechaza, que es lo seguro. El verificador nunca lanza por el
+     contenido de la respuesta.
+   - Recibe números y textos sueltos para no depender del tipo del bloque: quien orquesta (#330) le pasa
+     `bloques.SelectMany(b => b.Cifras.Values)` y `bloques.Select(b => b.Resumen)`.
 3. **Trazabilidad:** `FuentesUsadas` dice qué bloques entraron; la UI los muestra.
 4. **Aviso fijo** en la UI: «generado con asistencia de IA, revisado por el nutricionista».
 5. Las sugerencias son **borradores**: nada se aplica solo ni se guarda en la base.
@@ -215,6 +287,21 @@ Es el requisito central de «explicaciones confiables».
 Existe para `ExplicarAnalisis` sobre `valoracion` + `aceptacion` (plantilla desde los números): es lo que ve el
 paciente y el *fallback* del nutricionista. `SugerirAcciones` y `GuionParaPaciente` **no tienen determinista**: con la
 IA apagada, caída o descartada por el auditor o el verificador devuelven «IA no disponible», no un texto inventado.
+
+La plantilla la arma `GeneradorDeterminista` (#328, `Menus.Application/IA/Orquestacion/`):
+
+| Parte | Qué dice | De dónde sale |
+|---|---|---|
+| `Resumen` | El resultado («Buena», 4 de 5) como favorable, intermedio o desfavorable respecto del valor intermedio (3), y la aceptación global como alta (≥ 75 %), media (≥ 50 %) o baja | `valoracion.valor`, `valoracion.maximo`, `aceptacion.global.*` |
+| Sección «Resultado» | La escala de 1 a 5 y dónde queda el resultado | `valoracion.*` |
+| Sección «Aceptación del menú» | La tasa global, la de cada nivel calórico con consumos y, si hay más de uno y no son iguales, el peor aceptado | `aceptacion.global.*`, `aceptacion.nivel.{nivel}.*` |
+| Sección «Ítems rechazados» | Los más rechazados, o que no se rechazó ninguno | La última frase del `Resumen` de `aceptacion` (los nombres no caben en `Cifras`) y `aceptacion.global.*` |
+
+- **Sin datos:** sin ninguno de los dos bloques, dice que todavía no hay datos suficientes; con la valoración pero sin
+  consumos hasta el día de la valoración, lo dice en lugar de explicar la aceptación.
+- **Sin recomendaciones ni causas:** no aconseja ni interpreta, para no inventar. `Recomendaciones` va vacía.
+- **Estable:** el mismo bloque da siempre el mismo texto, sin depender de la cultura del servidor. Un bloque sin las
+  cifras que necesita se trata como si no estuviera.
 
 ## 8. Configuración: `IAOptions` (sección `IA`)
 
@@ -277,8 +364,9 @@ Texto vigente (versión `1`):
 
 - Manejadores y endpoint con un `IAsistenteIA` falso. **Cero llamadas reales al proveedor en CI.**
 - Adaptador con `HttpClient` simulado: éxito, timeout, respuesta vacía, 5xx; y que la `ApiKey` va solo en la cabecera.
-- `VerificadorDeCifras`: cifra inventada (rechaza) y cifra redondeada (acepta).
-- Las pruebas de privacidad de §5.4, con y sin consentimiento (la combinación rara entra solo con él).
+- `VerificadorDeCifras`: cifra inventada (rechaza) y cifra redondeada (acepta); coma y punto decimal, porcentajes,
+  números ignorados y números del `Resumen` (`VerificadorDeCifrasTests`).
+- Las pruebas de privacidad de §5.5, con y sin consentimiento (la combinación rara entra solo con él).
 - Validación de opciones: proveedor externo sin términos aceptados no arranca; con Ollama local sí.
 - La demo y las pruebas manuales usan **Ollama**, que se ejecuta en otra máquina (`IA:BaseUrl`).
 - **Spike (#297):** con 2 o 3 valoraciones reales se mide la latencia, el porcentaje de respuestas que pasan el

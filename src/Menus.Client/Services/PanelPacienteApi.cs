@@ -20,7 +20,7 @@ public sealed class PanelPacienteApi(HttpClient http) : IPanelPacienteApi
         => ObtenerListaAsync<ValoracionDePaciente>($"api/pacientes/{pacienteId}/valoraciones", ct);
 
     /// <inheritdoc/>
-    public Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoFormulario consumo, CancellationToken ct = default)
+    public Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoDelPacienteFormulario consumo, CancellationToken ct = default)
         => EnviarAsync(
             $"api/menus/{menuId}/asignaciones/{pacienteId}/servicios",
             new { consumo.Fecha, Consumos = consumo.Items.Select(i => new { i.ItemId, i.Aceptacion }) },

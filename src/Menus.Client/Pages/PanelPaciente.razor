@@ -1,0 +1,263 @@
+@* Panel clínico del propio paciente (/mi-atencion, #88): sus menús asignados, el consumo registrado y sus valoraciones.
+   En cada menú final registra su propio consumo de un día (RF-14; la API se lo permite desde el #385), y en cada
+   valoración solicita su revalorización (RF-16) al nutricionista que la hizo: el paciente todavía no puede listar
+   nutricionistas para elegir otro (#386). La API vuelve a comprobar cada regla; sus errores se muestran sin perder
+   lo marcado. *@
+@page "/mi-atencion"
+@attribute [Authorize(Roles = RolesDeUsuario.Paciente)]
+@inject IPanelPacienteApi Api
+@inject AuthenticationStateProvider EstadoDeAutenticacion
+
+<PageTitle>Mi atención nutricional</PageTitle>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando tu información nutricional…" />
+}
+else if (!_cargado)
+{
+    <AvisoDeError Mensaje="@_error" />
+}
+else
+{
+    <div class="page-heading">
+        <div class="page-heading-main">
+            <div class="eyebrow">Mi atención</div>
+            <h1 class="page-title">Mi información nutricional</h1>
+            <p class="page-subtitle">Consulta tus menús asignados, consumo registrado y valoraciones.</p>
+        </div>
+    </div>
+
+    <AvisoDeError Mensaje="@_error" />
+    @if (!string.IsNullOrWhiteSpace(_aviso))
+    {
+        <div class="alert alert-success" role="status">@_aviso</div>
+    }
+
+    <div class="row g-3 mb-4" aria-label="Resumen de atención">
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><span class="eyebrow mb-2"><Icon Name="clipboard" /> Menús</span><div class="display-6 fw-bold">@_menus.Count</div><p class="text-muted mb-0">asignados</p></div></div></div>
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><span class="eyebrow mb-2"><Icon Name="activity" /> Servicios</span><div class="display-6 fw-bold">@_servicios.Count</div><p class="text-muted mb-0">con consumo registrado</p></div></div></div>
+        <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><span class="eyebrow mb-2"><Icon Name="heart" /> Última valoración</span><div class="h3 mb-1">@(_valoraciones.FirstOrDefault()?.Resultado?.Nombre ?? "Pendiente")</div><p class="text-muted mb-0">@TextoUltimaValoracion()</p></div></div></div>
+    </div>
+
+    <section class="card mb-4" aria-labelledby="menus-asignados">
+        <div class="card-header d-flex justify-content-between align-items-center gap-3"><h2 id="menus-asignados" class="h5 mb-0">Menús asignados</h2><span class="badge badge-neutral">@_menus.Count</span></div>
+        <div class="card-body">
+            @if (_menus.Count == 0)
+            {
+                <EstadoVacio Texto="Aún no tienes menús asignados" Detalle="Cuando el equipo nutricional te asigne un menú, podrás consultarlo aquí." />
+            }
+            else
+            {
+                <div class="row g-3">@foreach (var menu in _menus) { <article class="col-12 col-lg-6"><div class="patient-menu-card"><div class="d-flex justify-content-between gap-2 align-items-start mb-3"><div><h3 class="h6 mb-1">Menú del @menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")</h3><p class="small text-muted mb-0">Preparado por @menu.Creador.Nombre</p></div><span class="badge @ClaseEstado(menu.Estado)">@menu.Estado</span></div><p class="small text-muted mb-2">@menu.CantidadTotalAlimentos ítems · @(menu.EsAutomatico ? "Generado automáticamente" : "Confección manual")</p><div class="d-flex flex-wrap gap-2">@foreach (var item in menu.Items) { <span class="chip">@item.Nombre</span> }</div>
+                    @if (menu.Estado == "Final" && _abierto != menu.Id)
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-3" @onclick="@(() => AbrirConsumo(menu))">Registrar consumo</button>
+                    }
+                    @if (_abierto == menu.Id)
+                    {
+                        <form id="formulario-consumo" class="mt-3" @onsubmit="RegistrarConsumo">
+                            <div class="mb-2">
+                                <label class="form-label" for="fecha-consumo">Día en que te lo sirvieron</label>
+                                <input id="fecha-consumo" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"
+                                       min="@(AprobadoEl(menu)?.ToString("yyyy-MM-dd"))"
+                                       value="@_consumo.Fecha.ToString("yyyy-MM-dd")" @onchange="CambiarFecha" />
+                            </div>
+                            @foreach (var item in _consumo.Items)
+                            {
+                                <div class="form-check">
+                                    <input id="acepto-@item.ItemId" type="checkbox" class="form-check-input" checked="@item.Aceptacion"
+                                           @onchange="@(e => item.Aceptacion = (bool)e.Value!)" />
+                                    <label class="form-check-label" for="acepto-@item.ItemId">Me comí @item.Nombre</label>
+                                </div>
+                            }
+                            <div class="d-flex gap-2 mt-2">
+                                <button type="submit" class="btn btn-primary btn-sm" disabled="@_enviando">Guardar consumo</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CerrarConsumo">Cancelar</button>
+                            </div>
+                        </form>
+                    }
+                    </div></article> }</div>
+            }
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <section class="col-12 col-xl-7" aria-labelledby="consumos"><div class="card h-100"><div class="card-header"><h2 id="consumos" class="h5 mb-0">Consumo registrado</h2></div><div class="card-body p-0">
+            @if (_servicios.Count == 0) { <div class="p-4"><EstadoVacio Texto="Sin consumos registrados" Detalle="El historial aparecerá cuando se registre un servicio de menú." /></div> }
+            else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Fecha</th><th>Ítems</th><th class="text-end">Resultado</th></tr></thead><tbody>@foreach (var servicio in _servicios) { <tr><td>@servicio.Fecha.ToString("dd/MM/yyyy")</td><td>@string.Join(", ", servicio.Consumos.Select(c => c.Nombre))</td><td class="text-end"><span class="badge @(servicio.Consumos.All(c => c.Aceptacion) ? "badge-success" : "badge-warning")">@TextoConsumo(servicio)</span></td></tr> }</tbody></table></div> }
+        </div></div></section>
+        <section class="col-12 col-xl-5" aria-labelledby="valoraciones"><div class="card h-100"><div class="card-header"><h2 id="valoraciones" class="h5 mb-0">Valoraciones nutricionales</h2></div><div class="card-body">
+            @if (_valoraciones.Count == 0) { <EstadoVacio Texto="Sin valoraciones todavía" Detalle="Tu equipo nutricional registrará aquí tus resultados clínicos." /> }
+            else { <div class="d-grid gap-3">@foreach (var valoracion in _valoraciones) { <div class="patient-assessment"><div><strong>@valoracion.Resultado?.Nombre</strong><div class="small text-muted">@valoracion.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy")</div></div><div class="d-flex flex-column align-items-end gap-2"><span class="badge @ClaseResultado(valoracion.Resultado?.Valor)">@valoracion.Resultado?.Valor / 5</span>
+                @if (_solicitadas.Contains(valoracion.Id))
+                {
+                    <span class="small text-muted">Revalorización solicitada</span>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@_enviando" @onclick="@(() => SolicitarRevalorizacion(valoracion))">Solicitar revalorización</button>
+                }
+                </div></div> }</div> }
+        </div></div></section>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<MenuDetalle> _menus = [];
+    private IReadOnlyList<ServicioDePaciente> _servicios = [];
+    private IReadOnlyList<ValoracionDePaciente> _valoraciones = [];
+    private readonly HashSet<Guid> _solicitadas = [];
+    private ConsumoDelPacienteFormulario _consumo = new();
+    private Guid _pacienteId;
+    private Guid? _abierto;
+    private string? _error;
+    private string? _aviso;
+    private bool _cargando = true;
+    private bool _cargado;
+    private bool _enviando;
+
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(estado.User.FindFirst("entidad_id")?.Value, out _pacienteId))
+        {
+            _error = "La sesión no identifica al paciente.";
+            _cargando = false;
+            return;
+        }
+
+        await EjecutarAsync(Cargar);
+        _cargando = false;
+    }
+
+    /// <summary>Pide en paralelo los menús, los consumos y las valoraciones del paciente de la sesión.</summary>
+    private async Task Cargar()
+    {
+        var menus = Api.ListarMenusAsync(_pacienteId);
+        var consumos = Api.ListarConsumosAsync(_pacienteId);
+        var valoraciones = Api.ListarValoracionesAsync(_pacienteId);
+        await Task.WhenAll(menus, consumos, valoraciones);
+        _menus = await menus;
+        _servicios = await consumos;
+        _valoraciones = await valoraciones;
+        _cargado = true;
+    }
+
+    private void AbrirConsumo(MenuDetalle menu)
+    {
+        _error = null;
+        _aviso = null;
+        _abierto = menu.Id;
+        _consumo = new ConsumoDelPacienteFormulario
+        {
+            Fecha = Hoy,
+            Items = [.. menu.Items.Select(i => new ItemConsumido { ItemId = i.Id, Nombre = i.Nombre })],
+        };
+    }
+
+    private void CerrarConsumo() => _abierto = null;
+
+    private void CambiarFecha(ChangeEventArgs e)
+    {
+        // Si se borra la fecha, el campo llega vacío y se conserva la anterior.
+        if (DateOnly.TryParseExact(Convert.ToString(e.Value), "yyyy-MM-dd", out var fecha))
+        {
+            _consumo.Fecha = fecha;
+        }
+    }
+
+    private async Task RegistrarConsumo()
+    {
+        _aviso = null;
+        // Solo se envía con el formulario abierto.
+        var abierto = _abierto!.Value;
+        var menu = _menus.First(m => m.Id == abierto);
+
+        // Las mismas reglas que comprueba la API (RS-14 y un servicio por día), para avisar antes de enviar.
+        if (_consumo.Fecha > Hoy)
+        {
+            _error = "La fecha del consumo no puede ser futura.";
+            return;
+        }
+
+        if (AprobadoEl(menu) is { } aprobado && _consumo.Fecha < aprobado)
+        {
+            _error = $"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.";
+            return;
+        }
+
+        if (_servicios.Any(s => s.MenuId == menu.Id && s.Fecha == _consumo.Fecha))
+        {
+            _error = $"Ya registraste el consumo del {_consumo.Fecha:dd/MM/yyyy}.";
+            return;
+        }
+
+        await EnviarAsync(async () =>
+        {
+            await Api.RegistrarConsumoAsync(menu.Id, _pacienteId, _consumo);
+            _abierto = null;
+            await Cargar();
+            _aviso = "Consumo registrado.";
+        });
+    }
+
+    /// <summary>
+    /// La pide al nutricionista que hizo la valoración: el paciente aún no puede listar nutricionistas para elegir otro
+    /// (#386). Cuando exista esa consulta, aquí va el selector.
+    /// </summary>
+    private Task SolicitarRevalorizacion(ValoracionDePaciente valoracion)
+    {
+        _aviso = null;
+        return EnviarAsync(async () =>
+        {
+            await Api.SolicitarRevalorizacionAsync(valoracion.Id, valoracion.NutricionistaId);
+            _solicitadas.Add(valoracion.Id);
+            _aviso = "Revalorización solicitada.";
+        });
+    }
+
+    /// <summary>Envía una sola vez aunque se pulse dos veces.</summary>
+    private async Task EnviarAsync(Func<Task> accion)
+    {
+        if (_enviando)
+        {
+            return;
+        }
+
+        _enviando = true;
+        await EjecutarAsync(accion);
+        _enviando = false;
+    }
+
+    /// <summary>Ejecuta una llamada a la API y muestra su error, o el de conexión si no hubo respuesta.</summary>
+    private async Task EjecutarAsync(Func<Task> accion)
+    {
+        _error = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+    }
+
+    /// <summary>Día de la aprobación del menú, en el calendario UTC como la API; nulo si no tiene dictamen.</summary>
+    private static DateOnly? AprobadoEl(MenuDetalle menu)
+        => menu.Dictamen is { } dictamen ? DateOnly.FromDateTime(dictamen.Fecha) : null;
+
+    private string TextoUltimaValoracion() => _valoraciones.FirstOrDefault() is { } valoracion ? $"Registrada el {valoracion.FechaValoracion.ToLocalTime():dd/MM/yyyy}" : "Sin resultado registrado";
+    private static string TextoConsumo(ServicioDePaciente servicio) => servicio.Consumos.Count == 0 ? "Sin detalle" : $"{servicio.Consumos.Count(c => c.Aceptacion)}/{servicio.Consumos.Count} aceptados";
+    private static string ClaseEstado(string estado) => estado switch { "Final" => "badge-success", "Rechazado" => "badge-danger", _ => "badge-warning" };
+
+    /// <summary>El color sigue al resultado (1 a 5): malo en rojo, normal en amarillo y bueno en verde.</summary>
+    private static string ClaseResultado(int? valor) => valor switch { >= 4 => "badge-success", 3 => "badge-warning", _ => "badge-danger" };
+}

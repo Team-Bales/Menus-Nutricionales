@@ -15,10 +15,7 @@
         <button class="btn btn-outline-secondary" @onclick="Volver">Volver a dietas</button>
     </div>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
-    {
-        <div class="alert alert-danger" role="alert">@_error</div>
-    }
+    <AvisoDeError Mensaje="@_error" />
 
     <div class="row g-4">
         <div class="col-12 col-lg-6">
@@ -46,10 +43,12 @@
             </div></div>
         </div>
     </div>
+
+    <ValoracionesDeLaDieta DietaId="Id" />
 }
 else if (!string.IsNullOrWhiteSpace(_error))
 {
-    <div class="alert alert-danger" role="alert">@_error</div>
+    <AvisoDeError Mensaje="@_error" />
 }
 else
 {

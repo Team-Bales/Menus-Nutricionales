@@ -62,9 +62,7 @@ public sealed class PacientesTests : BunitContext
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent == "Ver detalle").Click();
-
-        Assert.EndsWith($"/admin/pacientes/{AdministracionApiFalsa.PacienteId}", nav.Uri);
+        cut.ClicHastaNavegar("Ver detalle", nav, $"/admin/pacientes/{AdministracionApiFalsa.PacienteId}");
     }
 
     [Fact]
@@ -302,4 +300,42 @@ public sealed class PacientesTests : BunitContext
         => AddAuthorization().SetAuthorized("nutri@centro.test")
             .SetRoles(RolesDeUsuario.Nutricionista)
             .SetClaims(new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+
+    [Fact]
+    public void Mientras_carga_usa_el_estado_de_carga_compartido()
+    {
+        ComoAdmin();
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<Pacientes>();
+
+        Assert.Contains("loading-state", cut.Markup);
+    }
+
+    [Fact]
+    public void Un_admin_ve_nuevo_paciente_y_lleva_al_formulario_de_alta()
+    {
+        ComoAdmin();
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+        var cut = Render<Pacientes>();
+        cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
+
+        cut.ClicHastaNavegar("Nuevo paciente", nav, "/admin/pacientes/nuevo");
+    }
+
+    [Fact]
+    public void Un_nutricionista_no_ve_el_alta_de_pacientes()
+    {
+        ComoNutricionista();
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<Pacientes>();
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("loading-state", cut.Markup));
+        Assert.DoesNotContain("Nuevo paciente", cut.Markup);
+    }
 }

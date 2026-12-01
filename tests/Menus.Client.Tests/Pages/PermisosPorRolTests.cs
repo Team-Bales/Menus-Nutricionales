@@ -27,6 +27,8 @@ public sealed class PermisosPorRolTests : BunitContext
     [InlineData(typeof(Nutricionistas), RolesDeUsuario.Admin)]
     [InlineData(typeof(DetalleNutricionista), RolesDeUsuario.Admin)]
     [InlineData(typeof(Salas), RolesDeUsuario.Admin)]
+    [InlineData(typeof(FormularioNutricionista), RolesDeUsuario.Admin)]
+    [InlineData(typeof(FormularioPaciente), RolesDeUsuario.Admin)]
     [InlineData(typeof(PaginaDeReportes), RolesDeUsuario.Personal)]
     [InlineData(typeof(ReportesMenusAutomaticos), RolesDeUsuario.Personal)]
     [InlineData(typeof(ReportesAlimentosMasUsados), RolesDeUsuario.Personal)]
@@ -92,6 +94,7 @@ public sealed class PermisosPorRolTests : BunitContext
     {
         Entrar(RolesDeUsuario.Nutricionista);
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AddSingleton<IValoracionesApi>(new ValoracionesApiFalsa());
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
 

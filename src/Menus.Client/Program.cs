@@ -25,19 +25,21 @@ builder.Services.AddScoped<IAlmacenDeSesion, AlmacenDeSesion>();
 builder.Services.AddScoped<ProveedorDeEstadoDeAutenticacion>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<ProveedorDeEstadoDeAutenticacion>());
 builder.Services.AddScoped<ISesionAutenticada>(sp => sp.GetRequiredService<ProveedorDeEstadoDeAutenticacion>());
-// HttpClient hacia la API: AutorizacionHandler le agrega el token a cada pedido.
+// HttpClient hacia la API: AutorizacionHandler le agrega el token a cada pedido y ConexionHandler convierte la
+// falta de conexión o de respuesta a tiempo (30 s) en un ApiException con el mensaje de conexión, que todas las
+// páginas ya muestran (#388).
 builder.Services.AddScoped<AutorizacionHandler>();
-builder.Services.AddScoped(sp =>
-{
-    var handler = sp.GetRequiredService<AutorizacionHandler>();
-    handler.InnerHandler = new HttpClientHandler();
-    return new HttpClient(handler) { BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute) };
-});
+builder.Services.AddScoped(sp => ClienteHttpDeApi.Crear(
+    sp.GetRequiredService<AutorizacionHandler>(),
+    new HttpClientHandler(),
+    new Uri(apiBaseUrl, UriKind.Absolute)));
 // Clientes tipados de la API que usan las páginas.
 builder.Services.AddScoped<ICatalogoApi, CatalogoApi>();
 builder.Services.AddScoped<IAdministracionApi, AdministracionApi>();
 builder.Services.AddScoped<IAutenticacionApi, AutenticacionApi>();
 builder.Services.AddScoped<IReportesApi, ReportesApi>();
+builder.Services.AddScoped<IPanelPacienteApi, PanelPacienteApi>();
 builder.Services.AddScoped<IMenusApi, MenusApi>();
+builder.Services.AddScoped<IValoracionesApi, ValoracionesApi>();
 
 await builder.Build().RunAsync();

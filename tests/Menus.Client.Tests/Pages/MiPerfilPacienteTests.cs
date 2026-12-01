@@ -77,4 +77,15 @@ public sealed class MiPerfilPacienteTests : BunitContext
         => AddAuthorization().SetAuthorized("paciente@centro.test")
             .SetRoles(RolesDeUsuario.Paciente)
             .SetClaims(new Claim("entidad_id", AdministracionApiFalsa.PacienteId.ToString()));
+
+    [Fact]
+    public void Mientras_carga_usa_el_estado_de_carga_compartido()
+    {
+        ComoPaciente();
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+
+        var cut = Render<MiPerfilPaciente>();
+
+        Assert.Contains("loading-state", cut.Markup);
+    }
 }

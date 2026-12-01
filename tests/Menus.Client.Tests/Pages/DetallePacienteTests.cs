@@ -33,6 +33,7 @@ public sealed class DetallePacienteTests : BunitContext
             Assert.Contains("Sala 101", cut.Markup);
             Assert.Contains("Dieta basal", cut.Markup);
         });
+        EsperarMenus(cut);
 
         cut.Find("#dieta").Change(CatalogoApiFalsa.DietaId.ToString());
         cut.FindAll("button").Single(b => b.TextContent == "Inscribir en dieta").Click();
@@ -52,6 +53,7 @@ public sealed class DetallePacienteTests : BunitContext
 
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        EsperarMenus(cut);
 
         cut.Find("#dieta").Change(CatalogoApiFalsa.DietaId.ToString());
         cut.FindAll("button").Single(b => b.TextContent == "Inscribir en dieta").Click();
@@ -69,6 +71,7 @@ public sealed class DetallePacienteTests : BunitContext
 
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        EsperarMenus(cut);
         cut.FindAll("button").Single(b => b.TextContent == "Desinscribir").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(
@@ -130,6 +133,7 @@ public sealed class DetallePacienteTests : BunitContext
 
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        EsperarMenus(cut);
 
         cut.FindAll("button").Single(b => b.TextContent == "Inscribir en dieta").Click();
 
@@ -153,6 +157,7 @@ public sealed class DetallePacienteTests : BunitContext
 
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        EsperarMenus(cut);
 
         api.ErrorAlInscribir = new(HttpStatusCode.Conflict, "No se pudo inscribir.");
         cut.Find("#dieta").Change(CatalogoApiFalsa.DietaId.ToString());
@@ -168,6 +173,8 @@ public sealed class DetallePacienteTests : BunitContext
         ComoAdmin();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Dietas = [] });
+        Services.AddSingleton<IMenusApi>(new MenusApiFalsa());
+        Services.AddSingleton<IValoracionesApi>(new ValoracionesApiFalsa());
 
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
 
@@ -195,16 +202,97 @@ public sealed class DetallePacienteTests : BunitContext
 
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
         cut.WaitForAssertion(() => Assert.Contains("Volver a pacientes", cut.Markup));
+        EsperarMenus(cut);
 
-        cut.FindAll("button").Single(b => b.TextContent == "Volver a pacientes").Click();
-
-        Assert.EndsWith("/admin/pacientes", nav.Uri);
+        cut.ClicHastaNavegar("Volver a pacientes", nav, "/admin/pacientes");
     }
 
-    private void Servicios(AdministracionApiFalsa api)
+    /// <summary>
+    /// Espera a que la sección de menús asignados (#390) termine de cargar: al hacerlo vuelve a pintar la página, y un
+    /// clic anterior quedaría sobre un manejador que ya no existe.
+    /// </summary>
+    private static void EsperarMenus(IRenderedComponent<DetallePaciente> cut)
+        => cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Menús asignados", cut.Markup);
+            Assert.DoesNotContain("loading-state", cut.Markup);
+        });
+
+    private void Servicios(AdministracionApiFalsa api, MenusApiFalsa? menus = null, ValoracionesApiFalsa? valoraciones = null)
     {
         Services.AddSingleton<IAdministracionApi>(api);
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AddSingleton<IMenusApi>(menus ?? new MenusApiFalsa());
+        Services.AddSingleton<IValoracionesApi>(valoraciones ?? new ValoracionesApiFalsa());
+    }
+
+    [Fact]
+    public void Muestra_las_valoraciones_del_paciente_y_el_admin_no_las_registra()
+    {
+        ComoAdmin();
+        var menus = new MenusApiFalsa { MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenusApiFalsa.OtroMenuId)] };
+        var valoraciones = new ValoracionesApiFalsa
+        {
+            DelPaciente = [ValoracionesApiFalsa.Nueva(MenusApiFalsa.OtroMenuId, DateTime.UtcNow)],
+        };
+        Servicios(new AdministracionApiFalsa(), menus, valoraciones);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        cut.WaitForAssertion(() => Assert.Contains("Lucía Pérez", cut.Find("#valoraciones-del-paciente").TextContent));
+        Assert.Empty(cut.FindAll("#formulario-valoracion"));
+    }
+
+    [Fact]
+    public void El_nutricionista_puede_valorar_el_menu_que_acaba_de_asignar()
+    {
+        ComoNutricionista();
+        var menus = new MenusApiFalsa();
+        Servicios(new AdministracionApiFalsa(), menus);
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForElement("#menu-a-asignar");
+        EsperarMenus(cut);
+
+        cut.Find("#menu-a-asignar").Change(MenusApiFalsa.OtroMenuId.ToString());
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Asignar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Menú asignado.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains(
+            cut.FindAll("#menu-a-valorar option"), o => o.GetAttribute("value") == MenusApiFalsa.OtroMenuId.ToString()));
+    }
+
+    [Fact]
+    public void El_nutricionista_gestiona_los_menus_solo_de_las_dietas_que_atiende()
+    {
+        ComoNutricionista();
+        var otraDieta = Guid.NewGuid();
+        var api = new AdministracionApiFalsa
+        {
+            DetalleDelPaciente = new(AdministracionApiFalsa.PacienteId, "Yudivián Almeida", 45, new(AdministracionApiFalsa.SalaId, "Sala 101"),
+                [new(CatalogoApiFalsa.DietaId, "Dieta basal"), new(otraDieta, "Dieta ajena")]),
+        };
+        var menus = new MenusApiFalsa();
+        Servicios(api, menus);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        cut.WaitForElement("#menu-a-asignar");
+        Assert.Contains("Menús asignados", cut.Markup);
+        Assert.Equal([CatalogoApiFalsa.DietaId], menus.DietasConsultadas);
+    }
+
+    [Fact]
+    public void El_admin_ve_los_menus_asignados_sin_poder_asignar()
+    {
+        ComoAdmin();
+        var menus = new MenusApiFalsa { MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenusApiFalsa.OtroMenuId)] };
+        Servicios(new AdministracionApiFalsa(), menus);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        cut.WaitForAssertion(() => Assert.Contains("Guiso", cut.Markup));
+        Assert.Empty(cut.FindAll("#menu-a-asignar"));
+        Assert.Empty(menus.DietasConsultadas);
     }
 
     private void ComoAdmin()
@@ -214,4 +302,15 @@ public sealed class DetallePacienteTests : BunitContext
         => AddAuthorization().SetAuthorized("nutri@centro.test")
             .SetRoles(RolesDeUsuario.Nutricionista)
             .SetClaims(new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+
+    [Fact]
+    public void Mientras_carga_usa_el_estado_de_carga_compartido()
+    {
+        ComoAdmin();
+        Servicios(new AdministracionApiFalsa());
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        Assert.Contains("loading-state", cut.Markup);
+    }
 }

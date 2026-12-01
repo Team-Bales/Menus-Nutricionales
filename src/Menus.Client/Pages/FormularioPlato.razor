@@ -19,7 +19,7 @@
 @if (_cargando) { <EstadoDeCarga Texto="Cargando formulario…" /> }
 else
 {
-    @if (!string.IsNullOrWhiteSpace(_error)) { <div class="alert alert-danger" role="alert">@_error</div> }
+    <AvisoDeError Mensaje="@_error" />
     <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm formulario-catalogo">
         <DataAnnotationsValidator />
         <ValidationSummary />

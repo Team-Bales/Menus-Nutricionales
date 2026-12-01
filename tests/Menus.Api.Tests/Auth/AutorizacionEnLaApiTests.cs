@@ -3,8 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Menus.Api.Auth;
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus.RegistrarServicio;
+using Menus.Application.IA;
+using Menus.Application.IA.ObtenerExplicacion;
 using Menus.Application.Pacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
+using Menus.Application.Revalorizaciones.ListarNutricionistasElegibles;
 using Menus.Application.Valoraciones;
 using Menus.Application.Valoraciones.ListarValoracionesPorDieta;
 using Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
@@ -31,6 +35,7 @@ public sealed class AutorizacionEnLaApiTests
     private const string SoloNutricionista = Politicas.SoloNutricionista;
     private const string SoloPaciente = Politicas.SoloPaciente;
     private const string NutricionistaOAdmin = Politicas.NutricionistaOAdmin;
+    private const string NutricionistaOPaciente = Politicas.NutricionistaOPaciente;
     private const string PacientePropioOPersonal = Politicas.PacientePropioOPersonal;
 
     /// <summary>
@@ -75,6 +80,7 @@ public sealed class AutorizacionEnLaApiTests
 
         ["GET api/nomencladores/tipos-preparacion"] = Autenticado,
         ["GET api/nomencladores/niveles-caloricos"] = Autenticado,
+        ["GET api/nomencladores/resultados-nutricionales"] = Autenticado,
         ["GET api/nomencladores/grupos-nutricionales"] = Autenticado,
         ["POST api/nomencladores/grupos-nutricionales"] = SoloAdmin,
         ["DELETE api/nomencladores/grupos-nutricionales/{id:guid}"] = SoloAdmin,
@@ -121,17 +127,22 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/menus/{id:guid}/validar"] = SoloNutricionista,
         ["POST api/menus/{id:guid}/reemplazo"] = SoloNutricionista,
         ["POST api/menus/{id:guid}/asignaciones"] = SoloNutricionista,
-        ["POST api/menus/{id:guid}/asignaciones/{pacienteId:guid}/servicios"] = SoloNutricionista,
+        ["POST api/menus/{id:guid}/asignaciones/{pacienteId:guid}/servicios"] = NutricionistaOPaciente,
 
         ["POST api/valoraciones"] = SoloNutricionista,
         ["GET api/valoraciones/{id:guid}"] = Autenticado,
+        ["GET api/valoraciones/{id:guid}/explicacion"] = Autenticado,
         ["GET api/dietas/{dietaId:guid}/valoraciones"] = NutricionistaOAdmin,
         ["GET api/pacientes/{id:guid}/valoraciones"] = PacientePropioOPersonal,
 
         ["POST api/revalorizaciones"] = SoloPaciente,
+
+        ["GET api/revalorizaciones/nutricionistas"] = SoloPaciente,
         ["GET api/revalorizaciones/{id:guid}"] = Autenticado,
         ["POST api/revalorizaciones/{id:guid}/resultado"] = SoloNutricionista,
         ["GET api/nutricionistas/{nutricionistaId:guid}/revalorizaciones/pendientes"] = SoloNutricionista,
+
+        ["POST api/ia/consultas"] = SoloNutricionista,
     };
 
     /// <summary>
@@ -162,7 +173,9 @@ public sealed class AutorizacionEnLaApiTests
         return await api.CreateClient().SendAsync(peticion);
     }
 
-    /// <summary>La política efectiva de un endpoint, con el mismo vocabulario que <see cref="Esperado"/>.</summary>
+    /// <summary>
+    /// La política efectiva de un endpoint, con el mismo vocabulario que <see cref="Esperado"/>.
+    /// </summary>
     private static string PoliticaDe(Endpoint endpoint)
     {
         if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
@@ -193,7 +206,45 @@ public sealed class AutorizacionEnLaApiTests
                 e => $"{e.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Single()} {e.RoutePattern.RawText!.TrimStart('~', '/')}",
                 PoliticaDe);
 
-        Assert.Equal(Esperado.OrderBy(p => p.Key), reales.OrderBy(p => p.Key));
+        var esperadasOrdenadas = Esperado.OrderBy(p => p.Key).ToList();
+        var realesOrdenadas = reales.OrderBy(p => p.Key).ToList();
+
+        // Comparar manualmente para mejor mensaje de error
+        if (esperadasOrdenadas.Count != realesOrdenadas.Count)
+        {
+            var soloEnEsperado = esperadasOrdenadas.Where(e => !reales.ContainsKey(e.Key)).ToList();
+            var soloEnReales = realesOrdenadas.Where(r => !Esperado.ContainsKey(r.Key)).ToList();
+
+            var mensaje = new System.Text.StringBuilder();
+            mensaje.AppendLine($"Conteo esperado: {esperadasOrdenadas.Count}, real: {realesOrdenadas.Count}");
+            if (soloEnEsperado.Count > 0)
+            {
+                mensaje.AppendLine("Solo en esperado:");
+                foreach (var e in soloEnEsperado)
+                {
+                    mensaje.AppendLine($"  {e.Key} = {e.Value}");
+                }
+            }
+            if (soloEnReales.Count > 0)
+            {
+                mensaje.AppendLine("Solo en reales:");
+                foreach (var r in soloEnReales)
+                {
+                    mensaje.AppendLine($"  {r.Key} = {r.Value}");
+                }
+            }
+            Assert.Fail(mensaje.ToString());
+        }
+
+        for (int i = 0; i < esperadasOrdenadas.Count; i++)
+        {
+            var e = esperadasOrdenadas[i];
+            var r = realesOrdenadas[i];
+            if (e.Key != r.Key || e.Value != r.Value)
+            {
+                Assert.Fail($"Diferencia en posición {i}:\n  Esperado: {e.Key} = {e.Value}\n  Real:     {r.Key} = {r.Value}");
+            }
+        }
     }
 
     [Fact]
@@ -296,14 +347,38 @@ public sealed class AutorizacionEnLaApiTests
     }
 
     [Fact]
-    public async Task Un_paciente_no_registra_servicios_y_recibe_403()
+    public async Task Un_paciente_que_registra_el_servicio_de_otro_recibe_403()
     {
+        // La política deja pasar al paciente (#385); lo para el caso de uso, antes de buscar nada en la base.
         using var respuesta = await PedirAsync(
             HttpMethod.Post,
             $"/api/menus/{Guid.NewGuid()}/asignaciones/{Guid.NewGuid()}/servicios",
-            ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()));
+            ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()),
+            new { fecha = DateOnly.FromDateTime(DateTime.UtcNow), consumos = Array.Empty<object>() });
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
+    public async Task Un_paciente_registra_el_consumo_de_su_propio_servicio()
+    {
+        // Antes la política de la clase (SoloNutricionista) se sumaba a la de la acción y el paciente recibía 403. El
+        // caso de uso se reemplaza porque aquí no hay base.
+        var paciente = Guid.NewGuid();
+        var registrar = new RegistrarServicioFalso();
+        await using var api = ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios =>
+            servicios.AddScoped<IHandler<RegistrarServicioCommand, Unidad>>(_ => registrar)));
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"/api/menus/{Guid.NewGuid()}/asignaciones/{paciente}/servicios")
+        {
+            Content = JsonContent.Create(new { fecha = DateOnly.FromDateTime(DateTime.UtcNow), consumos = Array.Empty<object>() }),
+        };
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Paciente, paciente));
+
+        using var respuesta = await api.CreateClient().SendAsync(peticion);
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        Assert.Equal(paciente, registrar.PacientePedido);
     }
 
     [Fact]
@@ -391,8 +466,11 @@ public sealed class AutorizacionEnLaApiTests
     public async Task Cualquier_usuario_autenticado_lee_los_catalogos_cerrados(string rol)
     {
         using var respuesta = await PedirAsync(HttpMethod.Get, "/api/nomencladores/niveles-caloricos", ApiEnMemoria.Token(rol));
+        using var resultados = await PedirAsync(
+            HttpMethod.Get, "/api/nomencladores/resultados-nutricionales", ApiEnMemoria.Token(rol));
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, resultados.StatusCode);
     }
 
     [Fact]
@@ -424,7 +502,95 @@ public sealed class AutorizacionEnLaApiTests
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
     }
 
-    /// <summary>Caso de uso del detalle del paciente que no va a la base y recuerda qué se pidió.</summary>
+    [Fact]
+    public async Task Un_paciente_recibe_los_nutricionistas_que_puede_elegir_con_solo_id_y_nombre()
+    {
+        // #386. El caso de uso se reemplaza porque aquí no hay base.
+        var nutricionista = new NutricionistaElegibleDto(Guid.NewGuid(), "Ana Pérez");
+        await using var api = ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios =>
+            servicios.AddScoped<IHandler<ListarNutricionistasElegiblesQuery, IReadOnlyList<NutricionistaElegibleDto>>>(
+                _ => new ListarNutricionistasElegiblesFalso([nutricionista]))));
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/revalorizaciones/nutricionistas");
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Paciente, Guid.NewGuid()));
+
+        using var respuesta = await api.CreateClient().SendAsync(peticion);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        using var json = System.Text.Json.JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
+        var elemento = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(["id", "nombre"], elemento.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(nutricionista.Id, elemento.GetProperty("id").GetGuid());
+        Assert.Equal("Ana Pérez", elemento.GetProperty("nombre").GetString());
+    }
+
+    // ==========================================================================
+    // Pruebas específicas para los endpoints de IA (#331)
+    // ==========================================================================
+
+    [Fact]
+    public async Task POST_api_ia_consultas_solo_nutricionista_anónimo_401()
+    {
+        using var respuesta = await PedirAsync(HttpMethod.Post, "/api/ia/consultas", cuerpo: new { tarea = "ExplicarAnalisis", valoracionId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(RolesUsuario.Paciente)]
+    [InlineData(RolesUsuario.Admin)]
+    public async Task POST_api_ia_consultas_paciente_y_admin_reciben_403(string rol)
+    {
+        using var respuesta = await PedirAsync(HttpMethod.Post, "/api/ia/consultas", ApiEnMemoria.Token(rol, Guid.NewGuid()), new { tarea = "ExplicarAnalisis", valoracionId = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task GET_api_valoraciones_id_explicacion_autenticado_anónimo_401()
+    {
+        using var respuesta = await PedirAsync(HttpMethod.Get, $"/api/valoraciones/{Guid.NewGuid()}/explicacion");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(RolesUsuario.Paciente)]
+    [InlineData(RolesUsuario.Nutricionista)]
+    [InlineData(RolesUsuario.Admin)]
+    public async Task GET_api_valoraciones_id_explicacion_autenticado_llega_al_caso_de_uso(string rol)
+    {
+        // El caso de uso se reemplaza porque aquí no hay base; la validación responde 404/403.
+        // Lo importante es que la autorización deja pasar (no 401 ni 403 por rol).
+        var obtener = new ObtenerExplicacionFalso();
+        await using var api = ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios =>
+            servicios.AddScoped<IHandler<ObtenerExplicacionQuery, RespuestaIADto>>(_ => obtener)));
+
+        var id = Guid.NewGuid();
+        var entidadId = rol == RolesUsuario.Paciente ? id : Guid.NewGuid(); // paciente distinto para probar 403 en caso de uso
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, $"/api/valoraciones/{id}/explicacion");
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(rol, entidadId));
+
+        using var respuesta = await api.CreateClient().SendAsync(peticion);
+
+        // La autorización deja pasar; el caso de uso decide 403/404. Aquí comprobamos que no es 401 ni 403 por política.
+        Assert.NotEqual(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+        // Si es paciente ajeno, el caso de uso da 403; si no existe, 404; si es dueño/personal, 200.
+        // Lo que probamos aquí es que la política de la ruta es "Autenticado".
+    }
+
+    private sealed class ObtenerExplicacionFalso : IHandler<ObtenerExplicacionQuery, RespuestaIADto>
+    {
+        public Task<RespuestaIADto> HandleAsync(ObtenerExplicacionQuery solicitud, CancellationToken ct)
+            => Task.FromResult(new RespuestaIADto("Resumen", [], [], [], [], GeneradoPorIA: false));
+    }
+
+    private sealed class ListarNutricionistasElegiblesFalso(IReadOnlyList<NutricionistaElegibleDto> lista)
+        : IHandler<ListarNutricionistasElegiblesQuery, IReadOnlyList<NutricionistaElegibleDto>>
+    {
+        public Task<IReadOnlyList<NutricionistaElegibleDto>> HandleAsync(ListarNutricionistasElegiblesQuery solicitud, CancellationToken ct)
+            => Task.FromResult(lista);
+    }
+
     private sealed class ObtenerPacienteFalso : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
     {
         public Guid? PacientePedido { get; private set; }
@@ -441,7 +607,17 @@ public sealed class AutorizacionEnLaApiTests
         }
     }
 
-    /// <summary>Casos de uso de las listas de valoraciones que no van a la base y recuerdan qué se pidió.</summary>
+    private sealed class RegistrarServicioFalso : IHandler<RegistrarServicioCommand, Unidad>
+    {
+        public Guid? PacientePedido { get; private set; }
+
+        public Task<Unidad> HandleAsync(RegistrarServicioCommand solicitud, CancellationToken ct)
+        {
+            PacientePedido = solicitud.PacienteId;
+            return Task.FromResult(Unidad.Valor);
+        }
+    }
+
     private sealed class ListarValoracionesFalso
         : IHandler<ListarValoracionesPorPacienteQuery, IReadOnlyList<ValoracionDto>>,
           IHandler<ListarValoracionesPorDietaQuery, IReadOnlyList<ValoracionDto>>

@@ -20,9 +20,16 @@ namespace Menus.Api.Controladores;
 /// traduce el manejador global.
 /// </summary>
 /// <remarks>
-/// Las acciones del nutricionista son para él (#74); el listado también lo puede consultar el Admin, que lo necesita
-/// para el reporte de desempeño (#91). Además, generar exige que esté autorizado para la dieta (RF-06) y dictaminar,
-/// que sea jefe de nutrición autorizado para la dieta (RS-03); eso lo comprueban los casos de uso.
+/// <para>
+/// Las acciones son para un nutricionista (#74), salvo registrar el servicio, que también lo hace el propio paciente
+/// (#385), y el listado, que el Admin necesita para el reporte de desempeño (#91). Por eso la política va en cada
+/// acción y no en la clase: la de la clase se sumaría a la de la acción, y un paciente nunca pasaría (lo mismo que
+/// arregló el #285 en las valoraciones).
+/// </para>
+/// <para>
+/// Además, generar exige que el nutricionista esté autorizado para la dieta (RF-06) y dictaminar, que sea jefe de
+/// nutrición autorizado para la dieta (RS-03); eso lo comprueban los casos de uso.
+/// </para>
 /// </remarks>
 [ApiController]
 [Route("api/menus")]
@@ -163,8 +170,9 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
 
     /// <summary>
     /// Registra que el menú asignado se le sirvió al paciente ese día y, en el mismo paso, si aceptó o rechazó cada ítem.
-    /// Lo registra cualquier nutricionista.
+    /// Lo registra cualquier nutricionista, o el propio paciente (#385).
     /// </summary>
+    /// <response code="403">Un paciente registra el servicio de otro, o el rol no es nutricionista ni paciente.</response>
     /// <response code="204">Registrado.</response>
     /// <response code="404">El menú o el paciente no existen.</response>
     /// <response code="409">
@@ -174,9 +182,10 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <response code="422">
     /// Falta el día, un ítem se repite (RC-14), o el día es futuro o anterior a la aprobación del menú (RS-14).
     /// </response>
-    [Authorize(Policy = Politicas.SoloNutricionista)]
+    [Authorize(Policy = Politicas.NutricionistaOPaciente)]
     [HttpPost("{id:guid}/asignaciones/{pacienteId:guid}/servicios")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]

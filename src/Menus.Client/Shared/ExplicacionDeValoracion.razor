@@ -1,0 +1,54 @@
+@* La explicación determinista de una valoración (#332, contrato de IA §11.2). Nunca llama al modelo: es lo que ve el
+   paciente en su valoración. La API comprueba que sea el paciente valorado o el personal. Se usa en su página
+   (/valoraciones/{id}/explicacion) y la puede incluir el panel del paciente (#88). *@
+@inject IAsistenteIAApi Api
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Preparando la explicación…" />
+}
+else if (_respuesta is not null)
+{
+    <RespuestaDeIAVista Respuesta="_respuesta" />
+}
+else
+{
+    <AvisoDeError Mensaje="@_error" />
+}
+
+@code {
+    private RespuestaDeIA? _respuesta;
+    private string? _error;
+    private bool _cargando = true;
+    private Guid _cargada;
+
+    /// <summary>La valoración que se explica.</summary>
+    [Parameter, EditorRequired]
+    public Guid ValoracionId { get; set; }
+
+    /// <summary>Carga la explicación solo si cambia la valoración.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ValoracionId == _cargada)
+        {
+            return;
+        }
+
+        _cargada = ValoracionId;
+        _cargando = true;
+        _respuesta = null;
+        _error = null;
+        try
+        {
+            _respuesta = await Api.ExplicarAsync(ValoracionId);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

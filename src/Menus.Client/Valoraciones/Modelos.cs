@@ -28,3 +28,16 @@ public sealed record Valoracion(
     DateTime FechaValoracion,
     string NombreNutricionista,
     string NombrePaciente);
+
+/// <summary>Una revalorización que un paciente le pidió a un nutricionista y que aún no tiene resultado (RF-16, #392).</summary>
+/// <param name="Id">Identificador de la revalorización.</param>
+/// <param name="FechaSolicitud">Instante en que el paciente la pidió, en UTC.</param>
+/// <param name="NutricionistaId">Nutricionista que debe atenderla.</param>
+/// <param name="ValoracionRevisadaId">Valoración que el paciente pidió revisar.</param>
+/// <param name="ValoracionGeneradaId">Valoración que resultó de atenderla; nula mientras está pendiente.</param>
+public sealed record RevalorizacionPendiente(
+    Guid Id,
+    DateTime FechaSolicitud,
+    Guid NutricionistaId,
+    Guid ValoracionRevisadaId,
+    Guid? ValoracionGeneradaId);

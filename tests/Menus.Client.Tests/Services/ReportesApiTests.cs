@@ -97,6 +97,114 @@ public sealed class ReportesApiTests
     }
 
     [Fact]
+    public async Task Los_dtos_de_cada_reporte_se_deserializan_completos()
+    {
+        var menu = Menu.ToString();
+        var dieta = Dieta.ToString();
+        var revisor = Revisor.ToString();
+        var handler = Responder($$"""
+            [
+              {"menuId":"{{menu}}","creador":"Ana","fechaCreacion":"2026-11-20T10:00:00+00:00","cantidadTotalAlimentos":12,"distribucion":"50 %","gruposCubiertos":"Cereales"}
+            ]
+            """);
+        var menus = await Crear(handler).MenusAutomaticosAsync(Dieta, new());
+        Assert.Equal(Menu, menus[0].MenuId);
+        Assert.Equal("Ana", menus[0].Creador);
+        Assert.Equal(12, menus[0].CantidadTotalAlimentos);
+        Assert.Equal("50 %", menus[0].Distribucion);
+        Assert.Equal("Cereales", menus[0].GruposCubiertos);
+
+        handler = Responder($$"""
+            [
+              {"alimentoId":"{{menu}}","alimento":"Avena","nivelCalorico":"Medio","grupoNutricional":"Cereales","menusFinales":3}
+            ]
+            """);
+        var alimentos = await Crear(handler).AlimentosMasUsadosAsync(Dieta, 5, new());
+        Assert.Equal(Menu, alimentos[0].AlimentoId);
+        Assert.Equal("Avena", alimentos[0].Alimento);
+        Assert.Equal("Medio", alimentos[0].NivelCalorico);
+        Assert.Equal("Cereales", alimentos[0].GrupoNutricional);
+        Assert.Equal(3, alimentos[0].MenusFinales);
+
+        handler = Responder($$"""
+            [
+              {"menuId":"{{menu}}","dieta":"Dieta basal","creador":"Ana","fechaCreacion":"2026-11-20T10:00:00+00:00","fechaValidacion":"2026-11-21T09:00:00+00:00","aprobado":true,"observaciones":null,"menuReemplazoId":null}
+            ]
+            """);
+        var dictamenes = await Crear(handler).DictamenesAsync(Revisor, new());
+        Assert.Equal(Menu, dictamenes[0].MenuId);
+        Assert.Equal("Dieta basal", dictamenes[0].Dieta);
+        Assert.Equal("Ana", dictamenes[0].Creador);
+        Assert.True(dictamenes[0].Aprobado);
+        Assert.Null(dictamenes[0].Observaciones);
+        Assert.Null(dictamenes[0].MenuReemplazoId);
+
+        handler = Responder($$"""
+            [
+              {"itemId":"{{menu}}","item":"Avena","clase":"Alimento","nivelCalorico":"Medio","serviciosConConsumo":4,"aceptaciones":3,"rechazos":1,"tasaAceptacion":0.75}
+            ]
+            """);
+        var desempeno = await Crear(handler).DesempenoMenuAsync(Menu, new());
+        Assert.Equal(Menu, desempeno[0].ItemId);
+        Assert.Equal("Avena", desempeno[0].Item);
+        Assert.Equal("Alimento", desempeno[0].Clase);
+        Assert.Equal("Medio", desempeno[0].NivelCalorico);
+        Assert.Equal(4, desempeno[0].ServiciosConConsumo);
+        Assert.Equal(3, desempeno[0].Aceptaciones);
+        Assert.Equal(1, desempeno[0].Rechazos);
+        Assert.Equal(0.75m, desempeno[0].TasaAceptacion);
+
+        handler = Responder($$"""
+            {
+              "porGrupo":[{"dietaId":"{{dieta}}","dieta":"Dieta basal","grupoNutricional":"Cereales","items":3,"porcentaje":75}],
+              "porNivel":[{"dietaId":"{{dieta}}","dieta":"Dieta basal","nivelCalorico":"Medio","items":3,"porcentaje":75}],
+              "criterios":[{"dietaId":"{{dieta}}","dieta":"Dieta basal","menuId":"{{menu}}","estado":"Final","items":3,"cantidadDeclarada":3,"cantidadCumple":true,"proporcionesCumplen":true,"tiposFueraDeProporcion":null,"requeridosCubiertos":true,"requeridosFaltantes":null,"prohibidosAusentes":true,"prohibidosPresentes":null}]
+            }
+            """);
+        var comparacion = await Crear(handler).ComparacionDietasAsync([Dieta], false, new(), new(), new());
+        Assert.Equal(Dieta, comparacion.PorGrupo[0].DietaId);
+        Assert.Equal("Cereales", comparacion.PorGrupo[0].GrupoNutricional);
+        Assert.Equal(75m, comparacion.PorGrupo[0].Porcentaje);
+        Assert.Equal(Dieta, comparacion.PorNivel[0].DietaId);
+        Assert.Equal("Medio", comparacion.PorNivel[0].NivelCalorico);
+        Assert.Equal(Dieta, comparacion.Criterios[0].DietaId);
+        Assert.Equal(Menu, comparacion.Criterios[0].MenuId);
+        Assert.Equal("Final", comparacion.Criterios[0].Estado);
+        Assert.Equal(3, comparacion.Criterios[0].CantidadDeclarada);
+        Assert.True(comparacion.Criterios[0].CantidadCumple);
+        Assert.True(comparacion.Criterios[0].ProporcionesCumplen);
+        Assert.Null(comparacion.Criterios[0].TiposFueraDeProporcion);
+        Assert.True(comparacion.Criterios[0].RequeridosCubiertos);
+        Assert.Null(comparacion.Criterios[0].RequeridosFaltantes);
+        Assert.True(comparacion.Criterios[0].ProhibidosAusentes);
+        Assert.Null(comparacion.Criterios[0].ProhibidosPresentes);
+
+        handler = Responder($$"""
+            {
+              "correlaciones":[{"dietaId":"{{dieta}}","dieta":"Dieta basal","menusValorados":4,"coeficienteSpearman":0.5}],
+              "itemsMasRechazados":[{"itemId":"{{menu}}","item":"Avena","clase":"Alimento","descriptor":"Ana","consumos":5,"rechazos":2,"tasaRechazo":0.4,"dietas":"Dieta basal"}],
+              "revalorizaciones":[{"revalorizacionId":"{{revisor}}","pacienteId":"{{dieta}}","paciente":"Luis","sala":"Sala 101","dieta":"Dieta basal","valorRevalorizacion":4,"promedioSala":3.5,"diferencia":0.5}]
+            }
+            """);
+        var correlacion = await Crear(handler).CorrelacionNutricionalAsync(null, null, 1, new(), new(), new());
+        Assert.Equal(Dieta, correlacion.Correlaciones[0].DietaId);
+        Assert.Equal(4, correlacion.Correlaciones[0].MenusValorados);
+        Assert.Equal(0.5m, correlacion.Correlaciones[0].CoeficienteSpearman);
+        Assert.Equal(Menu, correlacion.ItemsMasRechazados[0].ItemId);
+        Assert.Equal("Ana", correlacion.ItemsMasRechazados[0].Descriptor);
+        Assert.Equal(5, correlacion.ItemsMasRechazados[0].Consumos);
+        Assert.Equal(2, correlacion.ItemsMasRechazados[0].Rechazos);
+        Assert.Equal(0.4m, correlacion.ItemsMasRechazados[0].TasaRechazo);
+        Assert.Equal(Revisor, correlacion.Revalorizaciones[0].RevalorizacionId);
+        Assert.Equal(Dieta, correlacion.Revalorizaciones[0].PacienteId);
+        Assert.Equal("Luis", correlacion.Revalorizaciones[0].Paciente);
+        Assert.Equal("Sala 101", correlacion.Revalorizaciones[0].Sala);
+        Assert.Equal(4, correlacion.Revalorizaciones[0].ValorRevalorizacion);
+        Assert.Equal(3.5m, correlacion.Revalorizaciones[0].PromedioSala);
+        Assert.Equal(0.5m, correlacion.Revalorizaciones[0].Diferencia);
+    }
+
+    [Fact]
     public async Task Un_error_de_la_api_llega_con_el_detail_del_problem_details()
     {
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NotFound)

@@ -186,6 +186,19 @@ public sealed class ReportesPagesTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
     }
 
+    [Fact]
+    public void Elegir_una_dieta_vacia_en_menus_no_vuelve_a_pedir_el_reporte()
+    {
+        Configurar();
+        var cut = Render<ReportesMenusAutomaticos>();
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        var antes = _reportes.UltimaConsultaMenus;
+
+        cut.Find("#dieta").Change(string.Empty);
+
+        cut.WaitForAssertion(() => Assert.Equal(antes, _reportes.UltimaConsultaMenus));
+    }
+
     // ------------------------------------------------------------
     // Reporte 2: alimentos más usados
     // ------------------------------------------------------------
@@ -290,6 +303,19 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesAlimentosMasUsados>();
 
         cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
+    }
+
+    [Fact]
+    public void Elegir_una_dieta_vacia_en_alimentos_no_vuelve_a_pedir_el_reporte()
+    {
+        Configurar();
+        var cut = Render<ReportesAlimentosMasUsados>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        var antes = _reportes.UltimaConsultaAlimentos;
+
+        cut.Find("#dieta").Change(string.Empty);
+
+        cut.WaitForAssertion(() => Assert.Equal(antes, _reportes.UltimaConsultaAlimentos));
     }
 
     // ------------------------------------------------------------
@@ -441,6 +467,19 @@ public sealed class ReportesPagesTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
     }
 
+    [Fact]
+    public void Elegir_un_revisor_vacio_no_vuelve_a_pedir_el_reporte()
+    {
+        Configurar();
+        var cut = Render<ReportesDictamenes>();
+        cut.WaitForAssertion(() => Assert.Contains("Cumple", cut.Markup));
+        var antes = _reportes.UltimaConsultaDictamenes;
+
+        cut.Find("#revisor").Change(string.Empty);
+
+        cut.WaitForAssertion(() => Assert.Equal(antes, _reportes.UltimaConsultaDictamenes));
+    }
+
     // ------------------------------------------------------------
     // Reporte 4: desempeño ante un menú
     // ------------------------------------------------------------
@@ -483,6 +522,52 @@ public sealed class ReportesPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
             Assert.Equal(MenusApiFalsa.OtroMenuId, _reportes.UltimaConsultaDesempeno!.Value.MenuId));
+    }
+
+    [Fact]
+    public void El_error_al_cargar_las_dietas_se_muestra_en_desempeno()
+    {
+        Configurar();
+        _catalogo.ErrorAlCargarDieta = new ApiException(HttpStatusCode.InternalServerError, "Catálogo caído.");
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Catálogo caído.", cut.Markup));
+    }
+
+    [Fact]
+    public void El_error_de_conexion_al_cargar_las_dietas_se_muestra_en_desempeno()
+    {
+        Configurar();
+        _catalogo.ErrorDeConexion = new HttpRequestException("sin red");
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
+    }
+
+    [Fact]
+    public void Elegir_una_dieta_vacia_en_desempeno_no_busca_menus()
+    {
+        Configurar();
+        var cut = Render<ReportesDesempenoMenu>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        var antes = _menus.UltimaConsulta;
+
+        cut.Find("#dieta").Change(string.Empty);
+
+        cut.WaitForAssertion(() => Assert.Equal(antes, _menus.UltimaConsulta));
+    }
+
+    [Fact]
+    public void Elegir_un_menu_vacio_no_vuelve_a_pedir_el_desempeno()
+    {
+        Configurar();
+        var cut = Render<ReportesDesempenoMenu>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        var antes = _reportes.UltimaConsultaDesempeno;
+
+        cut.Find("#menu").Change(string.Empty);
+
+        cut.WaitForAssertion(() => Assert.Equal(antes, _reportes.UltimaConsultaDesempeno));
     }
 
     [Fact]

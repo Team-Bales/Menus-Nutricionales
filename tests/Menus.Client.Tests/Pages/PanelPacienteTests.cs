@@ -243,7 +243,10 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
         Boton(cut, "Solicitar revalorización").Click();
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Solicitar revalorización").Click();
+        // El primer clic deshabilita el botón y repinta la página: el segundo se hace sobre el botón ya repintado, para
+        // que llegue al manejador vigente y sea la protección contra el doble envío la que lo descarte.
+        cut.WaitForAssertion(() => Assert.True(Boton(cut, "Solicitar revalorización").HasAttribute("disabled")));
+        Boton(cut, "Solicitar revalorización").Click();
         pausa.SetResult();
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));

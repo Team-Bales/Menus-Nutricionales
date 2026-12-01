@@ -288,6 +288,21 @@ Existe para `ExplicarAnalisis` sobre `valoracion` + `aceptacion` (plantilla desd
 paciente y el *fallback* del nutricionista. `SugerirAcciones` y `GuionParaPaciente` **no tienen determinista**: con la
 IA apagada, caída o descartada por el auditor o el verificador devuelven «IA no disponible», no un texto inventado.
 
+La plantilla la arma `GeneradorDeterminista` (#328, `Menus.Application/IA/Orquestacion/`):
+
+| Parte | Qué dice | De dónde sale |
+|---|---|---|
+| `Resumen` | El resultado («Buena», 4 de 5) como favorable, intermedio o desfavorable respecto del valor intermedio (3), y la aceptación global como alta (≥ 75 %), media (≥ 50 %) o baja | `valoracion.valor`, `valoracion.maximo`, `aceptacion.global.*` |
+| Sección «Resultado» | La escala de 1 a 5 y dónde queda el resultado | `valoracion.*` |
+| Sección «Aceptación del menú» | La tasa global, la de cada nivel calórico con consumos y, si hay más de uno y no son iguales, el peor aceptado | `aceptacion.global.*`, `aceptacion.nivel.{nivel}.*` |
+| Sección «Ítems rechazados» | Los más rechazados, o que no se rechazó ninguno | La última frase del `Resumen` de `aceptacion` (los nombres no caben en `Cifras`) y `aceptacion.global.*` |
+
+- **Sin datos:** sin ninguno de los dos bloques, dice que todavía no hay datos suficientes; con la valoración pero sin
+  consumos hasta el día de la valoración, lo dice en lugar de explicar la aceptación.
+- **Sin recomendaciones ni causas:** no aconseja ni interpreta, para no inventar. `Recomendaciones` va vacía.
+- **Estable:** el mismo bloque da siempre el mismo texto, sin depender de la cultura del servidor. Un bloque sin las
+  cifras que necesita se trata como si no estuviera.
+
 ## 8. Configuración: `IAOptions` (sección `IA`)
 
 | Clave | Tipo | Defecto | Nota |

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Menus.Application.IA;
+using Menus.Application.IA.Orquestacion;
 using Menus.Application.IA.Proveedores;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
@@ -182,6 +183,29 @@ public sealed partial class ProveedoresDeValoracionYAceptacionTests
     }
 
     // ---- aceptacion ----
+
+    [Fact]
+    public async Task El_generador_determinista_explica_los_bloques_que_arman_los_proveedores()
+    {
+        // De punta a punta con los proveedores reales: el generador (#328) lee sus claves de cifras y la frase de los
+        // ítems más rechazados, así que un cambio en cualquiera de los dos lados rompe esta prueba.
+        var valoracion = await Valoracion().ConstruirAsync(Caso(), CancellationToken.None);
+        var aceptacion = await Aceptacion().ConstruirAsync(Caso(), CancellationToken.None);
+
+        var respuesta = new GeneradorDeterminista().Explicar([valoracion!.Bloque!, aceptacion!.Bloque!]);
+
+        Assert.Equal(
+            "La valoración nutricional del menú fue «Buena» (4 de 5), un resultado favorable. "
+            + "Se aceptó el 57 % de los ítems servidos (4 de 7), una aceptación media.",
+            respuesta.Resumen);
+        Assert.Contains(respuesta.Secciones, s => s.Texto.EndsWith(
+            "Por nivel calórico: Bajo 67 % (2 de 3); Medio 0 % (0 de 2); Alto 100 % (2 de 2). "
+            + "La aceptación más baja fue en los ítems de nivel Medio.",
+            StringComparison.Ordinal));
+        Assert.Contains(respuesta.Secciones, s => s.Texto ==
+            "Los ítems más rechazados fueron: Arroz blanco (nivel Medio), rechazado 2 de 2 veces; "
+            + "Manzana (nivel Bajo), rechazado 1 de 2 veces.");
+    }
 
     [Fact]
     public async Task Aceptacion_informa_la_tasa_global_por_nivel_y_los_mas_rechazados_hasta_la_valoracion()

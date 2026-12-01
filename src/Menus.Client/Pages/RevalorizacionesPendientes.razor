@@ -35,7 +35,7 @@ else if (_nutricionistaId is not null)
             }
             @foreach (var pendiente in _pendientes)
             {
-                // Siempre está: se cargan todas antes de mostrar la lista, y si falla una se muestra el error.
+                // Siempre está: la lista solo se asigna cuando ya se cargaron todas; si falla una, queda vacía.
                 var revisada = _revisadas[pendiente.ValoracionRevisadaId];
                 <div class="list-row align-items-start">
                     <div class="list-row-main">
@@ -50,13 +50,18 @@ else if (_nutricionistaId is not null)
                             <form id="formulario-resultado" class="row g-2 align-items-end mt-2" @onsubmit="Registrar">
                                 <div class="col-12 col-md">
                                     <label class="form-label" for="resultado-revalorizacion">Resultado nutricional</label>
-                                    <select id="resultado-revalorizacion" class="form-select" @bind="_resultadoElegido">
+                                    <select id="resultado-revalorizacion" class="form-select @(_faltaResultado ? "is-invalid" : null)"
+                                            @bind="_resultadoElegido">
                                         <option value="@Guid.Empty">Elige un resultado</option>
                                         @foreach (var resultado in _resultados)
                                         {
                                             <option value="@resultado.Id">@resultado.Texto</option>
                                         }
                                     </select>
+                                    @if (_faltaResultado)
+                                    {
+                                        <div class="invalid-feedback">Elige el resultado nutricional.</div>
+                                    }
                                 </div>
                                 <div class="col-auto d-flex gap-2">
                                     <button type="submit" class="btn btn-primary" disabled="@_guardando">Guardar resultado</button>
@@ -84,6 +89,7 @@ else if (_nutricionistaId is not null)
     private Guid _resultadoElegido;
     private bool _cargando = true;
     private bool _guardando;
+    private bool _faltaResultado;
     private string? _error;
     private string? _aviso;
 
@@ -101,14 +107,15 @@ else if (_nutricionistaId is not null)
         _nutricionistaId = id;
         await EjecutarAsync(async () =>
         {
-            _pendientes = [.. await Api.ListarPendientesAsync(id)];
-            // Pocas por nutricionista: una consulta por valoración revisada da su paciente, su resultado y su fecha.
-            foreach (var revisadaId in _pendientes.Select(p => p.ValoracionRevisadaId).Distinct())
-            {
-                _revisadas[revisadaId] = await Valoraciones.ObtenerAsync(revisadaId);
-            }
-
+            var pendientes = await Api.ListarPendientesAsync(id);
+            // Una consulta por valoración revisada (su paciente, su resultado y su fecha), todas a la vez.
+            var ids = pendientes.Select(p => p.ValoracionRevisadaId).Distinct().ToList();
+            var revisadas = await Task.WhenAll(ids.Select(v => Valoraciones.ObtenerAsync(v)));
             _resultados = await Valoraciones.ListarResultadosAsync();
+
+            // Se asignan al final: si falla alguna consulta, la lista queda vacía y solo se ve el aviso de error.
+            _revisadas = ids.Zip(revisadas).ToDictionary(par => par.First, par => par.Second);
+            _pendientes = [.. pendientes];
         });
         _cargando = false;
     }
@@ -119,6 +126,7 @@ else if (_nutricionistaId is not null)
         _aviso = null;
         _abierta = revalorizacionId;
         _resultadoElegido = Guid.Empty;
+        _faltaResultado = false;
     }
 
     private void Cerrar() => _abierta = null;
@@ -131,9 +139,9 @@ else if (_nutricionistaId is not null)
             return;
         }
 
-        if (_resultadoElegido == Guid.Empty)
+        _faltaResultado = _resultadoElegido == Guid.Empty;
+        if (_faltaResultado)
         {
-            _error = "Elige el resultado nutricional.";
             return;
         }
 

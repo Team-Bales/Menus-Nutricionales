@@ -118,7 +118,11 @@ public sealed class RevalorizacionesPendientesTests : BunitContext
 
         cut.Find("#formulario-resultado").Submit();
 
-        cut.WaitForAssertion(() => Assert.Contains("Elige el resultado nutricional.", cut.Markup));
+        // Junto al selector, donde lo ve quien está en el formulario, y no en el aviso de arriba de la página.
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Elige el resultado nutricional.", cut.Find("#formulario-resultado .invalid-feedback").TextContent.Trim()));
+        Assert.Contains("is-invalid", cut.Find("#resultado-revalorizacion").ClassName);
+        Assert.Empty(cut.FindAll("[role=alert]"));
         Assert.Equal(0, _revalorizaciones.Registros);
     }
 
@@ -211,5 +215,37 @@ public sealed class RevalorizacionesPendientesTests : BunitContext
             cut.FindAll("button").Single(b => b.TextContent.Trim() == "Registrar resultado").Click();
             cut.Find("#formulario-resultado");
         });
+    }
+
+    [Fact]
+    public void Si_falla_la_consulta_de_una_valoracion_revisada_muestra_el_error_sin_romper_la_pagina()
+    {
+        _valoraciones.ErrorAlListar = new ApiException(HttpStatusCode.Forbidden, "No puedes ver esa valoración.");
+
+        var cut = Render();
+
+        cut.WaitForAssertion(() => Assert.Equal("No puedes ver esa valoración.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Empty(cut.FindAll("#revalorizaciones-pendientes .list-row"));
+    }
+
+    [Fact]
+    public void Las_valoraciones_revisadas_se_piden_a_la_vez()
+    {
+        var otraRevisada = Guid.NewGuid();
+        _valoraciones.PorId[otraRevisada] = ValoracionesApiFalsa.Nueva(
+            MenusApiFalsa.OtroMenuId, new DateTime(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc));
+        _valoraciones.PausaAlObtener = new TaskCompletionSource();
+        _revalorizaciones.Pendientes =
+        [
+            RevalorizacionesApiFalsa.Nueva(Revisada, new DateTime(2026, 11, 28, 14, 0, 0, DateTimeKind.Utc)),
+            RevalorizacionesApiFalsa.Nueva(otraRevisada, new DateTime(2026, 11, 29, 14, 0, 0, DateTimeKind.Utc)),
+        ];
+
+        var cut = Render(conPendiente: false);
+
+        // En serie, la segunda no empezaría hasta que termine la primera, que está en pausa.
+        cut.WaitForAssertion(() => Assert.Equal(2, _valoraciones.ObtencionesIniciadas));
+        _valoraciones.PausaAlObtener.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("#revalorizaciones-pendientes .list-row").Count));
     }
 }

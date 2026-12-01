@@ -280,7 +280,6 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. |
 | — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
 | RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
-| RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
 | — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
 
 Todas se traducen a 403 en `ManejadorDeExcepciones`.

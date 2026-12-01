@@ -55,10 +55,11 @@ Además, el catálogo de **Excluye** gana una fila: la restricción *Sin lactosa
 
 ## Cómo cargarlos
 
-1. **Levantar los servicios** desde la raíz del repositorio, con el `.env` completo:
+1. **Levantar los servicios** desde la raíz del repositorio, con el `.env` completo. `docker-compose.dev.yml` publica
+   PostgreSQL en `127.0.0.1:5432` para el paso 2; sin él, la base solo es accesible dentro de Docker:
 
    ```bash
-   docker compose up -d --build
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
    ```
 
 2. **Aplicar las migraciones** a la base de PostgreSQL del contenedor (la API no las aplica al arrancar). Con los
@@ -93,7 +94,7 @@ mongosh "mongodb://<MONGO_USER>:<MONGO_PASSWORD>@localhost:27017/<MONGO_DB>?auth
 - Para empezar de cero, recree las bases. **Esto borra todos los datos de los volúmenes:**
 
   ```bash
-  docker compose down -v && docker compose up -d
+  docker compose down -v && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
   ```
 
   y repita los pasos 2 y 3.

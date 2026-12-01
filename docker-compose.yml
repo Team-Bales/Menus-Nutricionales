@@ -1,3 +1,6 @@
+# Despliegue (#426, ADR-005, ADR-013): hacia fuera solo se publica nginx (client, puerto 5000), que sirve el cliente y
+# pasa /api/ a la API. PostgreSQL, MongoDB, Redis y la API quedan en la red interna de Docker. Para desarrollar con
+# las bases publicadas en 127.0.0.1, ver docker-compose.dev.yml.
 services:
   postgres:
     image: postgres:16
@@ -7,8 +10,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -20,17 +21,15 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
       MONGO_INITDB_DATABASE: ${MONGO_DB}
-    ports:
-      - "27017:27017"
     volumes:
       - mongo_data:/data/db
 
+  # La caché guarda datos de pacientes (R2): exige contraseña aunque solo sea accesible desde la red interna.
   redis:
     image: redis:7-alpine
     container_name: menus_redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env (ver .env.example)}"]
 
   api:
     build:
@@ -46,8 +45,6 @@ services:
       - .env
     environment:
       Seguridad__RedesDeProxy__0: "172.28.0.0/24"
-    ports:
-      - "8080:8080"
 
   client:
     build:

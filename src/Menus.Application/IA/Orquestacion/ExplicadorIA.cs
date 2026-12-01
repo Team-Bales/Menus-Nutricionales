@@ -105,7 +105,7 @@ internal sealed class ExplicadorIA(
                 throw new ServicioNoDisponibleException(MensajeNoDisponible, ex);
             }
 
-            return await DeterministaAsync(caso, [.. advertencias, AvisoRespaldo], ct);
+            return await DeterministaAsync(caso, advertencias.Append(AvisoRespaldo).ToList(), ct);
         }
     }
 
@@ -180,7 +180,7 @@ internal sealed class ExplicadorIA(
             await cache.GuardarAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Determinista, entrada, respuesta, ct);
         }
 
-        return ConAdvertencias(respuesta, [.. advertencias, .. advertenciasDeBloques]);
+        return ConAdvertencias(respuesta, advertencias.Concat(advertenciasDeBloques).ToList());
     }
 
     /// <summary>

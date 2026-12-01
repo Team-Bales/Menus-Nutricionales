@@ -287,6 +287,47 @@ public sealed class AuthEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Menus_UnNutricionistaSoloVeLosDeLasDietasEnLasQueEstaAutorizado()
+    {
+        // RF-07 (#410), de punta a punta: con la API, la base y el token reales. La misma petición da 200 en la dieta
+        // autorizada y 403 en la otra, con ProblemDetails.
+        var nutricionistaId = Guid.NewGuid();
+        var autorizada = Guid.NewGuid();
+        var ajena = Guid.NewGuid();
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            var programa = new ProgramaAtencion(Guid.NewGuid(), $"Programa RF-07 {Guid.NewGuid():N}");
+            var especialidad = new Especialidad(Guid.NewGuid(), $"Especialidad RF-07 {Guid.NewGuid():N}");
+            // Cada dieta tiene que exigir al menos un grupo nutricional (RK-07).
+            var grupo = new GrupoNutricional(Guid.NewGuid(), $"Grupo RF-07 {Guid.NewGuid():N}");
+            ctx.ProgramasAtencion.Add(programa);
+            ctx.Especialidades.Add(especialidad);
+            ctx.GruposNutricionales.Add(grupo);
+            foreach (var (id, nombre) in new[] { (autorizada, "autorizada"), (ajena, "ajena") })
+            {
+                var dieta = new Dieta(id, $"Dieta {nombre} {id:N}", programa.Id);
+                dieta.AgregarGrupo(grupo.Id, TipoCobertura.Requerido);
+                ctx.Dietas.Add(dieta);
+            }
+
+            var nutricionista = new Nutricionista(nutricionistaId, "Nutricionista RF-07", especialidad.Id);
+            nutricionista.AutorizarDieta(autorizada);
+            ctx.Nutricionistas.Add(nutricionista);
+            await ctx.SaveChangesAsync();
+        }
+
+        _client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", GenerarTokenNutricionista(Guid.NewGuid(), nutricionistaId));
+
+        var deLaAutorizada = await _client.GetAsync($"/api/menus?dietaId={autorizada}");
+        var deLaAjena = await _client.GetAsync($"/api/menus?dietaId={ajena}");
+
+        Assert.Equal(HttpStatusCode.OK, deLaAutorizada.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, deLaAjena.StatusCode);
+        Assert.Equal("application/problem+json", deLaAjena.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
     public async Task RegistroNutricionista_SinToken_Devuelve401()
     {
         var request = new RegistrarNutricionistaCommand("Dr. Nutri", "nutri@test.com", "password123", Guid.NewGuid());

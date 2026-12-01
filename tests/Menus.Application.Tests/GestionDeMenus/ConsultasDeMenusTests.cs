@@ -5,6 +5,7 @@ using Menus.Application.GestionDeMenus.ObtenerMenu;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Catalogo.Nomencladores;
+using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Nomenclators;
 
@@ -28,10 +29,18 @@ public sealed class ConsultasDeMenusTests
         _jefa = _nutricionistas.Agregar("Berta", esJefe: true, _dieta.Id);
     }
 
-    private ListarMenusHandler Listar() => new(_banco.MenusRepo, _banco.DietasRepo, _nutricionistas);
+    /// <summary>El listado, pedido por la creadora (autorizada en la dieta) salvo que se indique otra identidad.</summary>
+    private ListarMenusHandler Listar(IIdentidadAutenticada? identidad = null)
+        => new(_banco.MenusRepo, _banco.DietasRepo, _nutricionistas, identidad ?? ComoNutricionista(_creadora.Id));
 
-    private ObtenerMenuHandler Obtener()
-        => new(_banco.MenusRepo, _nutricionistas, _nomencladores.GruposRepo, _items.ItemsRepo);
+    /// <summary>El detalle, pedido por la creadora (autorizada en la dieta) salvo que se indique otra identidad.</summary>
+    private ObtenerMenuHandler Obtener(IIdentidadAutenticada? identidad = null)
+        => new(_banco.MenusRepo, _nutricionistas, _nomencladores.GruposRepo, _items.ItemsRepo, identidad ?? ComoNutricionista(_creadora.Id));
+
+    private static IdentidadFalsa ComoNutricionista(Guid? nutricionistaId) => new(RolesUsuario.Nutricionista, nutricionistaId);
+
+    /// <summary>Un nutricionista registrado, pero autorizado solo en otra dieta.</summary>
+    private IdentidadFalsa DeOtraDieta() => ComoNutricionista(_nutricionistas.Agregar("Carla", esJefe: false, Guid.NewGuid()).Id);
 
     private Menu NuevoMenu(int diasAtras = 1, Guid? creador = null, Guid? dietaId = null)
     {
@@ -219,5 +228,74 @@ public sealed class ConsultasDeMenusTests
             () => Obtener().HandleAsync(new ObtenerMenuQuery(id), CancellationToken.None));
 
         Assert.Equal($"No existe el menú {id}.", error.Message);
+    }
+
+    // ---- Autorización por dieta (RF-07, #410) ----
+
+    [Fact]
+    public async Task Listar_un_nutricionista_de_otra_dieta_recibe_403()
+    {
+        NuevoMenu();
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(
+            () => Listar(DeOtraDieta()).HandleAsync(new ListarMenusQuery(_dieta.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Obtener_un_nutricionista_de_otra_dieta_recibe_403()
+    {
+        var menu = NuevoMenu();
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(
+            () => Obtener(DeOtraDieta()).HandleAsync(new ObtenerMenuQuery(menu.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Un_nutricionista_sin_ficha_en_el_token_o_que_no_existe_recibe_403()
+    {
+        var menu = NuevoMenu();
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(
+            () => Listar(ComoNutricionista(null)).HandleAsync(new ListarMenusQuery(_dieta.Id), CancellationToken.None));
+        await Assert.ThrowsAsync<AccesoDenegadoException>(
+            () => Obtener(ComoNutricionista(Guid.NewGuid())).HandleAsync(new ObtenerMenuQuery(menu.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task El_jefe_autorizado_en_la_dieta_ve_los_menus_de_otros()
+    {
+        var menu = NuevoMenu(creador: _creadora.Id);
+
+        var pagina = await Listar(ComoNutricionista(_jefa.Id)).HandleAsync(new ListarMenusQuery(_dieta.Id), CancellationToken.None);
+        var detalle = await Obtener(ComoNutricionista(_jefa.Id)).HandleAsync(new ObtenerMenuQuery(menu.Id), CancellationToken.None);
+
+        Assert.Equal(menu.Id, Assert.Single(pagina.Data).Id);
+        Assert.Equal(menu.Id, detalle.Id);
+    }
+
+    [Fact]
+    public async Task El_admin_ve_los_menus_de_cualquier_dieta()
+    {
+        // La API solo deja pasar al Admin donde su política lo permite (el reporte de desempeño, #387); el caso de uso
+        // no lo restringe por dieta, porque no tiene dietas autorizadas.
+        var menu = NuevoMenu();
+        var admin = new IdentidadFalsa(RolesUsuario.Admin, null);
+
+        var pagina = await Listar(admin).HandleAsync(new ListarMenusQuery(_dieta.Id), CancellationToken.None);
+        var detalle = await Obtener(admin).HandleAsync(new ObtenerMenuQuery(menu.Id), CancellationToken.None);
+
+        Assert.Single(pagina.Data);
+        Assert.Equal(menu.Id, detalle.Id);
+    }
+
+    [Fact]
+    public async Task Una_dieta_o_un_menu_que_no_existen_dan_404_antes_que_403()
+    {
+        var otro = DeOtraDieta();
+
+        await Assert.ThrowsAsync<NoEncontradoException>(
+            () => Listar(otro).HandleAsync(new ListarMenusQuery(Guid.NewGuid()), CancellationToken.None));
+        await Assert.ThrowsAsync<NoEncontradoException>(
+            () => Obtener(otro).HandleAsync(new ObtenerMenuQuery(Guid.NewGuid()), CancellationToken.None));
     }
 }

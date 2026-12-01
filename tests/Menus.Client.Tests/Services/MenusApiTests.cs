@@ -230,6 +230,59 @@ public sealed class MenusApiTests
         Assert.Equal("El menú ya está asignado a ese paciente.", error.Message);
     }
 
+    [Fact]
+    public async Task ValidarAsync_envia_el_dictamen_a_la_ruta_correcta()
+    {
+        var menuId = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await Crear(handler).ValidarAsync(menuId, aprobado: false, new DictamenFormulario { Observaciones = "Ajustar la distribución." });
+
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal($"/api/menus/{menuId}/validar", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.False(json.RootElement.GetProperty("aprobado").GetBoolean());
+        Assert.Equal("Ajustar la distribución.", json.RootElement.GetProperty("observaciones").GetString());
+    }
+
+    [Fact]
+    public async Task RegistrarReemplazoAsync_envia_el_menu_rechazado_al_menu_nuevo()
+    {
+        var nuevo = Guid.NewGuid();
+        var rechazado = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await Crear(handler).RegistrarReemplazoAsync(nuevo, rechazado);
+
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal($"/api/menus/{nuevo}/reemplazo", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal(rechazado, json.RootElement.GetProperty("menuRechazadoId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Un_409_al_validar_llega_como_ApiException_con_su_detalle()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = new StringContent("""{"status":409,"detail":"El menú ya tiene dictamen."}"""),
+        });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ValidarAsync(Menu, true, new DictamenFormulario()));
+
+        Assert.Equal("El menú ya tiene dictamen.", error.Message);
+    }
+
     private static HttpResponseMessage Json(HttpRequestMessage _, string json)
         => new(HttpStatusCode.OK) { Content = JsonContent.Create(JsonDocument.Parse(json).RootElement) };
 

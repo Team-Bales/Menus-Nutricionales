@@ -4,19 +4,29 @@ using Menus.Api.Actor;
 using Menus.Api.Auth;
 using Menus.Api.Cors;
 using Menus.Api.Errores;
+using Menus.Api.IA;
 using Menus.Api.Seguridad;
 using Menus.Application;
 using Menus.Application.Comun;
+using Menus.Application.IA;
 using Menus.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.Options;
 using IPNetwork = System.Net.IPNetwork;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// La IA permanece deshabilitada por defecto. Si se habilita un proveedor externo, la aceptación explícita de los
+// términos es obligatoria (#333); ValidateOnStart evita que la API llegue a atender peticiones en una configuración
+// incompleta, y el error dice qué término falta. La sección la enlaza AddInfrastructure (#323): aquí solo se valida.
+builder.Services.AddSingleton<IValidateOptions<IAOptions>, ValidacionDeTerminosIA>();
+builder.Services.AddOptions<IAOptions>().ValidateOnStart();
+builder.Services.AddHostedService<RegistroDeTerminosIAHostedService>();
 
 // Capa de aplicación (ADR-010): controladores, errores como ProblemDetails y quién actúa.
 // Sin el [Required] implícito de los tipos no anulables, un campo vacío o ausente llega a FluentValidation y

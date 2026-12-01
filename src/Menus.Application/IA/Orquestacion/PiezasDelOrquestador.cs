@@ -3,7 +3,7 @@ namespace Menus.Application.IA.Orquestacion;
 // Las piezas que usa el ExplicadorIA (#330) y que implementan otros issues. El #330 las define con el contrato de IA
 // y deja versiones provisionales en Provisionales/: cada issue reemplaza la suya sin tocar el orquestador.
 //   IConstructorDePrompt y IAuditorDePrompt → #326 (DP-404)
-//   IGeneradorDeterminista                   → #328 (Heily)
+//   IGeneradorDeterminista                   → #328 (Heily): ya es el definitivo, GeneradorDeterminista
 //   ICacheDeRespuestasIA                     → #329 (eGovea31)
 
 /// <summary>

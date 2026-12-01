@@ -28,10 +28,47 @@ internal sealed class MenusApiFalsa : IMenusApi
     /// <summary>Total que se declara en la página; por defecto coincide con los menús devueltos.</summary>
     public int? Total { get; set; }
 
+    /// <summary>Si es verdadero, el listado por dieta devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarComoLaApi { get; set; }
+
     /// <summary>Errores que lanzan las operaciones: una <see cref="ApiException"/> o un fallo de conexión.</summary>
     public Exception? ErrorAlGenerar { get; set; }
     public Exception? ErrorAlListar { get; set; }
     public Exception? ErrorAlObtener { get; set; }
+
+    // Dictamen del jefe de nutrición (#82).
+    public (Guid MenuId, bool Aprobado, string? Observaciones)? UltimoDictamen { get; private set; }
+    public Exception? ErrorAlValidar { get; set; }
+    public TaskCompletionSource? PausaAlValidar { get; set; }
+    public int Dictamenes { get; private set; }
+
+    // Reemplazo de un menú rechazado (RF-11, #82).
+    public (Guid MenuNuevo, Guid MenuRechazado)? UltimoReemplazo { get; private set; }
+    public Exception? ErrorAlReemplazar { get; set; }
+
+    public async Task ValidarAsync(Guid menuId, bool aprobado, DictamenFormulario formulario, CancellationToken ct = default)
+    {
+        Dictamenes++;
+        if (PausaAlValidar is not null)
+        {
+            await PausaAlValidar.Task;
+        }
+
+        await Resultado(ErrorAlValidar, true);
+        UltimoDictamen = (menuId, aprobado, formulario.Observaciones);
+        Detalle = Detalle with
+        {
+            Estado = aprobado ? "Final" : "Rechazado",
+            Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), DateTime.UtcNow, aprobado, formulario.Observaciones),
+        };
+    }
+
+    public async Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default)
+    {
+        await Resultado(ErrorAlReemplazar, true);
+        UltimoReemplazo = (menuNuevoId, menuRechazadoId);
+        Menus = [.. Menus.Select(m => m.Id == menuNuevoId ? m with { ReemplazaA = menuRechazadoId } : m)];
+    }
 
     // Menús asignados y servicios del paciente (#390).
     public List<MenuDetalle> MenusDelPaciente { get; set; } = [];
@@ -44,8 +81,6 @@ internal sealed class MenusApiFalsa : IMenusApi
     public int ListadosDelPaciente { get; private set; }
     public int Asignaciones { get; private set; }
 
-    /// <summary>Si es verdadero, el listado por dieta devuelve solo la página pedida, como la API.</summary>
-    public bool PaginarComoLaApi { get; set; }
     public (Guid MenuId, Guid PacienteId)? UltimaAsignacion { get; private set; }
     public (Guid MenuId, Guid PacienteId, ServicioFormulario Servicio)? UltimoServicio { get; private set; }
     public List<Guid> DietasConsultadas { get; } = [];
@@ -110,10 +145,18 @@ internal sealed class MenusApiFalsa : IMenusApi
         return Resultado(ErrorAlListar, new Pagina<MenuResumen>(datos, total, page, size));
     }
 
-    public Task<MenuDetalle> ObtenerAsync(Guid id, CancellationToken ct = default)
+    /// <summary>Si no es nulo, el detalle no responde hasta que se complete: deja ver el estado de carga.</summary>
+    public TaskCompletionSource? PausaAlObtener { get; set; }
+
+    public async Task<MenuDetalle> ObtenerAsync(Guid id, CancellationToken ct = default)
     {
         DetallesPedidos.Add(id);
-        return Resultado(ErrorAlObtener, Detalle);
+        if (PausaAlObtener is not null)
+        {
+            await PausaAlObtener.Task;
+        }
+
+        return await Resultado(ErrorAlObtener, Detalle);
     }
 
     private async Task<Guid> Resultado(Exception? error, SolicitudDeGeneracion solicitud)

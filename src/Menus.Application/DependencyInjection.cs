@@ -5,6 +5,7 @@ using Menus.Application.GeneracionDeMenus;
 using Menus.Application.IA;
 using Menus.Application.IA.Orquestacion;
 using Menus.Application.IA.Orquestacion.Provisionales;
+using Menus.Application.Valoraciones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -53,6 +54,7 @@ public static class DependencyInjection
         // Estrategia de generación automática de menús (patrón Strategy, #98; checklist #96). Se registra aparte
         // porque no implementa IHandler<,>: el caso de uso la recibe inyectada, no la crea.
         services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
+        services.AddScoped<NombresDeValoraciones>();
 
         return services;
     }
@@ -85,12 +87,13 @@ public static class DependencyInjection
             services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(IProveedorDeContexto), proveedor));
         }
 
-        // El orquestador (#330) y sus piezas. Las versiones provisionales se registran con TryAdd: cuando el #326, el
-        // #328 o el #329 registren la suya antes, gana la suya; o reemplazan esta línea por la de su clase.
+        // El orquestador (#330) y sus piezas. Las versiones provisionales se registran con TryAdd: cuando el #326 o el
+        // #329 registren la suya antes, gana la suya; o reemplazan esta línea por la de su clase. El generador
+        // determinista ya es el definitivo (#328).
         services.TryAddScoped<ExplicadorIA>();
         services.TryAddScoped<IConstructorDePrompt, ConstructorDePromptProvisional>();
         services.TryAddScoped<IAuditorDePrompt, AuditorDePromptProvisional>();
-        services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterministaProvisional>();
+        services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterminista>();
         services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIANula>();
 
         return services;

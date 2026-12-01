@@ -1,6 +1,8 @@
 using Menus.Application.Catalogo.Nomencladores;
 using Menus.Application.Catalogo.Nomencladores.NivelesCaloricos;
+using Menus.Application.Catalogo.Nomencladores.ResultadosNutricionales;
 using Menus.Application.Catalogo.Nomencladores.TiposPreparacion;
+using Menus.Application.Valoraciones;
 using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Tests.Catalogo.Nomencladores;
@@ -36,5 +38,22 @@ public sealed class CatalogosCerradosTests
         Assert.Equal(
             [NivelCalorico.Bajo.Nombre, NivelCalorico.Medio.Nombre, NivelCalorico.Alto.Nombre],
             lista.Select(n => n.Nombre));
+    }
+
+    [Fact]
+    public async Task ListarResultadosNutricionales_devuelve_los_cinco_con_su_valor_de_menor_a_mayor()
+    {
+        var lista = await new ListarResultadosNutricionalesHandler()
+            .HandleAsync(new ListarResultadosNutricionalesQuery(), CancellationToken.None);
+
+        Assert.Equal(
+            [
+                new ResultadoNutricionalDto(ResultadoNutricional.MuyMala.Id, "Muy mala", 1),
+                new ResultadoNutricionalDto(ResultadoNutricional.Mala.Id, "Mala", 2),
+                new ResultadoNutricionalDto(ResultadoNutricional.Normal.Id, "Normal", 3),
+                new ResultadoNutricionalDto(ResultadoNutricional.Buena.Id, "Buena", 4),
+                new ResultadoNutricionalDto(ResultadoNutricional.Excelente.Id, "Excelente", 5),
+            ],
+            lista);
     }
 }

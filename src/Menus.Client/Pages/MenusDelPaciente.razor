@@ -130,6 +130,9 @@
     /// <summary>Si se muestran las acciones de asignar y registrar servicios (solo el nutricionista, como la API).</summary>
     [Parameter] public bool PuedeGestionar { get; set; }
 
+    /// <summary>Avisa al detalle de que se asignó un menú, para que las valoraciones lo ofrezcan (#391).</summary>
+    [Parameter] public EventCallback AlAsignar { get; set; }
+
     private const int TamanoDePagina = 100;
 
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
@@ -194,6 +197,7 @@
             _menuElegido = Guid.Empty;
             await Cargar();
             _aviso = "Menú asignado.";
+            await AlAsignar.InvokeAsync();
         });
     }
 

@@ -45,6 +45,7 @@ public sealed class MainLayoutTests : BunitContext
     [InlineData("admin/pacientes/0a7e0000-0000-4000-8000-000000000001", "Pacientes")]
     [InlineData("admin/nutricionistas/0a7e0000-0000-4000-8000-000000000001", "Nutricionistas")]
     [InlineData("mi-perfil", "Mi perfil")]
+    [InlineData("mi-atencion", "Mi atención")]
     [InlineData("not-found", "Página no encontrada")]
     [InlineData("", "Inicio")]
     public void Muestra_el_titulo_de_la_seccion_actual(string ruta, string titulo)

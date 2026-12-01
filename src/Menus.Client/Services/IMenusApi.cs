@@ -30,6 +30,19 @@ public interface IMenusApi
     /// <param name="ct">Token de cancelación.</param>
     Task<MenuDetalle> ObtenerAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Registra el dictamen de aprobación o rechazo del jefe de nutrición (<c>POST api/menus/{id}/validar</c>, #82).</summary>
+    Task ValidarAsync(Guid menuId, bool aprobado, DictamenFormulario formulario, CancellationToken ct = default);
+
+    /// <summary>
+    /// Registra que <paramref name="menuNuevoId"/> se confeccionó en lugar del menú rechazado (relación <c>Origina</c>,
+    /// RF-11; <c>POST api/menus/{id}/reemplazo</c>).
+    /// </summary>
+    /// <exception cref="ApiException">
+    /// 409 si el otro menú no está rechazado (RS-17), es de otra dieta (RS-18), el nuevo ya tiene dictamen o el
+    /// rechazo ya originó otro menú (RK-15).
+    /// </exception>
+    Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default);
+
     /// <summary>Menús asignados a un paciente, con sus ítems (<c>GET api/pacientes/{id}/menus</c>, #390).</summary>
     Task<IReadOnlyList<MenuDetalle>> ListarDePacienteAsync(Guid pacienteId, CancellationToken ct = default);
 

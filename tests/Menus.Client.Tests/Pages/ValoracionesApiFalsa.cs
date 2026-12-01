@@ -18,6 +18,12 @@ internal sealed class ValoracionesApiFalsa : IValoracionesApi
     public Exception? ErrorAlRegistrar { get; set; }
     public TaskCompletionSource? PausaAlRegistrar { get; set; }
 
+    /// <summary>Si está, cada consulta de una valoración espera a que se complete.</summary>
+    public TaskCompletionSource? PausaAlObtener { get; set; }
+
+    /// <summary>Consultas de una valoración que ya empezaron, terminadas o no.</summary>
+    public int ObtencionesIniciadas { get; private set; }
+
     public int ResultadosPedidos { get; private set; }
     public int ListadosDelPaciente { get; private set; }
     public int Registros { get; private set; }
@@ -53,6 +59,20 @@ internal sealed class ValoracionesApiFalsa : IValoracionesApi
     {
         ListadosDelPaciente++;
         return Resultado<IReadOnlyList<Valoracion>>(ErrorAlListar, [.. DelPaciente]);
+    }
+
+    /// <summary>Las valoraciones que devuelve el detalle, por id.</summary>
+    public Dictionary<Guid, Valoracion> PorId { get; } = [];
+
+    public async Task<Valoracion> ObtenerAsync(Guid id, CancellationToken ct = default)
+    {
+        ObtencionesIniciadas++;
+        if (PausaAlObtener is not null)
+        {
+            await PausaAlObtener.Task;
+        }
+
+        return await Resultado(ErrorAlListar, PorId[id]);
     }
 
     public int ListadosDeLaDieta { get; private set; }

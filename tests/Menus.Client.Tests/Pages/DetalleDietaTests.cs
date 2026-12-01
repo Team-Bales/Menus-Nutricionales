@@ -168,4 +168,183 @@ public sealed class DetalleDietaTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Selecciona una restricción alimentaria.", cut.Markup));
     }
+
+    // ---- Edición y baja (#425) ----
+
+    private static IRenderedComponent<DetalleDieta> Abrir(BunitContext ctx)
+    {
+        var cut = ctx.Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain("loading-state", cut.Markup);
+            Assert.Contains("Dieta basal", cut.Markup);
+        });
+        return cut;
+    }
+
+    [Fact]
+    public void Editar_envia_el_nombre_y_el_programa_y_recarga_el_detalle()
+    {
+        var api = new CatalogoApiFalsa { Programas = [new(CatalogoApiFalsa.Programa, "Atención primaria"), new(Otro, "Pediatría")] };
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Abrir(this);
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+            cut.Find("#formulario-edicion-dieta");
+        });
+        cut.Find("#nombre-edicion").Change("Dieta blanda");
+        cut.Find("#programa-edicion").Change(Otro.ToString());
+        cut.Find("#formulario-edicion-dieta").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal((CatalogoApiFalsa.DietaId, "Dieta blanda", Otro), api.UltimaDietaActualizada);
+            Assert.Contains("Dieta blanda", cut.Find("h1").TextContent);
+            Assert.Contains("Pediatría", cut.Markup);
+            Assert.Empty(cut.FindAll("#formulario-edicion-dieta"));
+        });
+    }
+
+    private static readonly Guid Otro = Guid.Parse("88888888-0000-0000-0000-000000000002");
+
+    [Fact]
+    public void Editar_sin_nombre_avisa_y_no_llama_a_la_api()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Abrir(this);
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+            cut.Find("#formulario-edicion-dieta");
+        });
+
+        cut.Find("#nombre-edicion").Change("");
+        cut.Find("#formulario-edicion-dieta").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("El nombre es obligatorio.", cut.Markup));
+        Assert.Null(api.UltimaDietaActualizada);
+    }
+
+    [Fact]
+    public void Cancelar_la_edicion_cierra_el_formulario()
+    {
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var cut = Abrir(this);
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+            cut.Find("#formulario-edicion-dieta");
+        });
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("#formulario-edicion-dieta button").Single(b => b.TextContent.Trim() == "Cancelar").Click();
+            Assert.Empty(cut.FindAll("#formulario-edicion-dieta"));
+        });
+    }
+
+    [Fact]
+    public void Dar_de_baja_pide_confirmacion_y_vuelve_al_listado()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+        var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
+        var cut = Abrir(this);
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Dar de baja").Click();
+            Assert.Contains("¿Dar de baja la dieta «Dieta basal»?", cut.Markup);
+        });
+        Assert.Null(api.UltimaDietaDadaDeBaja);
+
+        cut.ClicHastaNavegar("Sí, dar de baja", nav, "/catalogo/dietas");
+
+        Assert.Equal(CatalogoApiFalsa.DietaId, api.UltimaDietaDadaDeBaja);
+    }
+
+    [Fact]
+    public void Una_dieta_en_uso_no_se_da_de_baja_y_se_explica()
+    {
+        var api = new CatalogoApiFalsa { ErrorAlDarDeBajaDieta = ErrorDePrueba.Conflicto("La dieta tiene menús generados.") };
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Abrir(this);
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Dar de baja").Click();
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Sí, dar de baja");
+        });
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Sí, dar de baja").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("La dieta tiene menús generados.", cut.Find("[role=alert]").TextContent));
+        Assert.Contains("Dieta basal", cut.Find("h1").TextContent);
+    }
+
+    [Fact]
+    public void Cancelar_la_baja_no_la_envia()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Abrir(this);
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Dar de baja").Click();
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "No, conservarla");
+        });
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "No, conservarla").Click();
+            Assert.DoesNotContain("¿Dar de baja", cut.Markup);
+        });
+        Assert.Null(api.UltimaDietaDadaDeBaja);
+    }
+
+    [Fact]
+    public void Un_doble_envio_de_la_edicion_la_guarda_una_vez()
+    {
+        var api = new CatalogoApiFalsa { PausaAlActualizarDieta = new TaskCompletionSource() };
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Abrir(this);
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+            cut.Find("#formulario-edicion-dieta");
+        });
+
+        cut.Find("#formulario-edicion-dieta").Submit();
+        cut.Find("#formulario-edicion-dieta").Submit();
+        api.PausaAlActualizarDieta.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#formulario-edicion-dieta")));
+        Assert.Equal(1, api.DietasActualizadas);
+    }
+
+    [Fact]
+    public void Un_doble_clic_en_dar_de_baja_la_envia_una_vez()
+    {
+        var api = new CatalogoApiFalsa { PausaAlDarDeBaja = new TaskCompletionSource() };
+        Services.AddSingleton<ICatalogoApi>(api);
+        var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
+        var cut = Abrir(this);
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Dar de baja").Click();
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Sí, dar de baja");
+        });
+
+        var confirmar = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Sí, dar de baja");
+        confirmar.Click();
+        cut.WaitForAssertion(() => Assert.True(
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Sí, dar de baja").HasAttribute("disabled")));
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Sí, dar de baja").Click();
+        api.PausaAlDarDeBaja.SetResult();
+
+        cut.WaitForAssertion(() => Assert.EndsWith("/catalogo/dietas", nav.Uri));
+        Assert.Equal(1, api.DietasDadasDeBaja);
+    }
 }

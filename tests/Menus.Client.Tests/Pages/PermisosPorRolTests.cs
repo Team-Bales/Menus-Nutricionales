@@ -100,6 +100,7 @@ public sealed class PermisosPorRolTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Sin gluten", cut.Markup));
         Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent is "Agregar" or "Quitar");
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() is "Editar" or "Dar de baja");
         Assert.Empty(cut.FindAll("select#grupo"));
     }
 

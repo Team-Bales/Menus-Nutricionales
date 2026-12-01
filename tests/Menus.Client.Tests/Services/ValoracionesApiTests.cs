@@ -79,6 +79,19 @@ public sealed class ValoracionesApiTests
     }
 
     [Fact]
+    public async Task ObtenerAsync_pide_el_detalle_de_la_valoracion()
+    {
+        var id = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(ValoracionJson(id)));
+
+        var valoracion = await Crear(handler).ObtenerAsync(id);
+
+        Assert.Equal($"/api/valoraciones/{id}", handler.Recibida!.RequestUri!.AbsolutePath);
+        Assert.Equal("Ana Gómez", valoracion.NombrePaciente);
+        Assert.Equal("Buena", valoracion.Resultado.Nombre);
+    }
+
+    [Fact]
     public async Task ListarDeDietaAsync_pide_las_valoraciones_de_la_dieta()
     {
         var handler = new HandlerFalso(req => Json($"[{ValoracionJson(Guid.NewGuid())}]"));

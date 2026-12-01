@@ -47,13 +47,9 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Plato | Crear, editar o borrar | ✗ | ✓ | ✗ |
 | Dieta | Leer | ✓ | ✓ | ✓ |
 | Dieta | Crear, editar o borrar | ✗ | ✗ | ✓ |
-<<<<<<< HEAD
 | Menú | Listar | ✗ | ✓ | ✓ |
 | Menú | Generar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
-=======
-| Menú | Generar, listar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
 | Servicio y consumo | Registrar | · | ✓ | ✗ |
->>>>>>> origin/main
 | Paciente | Gestionar | ✗ | ✓ | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
 | Sala | Leer | ✗ | ✓ | ✓ |
@@ -137,24 +133,26 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/dietas/{dietaId}/menus/generacion-automatica` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `GET /api/menus` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
-| `GET /api/menus/{id}` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+| `GET /api/menus` | — | ✗ | · | ✗ | SoloNutricionista |
+| `GET /api/menus/{id}` | — | ✗ | · | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/validar` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/reemplazo` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/asignaciones` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/asignaciones/{pacienteId}/servicios` | — | · | ✓ | ✗ | NutricionistaOPaciente |
 
 > Generar exige estar autorizado para la dieta (RF-06); validar exige además ser jefe (RS-03) y no ser el
-<<<<<<< HEAD
-> creador (RS-05). Lo comprueban los casos de uso. El Admin solo puede **listar** los menús de una dieta, para
-> elegir el menú del reporte de desempeño (#91); el detalle y las acciones siguen siendo del nutricionista.
-=======
 > creador (RS-05). Lo comprueban los casos de uso.
+>
+> Ver los menús, en el listado o en el detalle, también exige estar autorizado en la dieta (RF-07, #410): un
+> nutricionista ve los menús de cualquier nutricionista, pero solo de las dietas que atiende. Lo comprueban
+> `ListarMenusHandler` y `ObtenerMenuHandler` con `AutorizacionPorDieta`, después del 404 de la dieta o del menú.
 >
 > El servicio con su consumo lo registra cualquier nutricionista, o el propio paciente (#385). Que un paciente solo
 > registre lo suyo lo comprueba `RegistrarServicioHandler`, antes de buscar nada, porque en esta ruta el parámetro
 > `id` es el menú y no el paciente; por eso no sirve `PacientePropioOPersonal`, que además dejaría pasar al Admin.
->>>>>>> origin/main
+>
+> Además, el Admin puede listar los menús de cualquier dieta para el reporte de
+> desempeño (#91); el detalle y las acciones siguen siendo del Nutricionista.
 
 ### Pacientes
 
@@ -197,6 +195,9 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/nomencladores/restricciones-alimentarias` | — | ✓ | ✓ | ✓ | Autenticado |
 | `POST /api/nomencladores/restricciones-alimentarias` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nomencladores/restricciones-alimentarias/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `GET /api/nomencladores/restricciones-alimentarias/{id}` | — | ✓ | ✓ | ✓ | Autenticado |
+| `POST /api/nomencladores/restricciones-alimentarias/{id}/grupos-excluidos` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/nomencladores/restricciones-alimentarias/{id}/grupos-excluidos/{grupoId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/nomencladores/programas-atencion` | — | ✓ | ✓ | ✓ | Autenticado |
 | `POST /api/nomencladores/programas-atencion` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nomencladores/programas-atencion/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
@@ -253,7 +254,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/revalorizaciones/nutricionistas` | — | ✓ | ✗ | ✗ | SoloPaciente |
 | `GET /api/revalorizaciones/{id}` | — | · | ✓ | ✓ | Autenticado |
 | `POST /api/revalorizaciones/{id}/resultado` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `GET /api/nutricionistas/{nutricionistaId}/revalorizaciones/pendientes` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+| `GET /api/nutricionistas/{nutricionistaId}/revalorizaciones/pendientes` | — | ✗ | · | ✗ | SoloNutricionista |
 
 > `GET /api/revalorizaciones/{id}`: cualquier autenticado llega, pero el caso de uso devuelve 403 si es un
 > paciente ajeno al de la valoración revisada (`ObtenerRevalorizacionHandler`, #267).
@@ -289,7 +290,9 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. |
 | — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. |
 | — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
+| RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
 | — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
+| RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. |
 
 Todas se traducen a 403 en `ManejadorDeExcepciones`.
 

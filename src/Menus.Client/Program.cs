@@ -42,5 +42,6 @@ builder.Services.AddScoped<IPanelPacienteApi, PanelPacienteApi>();
 builder.Services.AddScoped<IMenusApi, MenusApi>();
 builder.Services.AddScoped<IAsistenteIAApi, AsistenteIAApi>();
 builder.Services.AddScoped<IValoracionesApi, ValoracionesApi>();
+builder.Services.AddScoped<IRevalorizacionesApi, RevalorizacionesApi>();
 
 await builder.Build().RunAsync();

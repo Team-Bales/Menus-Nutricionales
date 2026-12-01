@@ -133,4 +133,128 @@ public sealed class NomencladoresTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("No se pudieron cargar los nomencladores.", cut.Markup));
     }
+
+    // ---- Grupos excluidos de las restricciones (#425) ----
+
+    private static readonly Guid Lacteos = Guid.Parse("11111111-3333-3333-3333-333333333333");
+
+    private (CatalogoApiFalsa Api, IRenderedComponent<Nomencladores> Cut) AbrirExclusiones()
+    {
+        var api = new CatalogoApiFalsa { Grupos = [new(CatalogoApiFalsa.Grupo, "Cereales"), new(Lacteos, "Lácteos")] };
+        api.Exclusiones[CatalogoApiFalsa.Restriccion] = [new(CatalogoApiFalsa.Grupo, "Cereales")];
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Render<Nomencladores>();
+        cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
+
+        // Cada clic vuelve a cargar la sección: se hace una vez y se espera, no dentro de WaitForAssertion.
+        cut.FindAll("button").Single(b => b.TextContent == "Restricciones alimentarias").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.FindAll("button").SingleOrDefault(b => b.TextContent.Trim() == "Grupos excluidos")));
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Grupos excluidos").Click();
+        cut.WaitForElement("#exclusiones");
+        return (api, cut);
+    }
+
+    [Fact]
+    public void Una_restriccion_muestra_los_grupos_que_excluye()
+    {
+        var (_, cut) = AbrirExclusiones();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Grupos que excluye «Sin gluten»", cut.Find("#exclusiones").TextContent);
+            Assert.Contains("Cereales", cut.Find("#exclusiones ul").TextContent);
+        });
+        var opciones = cut.FindAll("#grupo-a-excluir option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(["Elige un grupo", "Lácteos"], opciones);
+    }
+
+    [Fact]
+    public void Excluir_un_grupo_lo_envia_y_lo_muestra()
+    {
+        var (api, cut) = AbrirExclusiones();
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal((CatalogoApiFalsa.Restriccion, Lacteos), api.UltimaExclusion);
+            Assert.Contains("Lácteos", cut.Find("#exclusiones ul").TextContent);
+        });
+    }
+
+    [Fact]
+    public void Excluir_sin_elegir_grupo_no_llama_a_la_api()
+    {
+        var (api, cut) = AbrirExclusiones();
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Elige el grupo que se excluye.", cut.Markup));
+        Assert.Null(api.UltimaExclusion);
+    }
+
+    [Fact]
+    public void Quitar_una_exclusion_la_envia_y_la_saca_de_la_lista()
+    {
+        var (api, cut) = AbrirExclusiones();
+
+        cut.FindAll("#exclusiones ul button").Single(b => b.TextContent.Trim() == "Quitar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal((CatalogoApiFalsa.Restriccion, CatalogoApiFalsa.Grupo), api.UltimaExclusionQuitada);
+            Assert.Contains("No excluye ningún grupo.", cut.Find("#exclusiones").TextContent);
+        });
+    }
+
+    [Fact]
+    public void Un_conflicto_al_excluir_se_muestra()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("Una dieta exige cubrir un grupo que una de sus restricciones excluye.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "Una dieta exige cubrir un grupo que una de sus restricciones excluye.", cut.Find("[role=alert]").TextContent));
+    }
+
+    [Fact]
+    public void Cerrar_oculta_los_grupos_excluidos()
+    {
+        var (_, cut) = AbrirExclusiones();
+
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Cerrar").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones")));
+    }
+
+    [Fact]
+    public void Solo_las_restricciones_tienen_grupos_excluidos()
+    {
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<Nomencladores>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Grupos excluidos");
+    }
+
+    [Fact]
+    public void Sin_servidor_al_excluir_muestra_el_mensaje_de_conexion()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = new HttpRequestException("sin red");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Find("[role=alert]").TextContent));
+    }
 }

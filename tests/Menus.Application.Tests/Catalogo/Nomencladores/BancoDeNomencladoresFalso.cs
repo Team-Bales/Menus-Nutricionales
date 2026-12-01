@@ -83,8 +83,11 @@ internal sealed class GruposNutricionalesFalsos(BancoDeNomencladoresFalso banco)
         => Task.FromResult(banco.EnUso.Contains(id));
 }
 
-internal sealed class RestriccionesAlimentariasFalsas(BancoDeNomencladoresFalso banco) : INomencladorRepository<RestriccionAlimentaria>
+internal sealed class RestriccionesAlimentariasFalsas(BancoDeNomencladoresFalso banco) : IRestriccionAlimentariaRepository
 {
+    public Task<RestriccionAlimentaria?> GetConExclusionesAsync(Guid id, CancellationToken cancellationToken = default)
+        => GetByIdAsync(id, cancellationToken);
+
     public Task<RestriccionAlimentaria?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(banco.Restricciones.Find(r => r.Id == id));
 

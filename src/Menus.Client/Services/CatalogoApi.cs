@@ -83,6 +83,44 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/dietas/{dietaId}/restricciones/{restriccionId}", null, ct);
 
     /// <inheritdoc />
+    public async Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default)
+    {
+        var cuerpo = new
+        {
+            dieta.Nombre,
+            dieta.ProgramaAtencionId,
+            Grupos = dieta.Grupos.Select(g => new { g.GrupoNutricionalId, g.Tipo }),
+            dieta.Restricciones,
+        };
+        return (await EnviarAsync<IdCreado>(HttpMethod.Post, "api/dietas", cuerpo, ct)).Id;
+    }
+
+    /// <inheritdoc />
+    public Task ActualizarDietaAsync(Guid id, DatosDeDietaFormulario dieta, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(HttpMethod.Put, $"api/dietas/{id}", new { dieta.Nombre, dieta.ProgramaAtencionId }, ct);
+
+    /// <inheritdoc />
+    public Task EliminarDietaAsync(Guid id, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/dietas/{id}", null, ct);
+
+    /// <inheritdoc />
+    public Task<RestriccionAlimentariaDetalle> ObtenerRestriccionAsync(Guid id, CancellationToken ct = default)
+        => ObtenerAsync<RestriccionAlimentariaDetalle>($"api/nomencladores/restricciones-alimentarias/{id}", ct);
+
+    /// <inheritdoc />
+    public Task ExcluirGrupoAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(
+            HttpMethod.Post,
+            $"api/nomencladores/restricciones-alimentarias/{restriccionId}/grupos-excluidos",
+            new { GrupoNutricionalId = grupoId },
+            ct);
+
+    /// <inheritdoc />
+    public Task QuitarExclusionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(
+            HttpMethod.Delete, $"api/nomencladores/restricciones-alimentarias/{restriccionId}/grupos-excluidos/{grupoId}", null, ct);
+
+    /// <inheritdoc />
     public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
         => ObtenerAsync<Pagina<Alimento>>(RutaPaginada("api/alimentos", grupo, tipo, nivel, page, size), ct);
 

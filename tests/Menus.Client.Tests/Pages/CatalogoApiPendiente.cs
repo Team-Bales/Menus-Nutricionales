@@ -78,6 +78,24 @@ internal sealed class CatalogoApiPendiente : ICatalogoApi
     public Task QuitarRestriccionDietaAsync(Guid dietaId, Guid restriccionId, CancellationToken ct = default) => _real.QuitarRestriccionDietaAsync(dietaId, restriccionId, ct);
 
     /// <inheritdoc/>
+    public Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default) => _real.CrearDietaAsync(dieta, ct);
+
+    /// <inheritdoc/>
+    public Task ActualizarDietaAsync(Guid id, DatosDeDietaFormulario dieta, CancellationToken ct = default) => _real.ActualizarDietaAsync(id, dieta, ct);
+
+    /// <inheritdoc/>
+    public Task EliminarDietaAsync(Guid id, CancellationToken ct = default) => _real.EliminarDietaAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task<RestriccionAlimentariaDetalle> ObtenerRestriccionAsync(Guid id, CancellationToken ct = default) => _real.ObtenerRestriccionAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task ExcluirGrupoAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default) => _real.ExcluirGrupoAsync(restriccionId, grupoId, ct);
+
+    /// <inheritdoc/>
+    public Task QuitarExclusionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default) => _real.QuitarExclusionAsync(restriccionId, grupoId, ct);
+
+    /// <inheritdoc/>
     public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default) => _real.ListarAlimentosAsync(grupo, tipo, nivel, page, size, ct);
 
     /// <inheritdoc/>

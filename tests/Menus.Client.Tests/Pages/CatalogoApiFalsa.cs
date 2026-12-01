@@ -70,6 +70,89 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public (TipoDeNomenclador Tipo, string Nombre)? UltimoNomencladorCreado { get; private set; }
     public (TipoDeNomenclador Tipo, Guid Id)? UltimoNomencladorEliminado { get; private set; }
 
+    // Alta, edición y baja de dietas, y grupos excluidos de las restricciones (#425).
+    public Exception? ErrorAlCrearDieta { get; set; }
+    public ApiException? ErrorAlDarDeBajaDieta { get; set; }
+    public Exception? ErrorAlExcluir { get; set; }
+    public TaskCompletionSource? PausaAlCrearDieta { get; set; }
+    public TaskCompletionSource? PausaAlActualizarDieta { get; set; }
+    public TaskCompletionSource? PausaAlDarDeBaja { get; set; }
+    public int DietasCreadas { get; private set; }
+    public int DietasActualizadas { get; private set; }
+    public int DietasDadasDeBaja { get; private set; }
+    public (string Nombre, Guid Programa, IReadOnlyList<(Guid Grupo, TipoCobertura Tipo)> Grupos, IReadOnlyList<Guid> Restricciones)? UltimaDietaCreada { get; private set; }
+    public (Guid Id, string Nombre, Guid Programa)? UltimaDietaActualizada { get; private set; }
+    public Guid? UltimaDietaDadaDeBaja { get; private set; }
+    public Dictionary<Guid, List<Nomenclador>> Exclusiones { get; } = [];
+    public (Guid Restriccion, Guid Grupo)? UltimaExclusion { get; private set; }
+    public (Guid Restriccion, Guid Grupo)? UltimaExclusionQuitada { get; private set; }
+
+    public async Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default)
+    {
+        DietasCreadas++;
+        UltimaDietaCreada = (dieta.Nombre, dieta.ProgramaAtencionId,
+            [.. dieta.Grupos.Select(g => (g.GrupoNutricionalId, g.Tipo))], [.. dieta.Restricciones]);
+        if (PausaAlCrearDieta is not null)
+        {
+            await PausaAlCrearDieta.Task;
+        }
+
+        return await Resultado(ErrorAlCrearDieta, IdCreado);
+    }
+
+    public async Task ActualizarDietaAsync(Guid id, DatosDeDietaFormulario dieta, CancellationToken ct = default)
+    {
+        DietasActualizadas++;
+        UltimaDietaActualizada = (id, dieta.Nombre, dieta.ProgramaAtencionId);
+        if (PausaAlActualizarDieta is not null)
+        {
+            await PausaAlActualizarDieta.Task;
+        }
+
+        DietaDetalle = DietaDetalle with { Nombre = dieta.Nombre, ProgramaAtencionId = dieta.ProgramaAtencionId };
+        await Resultado(ErrorAlGuardarDieta);
+    }
+
+    public async Task EliminarDietaAsync(Guid id, CancellationToken ct = default)
+    {
+        DietasDadasDeBaja++;
+        UltimaDietaDadaDeBaja = id;
+        if (PausaAlDarDeBaja is not null)
+        {
+            await PausaAlDarDeBaja.Task;
+        }
+
+        await Resultado(ErrorAlDarDeBajaDieta);
+    }
+
+    public Task<RestriccionAlimentariaDetalle> ObtenerRestriccionAsync(Guid id, CancellationToken ct = default)
+        => Resultado(ErrorAlCargarNomencladores as ApiException, new RestriccionAlimentariaDetalle(
+            id, Restricciones.First(r => r.Id == id).Nombre, [.. Exclusiones.GetValueOrDefault(id, [])]));
+
+    public Task ExcluirGrupoAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default)
+    {
+        UltimaExclusion = (restriccionId, grupoId);
+        if (ErrorAlExcluir is not null)
+        {
+            return Task.FromException(ErrorAlExcluir);
+        }
+
+        if (!Exclusiones.TryGetValue(restriccionId, out var lista))
+        {
+            Exclusiones[restriccionId] = lista = [];
+        }
+
+        lista.Add(Grupos.First(g => g.Id == grupoId));
+        return Task.CompletedTask;
+    }
+
+    public Task QuitarExclusionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default)
+    {
+        UltimaExclusionQuitada = (restriccionId, grupoId);
+        Exclusiones.GetValueOrDefault(restriccionId)?.RemoveAll(g => g.Id == grupoId);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<Nomenclador>> ListarGruposAsync(CancellationToken ct = default)
         => Resultado<IReadOnlyList<Nomenclador>>(ErrorAlCargarNomencladores, [.. Grupos]);
 

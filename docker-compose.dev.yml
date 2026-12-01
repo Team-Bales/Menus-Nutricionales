@@ -1,0 +1,19 @@
+# Desarrollo (#426): publica las bases y la API SOLO en 127.0.0.1, para correr la API con dotnet run, aplicar las
+# migraciones o abrir las bases con un cliente. No se usa al desplegar. Se combina con el principal:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres mongo redis
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  mongo:
+    ports:
+      - "127.0.0.1:27017:27017"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  api:
+    ports:
+      - "127.0.0.1:8080:8080"

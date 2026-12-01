@@ -1,0 +1,177 @@
+@* Revalorizaciones pendientes del nutricionista (/revalorizaciones, #392, RF-16): las que le pidieron los pacientes,
+   con la valoración que piden revisar, y el registro de su resultado. Al registrarlo, la API crea la nueva valoración
+   y la vincula; la solicitud sale de la lista. El nutricionista sale del entidad_id de la sesión, y la API da 403 si
+   se piden las de otro. *@
+@page "/revalorizaciones"
+@attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
+@inject IRevalorizacionesApi Api
+@inject IValoracionesApi Valoraciones
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Revalorizaciones</PageTitle>
+
+<div class="mb-4">
+    <h1 class="h2 mb-1">Revalorizaciones pendientes</h1>
+    <p class="text-muted mb-0">Las que te pidieron los pacientes. Al registrar el resultado se crea la nueva valoración.</p>
+</div>
+
+<AvisoDeError Mensaje="@_error" />
+@if (!string.IsNullOrWhiteSpace(_aviso))
+{
+    <div class="alert alert-success" role="status">@_aviso</div>
+}
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando revalorizaciones…" />
+}
+else if (_nutricionistaId is not null)
+{
+    <section class="card shadow-sm" aria-label="Revalorizaciones pendientes">
+        <div class="card-body" id="revalorizaciones-pendientes">
+            @if (_pendientes.Count == 0)
+            {
+                <EstadoVacio Texto="No tienes revalorizaciones pendientes." />
+            }
+            @foreach (var pendiente in _pendientes)
+            {
+                // Siempre está: la lista solo se asigna cuando ya se cargaron todas; si falla una, queda vacía.
+                var revisada = _revisadas[pendiente.ValoracionRevisadaId];
+                <div class="list-row align-items-start">
+                    <div class="list-row-main">
+                        <div class="list-row-title">@revisada.NombrePaciente</div>
+                        <div class="list-row-sub">
+                            Solicitada el @pendiente.FechaSolicitud.ToLocalTime().ToString("dd/MM/yyyy")
+                            · Valoración revisada: @revisada.Resultado.Texto, del @revisada.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy")
+                        </div>
+
+                        @if (_abierta == pendiente.Id)
+                        {
+                            <form id="formulario-resultado" class="row g-2 align-items-end mt-2" @onsubmit="Registrar">
+                                <div class="col-12 col-md">
+                                    <label class="form-label" for="resultado-revalorizacion">Resultado nutricional</label>
+                                    <select id="resultado-revalorizacion" class="form-select @(_faltaResultado ? "is-invalid" : null)"
+                                            @bind="_resultadoElegido">
+                                        <option value="@Guid.Empty">Elige un resultado</option>
+                                        @foreach (var resultado in _resultados)
+                                        {
+                                            <option value="@resultado.Id">@resultado.Texto</option>
+                                        }
+                                    </select>
+                                    @if (_faltaResultado)
+                                    {
+                                        <div class="invalid-feedback">Elige el resultado nutricional.</div>
+                                    }
+                                </div>
+                                <div class="col-auto d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary" disabled="@_guardando">Guardar resultado</button>
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="Cerrar">Cancelar</button>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                    @if (_abierta != pendiente.Id)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => Abrir(pendiente.Id)">Registrar resultado</button>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private List<RevalorizacionPendiente> _pendientes = [];
+    private Dictionary<Guid, Valoracion> _revisadas = [];
+    private IReadOnlyList<ResultadoNutricional> _resultados = [];
+    private Guid? _nutricionistaId;
+    private Guid? _abierta;
+    private Guid _resultadoElegido;
+    private bool _cargando = true;
+    private bool _guardando;
+    private bool _faltaResultado;
+    private string? _error;
+    private string? _aviso;
+
+    /// <summary>Carga las pendientes del nutricionista de la sesión, sus valoraciones revisadas y el nomenclador.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Auth.GetAuthenticationStateAsync()).User;
+        if (!Guid.TryParse(usuario.FindFirst("entidad_id")?.Value, out var id))
+        {
+            _error = "La sesión no identifica al nutricionista.";
+            _cargando = false;
+            return;
+        }
+
+        _nutricionistaId = id;
+        await EjecutarAsync(async () =>
+        {
+            var pendientes = await Api.ListarPendientesAsync(id);
+            // Una consulta por valoración revisada (su paciente, su resultado y su fecha), todas a la vez.
+            var ids = pendientes.Select(p => p.ValoracionRevisadaId).Distinct().ToList();
+            var revisadas = await Task.WhenAll(ids.Select(v => Valoraciones.ObtenerAsync(v)));
+            _resultados = await Valoraciones.ListarResultadosAsync();
+
+            // Se asignan al final: si falla alguna consulta, la lista queda vacía y solo se ve el aviso de error.
+            _revisadas = ids.Zip(revisadas).ToDictionary(par => par.First, par => par.Second);
+            _pendientes = [.. pendientes];
+        });
+        _cargando = false;
+    }
+
+    private void Abrir(Guid revalorizacionId)
+    {
+        _error = null;
+        _aviso = null;
+        _abierta = revalorizacionId;
+        _resultadoElegido = Guid.Empty;
+        _faltaResultado = false;
+    }
+
+    private void Cerrar() => _abierta = null;
+
+    private async Task Registrar()
+    {
+        _aviso = null;
+        if (_guardando)
+        {
+            return;
+        }
+
+        _faltaResultado = _resultadoElegido == Guid.Empty;
+        if (_faltaResultado)
+        {
+            return;
+        }
+
+        var revalorizacionId = _abierta!.Value;
+        _guardando = true;
+        await EjecutarAsync(async () =>
+        {
+            await Api.RegistrarResultadoAsync(revalorizacionId, _resultadoElegido);
+            _pendientes.RemoveAll(p => p.Id == revalorizacionId);
+            _abierta = null;
+            _aviso = "Resultado registrado: se creó la nueva valoración.";
+        });
+        _guardando = false;
+    }
+
+    /// <summary>Ejecuta una llamada a la API y muestra su error, o el de conexión si no hubo respuesta.</summary>
+    private async Task EjecutarAsync(Func<Task> accion)
+    {
+        _error = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+    }
+}

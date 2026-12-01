@@ -1,6 +1,7 @@
 @* Nomencladores abiertos (/admin/nomencladores), solo Admin: grupos nutricionales,
    restricciones alimentarias, programas de atención y especialidades. Permite listar,
-   agregar y eliminar; los errores de la API se muestran arriba. *@
+   agregar y eliminar; en las restricciones, además, gestionar los grupos que excluye
+   cada una (#425). Los errores de la API se muestran arriba. *@
 @page "/admin/nomencladores"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
 @inject ICatalogoApi Api
@@ -31,8 +32,50 @@
         <div class="col-auto pt-4"><button class="btn btn-primary" type="submit">Agregar</button></div>
     </EditForm>
     @if (_cargando) { <EstadoDeCarga Texto="Cargando nomencladores…" /> }
-    else { <div class="table-responsive data-table"><table class="table align-middle mb-0"><thead><tr><th>Nombre</th><th class="text-end">Acciones</th></tr></thead><tbody>@if (_elementos.Count == 0) { <tr><td colspan="2"><EstadoVacio Texto="No hay elementos registrados." /></td></tr> } @foreach (var elemento in _elementos) { <tr><td>@elemento.Nombre</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" @onclick="(() => Eliminar(elemento.Id))">Eliminar</button></td></tr> }</tbody></table></div> }
+    else { <div class="table-responsive data-table"><table class="table align-middle mb-0"><thead><tr><th>Nombre</th><th class="text-end">Acciones</th></tr></thead><tbody>@if (_elementos.Count == 0) { <tr><td colspan="2"><EstadoVacio Texto="No hay elementos registrados." /></td></tr> } @foreach (var elemento in _elementos) { <tr><td>@elemento.Nombre</td><td class="text-end">@if (_tipo == TipoDeNomenclador.RestriccionesAlimentarias) { <button class="btn btn-sm btn-outline-primary me-2" @onclick="(() => AbrirExclusiones(elemento.Id))">Grupos excluidos</button> }<button class="btn btn-sm btn-outline-danger" @onclick="(() => Eliminar(elemento.Id))">Eliminar</button></td></tr> }</tbody></table></div> }
 </div></div>
+
+@if (_restriccion is not null)
+{
+    <section id="exclusiones" class="card shadow-sm mt-4" aria-labelledby="titulo-exclusiones">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 id="titulo-exclusiones" class="h5 mb-0">Grupos que excluye «@_restriccion.Nombre»</h2>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="CerrarExclusiones">Cerrar</button>
+            </div>
+            <p class="text-muted small">La generación de menús no elige ítems de estos grupos en las dietas que aplican la restricción.</p>
+            @if (_restriccion.GruposExcluidos.Count == 0)
+            {
+                <EstadoVacio Texto="No excluye ningún grupo." />
+            }
+            else
+            {
+                <ul class="list-unstyled mb-3">
+                    @foreach (var grupo in _restriccion.GruposExcluidos)
+                    {
+                        <li class="d-flex justify-content-between align-items-center border-bottom py-1">
+                            <span>@grupo.Nombre</span>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="(() => QuitarExclusion(grupo.Id))">Quitar</button>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="row g-2 align-items-end">
+                <div class="col">
+                    <label class="form-label" for="grupo-a-excluir">Excluir otro grupo</label>
+                    <select id="grupo-a-excluir" class="form-select" @bind="_grupoAExcluir">
+                        <option value="@Guid.Empty">Elige un grupo</option>
+                        @foreach (var grupo in _gruposDisponibles.Where(g => _restriccion.GruposExcluidos.All(e => e.Id != g.Id)))
+                        {
+                            <option value="@grupo.Id">@grupo.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-auto"><button class="btn btn-primary" @onclick="Excluir">Excluir</button></div>
+            </div>
+        </div>
+    </section>
+}
 
 @code {
     private static readonly (TipoDeNomenclador Tipo, string Titulo)[] Secciones = [(TipoDeNomenclador.GruposNutricionales, "Grupos nutricionales"), (TipoDeNomenclador.RestriccionesAlimentarias, "Restricciones alimentarias"), (TipoDeNomenclador.ProgramasAtencion, "Programas de atención"), (TipoDeNomenclador.Especialidades, "Especialidades")];
@@ -44,7 +87,72 @@
     private string TituloActual => Secciones.Single(s => s.Tipo == _tipo).Titulo;
 
     protected override async Task OnInitializedAsync() => await Cargar();
-    private async Task CambiarTipo(TipoDeNomenclador tipo) { _tipo = tipo; _formulario = new(); await Cargar(); }
+    private async Task CambiarTipo(TipoDeNomenclador tipo) { _tipo = tipo; _formulario = new(); _restriccion = null; await Cargar(); }
+
+    // ---- Grupos que excluye cada restricción alimentaria (relación «Excluye», #425) ----
+
+    private RestriccionAlimentariaDetalle? _restriccion;
+    private IReadOnlyList<Nomenclador> _gruposDisponibles = [];
+    private Guid _grupoAExcluir;
+
+    private async Task AbrirExclusiones(Guid restriccionId)
+    {
+        _error = null;
+        _grupoAExcluir = Guid.Empty;
+        await EjecutarAsync(async () =>
+        {
+            _gruposDisponibles = await Api.ListarGruposAsync();
+            _restriccion = await Api.ObtenerRestriccionAsync(restriccionId);
+        });
+    }
+
+    private void CerrarExclusiones() => _restriccion = null;
+
+    private async Task Excluir()
+    {
+        if (_grupoAExcluir == Guid.Empty)
+        {
+            _error = "Elige el grupo que se excluye.";
+            return;
+        }
+
+        var restriccionId = _restriccion!.Id;
+        var grupo = _grupoAExcluir;
+        await EjecutarAsync(async () =>
+        {
+            await Api.ExcluirGrupoAsync(restriccionId, grupo);
+            _grupoAExcluir = Guid.Empty;
+            _restriccion = await Api.ObtenerRestriccionAsync(restriccionId);
+        });
+    }
+
+    private async Task QuitarExclusion(Guid grupoId)
+    {
+        var restriccionId = _restriccion!.Id;
+        await EjecutarAsync(async () =>
+        {
+            await Api.QuitarExclusionAsync(restriccionId, grupoId);
+            _restriccion = await Api.ObtenerRestriccionAsync(restriccionId);
+        });
+    }
+
+    /// <summary>Ejecuta una llamada a la API y muestra su error (p. ej. el 409 de RS-11) o el de conexión.</summary>
+    private async Task EjecutarAsync(Func<Task> accion)
+    {
+        _error = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+    }
     private async Task Cargar()
     {
         _cargando = true; _error = null;

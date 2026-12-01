@@ -21,6 +21,10 @@ public sealed class ManejadoresDeRevalorizacionesTests
         => new(_banco.RevalorizacionesRepo, _banco.ValoracionesRepo, _banco.NutricionistasRepo, _banco.UnidadDeTrabajo,
             new IdentidadFalsa(rol, entidadId ?? RevalorizacionesFalso.Paciente));
 
+    /// <summary>El listado de pendientes, pedido por el nutricionista <paramref name="entidadId"/>.</summary>
+    private ListarRevalorizacionesPendientesHandler Pendientes(Guid entidadId)
+        => new(_banco.RevalorizacionesRepo, _banco.NutricionistasRepo, new IdentidadFalsa(RolesUsuario.Nutricionista, entidadId));
+
     private ObtenerRevalorizacionHandler Obtener(string rol, Guid? entidadId)
         => new(_banco.RevalorizacionesRepo, _banco.ValoracionesRepo, new IdentidadFalsa(rol, entidadId));
 
@@ -197,8 +201,8 @@ public sealed class ManejadoresDeRevalorizacionesTests
 
         _banco.Revalorizaciones.AddRange([r1, r2, r3, r4]);
 
-        var handler = new ListarRevalorizacionesPendientesHandler(_banco.RevalorizacionesRepo, _banco.NutricionistasRepo);
-        var resultado = await handler.HandleAsync(new ListarRevalorizacionesPendientesQuery(RevalorizacionesFalso.NutricionistaEjecutor), CancellationToken.None);
+        var resultado = await Pendientes(RevalorizacionesFalso.NutricionistaEjecutor)
+            .HandleAsync(new ListarRevalorizacionesPendientesQuery(RevalorizacionesFalso.NutricionistaEjecutor), CancellationToken.None);
 
         Assert.Equal(2, resultado.Count);
         Assert.Equal(r1.Id, resultado[0].Id); // Más antigua primero
@@ -211,10 +215,32 @@ public sealed class ManejadoresDeRevalorizacionesTests
     public async Task ListarPendientes_con_nutricionista_inexistente_lanza_NoEncontrado()
     {
         _banco.Sembrar();
-        var handler = new ListarRevalorizacionesPendientesHandler(_banco.RevalorizacionesRepo, _banco.NutricionistasRepo);
+        var inexistente = Guid.NewGuid();
 
         await Assert.ThrowsAsync<NoEncontradoException>(
-            () => handler.HandleAsync(new ListarRevalorizacionesPendientesQuery(Guid.NewGuid()), CancellationToken.None));
+            () => Pendientes(inexistente).HandleAsync(new ListarRevalorizacionesPendientesQuery(inexistente), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ListarPendientes_de_otro_nutricionista_lanza_AccesoDenegado()
+    {
+        // Cada nutricionista atiende solo las que le pidieron a él (#392): la ruta lleva el id, así que lo comprueba el
+        // caso de uso con el token.
+        _banco.Sembrar();
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => Pendientes(RevalorizacionesFalso.NutricionistaOtro)
+            .HandleAsync(new ListarRevalorizacionesPendientesQuery(RevalorizacionesFalso.NutricionistaEjecutor), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ListarPendientes_sin_ficha_en_el_token_lanza_AccesoDenegado()
+    {
+        _banco.Sembrar();
+        var handler = new ListarRevalorizacionesPendientesHandler(
+            _banco.RevalorizacionesRepo, _banco.NutricionistasRepo, new IdentidadFalsa(RolesUsuario.Nutricionista, null));
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler
+            .HandleAsync(new ListarRevalorizacionesPendientesQuery(RevalorizacionesFalso.NutricionistaEjecutor), CancellationToken.None));
     }
 
     // ---- ObtenerRevalorizacion ----

@@ -237,7 +237,9 @@ public sealed class ValoracionesDelPacienteTests : BunitContext
             Assert.DoesNotContain("loading-state", cut.Markup);
             cut.Find("#formulario-valoracion");
         });
-        cut.Find("#menu-a-valorar").Change(menuId.ToString());
-        cut.Find("#resultado-valoracion").Change(resultadoId.ToString());
+        // Si un repintado tardío deja obsoleto el manejador entre buscar el selector y cambiarlo, el cambio lanza
+        // UnknownEventHandlerId: se repite hasta que surte efecto.
+        cut.WaitForAssertion(() => cut.Find("#menu-a-valorar").Change(menuId.ToString()));
+        cut.WaitForAssertion(() => cut.Find("#resultado-valoracion").Change(resultadoId.ToString()));
     }
 }

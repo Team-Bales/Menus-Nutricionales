@@ -136,6 +136,8 @@ public sealed class FormularioPlatoTests : BunitContext
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
+        // #nombre aparece antes de que lleguen las opciones de los selectores: se espera a que termine la carga.
+        cut.WaitForElement($"#grupo option[value='{CatalogoApiFalsa.Grupo}']");
 
         cut.Find("#nombre").Change("Avena con leche");
         cut.Find("#grupo").Change(CatalogoApiFalsa.Grupo.ToString());

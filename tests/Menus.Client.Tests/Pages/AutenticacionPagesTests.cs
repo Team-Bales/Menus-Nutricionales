@@ -131,6 +131,47 @@ public sealed class AutenticacionPagesTests : BunitContext
     }
 
     [Fact]
+    public void Login_avisa_que_la_sesion_caduco_y_vuelve_a_la_pagina_de_origen()
+    {
+        // #424: el AutorizacionHandler lleva aquí con sesion=caducada cuando el token caducó o la API lo rechazó.
+        var sesion = new SesionAutenticadaFalsa();
+        Servicios(new AutenticacionApiFalsa { ResultadoDeLogin = new ResultadoLogin("jwt") }, sesion);
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/login?returnUrl=%2Fmenus&sesion=caducada");
+        var cut = Render<Login>();
+
+        Assert.Contains("Tu sesión caducó. Vuelve a iniciar sesión para continuar.", cut.Find("[role=status]").TextContent);
+
+        Enviar(cut);
+
+        cut.WaitForAssertion(() => Assert.Equal("jwt", sesion.TokenIniciado));
+        Assert.EndsWith("/menus", Services.GetRequiredService<BunitNavigationManager>().Uri);
+    }
+
+    [Fact]
+    public void Login_sin_sesion_caducada_no_muestra_el_aviso()
+    {
+        Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/login?returnUrl=%2Fmenus&sesion=otra-cosa");
+
+        var cut = Render<Login>();
+
+        Assert.DoesNotContain("Tu sesión caducó", cut.Markup);
+    }
+
+    [Fact]
+    public void Login_con_la_sesion_caducada_y_un_error_muestra_solo_el_error()
+    {
+        Servicios(new AutenticacionApiFalsa { ErrorDeLogin = new ApiException(HttpStatusCode.Unauthorized, "Credenciales inválidas.") }, new SesionAutenticadaFalsa());
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/login?sesion=caducada");
+        var cut = Render<Login>();
+
+        Enviar(cut);
+
+        cut.WaitForAssertion(() => Assert.Contains("Credenciales inválidas.", cut.Markup));
+        Assert.DoesNotContain("Tu sesión caducó", cut.Markup);
+    }
+
+    [Fact]
     public void Login_ignora_un_returnUrl_externo_y_vuelve_al_inicio()
     {
         var sesion = new SesionAutenticadaFalsa();

@@ -18,6 +18,12 @@ internal sealed class PacienteConfiguration : IEntityTypeConfiguration<Paciente>
         {
             t.HasCheckConstraint("ck_pacientes_r6_15_nombre", "btrim(nombre) <> ''");
             t.HasCheckConstraint("ck_pacientes_r6_14_edad", "edad >= 0");
+
+            // #334: el consentimiento se registra completo (fecha y usuario) o no se registra; por defecto es «no».
+            t.HasCheckConstraint(
+                "ck_pacientes_consentimiento_ia_coherente",
+                "(fecha_consentimiento_ia IS NULL AND registrado_por_usuario_id IS NULL AND consentimiento_ia = false)"
+                + " OR (fecha_consentimiento_ia IS NOT NULL AND registrado_por_usuario_id IS NOT NULL)");
         });
 
         builder.HasKey(p => p.Id);
@@ -34,9 +40,25 @@ internal sealed class PacienteConfiguration : IEntityTypeConfiguration<Paciente>
 
         builder.Property(p => p.SalaId).HasColumnName("sala_id");
 
+        builder.Property(p => p.ConsentimientoIA)
+            .HasColumnName("consentimiento_ia")
+            .HasDefaultValue(false)
+            .IsRequired();
+
+        builder.Property(p => p.FechaConsentimientoIA)
+            .HasColumnName("fecha_consentimiento_ia");
+
+        builder.Property(p => p.RegistradoPorUsuarioId)
+            .HasColumnName("registrado_por_usuario_id");
+
         builder.HasOne<Sala>()
             .WithMany()
             .HasForeignKey(p => p.SalaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Usuario>()
+            .WithMany()
+            .HasForeignKey(p => p.RegistradoPorUsuarioId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // Inscribe: Paciente → PacienteDieta (Restrict: no se elimina un paciente con inscripciones, RX-02)

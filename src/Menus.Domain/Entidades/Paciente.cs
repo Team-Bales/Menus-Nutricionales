@@ -37,9 +37,63 @@ public sealed class Paciente : Entity<Guid>
     public Guid SalaId { get; private set; }
 
     /// <summary>
+    /// Indica si el paciente autorizó el uso de sus datos clínicos en el soporte de IA (#334). Por defecto
+    /// <see langword="false"/>: sin consentimiento, las combinaciones poco frecuentes se generalizan u omiten antes
+    /// de llegar al modelo (contrato de IA, §5.2).
+    /// </summary>
+    public bool ConsentimientoIA { get; private set; }
+
+    /// <summary>
+    /// Fecha y hora (UTC) del último registro o revocación del consentimiento, o <see langword="null"/> si nunca se
+    /// registró.
+    /// </summary>
+    public DateTime? FechaConsentimientoIA { get; private set; }
+
+    /// <summary>
+    /// Usuario que registró o revocó el consentimiento, o <see langword="null"/> si nunca se registró.
+    /// </summary>
+    public Guid? RegistradoPorUsuarioId { get; private set; }
+
+    /// <summary>
     /// Dietas en las que el paciente está inscrito (solo lectura).
     /// </summary>
     public IReadOnlyCollection<PacienteDieta> Dietas => _dietas.AsReadOnly();
+
+    /// <summary>
+    /// Registra el consentimiento del paciente para el uso de sus datos en el soporte de IA (#334). Es idempotente:
+    /// volver a registrarlo actualiza la fecha y el usuario.
+    /// </summary>
+    /// <param name="fecha">Fecha y hora del registro.</param>
+    /// <param name="registradoPorUsuarioId">Usuario que lo registra.</param>
+    /// <exception cref="DatoInvalidoException">
+    /// Si <paramref name="fecha"/> es la fecha por defecto o <paramref name="registradoPorUsuarioId"/> está vacío.
+    /// </exception>
+    public void RegistrarConsentimientoIA(DateTime fecha, Guid registradoPorUsuarioId)
+    {
+        ExigirRegistroDeConsentimiento(fecha, registradoPorUsuarioId);
+
+        ConsentimientoIA = true;
+        FechaConsentimientoIA = fecha;
+        RegistradoPorUsuarioId = registradoPorUsuarioId;
+    }
+
+    /// <summary>
+    /// Revoca el consentimiento del paciente (#334). Deja de aplicarse desde la siguiente petición; la fecha y el
+    /// usuario quedan registrados para poder auditar la revocación.
+    /// </summary>
+    /// <param name="fecha">Fecha y hora de la revocación.</param>
+    /// <param name="registradoPorUsuarioId">Usuario que la registra.</param>
+    /// <exception cref="DatoInvalidoException">
+    /// Si <paramref name="fecha"/> es la fecha por defecto o <paramref name="registradoPorUsuarioId"/> está vacío.
+    /// </exception>
+    public void RevocarConsentimientoIA(DateTime fecha, Guid registradoPorUsuarioId)
+    {
+        ExigirRegistroDeConsentimiento(fecha, registradoPorUsuarioId);
+
+        ConsentimientoIA = false;
+        FechaConsentimientoIA = fecha;
+        RegistradoPorUsuarioId = registradoPorUsuarioId;
+    }
 
     /// <summary>
     /// Inscribe al paciente en una dieta. Lanza excepción si ya está inscrito en ella.
@@ -108,6 +162,19 @@ public sealed class Paciente : Entity<Guid>
         if (edad < 0)
         {
             throw new DatoInvalidoException(nameof(edad), "La edad no puede ser negativa.");
+        }
+    }
+
+    private static void ExigirRegistroDeConsentimiento(DateTime fecha, Guid registradoPorUsuarioId)
+    {
+        if (fecha == default)
+        {
+            throw new DatoInvalidoException(nameof(fecha), "La fecha del consentimiento es obligatoria.");
+        }
+
+        if (registradoPorUsuarioId == Guid.Empty)
+        {
+            throw new DatoInvalidoException(nameof(registradoPorUsuarioId), "El consentimiento debe indicar quién lo registra.");
         }
     }
 }

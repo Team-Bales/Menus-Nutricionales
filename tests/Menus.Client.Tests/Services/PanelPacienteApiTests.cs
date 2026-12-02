@@ -94,6 +94,34 @@ public sealed class PanelPacienteApiTests
     }
 
     [Fact]
+    public async Task ListarNutricionistasElegiblesAsync_pide_get_nutricionistas_y_deserializa_id_y_nombre()
+    {
+        var nutricionista1 = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var nutricionista2 = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        string? ruta = null;
+        var handler = new HandlerFalso(req =>
+        {
+            ruta = req.RequestUri!.AbsolutePath;
+            return Json(req, """
+                [
+                    { "id": "00000000-0000-0000-0000-000000000001", "nombre": "Ana Ruiz" },
+                    { "id": "00000000-0000-0000-0000-000000000002", "nombre": "Luis Díaz" }
+                ]
+                """);
+        });
+
+        var elegibles = await Crear(handler).ListarNutricionistasElegiblesAsync();
+
+        Assert.Equal("/api/revalorizaciones/nutricionistas", ruta);
+        var lista = Assert.IsType<List<NutricionistaElegible>>(elegibles);
+        Assert.Equal(2, lista.Count);
+        Assert.Equal(nutricionista1, lista[0].Id);
+        Assert.Equal("Ana Ruiz", lista[0].Nombre);
+        Assert.Equal(nutricionista2, lista[1].Id);
+        Assert.Equal("Luis Díaz", lista[1].Nombre);
+    }
+
+    [Fact]
     public async Task Un_409_al_registrar_llega_como_ApiException_con_su_detalle()
     {
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.Conflict)

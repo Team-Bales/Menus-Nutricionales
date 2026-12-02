@@ -94,9 +94,33 @@ else
                 {
                     <span class="small text-muted">Revalorización solicitada</span>
                 }
+                else if (_nutricionistas.Count == 0)
+                {
+                    <span class="text-danger small">No hay nutricionistas disponibles para solicitar la revalorización.</span>
+                }
+                else if (_valoracionAbierta is { } abierta && abierta.Id == valoracion.Id)
+                {
+                    <div class="d-flex flex-column gap-2 w-100">
+                        <label class="form-label" for="nutricionista-@valoracion.Id">Nutricionista que atiende la revalorización</label>
+                        <select id="nutricionista-@valoracion.Id" class="form-control" @onchange="CambiarNutricionista" value="@(_nutricionistaSeleccionado?.ToString() ?? string.Empty)" disabled="@_enviando">
+                            @foreach (var nutricionista in _nutricionistas)
+                            {
+                                <option value="@nutricionista.Id" selected="@(_nutricionistaSeleccionado == nutricionista.Id)">@nutricionista.Nombre</option>
+                            }
+                        </select>
+                        @if (!_nutricionistas.Any(n => n.Id == valoracion.NutricionistaId))
+                        {
+                            <div class="text-danger small">El nutricionista que emitió la valoración no está entre los elegibles.</div>
+                        }
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-primary" disabled="@(_enviando || !_nutricionistas.Any(n => n.Id == valoracion.NutricionistaId) || _nutricionistaSeleccionado is null)" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CerrarRevalorizacion">Cancelar</button>
+                        </div>
+                    </div>
+                }
                 else
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@_enviando" @onclick="@(() => SolicitarRevalorizacion(valoracion))">Solicitar revalorización</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@_enviando" @onclick="@(() => AbrirRevalorizacion(valoracion))">Solicitar revalorización</button>
                 }
                 </div></div> }</div> }
         </div></div></section>
@@ -107,10 +131,13 @@ else
     private IReadOnlyList<MenuDetalle> _menus = [];
     private IReadOnlyList<ServicioDePaciente> _servicios = [];
     private IReadOnlyList<ValoracionDePaciente> _valoraciones = [];
+    private IReadOnlyList<NutricionistaElegible> _nutricionistas = [];
     private readonly HashSet<Guid> _solicitadas = [];
     private ConsumoDelPacienteFormulario _consumo = new();
     private Guid _pacienteId;
     private Guid? _abierto;
+    private ValoracionDePaciente? _valoracionAbierta;
+    private Guid? _nutricionistaSeleccionado;
     private string? _error;
     private string? _aviso;
     private bool _cargando = true;
@@ -133,16 +160,18 @@ else
         _cargando = false;
     }
 
-    /// <summary>Pide en paralelo los menús, los consumos y las valoraciones del paciente de la sesión.</summary>
+    /// <summary>Pide en paralelo los menús, los consumos, las valoraciones y los nutricionistas elegibles del paciente de la sesión.</summary>
     private async Task Cargar()
     {
         var menus = Api.ListarMenusAsync(_pacienteId);
         var consumos = Api.ListarConsumosAsync(_pacienteId);
         var valoraciones = Api.ListarValoracionesAsync(_pacienteId);
-        await Task.WhenAll(menus, consumos, valoraciones);
+        var nutricionistas = Api.ListarNutricionistasElegiblesAsync();
+        await Task.WhenAll(menus, consumos, valoraciones, nutricionistas);
         _menus = await menus;
         _servicios = await consumos;
         _valoraciones = await valoraciones;
+        _nutricionistas = await nutricionistas;
         _cargado = true;
     }
 
@@ -204,18 +233,46 @@ else
         });
     }
 
-    /// <summary>
-    /// La pide al nutricionista que hizo la valoración: el paciente aún no puede listar nutricionistas para elegir otro
-    /// (#386). Cuando exista esa consulta, aquí va el selector.
-    /// </summary>
-    private Task SolicitarRevalorizacion(ValoracionDePaciente valoracion)
+    private void AbrirRevalorizacion(ValoracionDePaciente valoracion)
+    {
+        _error = null;
+        _aviso = null;
+        _valoracionAbierta = valoracion;
+        // Por defecto queda elegido el nutricionista que emitió la valoración.
+        _nutricionistaSeleccionado = valoracion.NutricionistaId;
+    }
+
+    private void CerrarRevalorizacion()
+    {
+        _valoracionAbierta = null;
+        _nutricionistaSeleccionado = null;
+        _error = null;
+    }
+
+    private void CambiarNutricionista(ChangeEventArgs e)
+    {
+        // Si se borra la selección, el campo llega vacío y se conserva la anterior.
+        if (Guid.TryParse(Convert.ToString(e.Value), out var id))
+        {
+            _nutricionistaSeleccionado = id;
+        }
+    }
+
+    private async Task ConfirmarRevalorizacion(ValoracionDePaciente valoracion)
     {
         _aviso = null;
-        return EnviarAsync(async () =>
+        var idSeleccionado = _nutricionistaSeleccionado;
+        if (idSeleccionado is null)
         {
-            await Api.SolicitarRevalorizacionAsync(valoracion.Id, valoracion.NutricionistaId);
+            return;
+        }
+
+        await EnviarAsync(async () =>
+        {
+            await Api.SolicitarRevalorizacionAsync(valoracion.Id, idSeleccionado.Value);
             _solicitadas.Add(valoracion.Id);
             _aviso = "Revalorización solicitada.";
+            CerrarRevalorizacion();
         });
     }
 

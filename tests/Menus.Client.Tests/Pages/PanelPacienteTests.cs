@@ -204,8 +204,10 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Null(api.UltimoConsumo);
     }
 
+    private static readonly Guid OtroNutricionista = Guid.Parse("dddddddd-0000-4000-8000-000000000002");
+
     [Fact]
-    public void Solicita_la_revalorizacion_al_nutricionista_que_hizo_la_valoracion()
+    public void Muestra_selector_con_el_nutricionista_de_la_valoracion_preseleccionado()
     {
         var api = new PanelPacienteApiFalsa();
         Servicios(api);
@@ -214,13 +216,79 @@ public sealed class PanelPacienteTests : BunitContext
 
         Boton(cut, "Solicitar revalorización").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
-        Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
-        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Solicitar revalorización");
+        var select = cut.WaitForElement("#nutricionista-" + Valoracion);
+        Assert.Equal(Nutricionista.ToString(), select.QuerySelector("option:checked")?.GetAttribute("value"));
+        Assert.Equal("Ana Ruiz", select.QuerySelector("option:checked")?.TextContent);
     }
 
     [Fact]
-    public void Un_error_al_solicitar_la_revalorizacion_se_muestra_y_permite_reintentar()
+    public void Elige_otro_nutricionista_y_lo_envia()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
+        Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Solicitar revalorización");
+        Assert.DoesNotContain(cut.Markup, "nutricionista-" + Valoracion);
+    }
+
+    [Fact]
+    public void Cancelar_cierra_el_formulario_sin_enviar()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        Boton(cut, "Cancelar").Click();
+
+        Assert.Equal(0, api.Envios);
+        Assert.Null(api.UltimaRevalorizacion);
+        Assert.DoesNotContain(cut.Markup, "nutricionista-" + Valoracion);
+        cut.WaitForAssertion(() => Assert.NotNull(Boton(cut, "Solicitar revalorización")));
+    }
+
+    [Fact]
+    public void Lista_vacia_muestra_mensaje_y_no_ofrece_confirmacion()
+    {
+        var api = new PanelPacienteApiFalsa { NutricionistasElegibles = [] };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("No hay nutricionistas disponibles para solicitar la revalorización.", cut.Markup));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Solicitar revalorización");
+        Assert.DoesNotContain(cut.Markup, "nutricionista-");
+        Assert.Equal(0, api.Envios);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Error_al_cargar_los_nutricionistas_muestra_el_aviso_y_no_envia(bool esSinConexion)
+    {
+        var api = new PanelPacienteApiFalsa
+        {
+            ErrorAlCargarNutricionistas = esSinConexion ? new HttpRequestException("Failed to fetch") : new ApiException(HttpStatusCode.InternalServerError, "Fallo."),
+        };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+
+        var esperado = esSinConexion ? MensajesDeConexion.SinServidor : "Fallo.";
+        cut.WaitForAssertion(() => Assert.Equal(esperado, cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Solicitar revalorización");
+        Assert.Equal(0, api.Envios);
+    }
+
+    [Fact]
+    public void Error_del_post_conserva_el_formulario_y_la_seleccion_para_reintentar()
     {
         var api = new PanelPacienteApiFalsa { ErrorAlSolicitar = new ApiException(HttpStatusCode.NotFound, "El nutricionista no existe.") };
         Servicios(api);
@@ -228,13 +296,23 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
         Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
+        Boton(cut, "Confirmar").Click();
 
         cut.WaitForAssertion(() => Assert.Equal("El nutricionista no existe.", cut.Find("[role=alert]").TextContent.Trim()));
-        Assert.NotNull(Boton(cut, "Solicitar revalorización"));
+        // El formulario sigue abierto con la selección conservada (el falso no registra la revalorización cuando falla).
+        Assert.NotNull(cut.Find("#nutricionista-" + Valoracion));
+        Assert.Equal(OtroNutricionista.ToString(), cut.Find("#nutricionista-" + Valoracion).QuerySelector("option:checked")?.GetAttribute("value"));
+
+        api.ErrorAlSolicitar = null;
+        Boton(cut, "Confirmar").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
+        Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
+        Assert.Equal(2, api.Envios);
     }
 
     [Fact]
-    public void Un_segundo_clic_mientras_registra_no_lo_repite()
+    public void Doble_clic_en_confirmar_produce_un_solo_post()
     {
         var pausa = new TaskCompletionSource();
         var api = new PanelPacienteApiFalsa { PausaAlEnviar = pausa };
@@ -243,14 +321,51 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
         Boton(cut, "Solicitar revalorización").Click();
-        // El primer clic deshabilita el botón y repinta la página: el segundo se hace sobre el botón ya repintado, para
-        // que llegue al manejador vigente y sea la protección contra el doble envío la que lo descarte.
-        cut.WaitForAssertion(() => Assert.True(Boton(cut, "Solicitar revalorización").HasAttribute("disabled")));
-        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
+        Boton(cut, "Confirmar").Click();
+        cut.WaitForAssertion(() => Assert.True(Boton(cut, "Confirmar").HasAttribute("disabled")));
+        // Segundo clic descartado por la protección contra el doble envío.
+        Boton(cut, "Confirmar").Click();
         pausa.SetResult();
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal(1, api.Envios);
+    }
+
+    [Fact]
+    public void El_estado_solicitada_aparece_solo_tras_el_exito()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Assert.DoesNotContain(cut.Markup, "Revalorización solicitada");
+
+        Boton(cut, "Solicitar revalorización").Click();
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
+        Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
+    }
+
+    [Fact]
+    public void Emisor_ausente_deshabilita_confirmar_y_muestra_mensaje_claro()
+    {
+        var api = new PanelPacienteApiFalsa
+        {
+            NutricionistasElegibles = [new(OtroNutricionista, "Luis Díaz")],
+        };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("El nutricionista que emitió la valoración no está entre los elegibles.", cut.Markup));
+        var confirmar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirmar");
+        Assert.True(confirmar.HasAttribute("disabled"));
+        Assert.Equal(0, api.Envios);
     }
 
     [Fact]
@@ -346,6 +461,7 @@ public sealed class PanelPacienteTests : BunitContext
     {
         public Guid? PacienteConsultado { get; private set; }
         public Exception? ErrorAlCargar { get; set; }
+        public Exception? ErrorAlCargarNutricionistas { get; set; }
         public Exception? ErrorAlRegistrar { get; set; }
         public Exception? ErrorAlSolicitar { get; set; }
         public TaskCompletionSource? PausaAlEnviar { get; set; }
@@ -370,6 +486,12 @@ public sealed class PanelPacienteTests : BunitContext
             new(Valoracion, MenuFinal, Paciente, Nutricionista, new(Guid.NewGuid(), "Buena", 4), DateTime.UtcNow),
         ];
 
+        public List<NutricionistaElegible> NutricionistasElegibles { get; set; } =
+        [
+            new(Nutricionista, "Ana Ruiz"),
+            new(Guid.Parse("dddddddd-0000-4000-8000-000000000002"), "Luis Díaz"),
+        ];
+
         public async Task<IReadOnlyList<MenuDetalle>> ListarMenusAsync(Guid pacienteId, CancellationToken ct = default)
         {
             await Task.Yield();
@@ -382,6 +504,15 @@ public sealed class PanelPacienteTests : BunitContext
 
         public Task<IReadOnlyList<ValoracionDePaciente>> ListarValoracionesAsync(Guid pacienteId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ValoracionDePaciente>>([.. Valoraciones]);
+
+        public Task<IReadOnlyList<NutricionistaElegible>> ListarNutricionistasElegiblesAsync(CancellationToken ct = default)
+        {
+            if (ErrorAlCargarNutricionistas is { } error)
+            {
+                return Task.FromException<IReadOnlyList<NutricionistaElegible>>(error);
+            }
+            return Task.FromResult<IReadOnlyList<NutricionistaElegible>>([.. NutricionistasElegibles]);
+        }
 
         public async Task RegistrarConsumoAsync(Guid menuId, Guid pacienteId, ConsumoDelPacienteFormulario consumo, CancellationToken ct = default)
         {

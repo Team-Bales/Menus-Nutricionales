@@ -573,6 +573,70 @@ public sealed class ReportesPagesTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(antes, _reportes.UltimaConsultaDesempeno));
     }
 
+    // Un nutricionista solo puede listar los menús de las dietas que atiende (RF-07, #410): el reporte solo le ofrece esas.
+
+    private static readonly Guid DietaAjena = Guid.Parse("abcdabcd-abcd-abcd-abcd-abcdabcdabcd");
+
+    /// <summary>Pone primero en el catálogo una dieta en la que el nutricionista de la sesión no está autorizado.</summary>
+    private void AnteponerUnaDietaAjena()
+        => _catalogo.Dietas = [new(DietaAjena, "Dieta ajena", CatalogoApiFalsa.Programa, 1, 0), .. _catalogo.Dietas];
+
+    private static IEnumerable<string> OpcionesDeDieta(IRenderedComponent<ReportesDesempenoMenu> cut)
+        => cut.FindAll("#dieta option").Select(o => o.TextContent.Trim());
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_el_reporte_de_desempeno()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        Assert.Equal(["Dieta basal"], OpcionesDeDieta(cut));
+        Assert.Equal(CatalogoApiFalsa.DietaId, _menus.UltimaConsulta!.Value.DietaId);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_el_reporte_de_desempeno()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta ajena", "Dieta basal"], OpcionesDeDieta(cut)));
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Un_nutricionista_sin_dietas_autorizadas_lo_dice_y_no_consulta_menus(bool conFicha)
+    {
+        Configurar(RolesDeUsuario.Nutricionista, conFicha ? AdministracionApiFalsa.NutricionistaId.ToString() : null);
+        _administracion.Detalle = _administracion.Detalle with { DietasAutorizadas = [] };
+
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.DoesNotContain("La dieta no tiene menús.", cut.Markup);
+        Assert.Null(_menus.UltimaConsulta);
+    }
+
+    [Fact]
+    public void Si_falla_la_consulta_de_las_dietas_autorizadas_se_muestra_el_error()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        _administracion.Error = new ApiException(HttpStatusCode.Forbidden, "No puedes ver esa ficha.");
+
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No puedes ver esa ficha.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_menus.UltimaConsulta);
+    }
+
     [Fact]
     public void Sin_menus_el_reporte_de_desempeno_avisa()
     {
@@ -591,6 +655,8 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("La dieta no existe.", cut.Markup));
+        // Con un error no se sabe si la dieta tiene menús: no se afirma que no los tiene.
+        Assert.DoesNotContain("La dieta no tiene menús.", cut.Markup);
     }
 
     [Fact]

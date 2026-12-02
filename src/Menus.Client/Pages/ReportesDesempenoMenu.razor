@@ -1,10 +1,15 @@
 @* Reporte 4 (/reportes/desempeno-menu): aceptaciones y rechazos de los pacientes ante los ítems de un menú.
-   Se elige la dieta y después el menú. Tabla ordenable, gráfico de tasa de aceptación y exportación a PDF. *@
+   Se elige la dieta y después el menú. Tabla ordenable, gráfico de tasa de aceptación y exportación a PDF.
+   El Admin elige entre todas las dietas; un nutricionista, solo entre las suyas, que son las únicas cuyos menús puede
+   listar (RF-07). *@
 @page "/reportes/desempeno-menu"
+@using System.Security.Claims
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
 @inject ICatalogoApi Catalogo
 @inject IMenusApi Menus
+@inject IAdministracionApi Administracion
+@inject AuthenticationStateProvider Estado
 
 <PageTitle>Desempeño ante un menú</PageTitle>
 
@@ -55,7 +60,7 @@
 {
     <EstadoDeCarga Texto="Cargando el reporte…" />
 }
-else if (_menus.Count == 0)
+else if (_error is null && _menus.Count == 0)
 {
     <EstadoVacio Texto="La dieta no tiene menús." Detalle="Generá un menú para la dieta antes de consultar su desempeño." />
 }
@@ -118,9 +123,13 @@ else if (_filas is not null)
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        var hayDietas = false;
         try
         {
-            _dietas = await Catalogo.ListarTodasLasDietasAsync();
+            var todas = await Catalogo.ListarTodasLasDietasAsync();
+            hayDietas = todas.Count > 0;
+            _dietas = usuario.IsInRole(RolesDeUsuario.Admin) ? todas : await SoloLasAutorizadasAsync(usuario, todas);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -131,13 +140,28 @@ else if (_filas is not null)
 
         if (_dietas.Count == 0)
         {
-            _error = "No hay dietas registradas.";
+            _error = hayDietas ? "No estás autorizado en ninguna dieta." : "No hay dietas registradas.";
             _cargando = false;
             return;
         }
 
         _dietaId = _dietas[0].Id;
         await CargarMenusAsync();
+    }
+
+    /// <summary>
+    /// Las dietas en las que está autorizado el nutricionista de la sesión: la API no le deja listar los menús de las
+    /// demás (RF-07, #410). Sin su identificador en la sesión no hay ninguna.
+    /// </summary>
+    private async Task<IReadOnlyList<Dieta>> SoloLasAutorizadasAsync(ClaimsPrincipal usuario, IReadOnlyList<Dieta> dietas)
+    {
+        if (!Guid.TryParse(usuario.FindFirst(ClaimsDeSesion.EntidadId)?.Value, out var nutricionistaId))
+        {
+            return [];
+        }
+
+        var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
+        return [.. dietas.Where(d => detalle.DietasAutorizadas.Any(a => a.DietaId == d.Id))];
     }
 
     private async Task CargarMenusAsync()

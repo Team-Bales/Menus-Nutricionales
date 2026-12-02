@@ -60,6 +60,12 @@ Se implementa lo descrito arriba siguiendo al pie el diseño aprobado en el issu
    - API: `ManejadorDeExcepcionesTests` añade test para `CredencialesInvalidasException`.
    - Integración (Testcontainers): `AuthEndpointsTests`, `UsuarioMigrationTests` (escritos, no ejecutables local sin Docker).
 
+6. **Validación y vigencia del token** (#291):
+   - La API valida explícitamente el emisor, la **audiencia** (`Jwt:Audience`, que el emisor escribe en el claim `aud`), la firma (`RequireSignedTokens`), la vigencia (`RequireExpirationTime`) y un desfase de reloj configurable (`Jwt:ClockSkewSeconds`, 30 s por defecto, de 0 a 60).
+   - Un token con firma y vigencia correctas pero sin `sub` o `role` se rechaza con 401 (`JwtBearerEvents.OnTokenValidated`).
+   - **Vigencia corta: 15 minutos por defecto** (`Jwt:ExpiresMinutes`, de 1 a 60). Una configuración fuera de rango corta el arranque con un mensaje claro.
+   - **No hay refresh token**, así que la sesión dura lo que dura el token, aunque el usuario esté trabajando: el cliente cierra la sesión ante el primer 401 de una petición con token y lleva a `/login?returnUrl=…` (ADR-016), y se pierde lo que se estuviera escribiendo en un formulario. Es una decisión a propósito: un token robado sirve como mucho 15 minutos. Si el corte molesta en la demostración o en el uso real, se alarga en la configuración (hasta 60 minutos) sin tocar código; añadir refresh tokens queda fuera de alcance.
+
 ## Alternativas consideradas
 
 | Alternativa | Razón de descarte |
@@ -71,6 +77,8 @@ Se implementa lo descrito arriba siguiendo al pie el diseño aprobado en el issu
 | `GenerateToken` legacy como API principal | Se reemplaza por `Emitir`/`ITokenEmitter` que devuelve `TokenEmitido` (token + expiración) para evitar recálculo de expiración en el llamador. |
 | Enriquecer `IIdentidadAutenticada` con especialidad/jefe | Fuera de alcance (#74); el token ya lleva esos claims si el rol lo requiere. |
 | Bootstrap en migración / endpoint / seed data | Inseguro: credenciales en código/migraciones. Variables de entorno + `IHostedService` scoped es el patrón seguro. |
+| Vigencia larga (60 min o más) sin refresh token | Menos cortes de sesión, pero un token robado sirve más tiempo. Se prefiere la vigencia corta, ajustable en la configuración hasta 60 minutos. |
+| Refresh token con rotación | Evita los cortes, pero exige almacenarlos, revocarlos y un endpoint nuevo: fuera de alcance del #291. |
 | `IActorActual` migrado ya a JWT | Fuera de alcance (#74); `IIdentidadAutenticada` coexiste y no rompe `IActorActual`. |
 
 ## Consecuencias
@@ -84,11 +92,14 @@ Se implementa lo descrito arriba siguiendo al pie el diseño aprobado en el issu
 - ⚠️ Integración requiere Docker/Testcontainers (no corren local).
 - ⚠️ `JwtTokenService.GenerateToken` marcado `[Obsolete]`; consumidores internos (tests legacy) siguen funcionando.
 - ⚠️ `IIdentidadAutenticada` vs `IActorActual`: coexisten hasta #74.
+- ⚠️ Con 15 minutos y sin refresh token, la sesión se corta cada 15 minutos aunque se esté trabajando (#291). Se ajusta con `Jwt:ExpiresMinutes`.
 
 ## Referencias
 
 - Issue #70: feat(app+api): autenticación — login y registro
 - Issue #69: JWT base (ya en main)
+- Issue #291: endurecer la configuración y el ciclo de vida del JWT
+- ADR-016: autenticación en el cliente Blazor (cierre de sesión ante 401)
 - ADR-010: Capa de aplicación
 - `docs/informe.md` §2.1 (actores, roles), §4 (restricciones)
 - `docs/decisions/README.md` (índice ADRs)

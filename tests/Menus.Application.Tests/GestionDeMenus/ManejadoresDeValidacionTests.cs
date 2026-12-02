@@ -1,8 +1,10 @@
+using Menus.Application.Catalogo.Dietas.DisponibilidadCalorica;
 using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus.RegistrarReemplazo;
 using Menus.Application.GestionDeMenus.ValidarMenu;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
+using Menus.Application.Tests.Comun;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
@@ -14,6 +16,7 @@ public sealed class ManejadoresDeValidacionTests
 {
     private readonly BancoDeDietasFalso _banco = new();
     private readonly NutricionistasFalsos _nutricionistas = new();
+    private readonly CacheFalsa _cache = new();
     private readonly Dieta _dieta;
     private readonly Guid _creador = Guid.NewGuid();
 
@@ -23,7 +26,7 @@ public sealed class ManejadoresDeValidacionTests
     }
 
     private ValidarMenuHandler Validar(Guid actor)
-        => new(_banco.MenusRepo, _nutricionistas, _banco.UnidadDeTrabajo, new ActorFalso(actor));
+        => new(_banco.MenusRepo, _nutricionistas, _banco.UnidadDeTrabajo, new ActorFalso(actor), _cache);
 
     private RegistrarReemplazoHandler Reemplazar() => new(_banco.MenusRepo, _banco.UnidadDeTrabajo);
 
@@ -38,7 +41,85 @@ public sealed class ManejadoresDeValidacionTests
 
     private Guid JefeAutorizado() => _nutricionistas.Agregar(esJefe: true, _dieta.Id).Id;
 
+    /// <summary>Guarda en la caché la disponibilidad calórica (R1) de una dieta, para comprobar si se invalida.</summary>
+    private async Task<string> CachearDisponibilidadAsync(Guid dietaId)
+    {
+        var clave = CacheDeDisponibilidadCalorica.Clave(dietaId);
+        await _cache.GuardarAsync(clave, new DisponibilidadCaloricaDto(dietaId, []), TimeSpan.FromHours(1));
+        return clave;
+    }
+
+    private async Task<bool> EstaEnCacheAsync(string clave)
+        => await _cache.ObtenerAsync<DisponibilidadCaloricaDto>(clave) is not null;
+
     // ---- Validar ----
+
+    [Fact]
+    public async Task Aprobar_invalida_la_disponibilidad_calorica_de_su_dieta_y_no_la_de_otras()
+    {
+        var menu = NuevoMenu();
+        var jefe = JefeAutorizado();
+        var suya = await CachearDisponibilidadAsync(_dieta.Id);
+        var otra = await CachearDisponibilidadAsync(_banco.Agregar("Dieta basal").Id);
+
+        await Validar(jefe).HandleAsync(new ValidarMenuCommand(menu.Id, true), CancellationToken.None);
+
+        // R1 cuenta los ítems de los menús finales: un menú aprobado cambia el resultado de su dieta.
+        Assert.False(await EstaEnCacheAsync(suya));
+        Assert.True(await EstaEnCacheAsync(otra));
+    }
+
+    [Fact]
+    public async Task Rechazar_no_invalida_la_disponibilidad_calorica()
+    {
+        var menu = NuevoMenu();
+        var clave = await CachearDisponibilidadAsync(_dieta.Id);
+
+        await Validar(JefeAutorizado()).HandleAsync(new ValidarMenuCommand(menu.Id, false, "Faltan frutas"), CancellationToken.None);
+
+        Assert.True(await EstaEnCacheAsync(clave));
+    }
+
+    [Fact]
+    public async Task Si_el_dictamen_no_se_permite_no_se_invalida_nada()
+    {
+        var menu = NuevoMenu();
+        var noJefe = _nutricionistas.Agregar(esJefe: false, _dieta.Id).Id;
+        var clave = await CachearDisponibilidadAsync(_dieta.Id);
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Validar(noJefe).HandleAsync(new ValidarMenuCommand(menu.Id, true), CancellationToken.None));
+
+        Assert.True(await EstaEnCacheAsync(clave));
+    }
+
+    [Fact]
+    public async Task Si_la_base_rechaza_la_aprobacion_no_se_invalida_nada()
+    {
+        var menu = NuevoMenu();
+        var clave = await CachearDisponibilidadAsync(_dieta.Id);
+        _banco.UnidadDeTrabajo.ErrorAlConfirmar = new ReglaDeNegocioException("El revisor no puede ser el creador del menú.", "RS-05");
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Validar(JefeAutorizado()).HandleAsync(new ValidarMenuCommand(menu.Id, true), CancellationToken.None));
+
+        // La invalidación va después del commit: si la base no confirma, el dato de la caché sigue siendo válido.
+        Assert.True(await EstaEnCacheAsync(clave));
+    }
+
+    [Fact]
+    public async Task Aprobar_un_menu_ya_dictaminado_no_invalida_nada_RS15()
+    {
+        var menu = NuevoMenu();
+        var jefe = JefeAutorizado();
+        await Validar(jefe).HandleAsync(new ValidarMenuCommand(menu.Id, false, "Rehacer"), CancellationToken.None);
+        var clave = await CachearDisponibilidadAsync(_dieta.Id);
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Validar(jefe).HandleAsync(new ValidarMenuCommand(menu.Id, true), CancellationToken.None));
+
+        Assert.True(await EstaEnCacheAsync(clave));
+    }
 
     [Fact]
     public async Task Aprobar_registra_el_dictamen_y_el_menu_pasa_a_ser_final()

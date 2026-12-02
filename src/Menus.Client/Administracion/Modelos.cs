@@ -17,8 +17,25 @@ public sealed record Sala(Guid Id, string Nombre);
 /// <summary>Paciente mostrado en la gestión: los datos del listado.</summary>
 public sealed record Paciente(Guid Id, string Nombre, int Edad, Guid SalaId);
 
-/// <summary>Detalle de un paciente, con su sala y sus dietas inscritas.</summary>
-public sealed record PacienteDetalle(Guid Id, string Nombre, int Edad, SalaDelPaciente Sala, IReadOnlyList<DietaInscrita> Dietas);
+/// <summary>Detalle de un paciente, con su sala, sus dietas inscritas y su consentimiento para la IA.</summary>
+public sealed record PacienteDetalle(
+    Guid Id,
+    string Nombre,
+    int Edad,
+    SalaDelPaciente Sala,
+    IReadOnlyList<DietaInscrita> Dietas,
+    ConsentimientoIAPaciente? ConsentimientoIA = null);
+
+/// <summary>Consentimiento del paciente para el uso de sus datos clínicos en el soporte de IA (#334).</summary>
+/// <param name="Otorgado"><see langword="true"/> si autoriza; <see langword="false"/> si lo revocó.</param>
+/// <param name="Fecha">Fecha del último registro o revocación; <see langword="null"/> si nunca se registró.</param>
+/// <param name="RegistradoPorUsuarioId">Usuario que lo registró o revocó.</param>
+/// <param name="RegistradoPorEmail">Correo de ese usuario, si la API lo pudo resolver.</param>
+public sealed record ConsentimientoIAPaciente(
+    bool Otorgado,
+    DateTime? Fecha,
+    Guid? RegistradoPorUsuarioId,
+    string? RegistradoPorEmail);
 
 /// <summary>Sala de un paciente, con su nombre.</summary>
 public sealed record SalaDelPaciente(Guid Id, string Nombre);

@@ -121,6 +121,50 @@ public sealed class AdministracionApiTests
     }
 
     [Fact]
+    public async Task Registrar_y_revocar_el_consentimiento_para_la_ia_envian_las_rutas()
+    {
+        var rutas = new List<(HttpMethod Metodo, string Ruta)>();
+        var handler = new HandlerFalso(req =>
+        {
+            rutas.Add((req.Method, req.RequestUri!.AbsolutePath));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var paciente = Guid.NewGuid();
+        var api = Crear(handler);
+
+        await api.RegistrarConsentimientoIAAsync(paciente);
+        await api.RevocarConsentimientoIAAsync(paciente);
+
+        Assert.Equal(
+            [
+                (HttpMethod.Post, $"/api/pacientes/{paciente}/consentimiento-ia"),
+                (HttpMethod.Delete, $"/api/pacientes/{paciente}/consentimiento-ia"),
+            ],
+            rutas);
+    }
+
+    [Fact]
+    public async Task ObtenerPacienteAsync_deserializa_el_consentimiento_para_la_ia()
+    {
+        var paciente = Guid.NewGuid();
+        var sala = Guid.NewGuid();
+        var usuario = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""
+            {"id":"{{paciente}}","nombre":"Luis","edad":45,
+             "sala":{"id":"{{sala}}","nombre":"Sala 101"},"dietas":[],
+             "consentimientoIA":{"otorgado":true,"fecha":"2026-03-04T05:06:07Z","registradoPorUsuarioId":"{{usuario}}","registradoPorEmail":"nutri@centro.test"} }
+            """));
+
+        var detalle = await Crear(handler).ObtenerPacienteAsync(paciente);
+
+        Assert.NotNull(detalle.ConsentimientoIA);
+        Assert.True(detalle.ConsentimientoIA.Otorgado);
+        Assert.Equal(usuario, detalle.ConsentimientoIA.RegistradoPorUsuarioId);
+        Assert.Equal("nutri@centro.test", detalle.ConsentimientoIA.RegistradoPorEmail);
+        Assert.NotNull(detalle.ConsentimientoIA.Fecha);
+    }
+
+    [Fact]
     public async Task Operaciones_de_autorizacion_y_jefatura_envian_las_rutas_correctas()
     {
         var rutas = new List<(HttpMethod Metodo, string Ruta)>();

@@ -322,8 +322,16 @@ internal sealed class UnidadDeTrabajoFalsaDeDietas : IUnitOfWork
 {
     public int Confirmaciones { get; private set; }
 
+    /// <summary>Si está, el commit lo lanza, como cuando un trigger de la base rechaza la operación.</summary>
+    public Exception? ErrorAlConfirmar { get; set; }
+
     public Task<int> CommitAsync(CancellationToken cancellationToken = default)
     {
+        if (ErrorAlConfirmar is not null)
+        {
+            return Task.FromException<int>(ErrorAlConfirmar);
+        }
+
         Confirmaciones++;
         return Task.FromResult(1);
     }

@@ -23,6 +23,7 @@ public sealed class PanelPacienteTests : BunitContext
     private static readonly Guid Arroz = Guid.Parse("11111111-0000-4000-8000-000000000002");
     private static readonly Guid Valoracion = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000001");
     private static readonly Guid Nutricionista = Guid.Parse("dddddddd-0000-4000-8000-000000000001");
+    private static readonly Guid ValoracionOtra = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000002");
 
     private static string Ayer => DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd");
 
@@ -405,6 +406,27 @@ public sealed class PanelPacienteTests : BunitContext
         var confirmar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirmar");
         Assert.True(confirmar.HasAttribute("disabled"));
         Assert.Equal(0, api.Envios);
+    }
+
+    [Fact]
+    public void Con_dos_valoraciones_abrir_una_no_abre_selector_en_la_otra()
+    {
+        var api = new PanelPacienteApiFalsa();
+        api.Valoraciones =
+        [
+            api.Valoraciones[0],
+            api.Valoraciones[0] with { Id = ValoracionOtra },
+        ];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Solicitar revalorización")));
+
+        // Abre la primera: solo ella muestra el selector, la otra sigue ofreciendo "Solicitar revalorización".
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+
+        Assert.Equal(1, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Solicitar revalorización"));
+        Assert.DoesNotContain(cut.Markup, "nutricionista-" + ValoracionOtra);
     }
 
     [Fact]

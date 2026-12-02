@@ -16,7 +16,7 @@ public sealed class CantidadTotalAlimentosTests
     [Theory]
     [InlineData(1)]
     [InlineData(10)]
-    [InlineData(100)]
+    [InlineData(50)]
     public void Crear_VariosValoresPositivos_SonValidos(int valor)
     {
         var cantidad = CantidadTotalAlimentos.Crear(valor);
@@ -31,6 +31,23 @@ public sealed class CantidadTotalAlimentosTests
     public void Crear_ValorNoPositivo_LanzaDatoInvalidoException(int valor)
     {
         Assert.Throws<DatoInvalidoException>(() => CantidadTotalAlimentos.Crear(valor));
+    }
+
+    [Theory]
+    [InlineData(51)]
+    [InlineData(100)]
+    [InlineData(int.MaxValue)]
+    public void Crear_ValorMayorQueElMaximo_LanzaDatoInvalidoException(int valor)
+    {
+        var error = Assert.Throws<DatoInvalidoException>(() => CantidadTotalAlimentos.Crear(valor));
+
+        Assert.Contains("50", error.Message);
+    }
+
+    [Fact]
+    public void Maximo_Es50()
+    {
+        Assert.Equal(50, CantidadTotalAlimentos.Maximo);
     }
 
     [Fact]

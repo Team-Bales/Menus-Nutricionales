@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Claims;
 using Bunit;
 using Menus.Client.GestionDeMenus;
@@ -347,6 +348,44 @@ public sealed class PanelPacienteTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
+    }
+
+    [Fact]
+    public void Cambiar_a_un_valor_que_no_es_un_guid_conserva_la_seleccion_previa()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        var select = cut.WaitForElement("#nutricionista-" + Valoracion);
+        select.Change("no-es-un-guid");
+
+        Assert.Equal(Nutricionista.ToString(), select.QuerySelector("option:checked")?.GetAttribute("value"));
+        Assert.Equal("Ana Ruiz", select.QuerySelector("option:checked")?.TextContent);
+        Assert.Equal(0, api.Envios);
+    }
+
+    [Fact]
+    public void Confirmar_sin_nutricionista_seleccionado_no_envia()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        var pagina = cut.Instance;
+        var valoracion = api.Valoraciones[0];
+
+        // Sin selección (null), confirmar debe salir temprano sin enviar.
+        var campo = typeof(PanelPacientePage).GetField("_nutricionistaSeleccionado", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        campo.SetValue(pagina, null);
+        var metodo = typeof(PanelPacientePage).GetMethod("ConfirmarRevalorizacion", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        metodo.Invoke(pagina, new object[] { valoracion });
+
+        Assert.Equal(0, api.Envios);
+        Assert.DoesNotContain("Revalorización solicitada.", cut.Markup);
     }
 
     [Fact]

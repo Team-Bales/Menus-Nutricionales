@@ -397,9 +397,11 @@ public sealed class ReportesPagesTests : BunitContext
         var otro = Guid.Parse("abababab-abab-abab-abab-abababababab");
         _administracion.Nutricionistas.Add(new(otro, "Luis García", CatalogoApiFalsa.Especialidad, false));
         var cut = Render<ReportesDictamenes>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#revisor")));
 
-        cut.Find("#revisor").Change(otro.ToString());
+        // La carga inicial repinta la página: se espera a que termine y, si aun así el manejador del selector quedó
+        // obsoleto entre buscarlo y cambiarlo (UnknownEventHandlerId), se repite el cambio.
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        cut.WaitForAssertion(() => cut.Find("#revisor").Change(otro.ToString()));
 
         cut.WaitForAssertion(
             () => Assert.Equal(otro, _reportes.UltimaConsultaDictamenes!.Value.RevisorId),

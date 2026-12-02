@@ -34,4 +34,30 @@ public sealed class RutasDeSesionTests : BunitContext
 
         Assert.Equal(esperado, RutasDeSesion.LoginVolviendoAqui(navegacion));
     }
+
+    [Theory]
+    [InlineData("/", "/login?sesion=caducada")]
+    [InlineData("/perfil", "/login?returnUrl=%2Fperfil&sesion=caducada")]
+    [InlineData("/menus?page=2", "/login?returnUrl=%2Fmenus%3Fpage%3D2&sesion=caducada")]
+    public void LoginVolviendoAqui_con_la_sesion_caducada_lo_indica_para_avisar_en_el_login(string actual, string esperado)
+    {
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo(actual);
+
+        Assert.Equal(esperado, RutasDeSesion.LoginVolviendoAqui(navegacion, sesionCaducada: true));
+    }
+
+    [Theory]
+    [InlineData("/login", true)]
+    [InlineData("/login?returnUrl=%2Fmenus&sesion=caducada", true)]
+    [InlineData("/", false)]
+    [InlineData("/menus", false)]
+    [InlineData("/loginx", false)]
+    public void EstaEnElLogin_reconoce_la_pantalla_de_inicio_de_sesion(string actual, bool esperado)
+    {
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo(actual);
+
+        Assert.Equal(esperado, RutasDeSesion.EstaEnElLogin(navegacion));
+    }
 }

@@ -176,8 +176,8 @@ public sealed class ProveedorDeEstadoDeAutenticacion(IAlmacenDeSesion almacen) :
 }
 
 /// <summary>
-/// Agrega el JWT vigente a cada llamada saliente de la API y cierra la sesión si la API
-/// la rechaza con 401.
+/// Agrega el JWT vigente a cada llamada saliente de la API y cierra la sesión si el token guardado
+/// caducó o si la API lo rechaza con 401 (ADR-016).
 /// </summary>
 /// <remarks>
 /// <see cref="ISesionAutenticada"/> y <see cref="NavigationManager"/> se resuelven en el momento
@@ -186,36 +186,69 @@ public sealed class ProveedorDeEstadoDeAutenticacion(IAlmacenDeSesion almacen) :
 /// </remarks>
 public sealed class AutorizacionHandler(IAlmacenDeSesion almacen, IServiceProvider servicios) : DelegatingHandler
 {
+    /// <summary>
+    /// <c>detail</c> del 401 que se responde sin llamar a la API cuando el token caducó: lo muestra la página
+    /// que hizo la llamada mientras se va al login.
+    /// </summary>
+    public const string MensajeSesionCaducada = "Tu sesión caducó. Vuelve a iniciar sesión para continuar.";
+
+    private const string RutaDeLogin = "/api/auth/login";
+
     /// <inheritdoc/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var token = await almacen.ObtenerTokenAsync();
-        var enviaToken = false;
-        if (!string.IsNullOrWhiteSpace(token))
+        if (string.IsNullOrWhiteSpace(token))
         {
-            if (TokenJwt.LeerClaimsVigentes(token) is null)
-            {
-                // Caducado o mal formado: no se manda y se borra para no arrastrarlo.
-                await almacen.EliminarTokenAsync();
-            }
-            else
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                enviaToken = true;
-            }
+            // Sin sesión: un 401 es, por ejemplo, el de unas credenciales incorrectas en el login, y eso
+            // lo muestra la propia pantalla.
+            return await base.SendAsync(request, cancellationToken);
         }
 
-        var response = await base.SendAsync(request, cancellationToken);
-
-        // Solo cuenta como sesión caducada si se mandó un token: un 401 sin token es, por ejemplo,
-        // el de unas credenciales incorrectas en el login, y eso lo muestra la propia pantalla.
-        if (enviaToken && response.StatusCode == HttpStatusCode.Unauthorized)
+        if (TokenJwt.LeerClaimsVigentes(token) is null)
         {
-            await servicios.GetRequiredService<ISesionAutenticada>().CerrarSesionAsync();
-            var navegacion = servicios.GetRequiredService<NavigationManager>();
-            navegacion.NavigateTo(RutasDeSesion.LoginVolviendoAqui(navegacion));
+            // Caducado o mal formado: se borra y no se manda. Si no es el propio login, la sesión terminó
+            // (#424): sin cerrarla, la UI seguiría mostrándola y cada llamada fallaría con 401.
+            await almacen.EliminarTokenAsync();
+            if (EsElLogin(request))
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+
+            await CerrarLaSesionAsync();
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                RequestMessage = request,
+                Content = JsonContent.Create(new { title = "Sesión caducada", status = 401, detail = MensajeSesionCaducada }),
+            };
+        }
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            await CerrarLaSesionAsync();
         }
 
         return response;
     }
+
+    /// <summary>
+    /// Cierra la sesión y lleva al login, que avisa de la caducidad y vuelve a la página actual. Si ya se está
+    /// en el login no navega: con varias peticiones en paralelo, la primera ya llevó allí con el <c>returnUrl</c>,
+    /// y las siguientes lo pisarían con un login sin él.
+    /// </summary>
+    private async Task CerrarLaSesionAsync()
+    {
+        await servicios.GetRequiredService<ISesionAutenticada>().CerrarSesionAsync();
+        var navegacion = servicios.GetRequiredService<NavigationManager>();
+        if (!RutasDeSesion.EstaEnElLogin(navegacion))
+        {
+            navegacion.NavigateTo(RutasDeSesion.LoginVolviendoAqui(navegacion, sesionCaducada: true));
+        }
+    }
+
+    // HttpClient ya resolvió la dirección contra su BaseAddress antes de llegar a los handlers.
+    private static bool EsElLogin(HttpRequestMessage request)
+        => request.RequestUri!.AbsolutePath.EndsWith(RutaDeLogin, StringComparison.OrdinalIgnoreCase);
 }

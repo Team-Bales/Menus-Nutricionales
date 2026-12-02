@@ -14,8 +14,11 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
    - *Riesgo aceptado:* si la aplicación tuviera un XSS, un script podría leer el token. El cliente no inserta HTML sin escapar (Blazor escapa por defecto y no se usa `MarkupString` con datos de usuario), y el token caduca. La alternativa robusta es una cookie `HttpOnly` emitida por la API, pero cambia el contrato de autenticación del ADR-011 y añade CSRF. Queda como trabajo futuro.
 
 2. **`AutorizacionHandler` reemplaza a `ActorHeaderHandler`** (supera la decisión 2 del ADR-013). Es un `DelegatingHandler` que:
-   - agrega `Authorization: Bearer` solo si el token sigue vigente; si caducó o está mal formado, lo borra y no lo manda;
-   - si la API responde **401 a una petición que llevaba token**, cierra la sesión y lleva a `/login?returnUrl=…`. Un 401 sin token (credenciales incorrectas en el login) no cierra nada: lo muestra la pantalla de login;
+   - agrega `Authorization: Bearer` solo si el token sigue vigente;
+   - si el token guardado **caducó o está mal formado**, lo borra, **no hace la petición**, cierra la sesión y lleva a `/login?returnUrl=…&sesion=caducada`. A la página que llamó le devuelve un 401 cuyo `detail` explica la caducidad (#424). Solo deja pasar el propio login (`api/auth/login`), que no necesita token;
+   - si la API responde **401 a una petición que llevaba token**, también cierra la sesión y lleva a `/login?returnUrl=…&sesion=caducada`. Un 401 sin token (credenciales incorrectas en el login) no cierra nada: lo muestra la pantalla de login;
+   - el login avisa «Tu sesión caducó. Vuelve a iniciar sesión para continuar.» cuando trae `sesion=caducada`;
+   - si ya está en el login, cierra la sesión pero no vuelve a navegar: con varias peticiones en paralelo, la primera ya llevó allí con el `returnUrl`, y las siguientes lo pisarían;
    - resuelve `ISesionAutenticada` y `NavigationManager` en el momento de usarlos, no en el constructor, para no crear una dependencia circular `HttpClient` → handler → proveedor de estado.
 
 3. **Las páginas exigen los mismos roles que la API** (`RolesDeUsuario`):
@@ -42,7 +45,8 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
 
 ## Consecuencias
 
-- ✅ La sesión caducada se detecta en la primera llamada que la API rechaza, y el usuario vuelve al login sin perder la página en la que estaba.
+- ✅ La sesión caducada se detecta en la primera llamada después de que caduque el token, o en la primera que la API rechaza. El usuario vuelve al login con un aviso que explica por qué, y sin perder la página en la que estaba (#424).
+- ⚠️ Sin peticiones no se detecta: una página abierta sin hacer nada sigue mostrando la sesión hasta la siguiente acción. Cerrarla justo al vencer exigiría un temporizador en el proveedor de estado, y quedó fuera de alcance (#424).
 - ✅ Los roles de la UI se cambian en un solo sitio (`RolesDeUsuario`), cuyo comentario remite a `Politicas` de la API.
 - ⚠️ `RolesDeUsuario` duplica los valores de `Menus.Domain.RolesUsuario`, porque el cliente no referencia el dominio. Si se agrega un rol o cambia una política, hay que tocar los dos.
 - ⚠️ El token en `localStorage` sigue siendo legible ante un XSS (decisión 1).

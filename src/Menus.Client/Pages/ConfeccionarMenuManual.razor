@@ -1,0 +1,261 @@
+@* Confección manual de un menú (RF-11, #393): formulario reutilizable para elegir ítems y, opcionalmente, vincular un *@
+
+@inject IMenusApi ApiDeMenus
+@inject ICatalogoApi Catalogo
+@inject IAdministracionApi Administracion
+@inject AuthenticationStateProvider Estado
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-1">Confección manual de menú</h2>
+        <p class="text-muted mb-3">Elige los ítems (alimentos o platos) del menú. Queda en estado Pendiente, listo para el dictamen clínico.</p>
+
+        <AvisoDeError Mensaje="@_error" />
+        @if (!string.IsNullOrWhiteSpace(_aviso))
+        {
+            <div class="alert alert-success" role="status">@_aviso</div>
+        }
+
+        @if (_cargando)
+        {
+            <EstadoDeCarga Texto="Cargando catálogos…" />
+        }
+        else
+        {
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="dieta">Dieta</label>
+                    <InputSelect id="dieta" class="form-select" @bind-Value="_formulario.DietaId">
+                        <option value="@Guid.Empty">Selecciona una dieta</option>
+                        @foreach (var dieta in _dietasAutorizadas)
+                        {
+                            <option value="@dieta.Id">@dieta.Nombre</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="origen">Reemplaza a menú rechazado (opcional)</label>
+                    <select id="origen" class="form-select" @bind="_formulario.MenuRechazadoId">
+                        <option value="@Guid.Empty">Ninguno</option>
+                        @if (_menuRechazado is { } rechazado)
+                        {
+                            <option value="@rechazado.Id" selected>@($"Rechazado el {rechazado.FechaCreacion:dd/MM/yyyy HH:mm}")</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <hr class="my-3" />
+            <div class="row g-3">
+                <div class="col-12 col-md-8">
+                    <label class="form-label" for="buscador">Buscar alimento o plato por nombre</label>
+                    <input id="buscador" class="form-control" @bind="_busqueda" @bind:event="oninput" placeholder="Busca por nombre…" disabled="@(_formulario.DietaId == Guid.Empty)" />
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-end">
+                    <button class="btn btn-outline-secondary w-100" disabled="@(_itemsSeleccionados.Count == 0 || _guardando)" @onclick="LimpiarSeleccion">Limpiar selección</button>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-8">
+                    <h6 class="text-muted mb-2">Catálogo (@_filtrados.Count resultado(s))</h6>
+                    @if (_filtrados.Count == 0)
+                    {
+                        <div class="text-muted small">No se encontraron ítems.</div>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush small">
+                            @foreach (var item in _filtrados)
+                            {
+                                var yaSeleccionado = _itemsSeleccionados.Contains(item.Id);
+                                <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center @(yaSeleccionado ? "bg-light-subtle" : "")">
+                                    <div>
+                                        <div class="fw-semibold">@item.Nombre</div>
+                                        <div class="text-truncate small text-muted">@item.Clase</div>
+                                    </div>
+                                    @if (yaSeleccionado)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="(() => Quitar(item.Id))">Quitar</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-primary" @onclick="(() => Agregar(item.Id))" disabled="@_guardando">Agregar</button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="col-12 col-md-4">
+                    <h6 class="text-muted mb-2">Ítems elegidos (@_itemsSeleccionados.Count)</h6>
+                    @if (_itemsSeleccionados.Count == 0)
+                    {
+                        <div class="text-muted small">No hay ítems elegidos.</div>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush small mb-3">
+                            @foreach (var id in _itemsSeleccionados)
+                            {
+                                var item = _todosLosItems.First(i => i.Id == id);
+                                <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <div>@item.Nombre <span class="badge text-bg-secondary">@item.Clase</span></div>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="(() => Quitar(id))">Quitar</button>
+                                </div>
+                            }
+                        </div>
+                        <div class="d-grid">
+                            <button class="btn btn-primary" disabled="@_guardando" @onclick="Confeccionar">@(_guardando ? "Confeccionando…" : "Confeccionar menú")</button>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (_advertencias.Count > 0)
+            {
+                <div class="alert alert-warning mt-3">
+                    <h6 class="text-warning mb-2">Advertencias de compatibilidad</h6>
+                    <ul class="mb-0 small">@foreach (var advertencia in _advertencias) { <li>@advertencia</li> }</ul>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private sealed record ItemCatalogo(Guid Id, string Nombre, string Clase);
+
+    private readonly ConfeccionarMenuManualFormulario _formulario = new();
+    [Parameter] public Guid DietaId { get; set; } = Guid.Empty;
+    [Parameter] public Guid? MenuRechazadoId { get; set; }
+    [Parameter] public EventCallback<ConfeccionMenuManualResultado> OnConfeccionado { get; set; }
+    private IReadOnlyList<Dieta> _dietasAutorizadas = [];
+    private IReadOnlyList<ItemCatalogo> _todosLosItems = [];
+    private IReadOnlyList<ItemCatalogo> _filtrados = [];
+    private List<Guid> _itemsSeleccionados = [];
+    private string _busqueda = string.Empty;
+    private MenuDetalle? _menuRechazado;
+    private bool _cargando = true;
+    private bool _guardando;
+    private string? _error;
+    private string? _aviso;
+    private List<string> _advertencias = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var usuario = await Estado.GetAuthenticationStateAsync();
+            var entidadId = usuario.User.FindFirst("entidad_id")?.Value;
+            var dietasAutorizadasIds = new HashSet<Guid>();
+            if (Guid.TryParse(entidadId, out var nutricionistaId))
+            {
+                var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
+                dietasAutorizadasIds = [.. detalle.DietasAutorizadas.Select(d => d.DietaId)];
+            }
+
+            var dietas = await Catalogo.ListarTodasLasDietasAsync();
+            _dietasAutorizadas = [.. dietas.Where(d => dietasAutorizadasIds.Contains(d.Id))];
+
+            var alimentos = (await Catalogo.ListarTodosLosAlimentosAsync())
+                .Select(a => new ItemCatalogo(a.Id, a.Nombre, "Alimento"));
+            var platos = (await Catalogo.ListarPlatosAsync(null, null, null, 1, 100)).Data
+                .Select(p => new ItemCatalogo(p.Id, p.Nombre, "Plato"));
+            _todosLosItems = [.. alimentos.Concat(platos)];
+
+            if (DietaId != Guid.Empty && _dietasAutorizadas.Any(d => d.Id == DietaId))
+            {
+                _formulario.DietaId = DietaId;
+            }
+            else if (_dietasAutorizadas.Count > 0)
+            {
+                _formulario.DietaId = _dietasAutorizadas[0].Id;
+            }
+
+            if (MenuRechazadoId is { } rechazadoId && rechazadoId != Guid.Empty)
+            {
+                _formulario.MenuRechazadoId = rechazadoId;
+                try
+                {
+                    _menuRechazado = await ApiDeMenus.ObtenerAsync(rechazadoId);
+                }
+                catch
+                {
+                    // Si ya no se puede obtener, se deja el identificador y la API valida al crear.
+                }
+            }
+
+            AplicarFiltro();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void AplicarFiltro()
+    {
+        var texto = _busqueda.Trim().ToLowerInvariant();
+        _filtrados = string.IsNullOrWhiteSpace(texto)
+            ? _todosLosItems
+            : [.. _todosLosItems.Where(i => i.Nombre.ToLowerInvariant().Contains(texto))];
+    }
+
+    private void Agregar(Guid id)
+    {
+        if (!_itemsSeleccionados.Contains(id))
+        {
+            _itemsSeleccionados = [.. _itemsSeleccionados, id];
+        }
+    }
+
+    private void Quitar(Guid id)
+    {
+        _itemsSeleccionados = [.. _itemsSeleccionados.Where(i => i != id)];
+    }
+
+    private void LimpiarSeleccion()
+    {
+        _itemsSeleccionados = [];
+    }
+
+    private async Task Confeccionar()
+    {
+        _error = null;
+        _aviso = null;
+        _advertencias = [];
+        _guardando = true;
+        try
+        {
+            var resultado = await ApiDeMenus.ConfeccionarMenuManualAsync(
+                _formulario.DietaId,
+                _itemsSeleccionados,
+                _formulario.MenuRechazadoId);
+
+            _advertencias = [.. resultado.Advertencias];
+            _aviso = $"Menú creado correctamente ({resultado.Id}).";
+            await OnConfeccionado.InvokeAsync(resultado);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}

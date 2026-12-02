@@ -9,6 +9,7 @@
 @inject ICatalogoApi Catalogo
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
+@inject NavigationManager Navegacion
 
 <PageTitle>Generación de menús</PageTitle>
 
@@ -96,6 +97,9 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_guardando">@(_guardando ? "Generando…" : "Generar menú")</button>
         </div>
     </EditForm>
+            <div class="mt-5">
+                <ConfeccionarMenuManual DietaId="@_dietaIdDesdeUrl" MenuRechazadoId="@_menuRechazadoIdDesdeUrl" OnConfeccionado="OnConfeccionadoManual" />
+            </div>
 }
 
 <section class="mt-5" aria-labelledby="menus-generados">
@@ -165,6 +169,8 @@ else
 
 @code {
     private readonly GenerarMenuFormulario _formulario = new();
+    private Guid _dietaIdDesdeUrl = Guid.Empty;
+    private Guid? _menuRechazadoIdDesdeUrl = null;
     private IReadOnlyList<Dieta> _dietas = [];
     private bool _hayDietas;
     private IReadOnlyList<Nomenclador> _tipos = [];
@@ -200,6 +206,7 @@ else
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
+        LeerParametrosDeConsulta();
         try
         {
             var dietas = Catalogo.ListarTodasLasDietasAsync();
@@ -231,6 +238,38 @@ else
         finally
         {
             _cargando = false;
+        }
+    }
+
+
+    private void LeerParametrosDeConsulta()
+    {
+        var uri = Navegacion.Uri;
+        var inicio = uri.IndexOf('?');
+        if (inicio < 0)
+        {
+            return;
+        }
+
+        foreach (var par in uri[(inicio + 1)..].Split('&'))
+        {
+            var kv = par.Split('=');
+            if (kv.Length != 2)
+            {
+                continue;
+            }
+
+            var clave = System.Net.WebUtility.UrlDecode(kv[0]);
+            var valor = System.Net.WebUtility.UrlDecode(kv[1]);
+            if (clave == "dietaId" && Guid.TryParse(valor, out var dietaId))
+            {
+                _dietaIdDesdeUrl = dietaId;
+            }
+
+            if (clave == "menuRechazadoId" && Guid.TryParse(valor, out var menuRechazadoId))
+            {
+                _menuRechazadoIdDesdeUrl = menuRechazadoId;
+            }
         }
     }
 
@@ -290,6 +329,12 @@ else
 
     /// <summary>Al cambiar de dieta, el listado sigue a la selección en lugar de quedarse con la anterior.</summary>
     private Task CambiarDieta() => Buscar();
+
+    private async Task OnConfeccionadoManual(ConfeccionMenuManualResultado resultado)
+    {
+        _aviso = $"Menú creado manualmente ({resultado.Id}).";
+        await Buscar();
+    }
 
     private async Task CargarMenus()
     {

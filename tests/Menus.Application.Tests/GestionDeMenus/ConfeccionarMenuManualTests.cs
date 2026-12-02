@@ -1,0 +1,215 @@
+using Menus.Application.Catalogo.Fichas;
+using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus.ConfeccionarMenuManual;
+using Menus.Application.Tests.Catalogo;
+using Menus.Application.Tests.Catalogo.Dietas;
+using Menus.Domain.Entidades;
+using Menus.Domain.Excepciones;
+using Menus.Domain.Nomenclators;
+
+namespace Menus.Application.Tests.GestionDeMenus;
+
+/// <summary>Pruebas del caso de uso ConfeccionarMenuManual (#393).</summary>
+public sealed class ConfeccionarMenuManualTests
+{
+    private readonly BancoDeDietasFalso _banco = new();
+    private readonly BancoFalso _items = new();
+    private readonly EvaluadorFalso _evaluador = new();
+
+    private ConfeccionarMenuManualHandler Handler(Guid? actor = null) => new(
+        _banco.DietasRepo, _banco.NutricionistasRepo, _items.ItemsRepo, _banco.MenusRepo,
+        _items.PlatosRepo, _banco.UnidadDeTrabajo, new ActorFalso(actor ?? Guid.Empty), _evaluador);
+
+    private static ConfeccionarMenuManualCommand NuevoComando(Guid dietaId, params Guid[] itemIds) => new(
+        dietaId, itemIds, null);
+
+    private static ConfeccionarMenuManualCommand ConReemplazo(Guid dietaId, Guid itemId, Guid menuRechazadoId) => new(
+        dietaId, [itemId], menuRechazadoId);
+
+    private Guid UnNutricionistaAutorizado(Guid dietaId) => _banco.AgregarNutricionista(dietaId).Id;
+
+    [Fact]
+    public async Task Confecciona_un_menu_manual_con_los_items_elegidos_y_confirma_una_vez()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item1 = _items.Agregar("Arroz", tipo: TipoPreparacion.Entrante.Id);
+        var item2 = _items.Agregar("Pollo", tipo: TipoPreparacion.PlatoFuerte.Id);
+        _evaluador.Advertencias = ["Advertencia de prueba"];
+
+        var creado = await Handler(nutricionista).HandleAsync(NuevoComando(dieta.Id, item1.Id, item2.Id), CancellationToken.None);
+
+        var menu = Assert.Single(_banco.Menus);
+        Assert.Equal(creado.Id, menu.Id);
+        Assert.Equal(dieta.Id, menu.DietaId);
+        Assert.Equal(nutricionista, menu.NutricionistaCreadorId);
+        Assert.False(menu.EsAutomatico);
+        Assert.Equal(2, menu.CantidadTotalAlimentos);
+        Assert.Equal([item1.Id, item2.Id], menu.Items.Select(i => i.ItemId));
+        // Distribución derivada: conteo / total por tipo de preparación.
+        var distribucion = menu.Distribucion.AsReadOnly().ToDictionary(d => d.TipoPreparacionId, d => d.Valor);
+        Assert.Equal(0.5m, distribucion[item1.TipoPreparacionId]);
+        Assert.Equal(0.5m, distribucion[item2.TipoPreparacionId]);
+        // Cobertura: los grupos de los ítems, sin repetir.
+        Assert.Equal(new HashSet<Guid> { item1.GrupoNutricionalId, item2.GrupoNutricionalId },
+            new HashSet<Guid>(menu.CoberturaGrupos.GrupoIds));
+        Assert.Single(creado.Advertencias);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Una_dieta_que_no_existe_es_404()
+    {
+        var nutricionista = UnNutricionistaAutorizado(_banco.Agregar("Dieta renal").Id);
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(
+            () => Handler(nutricionista).HandleAsync(NuevoComando(Guid.NewGuid(), Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Equal("dieta", error.Recurso);
+        Assert.Empty(_banco.Menus);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_item_que_no_existe_es_404_y_no_se_persiste_nada()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var existente = _items.Agregar("Arroz");
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(
+            () => Handler(nutricionista).HandleAsync(
+                NuevoComando(dieta.Id, existente.Id, Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Equal("ítem", error.Recurso);
+        Assert.Empty(_banco.Menus);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_nutricionista_no_autorizado_para_la_dieta_no_puede_confeccionar_el_menu_RS03()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var otraDieta = _banco.Agregar("Dieta blanda");
+        var nutricionista = _banco.AgregarNutricionista(otraDieta.Id);
+
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Handler(nutricionista.Id).HandleAsync(
+                NuevoComando(dieta.Id, _items.Agregar("Arroz").Id), CancellationToken.None));
+
+        Assert.Equal("RS-03", error.Regla);
+        Assert.Empty(_banco.Menus);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_actor_que_no_es_un_nutricionista_existente_es_404()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(
+            () => Handler(Guid.NewGuid()).HandleAsync(NuevoComando(dieta.Id, _items.Agregar("Arroz").Id), CancellationToken.None));
+
+        Assert.Equal("nutricionista", error.Recurso);
+    }
+
+    [Fact]
+    public async Task Un_item_prohibido_advierte_y_no_bloquea_la_creacion()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        dieta.AgregarGrupo(BancoDeDietasFalso.GrupoFrutas, TipoCobertura.Restringido);
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var prohibido = _items.Agregar("Manzana", grupo: BancoDeDietasFalso.GrupoFrutas);
+        var compatible = _items.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
+        _evaluador.Advertencias = ["El grupo de Manzana está prohibido"];
+
+        var creado = await Handler(nutricionista).HandleAsync(
+            NuevoComando(dieta.Id, prohibido.Id, compatible.Id), CancellationToken.None);
+
+        var menu = Assert.Single(_banco.Menus);
+        Assert.Equal(creado.Id, menu.Id);
+        // La advertencia se traslada a la respuesta sin bloquear la creación.
+        Assert.Single(creado.Advertencias);
+        Assert.Contains("prohibido", creado.Advertencias[0]);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_menu_rechazado_vincula_al_menu_nuevo_en_la_misma_unidad_de_trabajo()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item = _items.Agregar("Arroz");
+        var creador = Guid.NewGuid();
+        var jefe = Guid.NewGuid();
+        var menuRechazado = new Menu(
+            Guid.NewGuid(), dieta.Id, creador, DateTime.UtcNow.AddDays(-1), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        menuRechazado.Rechazar(jefe, DateTime.UtcNow, "No sirve");
+        _banco.Menus.Add(menuRechazado);
+
+        var creado = await Handler(nutricionista).HandleAsync(
+            ConReemplazo(dieta.Id, item.Id, menuRechazado.Id), CancellationToken.None);
+
+        var menu = _banco.Menus.Single(m => m.Id != menuRechazado.Id);
+        Assert.Equal(menuRechazado.Id, menu.ValidacionOrigenId);
+        Assert.True(menu.EsPendiente);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_menu_rechazado_que_no_existe_es_404_y_no_se_persiste()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item = _items.Agregar("Arroz");
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(
+            () => Handler(nutricionista).HandleAsync(
+                ConReemplazo(dieta.Id, item.Id, Guid.NewGuid()), CancellationToken.None));
+
+        Assert.Equal("menú", error.Recurso);
+        Assert.Empty(_banco.Menus);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task No_se_persiste_nada_si_el_vinculo_de_reemplazo_no_es_valido_RS17()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item = _items.Agregar("Arroz");
+        var aprobado = new Menu(
+            Guid.NewGuid(), dieta.Id, Guid.NewGuid(), DateTime.UtcNow.AddDays(-1), 1, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        aprobado.Aprobar(Guid.NewGuid(), DateTime.UtcNow, "Bien");
+        _banco.Menus.Add(aprobado);
+
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Handler(nutricionista).HandleAsync(
+                ConReemplazo(dieta.Id, item.Id, aprobado.Id), CancellationToken.None));
+
+        Assert.DoesNotContain(_banco.Menus, m => m.DietaId == dieta.Id && m.Id != aprobado.Id);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    private sealed class EvaluadorFalso : ICompatibilidadEvaluador
+    {
+        public List<string> Advertencias { get; set; } = [];
+        public Exception? Error { get; set; }
+
+        public Task<IReadOnlyList<string>> EvaluarAsync(
+            Dieta dieta,
+            IReadOnlyList<ItemAlimentario> items,
+            IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> ingredientesPorPlato,
+            CancellationToken ct)
+        {
+            if (Error is not null)
+            {
+                throw Error;
+            }
+
+            return Task.FromResult<IReadOnlyList<string>>(Advertencias);
+        }
+    }
+}

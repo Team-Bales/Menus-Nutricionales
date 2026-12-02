@@ -132,9 +132,25 @@ internal sealed class MenusApiFalsa : IMenusApi
     public SolicitudDeGeneracion? UltimaSolicitud { get; private set; }
     public (Guid DietaId, int Page, int Size)? UltimaConsulta { get; private set; }
     public List<Guid> DetallesPedidos { get; } = [];
+    public List<string> AdvertenciasConfeccion { get; set; } = [];
 
     public Task<Guid> GenerarAutomaticamenteAsync(SolicitudDeGeneracion solicitud, CancellationToken ct = default)
         => Resultado(ErrorAlGenerar, solicitud);
+
+
+    public (Guid DietaId, IReadOnlyList<Guid> ItemIds, Guid? MenuRechazadoId)? UltimaConfeccion { get; private set; }
+    public Exception? ErrorAlConfeccionar { get; set; }
+
+    public async Task<ConfeccionMenuManualResultado> ConfeccionarMenuManualAsync(
+        Guid dietaId,
+        IReadOnlyList<Guid> itemIds,
+        Guid? menuRechazadoId = null,
+        CancellationToken ct = default)
+    {
+        await Resultado(ErrorAlConfeccionar, true);
+        UltimaConfeccion = (dietaId, itemIds, menuRechazadoId);
+        return new ConfeccionMenuManualResultado(MenuId, AdvertenciasConfeccion);
+    }
 
     public Task<Pagina<MenuResumen>> ListarPorDietaAsync(Guid dietaId, int page, int size, CancellationToken ct = default)
     {

@@ -232,6 +232,21 @@ public sealed class RevisionMenuTests : BunitContext
     }
 
     [Fact]
+    public void Un_menu_rechazado_sin_reemplazo_ofrece_confeccionar_reemplazo_vinculado()
+    {
+        var api = new MenusApiFalsa();
+        api.Detalle = api.Detalle with { Estado = "Rechazado", Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), DateTime.UtcNow, false, null) };
+        Servicios(esJefe: true, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Confeccionar reemplazo", cut.Markup));
+        var enlace = cut.Find("a[href*='menuRechazadoId']");
+        Assert.Contains($"dietaId={CatalogoApiFalsa.DietaId}", enlace.GetAttribute("href"));
+        Assert.Contains($"menuRechazadoId={MenuEnRevision}", enlace.GetAttribute("href"));
+    }
+
+    [Fact]
     public void Mientras_carga_usa_el_estado_de_carga_compartido()
     {
         // El detalle no responde hasta después de comprobar: si respondiera antes, el estado de carga ya no estaría.

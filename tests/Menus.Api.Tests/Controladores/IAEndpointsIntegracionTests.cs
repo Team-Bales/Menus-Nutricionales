@@ -33,6 +33,7 @@ public sealed class IAEndpointsIntegracionTests
     private const string MensajeNoDisponible = "La IA no está disponible ahora. Inténtalo de nuevo más tarde.";
     private const string ClaveJwt = "clave-de-prueba-de-al-menos-treinta-y-dos-bytes";
     private const string EmisorJwt = "pruebas";
+    private const string AudienciaJwt = "pruebas-api";
 
     private readonly WebApplicationFactory<Program> _factory;
 
@@ -46,6 +47,7 @@ public sealed class IAEndpointsIntegracionTests
                     .UseSetting("ConnectionStrings:Postgres", "Host=localhost;Database=sin_uso")
                     .UseSetting("Jwt:Key", ClaveJwt)
                     .UseSetting("Jwt:Issuer", EmisorJwt)
+                    .UseSetting("Jwt:Audience", AudienciaJwt)
                     .UseSetting("RateLimiting:PermitLimit", "1000")
                     .UseSetting("RateLimiting:WindowSeconds", "60")
                     .ConfigureTestServices(servicios =>
@@ -316,7 +318,7 @@ public sealed class IAEndpointsIntegracionTests
 
     private static string Token(string rol, Guid? entidadId = null)
     {
-        var options = new Menus.Infrastructure.Security.JwtOptions { Key = ClaveJwt, Issuer = EmisorJwt, ExpiresMinutes = 5 };
+        var options = new Menus.Infrastructure.Security.JwtOptions { Key = ClaveJwt, Issuer = EmisorJwt, Audience = AudienciaJwt, ExpiresMinutes = 5 };
         var servicio = new Menus.Infrastructure.Security.JwtTokenService(Microsoft.Extensions.Options.Options.Create(options));
         return servicio.Emitir(Guid.NewGuid(), rol, entidadId).Token;
     }

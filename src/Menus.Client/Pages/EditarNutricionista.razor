@@ -1,0 +1,130 @@
+@* Edición de un nutricionista (/admin/nutricionistas/{id}/editar), solo Admin, como la API (#396). Cambia su
+   nombre y su especialidad; al guardar vuelve a su detalle, que recarga los datos desde la API. *@
+@page "/admin/nutricionistas/{Id:guid}/editar"
+@attribute [Authorize(Roles = RolesDeUsuario.Admin)]
+@inject IAdministracionApi Api
+@inject ICatalogoApi Catalogo
+@inject NavigationManager Navegacion
+
+<PageTitle>Editar nutricionista</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Editar nutricionista</h1>
+        <p class="page-subtitle">Cambia su nombre y su especialidad. El correo y la contraseña no se editan aquí.</p>
+    </div>
+</div>
+
+<AvisoDeError Mensaje="@_error" />
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (_especialidades is { Count: 0 })
+{
+    <div class="alert alert-info" role="status">
+        No hay especialidades registradas. <a href="admin/nomencladores">Crea una especialidad</a> antes de editar nutricionistas.
+    </div>
+}
+else if (_nutricionista is not null && _especialidades is not null)
+{
+    <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm">
+        <DataAnnotationsValidator />
+        <ErroresDeLaApi Errores="@_errores" />
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="nombre">Nombre</label>
+                <InputText id="nombre" class="form-control" @bind-Value="_formulario.Nombre" />
+                <ValidationMessage For="@(() => _formulario.Nombre)" />
+            </div>
+            <div class="mt-3">
+                <label class="form-label" for="especialidad">Especialidad</label>
+                <InputSelect id="especialidad" class="form-select" @bind-Value="_formulario.EspecialidadId">
+                    <option value="@Guid.Empty">Elige una especialidad</option>
+                    @foreach (var especialidad in _especialidades)
+                    {
+                        <option value="@especialidad.Id">@especialidad.Nombre</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => _formulario.EspecialidadId)" />
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_guardando">Guardar cambios</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    /// <summary>Id del nutricionista, de la ruta.</summary>
+    [Parameter] public Guid Id { get; set; }
+    private readonly NutricionistaEdicionFormulario _formulario = new();
+    private NutricionistaDetalle? _nutricionista;
+    private IReadOnlyList<Nomenclador>? _especialidades;
+    private IReadOnlyDictionary<string, string[]>? _errores;
+    private bool _cargando = true;
+    private bool _guardando;
+    private string? _error;
+
+    /// <summary>Carga el nutricionista y las especialidades; sin ellas no se puede completar el formulario.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _especialidades = await Catalogo.ListarEspecialidadesAsync();
+            _nutricionista = await Api.ObtenerNutricionistaAsync(Id);
+            _formulario.Nombre = _nutricionista.Nombre;
+            _formulario.EspecialidadId = _nutricionista.EspecialidadId;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        // Un segundo envío mientras se guarda no debe repetir la actualización.
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        _error = null;
+        _errores = null;
+        try
+        {
+            await Api.ActualizarNutricionistaAsync(Id, _formulario);
+            Navegacion.NavigateTo($"/admin/nutricionistas/{Id}");
+        }
+        catch (ApiException ex)
+        {
+            // 404, 422 con errores por campo o sin servidor: lo escrito se conserva.
+            _error = ex.Message;
+            _errores = ex.Errores;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Volver() => Navegacion.NavigateTo($"/admin/nutricionistas/{Id}");
+}

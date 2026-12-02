@@ -2,6 +2,7 @@ using Menus.Application.Comun;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
+using Menus.Domain;
 using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Tests.Catalogo.Dietas;
@@ -26,6 +27,8 @@ internal sealed class BancoDeDietasFalso
 
     public List<Nutricionista> Nutricionistas { get; } = [];
 
+    public List<Usuario> Usuarios { get; } = [];
+
     /// <summary>Grupos que excluye cada restricción alimentaria (#101: <see cref="DietasFalsas.GetGruposProhibidosAsync"/>).</summary>
     public Dictionary<Guid, List<Guid>> GruposExcluidosPorRestriccion { get; } = [];
 
@@ -41,6 +44,25 @@ internal sealed class BancoDeDietasFalso
     public MenusFalsos MenusRepo => new(this);
 
     public NutricionistasFalsos NutricionistasRepo => new(this);
+
+    public UsuariosFalsos UsuariosRepo => new(this);
+
+    /// <summary>Agrega un usuario con el correo indicado (#334: para resolver quién registró el consentimiento).</summary>
+    public Usuario AgregarUsuario(string email, string rol = RolesUsuario.Nutricionista, Guid? entidadId = null)
+        => AgregarUsuario(Guid.NewGuid(), email, rol, entidadId);
+
+    /// <summary>Agrega un usuario con identificador, correo y rol indicados.</summary>
+    public Usuario AgregarUsuario(Guid id, string email, string rol = RolesUsuario.Nutricionista, Guid? entidadId = null)
+    {
+        var usuario = Usuario.Crear(
+            id,
+            email,
+            "$2a$12$hash-de-prueba",
+            rol,
+            rol == RolesUsuario.Admin ? null : entidadId ?? Guid.NewGuid());
+        Usuarios.Add(usuario);
+        return usuario;
+    }
 
     /// <summary>Agrega un nutricionista autorizado para las dietas indicadas (#71, #98).</summary>
     public Nutricionista AgregarNutricionista(params Guid[] dietasAutorizadas)
@@ -316,6 +338,29 @@ internal sealed class NutricionistasFalsos(BancoDeDietasFalso banco) : INutricio
         IReadOnlyList<Nutricionista> enLaPagina = [.. filtrados.Skip((pagina - 1) * tamano).Take(tamano)];
         return Task.FromResult((enLaPagina, filtrados.Count));
     }
+}
+
+internal sealed class UsuariosFalsos(BancoDeDietasFalso banco) : IUsuarioRepository
+{
+    public Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.FromResult(banco.Usuarios.Find(u => u.Id == id));
+
+    public Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Usuario>>([.. banco.Usuarios]);
+
+    public Task AddAsync(Usuario entity, CancellationToken cancellationToken = default)
+    {
+        banco.Usuarios.Add(entity);
+        return Task.CompletedTask;
+    }
+
+    public void Remove(Usuario entity) => banco.Usuarios.Remove(entity);
+
+    public Task<Usuario?> GetByEmailAsync(string emailNormalizado, CancellationToken cancellationToken = default)
+        => Task.FromResult(banco.Usuarios.Find(u => u.Email == emailNormalizado));
+
+    public Task<bool> ExisteEmailAsync(string emailNormalizado, CancellationToken cancellationToken = default)
+        => Task.FromResult(banco.Usuarios.Exists(u => u.Email == emailNormalizado));
 }
 
 internal sealed class UnidadDeTrabajoFalsaDeDietas : IUnitOfWork

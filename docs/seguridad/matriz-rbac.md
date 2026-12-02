@@ -161,12 +161,17 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `DELETE /api/pacientes/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/pacientes/{id}/menus` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 | `GET /api/pacientes/{id}/consumos` | — | · | ✓ | ✓ | PacientePropioOPersonal |
+| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 
 > En el detalle (`GET /api/pacientes/{id}`), `menus` y `consumos`, el Paciente solo pasa si el `entidad_id`
 > del token coincide con el `id` de la ruta; si no, 403 (#77, #285).
 >
 > La baja de una dieta (`DELETE /api/pacientes/{id}/dietas/{dietaId}`) queda reservada al Admin (#77): el
 > nutricionista puede inscribir, pero no retirar la inscripción.
+>
+> El consentimiento para la IA (#334) lo registran y lo revocan el Nutricionista y el Admin; el paciente no lo gestiona
+> por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
 
 ### Salas
 

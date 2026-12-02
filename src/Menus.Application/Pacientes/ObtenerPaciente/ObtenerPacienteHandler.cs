@@ -9,7 +9,8 @@ namespace Menus.Application.Pacientes.ObtenerPaciente;
 internal sealed class ObtenerPacienteHandler(
     IPacienteRepository pacientes,
     IRepository<Sala, Guid> salas,
-    IDietaRepository dietas) : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
+    IDietaRepository dietas,
+    IUsuarioRepository usuarios) : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
 {
     /// <exception cref="NoEncontradoException">Si el paciente no existe.</exception>
     public async Task<PacienteDetalleDto> HandleAsync(ObtenerPacienteQuery solicitud, CancellationToken ct)
@@ -28,11 +29,17 @@ internal sealed class ObtenerPacienteHandler(
                 .OrderBy(d => d.Nombre, StringComparer.CurrentCulture),
         ];
 
+        // El usuario que registró el consentimiento existe mientras la fila lo referencia (FK con ON DELETE RESTRICT).
+        var registradoPor = paciente.RegistradoPorUsuarioId is { } usuarioId
+            ? (await usuarios.GetByIdAsync(usuarioId, ct))?.Email
+            : null;
+
         return new PacienteDetalleDto(
             paciente.Id,
             paciente.Nombre,
             paciente.Edad,
             new SalaDelPacienteDto(paciente.SalaId, sala!.Nombre),
-            dietasInscritas);
+            dietasInscritas,
+            ConsentimientoIADto.Desde(paciente, registradoPor));
     }
 }

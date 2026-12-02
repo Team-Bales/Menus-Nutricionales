@@ -104,6 +104,8 @@ public sealed class AutorizacionEnLaApiTests
         ["DELETE api/pacientes/{id:guid}/dietas/{dietaId:guid}"] = SoloAdmin,
         ["GET api/pacientes/{id:guid}/menus"] = PacientePropioOPersonal,
         ["GET api/pacientes/{id:guid}/consumos"] = PacientePropioOPersonal,
+        ["POST api/pacientes/{id:guid}/consentimiento-ia"] = NutricionistaOAdmin,
+        ["DELETE api/pacientes/{id:guid}/consentimiento-ia"] = NutricionistaOAdmin,
 
         ["GET api/reportes/menus-automaticos"] = NutricionistaOAdmin,
         ["GET api/reportes/alimentos-mas-usados"] = NutricionistaOAdmin,

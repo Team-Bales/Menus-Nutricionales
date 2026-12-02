@@ -9,6 +9,8 @@ using Menus.Application.Pacientes.DesinscribirDieta;
 using Menus.Application.Pacientes.InscribirDieta;
 using Menus.Application.Pacientes.ListarPacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
+using Menus.Application.Pacientes.RegistrarConsentimientoIA;
+using Menus.Application.Pacientes.RevocarConsentimientoIA;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,7 +30,7 @@ namespace Menus.Api.Controladores;
 [ApiController]
 [Route("api/pacientes")]
 [Produces("application/json")]
-public sealed class PacientesController(IDespachador despachador) : ControllerBase
+public sealed class PacientesController(IDespachador despachador, IIdentidadAutenticada identidad) : ControllerBase
 {
     /// <summary>Lista los pacientes por páginas, sin sus dietas, con filtros opcionales por sala y por dieta.</summary>
     /// <param name="sala">Sala de hospitalización.</param>
@@ -104,6 +106,35 @@ public sealed class PacientesController(IDespachador despachador) : ControllerBa
     public async Task<IActionResult> DesinscribirDieta(Guid id, Guid dietaId, CancellationToken ct)
     {
         await despachador.EnviarAsync(new DesinscribirDietaCommand(id, dietaId), ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Registra que el paciente autoriza el uso de sus datos clínicos en el soporte de IA (#334). Queda registrada la
+    /// fecha y el usuario del token.
+    /// </summary>
+    /// <response code="204">Registrado, o ya lo estaba (se actualiza la fecha y el usuario).</response>
+    /// <response code="404">El paciente no existe.</response>
+    [Authorize(Policy = Politicas.NutricionistaOAdmin)]
+    [HttpPost("{id:guid}/consentimiento-ia")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RegistrarConsentimientoIA(Guid id, CancellationToken ct)
+    {
+        await despachador.EnviarAsync(new RegistrarConsentimientoIACommand(id, identidad.UsuarioId), ct);
+        return NoContent();
+    }
+
+    /// <summary>Revoca el consentimiento del paciente para el soporte de IA (#334). Surte efecto desde la siguiente petición.</summary>
+    /// <response code="204">Revocado, o ya lo estaba (se actualiza la fecha y el usuario).</response>
+    /// <response code="404">El paciente no existe.</response>
+    [Authorize(Policy = Politicas.NutricionistaOAdmin)]
+    [HttpDelete("{id:guid}/consentimiento-ia")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevocarConsentimientoIA(Guid id, CancellationToken ct)
+    {
+        await despachador.EnviarAsync(new RevocarConsentimientoIACommand(id, identidad.UsuarioId), ct);
         return NoContent();
     }
 

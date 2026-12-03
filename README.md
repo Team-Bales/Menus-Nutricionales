@@ -40,16 +40,23 @@ Clean Architecture (Onion) en 4 capas — Dominio, Aplicación, Infraestructura,
 
 ```
 /src
-  /Menus.Domain          # Entidades, reglas de negocio, interfaces (IRepository, IUnitOfWork, Strategy)
-  /Menus.Application      # Casos de uso, orquestación
+  /Menus.Domain            # Entidades, reglas de negocio, interfaces (IRepository, IUnitOfWork, Strategy)
+  /Menus.Application       # Casos de uso, orquestación
   /Menus.Infrastructure    # Implementación de repositorios, EF Core, driver Mongo, Redis
   /Menus.Api               # Presentación — API REST, endpoints de comando y de consulta (CQRS-lite)
-  /Menus.Client            # Blazor WebAssembly
+  /Menus.Client            # Blazor WebAssembly (y su nginx.conf)
 /tests
   /Menus.Domain.Tests
   /Menus.Application.Tests
+  /Menus.Application.Tests.Auth
+  /Menus.Infrastructure.Tests
+  /Menus.Infrastructure.IntegrationTests        # Testcontainers: necesitan Docker
+  /Menus.Infrastructure.IntegrationTests.Auth   # Testcontainers: necesitan Docker
+  /Menus.Api.Tests
   /Menus.Client.Tests
-docker-compose.yml
+/docs                      # Informe de la base de datos, ADR (decisions/), IA, seguridad y el informe técnico (plantilla/)
+/scripts                   # verificar-docker-compose.sh y datos-ejemplo/
+docker-compose.yml, docker-compose.dev.yml, .env.example
 ```
 
 ## Cómo levantar el sistema
@@ -79,13 +86,15 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 
 `scripts/verificar-docker-compose.sh` comprueba estas reglas; lo ejecuta el CI.
 
-La API **no aplica las migraciones al arrancar**. La primera vez, y después de cada migración nueva, hay que aplicarlas a la base del contenedor como se explica en [Aplicar las migraciones](#aplicar-las-migraciones). Después, la aplicación queda en http://localhost:5000.
+La API **no aplica las migraciones al arrancar**. La primera vez, y después de cada migración nueva, hay que aplicarlas a la base del contenedor como se explica en [Aplicar las migraciones](#aplicar-las-migraciones). Mientras no estén aplicadas, el contenedor `menus_api` se reinicia una y otra vez (`docker compose logs api` muestra `relation "usuarios" does not exist`): es lo esperado, y arranca solo en cuanto existen las tablas. Después, la aplicación queda en http://localhost:5000.
 
 ### Aplicar las migraciones
 
-Con la herramienta `dotnet-ef` (una sola vez: `dotnet tool install --global dotnet-ef`) y los valores de `POSTGRES_*` de tu `.env`:
+Con la herramienta `dotnet-ef` en la versión que fija el repositorio (`dotnet-tools.json`) y los valores de `POSTGRES_*` de tu `.env`:
 
 ```bash
+dotnet build src/Menus.Infrastructure   # en un clon nuevo: descarga los paquetes, que dotnet ef necesita
+dotnet tool restore                     # una sola vez: instala dotnet-ef 10.0.13 para este repositorio
 dotnet ef database update \
   --project src/Menus.Infrastructure --startup-project src/Menus.Infrastructure \
   --connection "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"

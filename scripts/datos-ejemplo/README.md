@@ -66,6 +66,8 @@ Además, el catálogo de **Excluye** gana una fila: la restricción *Sin lactosa
    valores de su `.env`:
 
    ```bash
+   dotnet build src/Menus.Infrastructure   # en un clon nuevo: descarga los paquetes, que dotnet ef necesita
+   dotnet tool restore                     # instala la versión de dotnet-ef que fija el repositorio
    dotnet ef database update \
      --project src/Menus.Infrastructure --startup-project src/Menus.Infrastructure \
      --connection "Host=localhost;Port=5432;Database=<POSTGRES_DB>;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>"

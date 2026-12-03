@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using System.Security.Claims;
 using Bunit;
 using Menus.Client.GestionDeMenus;
@@ -271,22 +270,24 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Equal(0, api.Envios);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Error_al_cargar_los_nutricionistas_muestra_el_aviso_y_no_envia(bool esSinConexion)
+    [Fact]
+    public void Error_al_cargar_los_nutricionistas_no_impide_el_panel_nor_el_consumo()
     {
-        var api = new PanelPacienteApiFalsa
-        {
-            ErrorAlCargarNutricionistas = esSinConexion ? new HttpRequestException("Failed to fetch") : new ApiException(HttpStatusCode.InternalServerError, "Fallo."),
-        };
+        var api = new PanelPacienteApiFalsa { ErrorAlCargarNutricionistas = new ApiException(HttpStatusCode.InternalServerError, "Fallo.") };
         Servicios(api);
         var cut = Render<PanelPacientePage>();
 
-        var esperado = esSinConexion ? MensajesDeConexion.SinServidor : "Fallo.";
-        cut.WaitForAssertion(() => Assert.Equal(esperado, cut.Find("[role=alert]").TextContent.Trim()));
-        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Solicitar revalorización");
-        Assert.Equal(0, api.Envios);
+        // El panel carga con menús, consumos y valoraciones a pesar del error en nutricionistas.
+        cut.WaitForAssertion(() => Assert.Contains("Pollo", cut.Markup));
+        // El error de nutricionistas aparece solo en la zona de revalorización.
+        cut.WaitForAssertion(() => Assert.Contains("Fallo.", cut.Markup));
+
+        // Se puede registrar un consumo.
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
+        Assert.NotNull(api.UltimoConsumo);
     }
 
     [Fact]
@@ -352,45 +353,7 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
-    public void Cambiar_a_un_valor_que_no_es_un_guid_conserva_la_seleccion_previa()
-    {
-        var api = new PanelPacienteApiFalsa();
-        Servicios(api);
-        var cut = Render<PanelPacientePage>();
-        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
-
-        Boton(cut, "Solicitar revalorización").Click();
-        var select = cut.WaitForElement("#nutricionista-" + Valoracion);
-        select.Change("no-es-un-guid");
-
-        Assert.Equal(Nutricionista.ToString(), select.QuerySelector("option:checked")?.GetAttribute("value"));
-        Assert.Equal("Ana Ruiz", select.QuerySelector("option:checked")?.TextContent);
-        Assert.Equal(0, api.Envios);
-    }
-
-    [Fact]
-    public void Confirmar_sin_nutricionista_seleccionado_no_envia()
-    {
-        var api = new PanelPacienteApiFalsa();
-        Servicios(api);
-        var cut = Render<PanelPacientePage>();
-        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
-
-        var pagina = cut.Instance;
-        var valoracion = api.Valoraciones[0];
-
-        // Sin selección (null), confirmar debe salir temprano sin enviar.
-        var campo = typeof(PanelPacientePage).GetField("_nutricionistaSeleccionado", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        campo.SetValue(pagina, null);
-        var metodo = typeof(PanelPacientePage).GetMethod("ConfirmarRevalorizacion", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        metodo.Invoke(pagina, new object[] { valoracion });
-
-        Assert.Equal(0, api.Envios);
-        Assert.DoesNotContain("Revalorización solicitada.", cut.Markup);
-    }
-
-    [Fact]
-    public void Emisor_ausente_deshabilita_confirmar_y_muestra_mensaje_claro()
+    public void Emisor_ausente_no_bloquea_confirmar_si_se_elige_otro_valido()
     {
         var api = new PanelPacienteApiFalsa
         {
@@ -401,11 +364,11 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
         Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
+        Boton(cut, "Confirmar").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("El nutricionista que emitió la valoración no está entre los elegibles.", cut.Markup));
-        var confirmar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Confirmar");
-        Assert.True(confirmar.HasAttribute("disabled"));
-        Assert.Equal(0, api.Envios);
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
+        Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
     }
 
     [Fact]

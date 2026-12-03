@@ -1,8 +1,7 @@
 @* Panel clínico del propio paciente (/mi-atencion, #88): sus menús asignados, el consumo registrado y sus valoraciones.
    En cada menú final registra su propio consumo de un día (RF-14; la API se lo permite desde el #385), y en cada
-   valoración solicita su revalorización (RF-16) al nutricionista que la hizo: el paciente todavía no puede listar
-   nutricionistas para elegir otro (#386). La API vuelve a comprobar cada regla; sus errores se muestran sin perder
-   lo marcado. *@
+   valoración solicita su revalorización (RF-16) al nutricionista que la hizo, pudiendo elegir otro elegible (#427).
+   La API vuelve a comprobar cada regla; sus errores se muestran sin perder lo marcado. *@
 @page "/mi-atencion"
 @attribute [Authorize(Roles = RolesDeUsuario.Paciente)]
 @inject IPanelPacienteApi Api
@@ -96,24 +95,31 @@ else
                 }
                 else if (_nutricionistas.Count == 0)
                 {
-                    <span class="text-danger small">No hay nutricionistas disponibles para solicitar la revalorización.</span>
+                    @if (_errorNutricionistas is not null)
+                    {
+                        <span class="text-danger small" role="alert">@_errorNutricionistas</span>
+                    }
+                    else
+                    {
+                        <span class="text-danger small">No hay nutricionistas disponibles para solicitar la revalorización.</span>
+                    }
                 }
                 else if (_valoracionAbierta is { } abierta && abierta.Id == valoracion.Id)
                 {
                     <div class="d-flex flex-column gap-2 w-100">
+                        @if (!string.IsNullOrWhiteSpace(_errorNutricionistas))
+                        {
+                            <div class="text-danger small" role="alert">@_errorNutricionistas</div>
+                        }
                         <label class="form-label" for="nutricionista-@valoracion.Id">Nutricionista que atiende la revalorización</label>
-                        <select id="nutricionista-@valoracion.Id" class="form-control" @onchange="CambiarNutricionista" value="@(_nutricionistaSeleccionado?.ToString() ?? string.Empty)" disabled="@_enviando">
+                        <select id="nutricionista-@valoracion.Id" class="form-select" @onchange="CambiarNutricionista" value="@(_nutricionistaSeleccionado?.ToString() ?? string.Empty)" disabled="@_enviando">
                             @foreach (var nutricionista in _nutricionistas)
                             {
                                 <option value="@nutricionista.Id" selected="@(_nutricionistaSeleccionado == nutricionista.Id)">@nutricionista.Nombre</option>
                             }
                         </select>
-                        @if (!_nutricionistas.Any(n => n.Id == valoracion.NutricionistaId))
-                        {
-                            <div class="text-danger small">El nutricionista que emitió la valoración no está entre los elegibles.</div>
-                        }
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-primary" disabled="@(_enviando || !_nutricionistas.Any(n => n.Id == valoracion.NutricionistaId) || _nutricionistaSeleccionado is null)" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
+                            <button type="button" class="btn btn-primary" disabled="@(_enviando || _nutricionistaSeleccionado is null)" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
                             <button type="button" class="btn btn-outline-secondary" @onclick="CerrarRevalorizacion">Cancelar</button>
                         </div>
                     </div>
@@ -139,6 +145,7 @@ else
     private ValoracionDePaciente? _valoracionAbierta;
     private Guid? _nutricionistaSeleccionado;
     private string? _error;
+    private string? _errorNutricionistas;
     private string? _aviso;
     private bool _cargando = true;
     private bool _cargado;
@@ -160,19 +167,37 @@ else
         _cargando = false;
     }
 
-    /// <summary>Pide en paralelo los menús, los consumos, las valoraciones y los nutricionistas elegibles del paciente de la sesión.</summary>
+    /// <summary>Pide en paralelo los menús, los consumos y las valoraciones del paciente de la sesión.</summary>
     private async Task Cargar()
     {
         var menus = Api.ListarMenusAsync(_pacienteId);
         var consumos = Api.ListarConsumosAsync(_pacienteId);
         var valoraciones = Api.ListarValoracionesAsync(_pacienteId);
-        var nutricionistas = Api.ListarNutricionistasElegiblesAsync();
-        await Task.WhenAll(menus, consumos, valoraciones, nutricionistas);
+        await Task.WhenAll(menus, consumos, valoraciones);
         _menus = await menus;
         _servicios = await consumos;
         _valoraciones = await valoraciones;
-        _nutricionistas = await nutricionistas;
+        await CargarNutricionistas();
         _cargado = true;
+    }
+
+    /// <summary>Carga los nutricionistas elegibles aparte: si falla, el panel sigue funcionando y el error
+    /// solo se muestra en la zona de revalorización.</summary>
+    private async Task CargarNutricionistas()
+    {
+        _errorNutricionistas = null;
+        try
+        {
+            _nutricionistas = await Api.ListarNutricionistasElegiblesAsync();
+        }
+        catch (ApiException ex)
+        {
+            _errorNutricionistas = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _errorNutricionistas = MensajesDeConexion.SinServidor;
+        }
     }
 
     private void AbrirConsumo(MenuDetalle menu)
@@ -251,25 +276,16 @@ else
 
     private void CambiarNutricionista(ChangeEventArgs e)
     {
-        // Si se borra la selección, el campo llega vacío y se conserva la anterior.
-        if (Guid.TryParse(Convert.ToString(e.Value), out var id))
-        {
-            _nutricionistaSeleccionado = id;
-        }
+        _nutricionistaSeleccionado = Guid.Parse(Convert.ToString(e.Value));
     }
 
     private async Task ConfirmarRevalorizacion(ValoracionDePaciente valoracion)
     {
         _aviso = null;
-        var idSeleccionado = _nutricionistaSeleccionado;
-        if (idSeleccionado is null)
-        {
-            return;
-        }
 
         await EnviarAsync(async () =>
         {
-            await Api.SolicitarRevalorizacionAsync(valoracion.Id, idSeleccionado.Value);
+            await Api.SolicitarRevalorizacionAsync(valoracion.Id, _nutricionistaSeleccionado!.Value);
             _solicitadas.Add(valoracion.Id);
             _aviso = "Revalorización solicitada.";
             CerrarRevalorizacion();

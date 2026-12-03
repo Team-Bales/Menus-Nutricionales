@@ -1,0 +1,10 @@
+/* Barra de la distribución por nivel en los menús finales (#395): delgada y con los colores de la marca. */
+.barra-de-distribucion {
+    height: .5rem;
+    min-width: 4rem;
+    background-color: var(--brand-100);
+}
+
+.barra-de-distribucion .progress-bar {
+    background-color: var(--brand-600);
+}

@@ -1,0 +1,125 @@
+@* Disponibilidad calórica de una dieta, dentro de su detalle (consulta recurrente R1, #395): por nivel calórico,
+   cuántos ítems del banco son compatibles con la dieta y cuántos ítems de sus menús finales hay en ese nivel.
+   La calcula la API (servida desde Redis, #101); se vuelve a pedir cuando el detalle avisa de un cambio en los grupos
+   o las restricciones subiendo Version. *@
+@inject ICatalogoApi Api
+
+<section id="disponibilidad-calorica" class="card shadow-sm mt-4" aria-labelledby="titulo-disponibilidad-calorica">
+    <div class="card-body">
+        <h2 id="titulo-disponibilidad-calorica" class="h5 mb-1">Disponibilidad calórica</h2>
+        <p class="text-muted small mb-3">
+            Compatibles: ítems del banco cuyo grupo nutricional no está restringido por la dieta ni excluido por sus
+            restricciones. En los menús finales: los ítems de sus menús aprobados, por nivel.
+        </p>
+        <AvisoDeError Mensaje="@_error" />
+        @if (_disponibilidad is null)
+        {
+            @if (_error is null)
+            {
+                <EstadoDeCarga Texto="Cargando disponibilidad calórica…" />
+            }
+        }
+        else
+        {
+            var totalEnMenus = _disponibilidad.PorNivel.Sum(n => n.ItemsEnMenusFinales);
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Nivel calórico</th>
+                            <th class="text-end">Compatibles en el banco</th>
+                            @if (totalEnMenus > 0)
+                            {
+                                <th>En los menús finales</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var nivel in _disponibilidad.PorNivel)
+                        {
+                            <tr>
+                                <td>@nivel.NivelCaloricoNombre</td>
+                                <td class="text-end">@nivel.ItemsDelBanco</td>
+                                @if (totalEnMenus > 0)
+                                {
+                                    var porcentaje = Porcentaje(nivel.ItemsEnMenusFinales, totalEnMenus);
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="text-nowrap">@nivel.ItemsEnMenusFinales (@porcentaje %)</span>
+                                            <div class="progress barra-de-distribucion flex-grow-1" role="presentation">
+                                                <div class="progress-bar" style="width: @(porcentaje)%;"></div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (totalEnMenus == 0)
+            {
+                <div class="mt-3">
+                    <EstadoVacio Texto="Esta dieta todavía no tiene menús finales: no hay distribución por nivel que mostrar." />
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    private DisponibilidadCalorica? _disponibilidad;
+    private string? _error;
+    private Guid _dietaCargada;
+    private int _versionCargada = -1;
+    private int _consulta;
+
+    /// <summary>Dieta cuya disponibilidad se muestra.</summary>
+    [Parameter] public Guid DietaId { get; set; }
+
+    /// <summary>
+    /// Sube cada vez que cambian los grupos o las restricciones de la dieta: entonces se vuelve a consultar. Volver a
+    /// pintar el detalle con la misma dieta y la misma versión no repite la consulta.
+    /// </summary>
+    [Parameter] public int Version { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (DietaId == _dietaCargada && Version == _versionCargada)
+        {
+            return;
+        }
+
+        _dietaCargada = DietaId;
+        _versionCargada = Version;
+
+        // Si llegan dos cambios seguidos, solo cuenta la última respuesta: una más lenta y vieja no la pisa.
+        var consulta = ++_consulta;
+        DisponibilidadCalorica? disponibilidad = null;
+        string? error = null;
+        try
+        {
+            disponibilidad = await Api.ObtenerDisponibilidadCaloricaAsync(DietaId);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            error = MensajesDeConexion.SinServidor;
+        }
+
+        if (consulta != _consulta)
+        {
+            return;
+        }
+
+        _disponibilidad = disponibilidad;
+        _error = error;
+    }
+
+    /// <summary>Porcentaje entero, redondeado al más cercano (los medios, hacia arriba).</summary>
+    private static int Porcentaje(int parte, int total)
+        => (int)Math.Round(100m * parte / total, MidpointRounding.AwayFromZero);
+}

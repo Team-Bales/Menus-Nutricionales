@@ -42,6 +42,12 @@ public interface ICatalogoApi
     /// <summary>Una dieta con sus grupos cubiertos y sus restricciones (<c>GET api/dietas/{id}</c>).</summary>
     Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>
+    /// Disponibilidad calórica de la dieta, la consulta R1 (<c>GET api/dietas/{id}/disponibilidad-calorica</c>, #395).
+    /// </summary>
+    /// <exception cref="ApiException">404 si la dieta no existe.</exception>
+    Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default);
+
     /// <summary>Agrega a la dieta un grupo nutricional, requerido o restringido (<c>POST api/dietas/{id}/grupos</c>).</summary>
     Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default);
 

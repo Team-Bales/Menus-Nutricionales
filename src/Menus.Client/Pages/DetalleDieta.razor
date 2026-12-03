@@ -1,6 +1,7 @@
 @* Detalle de una dieta (/catalogo/dietas/{id}): los grupos nutricionales que cubre,
    requeridos o restringidos, y sus restricciones alimentarias. La ven el Admin y los
-   nutricionistas; agregar y quitar, editar el nombre y el programa, y darla de baja, solo el Admin (#425). *@
+   nutricionistas; agregar y quitar, editar el nombre y el programa, y darla de baja, solo el Admin (#425).
+   Debajo, su disponibilidad calórica (R1, #395), que se recalcula al cambiar grupos o restricciones. *@
 @page "/catalogo/dietas/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject ICatalogoApi Api
@@ -88,6 +89,8 @@
         </div>
     </div>
 
+    <DisponibilidadCaloricaDeLaDieta DietaId="Id" Version="_versionDeDisponibilidad" />
+
     <ValoracionesDeLaDieta DietaId="Id" />
 }
 else if (!string.IsNullOrWhiteSpace(_error))
@@ -113,6 +116,10 @@ else
     private Guid _nuevaRestriccion;
     private string? _error;
 
+    // Sube con cada cambio de grupos o restricciones que la API acepta: la disponibilidad calórica (R1, #395) depende
+    // de los grupos prohibidos y se vuelve a consultar.
+    private int _versionDeDisponibilidad;
+
     protected override async Task OnParametersSetAsync() => await Cargar();
 
     private async Task Cargar()
@@ -134,26 +141,36 @@ else
     private async Task AgregarGrupo()
     {
         if (_nuevoGrupo.GrupoNutricionalId == Guid.Empty) { _error = "Selecciona un grupo nutricional."; return; }
-        await EjecutarYRecargar(() => Api.AgregarGrupoDietaAsync(Id, _nuevoGrupo));
+        await CambiarGruposORestricciones(() => Api.AgregarGrupoDietaAsync(Id, _nuevoGrupo));
         _nuevoGrupo = new();
     }
 
-    private Task QuitarGrupo(Guid grupoId) => EjecutarYRecargar(() => Api.QuitarGrupoDietaAsync(Id, grupoId));
+    private Task QuitarGrupo(Guid grupoId) => CambiarGruposORestricciones(() => Api.QuitarGrupoDietaAsync(Id, grupoId));
 
     private async Task AgregarRestriccion()
     {
         if (_nuevaRestriccion == Guid.Empty) { _error = "Selecciona una restricción alimentaria."; return; }
-        await EjecutarYRecargar(() => Api.AgregarRestriccionDietaAsync(Id, _nuevaRestriccion));
+        await CambiarGruposORestricciones(() => Api.AgregarRestriccionDietaAsync(Id, _nuevaRestriccion));
         _nuevaRestriccion = Guid.Empty;
     }
 
-    private Task QuitarRestriccion(Guid restriccionId) => EjecutarYRecargar(() => Api.QuitarRestriccionDietaAsync(Id, restriccionId));
+    private Task QuitarRestriccion(Guid restriccionId) => CambiarGruposORestricciones(() => Api.QuitarRestriccionDietaAsync(Id, restriccionId));
 
-    private async Task EjecutarYRecargar(Func<Task> accion)
+    /// <summary>Aplica el cambio y, si la API lo acepta, pide de nuevo la disponibilidad calórica.</summary>
+    private async Task CambiarGruposORestricciones(Func<Task> accion)
+    {
+        if (await EjecutarYRecargar(accion))
+        {
+            _versionDeDisponibilidad++;
+        }
+    }
+
+    /// <summary>Ejecuta la acción y recarga el detalle; devuelve si la API la aceptó.</summary>
+    private async Task<bool> EjecutarYRecargar(Func<Task> accion)
     {
         _error = null;
-        try { await accion(); await Cargar(); }
-        catch (ApiException ex) { _error = ex.Message; }
+        try { await accion(); await Cargar(); return true; }
+        catch (ApiException ex) { _error = ex.Message; return false; }
     }
 
     private void AbrirEdicion()

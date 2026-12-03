@@ -170,6 +170,39 @@ public sealed class CatalogoApiTests
     }
 
     [Fact]
+    public async Task ObtenerDisponibilidadCaloricaAsync_pide_la_ruta_de_la_dieta_y_deserializa_los_niveles_en_su_orden()
+    {
+        var dietaId = Guid.NewGuid();
+        var bajo = Guid.NewGuid();
+        var alto = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req,
+            $$"""{"dietaId":"{{dietaId}}","porNivel":[{"nivelCaloricoId":"{{bajo}}","nivelCaloricoNombre":"Bajo","itemsDelBanco":12,"itemsEnMenusFinales":3},{"nivelCaloricoId":"{{alto}}","nivelCaloricoNombre":"Alto","itemsDelBanco":5,"itemsEnMenusFinales":0}]}"""));
+
+        var disponibilidad = await Crear(handler).ObtenerDisponibilidadCaloricaAsync(dietaId);
+
+        Assert.Equal(HttpMethod.Get, handler.Recibida!.Method);
+        Assert.Equal($"/api/dietas/{dietaId}/disponibilidad-calorica", handler.Recibida.RequestUri!.AbsolutePath);
+        Assert.Equal(dietaId, disponibilidad.DietaId);
+        Assert.Equal(
+            [new DisponibilidadPorNivel(bajo, "Bajo", 12, 3), new DisponibilidadPorNivel(alto, "Alto", 5, 0)],
+            disponibilidad.PorNivel);
+    }
+
+    [Fact]
+    public async Task ObtenerDisponibilidadCaloricaAsync_de_una_dieta_que_no_existe_lanza_el_404_con_su_mensaje()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent("""{"detail":"La dieta no existe."}""", Encoding.UTF8, "application/problem+json")
+        });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerDisponibilidadCaloricaAsync(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.NotFound, error.StatusCode);
+        Assert.Equal("La dieta no existe.", error.Message);
+    }
+
+    [Fact]
     public async Task AgregarGrupoDietaAsync_envia_el_tipo_de_cobertura_a_la_ruta_de_la_dieta()
     {
         var dietaId = Guid.NewGuid();

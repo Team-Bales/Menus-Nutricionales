@@ -67,6 +67,10 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
         => ObtenerAsync<DietaDetalle>($"api/dietas/{id}", ct);
 
     /// <inheritdoc />
+    public Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default)
+        => ObtenerAsync<DisponibilidadCalorica>($"api/dietas/{dietaId}/disponibilidad-calorica", ct);
+
+    /// <inheritdoc />
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Post, $"api/dietas/{dietaId}/grupos", grupo, ct);
 

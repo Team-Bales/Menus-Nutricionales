@@ -30,6 +30,81 @@ public sealed class DetalleDietaTests : BunitContext
     }
 
     [Fact]
+    public void Muestra_la_disponibilidad_calorica_de_la_dieta()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("#disponibilidad-calorica tbody tr").Count));
+        Assert.Contains("Disponibilidad calórica", cut.Find("#disponibilidad-calorica").TextContent);
+        Assert.Equal([CatalogoApiFalsa.DietaId], api.ConsultasDeDisponibilidad);
+    }
+
+    [Fact]
+    public void Agregar_o_quitar_grupos_y_restricciones_recalcula_la_disponibilidad_sin_recargar()
+    {
+        var grupoNuevo = Guid.NewGuid();
+        var restriccionNueva = Guid.NewGuid();
+        var api = new CatalogoApiFalsa
+        {
+            Grupos = [new(CatalogoApiFalsa.Grupo, "Cereales"), new(grupoNuevo, "Lácteos")],
+            Restricciones = [new(CatalogoApiFalsa.Restriccion, "Sin gluten"), new(restriccionNueva, "Sin lactosa")],
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+        cut.WaitForAssertion(() => Assert.Equal("20", BancoDelNivelBajo(cut)));
+
+        // Un grupo restringido saca ítems del banco: la API ya devuelve otra cifra.
+        api.Disponibilidad = ConBancoBajo(api, 12);
+        cut.Find("#grupo").Change(grupoNuevo.ToString());
+        cut.Find("#tipo-cobertura").Change(TipoCobertura.Restringido.ToString());
+        cut.Find(".col-sm-2 button").Click();
+        cut.WaitForAssertion(() => Assert.Equal("12", BancoDelNivelBajo(cut)));
+
+        api.Disponibilidad = ConBancoBajo(api, 13);
+        cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Cereales")).QuerySelector("button")!.Click();
+        cut.WaitForAssertion(() => Assert.Equal("13", BancoDelNivelBajo(cut)));
+
+        api.Disponibilidad = ConBancoBajo(api, 9);
+        cut.Find("#restriccion").Change(restriccionNueva.ToString());
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Agregar" && b.ClassList.Contains("btn-primary") && b.ParentElement!.ClassList.Contains("col-auto")).Click();
+        cut.WaitForAssertion(() => Assert.Equal("9", BancoDelNivelBajo(cut)));
+
+        api.Disponibilidad = ConBancoBajo(api, 11);
+        cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Sin gluten")).QuerySelector("button")!.Click();
+        cut.WaitForAssertion(() => Assert.Equal("11", BancoDelNivelBajo(cut)));
+
+        Assert.Equal(5, api.ConsultasDeDisponibilidad.Count);
+    }
+
+    [Fact]
+    public void Un_cambio_que_falla_o_editar_el_nombre_no_vuelven_a_consultar_la_disponibilidad()
+    {
+        var api = new CatalogoApiFalsa { ErrorAlEliminarDieta = ErrorDePrueba.Conflicto("El grupo no puede quitarse.") };
+        Services.AddSingleton<ICatalogoApi>(api);
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+        cut.WaitForAssertion(() => Assert.Equal("20", BancoDelNivelBajo(cut)));
+
+        cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Cereales")).QuerySelector("button")!.Click();
+        cut.WaitForAssertion(() => Assert.Contains("El grupo no puede quitarse.", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+        cut.Find("#nombre-edicion").Change("Dieta basal nueva");
+        cut.Find("#formulario-edicion-dieta").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal nueva", cut.Markup));
+
+        Assert.Single(api.ConsultasDeDisponibilidad);
+    }
+
+    private static DisponibilidadCalorica ConBancoBajo(CatalogoApiFalsa api, int banco)
+        => api.Disponibilidad with { PorNivel = [api.Disponibilidad.PorNivel[0] with { ItemsDelBanco = banco }, .. api.Disponibilidad.PorNivel.Skip(1)] };
+
+    private static string BancoDelNivelBajo(IRenderedComponent<DetalleDieta> cut)
+        => cut.FindAll("#disponibilidad-calorica tbody tr")[0].QuerySelectorAll("td")[1].TextContent.Trim();
+
+    [Fact]
     public void Muestra_los_grupos_y_las_restricciones_de_la_dieta()
     {
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());

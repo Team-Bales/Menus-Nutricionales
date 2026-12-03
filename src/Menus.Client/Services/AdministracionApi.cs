@@ -36,6 +36,14 @@ public sealed class AdministracionApi(HttpClient http) : IAdministracionApi
         => ObtenerAsync<NutricionistaDetalle>($"api/nutricionistas/{id}", ct);
 
     /// <inheritdoc />
+    public Task ActualizarNutricionistaAsync(Guid nutricionistaId, NutricionistaEdicionFormulario formulario, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(HttpMethod.Put, $"api/nutricionistas/{nutricionistaId}", formulario, ct);
+
+    /// <inheritdoc />
+    public Task ActualizarPacienteAsync(Guid pacienteId, PacienteEdicionFormulario formulario, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(HttpMethod.Put, $"api/pacientes/{pacienteId}", formulario, ct);
+
+    /// <inheritdoc />
     public Task AutorizarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Post, $"api/nutricionistas/{nutricionistaId}/dietas", new { DietaId = dietaId }, ct);
 

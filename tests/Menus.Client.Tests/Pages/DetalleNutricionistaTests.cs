@@ -72,6 +72,19 @@ public sealed class DetalleNutricionistaTests : BunitContext
     }
 
     [Fact]
+    public void El_admin_ve_el_enlace_para_editar()
+    {
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Editar", cut.Markup));
+
+        var enlace = cut.FindAll("a").Single(a => a.TextContent.Trim() == "Editar");
+
+        Assert.Equal($"admin/nutricionistas/{AdministracionApiFalsa.NutricionistaId}/editar", enlace.GetAttribute("href"));
+    }
+
+    [Fact]
     public void Volver_navega_al_listado()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());

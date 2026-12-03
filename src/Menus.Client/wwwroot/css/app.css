@@ -1586,3 +1586,58 @@ code { color: var(--brand-700); }
         scroll-behavior: auto !important;
     }
 }
+
+/* --------------------------------------------------------------------------
+   Exportación a PDF: la impresión del navegador (#91, #411)
+   -------------------------------------------------------------------------- */
+
+.solo-impresion { display: none; }
+
+@media print {
+    @page { size: A4; margin: 12mm; }
+
+    body {
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .app-sidebar,
+    .app-topbar,
+    .no-print,
+    #blazor-error-ui {
+        display: none !important;
+    }
+
+    .app-shell,
+    .app-main { display: block; }
+
+    .app-content {
+        max-width: none;
+        padding: 0;
+    }
+
+    .solo-impresion { display: block; margin-bottom: 1rem; }
+    .solo-impresion h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    .solo-impresion p { margin: 0; font-size: .8rem; color: #555; }
+
+    /* La cabecera de impresión ya repite el título y el subtítulo de la pantalla. */
+    .page-heading { display: none !important; }
+
+    .card,
+    .panel {
+        border: 1px solid #bbb;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    .table-responsive { overflow: visible !important; }
+
+    a[href] { color: inherit; text-decoration: none; }
+
+    .badge {
+        border: 1px solid #666;
+        background: #fff !important;
+        color: #000 !important;
+    }
+}

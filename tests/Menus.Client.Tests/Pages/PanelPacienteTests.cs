@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using Bunit;
+using Menus.Client.Administracion;
 using Menus.Client.GestionDeMenus;
 using Menus.Client.PanelPaciente;
 using Menus.Client.Services;
@@ -22,6 +23,10 @@ public sealed class PanelPacienteTests : BunitContext
     private static readonly Guid Arroz = Guid.Parse("11111111-0000-4000-8000-000000000002");
     private static readonly Guid Valoracion = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000001");
     private static readonly Guid Nutricionista = Guid.Parse("dddddddd-0000-4000-8000-000000000001");
+
+    private static readonly Guid DietaBasal = Guid.Parse("eeeeeeee-0000-4000-8000-000000000001");
+    private static readonly Guid DietaHipo = Guid.Parse("eeeeeeee-0000-4000-8000-000000000002");
+    private static readonly Guid DietaVacia = Guid.Parse("eeeeeeee-0000-4000-8000-000000000003");
 
     private static string Ayer => DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd");
 
@@ -83,6 +88,97 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Contains("Sin valoraciones todavía", cut.Markup);
         Assert.Contains("Sin resultado registrado", cut.Markup);
         Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() is "Registrar consumo" or "Solicitar revalorización");
+    }
+
+    [Fact]
+    public void Con_una_sola_dieta_las_valoraciones_se_ven_bajo_el_nombre_de_su_dieta()
+    {
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [api.Menus[0] with { DietaId = DietaBasal }];
+        Servicios(api, administracion: AdministracionConDietas((DietaBasal, "Dieta basal")));
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta basal"], TitulosDeGrupo(cut)));
+        Assert.Contains("Buena", cut.Find(".patient-assessment-group").TextContent);
+    }
+
+    [Fact]
+    public void Con_dos_dietas_separa_las_valoraciones_por_dieta_y_omite_la_dieta_sin_valoraciones()
+    {
+        var menuHipo = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000002");
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [api.Menus[0] with { DietaId = DietaBasal }, api.Menus[0] with { Id = menuHipo, DietaId = DietaHipo }];
+        api.Valoraciones =
+        [
+            api.Valoraciones[0] with { Resultado = new(Guid.NewGuid(), "Buena", 4) },
+            api.Valoraciones[0] with { Id = Guid.NewGuid(), MenuId = menuHipo, Resultado = new(Guid.NewGuid(), "Regular", 3) },
+            api.Valoraciones[0] with { Id = Guid.NewGuid(), Resultado = new(Guid.NewGuid(), "Excelente", 5) },
+        ];
+        Servicios(api, administracion: AdministracionConDietas((DietaBasal, "Dieta basal"), (DietaVacia, "Dieta sin valorar"), (DietaHipo, "Dieta hipocalórica")));
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta basal", "Dieta hipocalórica"], TitulosDeGrupo(cut)));
+        var grupos = cut.FindAll(".patient-assessment-group");
+        Assert.Equal(["Buena", "Excelente"], grupos[0].QuerySelectorAll(".patient-assessment strong").Select(e => e.TextContent));
+        Assert.Equal(["Regular"], grupos[1].QuerySelectorAll(".patient-assessment strong").Select(e => e.TextContent));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Una_valoracion_de_un_menu_desconocido_o_de_una_dieta_no_inscrita_va_al_grupo_Otras(bool dietaNoInscrita)
+    {
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [api.Menus[0] with { DietaId = dietaNoInscrita ? Guid.NewGuid() : DietaBasal }];
+        api.Valoraciones =
+        [
+            api.Valoraciones[0] with { MenuId = dietaNoInscrita ? MenuFinal : Guid.NewGuid() },
+            api.Valoraciones[0] with { Id = Guid.NewGuid(), MenuId = dietaNoInscrita ? Guid.NewGuid() : MenuFinal, Resultado = new(Guid.NewGuid(), "Propia", 2) },
+        ];
+        Servicios(api, administracion: AdministracionConDietas((DietaBasal, "Dieta basal")));
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Otras", TitulosDeGrupo(cut)));
+        Assert.Equal(dietaNoInscrita ? ["Otras"] : ["Dieta basal", "Otras"], TitulosDeGrupo(cut));
+    }
+
+    [Fact]
+    public void Un_error_al_cargar_las_dietas_muestra_el_aviso()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api, administracion: new AdministracionApiFalsa { Error = new ApiException(HttpStatusCode.NotFound, "El paciente no existe.") });
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Equal("El paciente no existe.", cut.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Exportar_a_pdf_abre_el_dialogo_de_impresion()
+    {
+        JSInterop.SetupVoid("window.print");
+        Servicios(new PanelPacienteApiFalsa());
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Exportar PDF"));
+
+        Boton(cut, "Exportar PDF").Click();
+
+        Assert.Contains(JSInterop.Invocations, invocacion => invocacion.Identifier == "window.print");
+    }
+
+    [Fact]
+    public void Lo_impreso_lleva_cabecera_y_oculta_el_boton_y_las_acciones()
+    {
+        Servicios(new PanelPacienteApiFalsa());
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Generado el", cut.Find(".solo-impresion").TextContent));
+        Assert.Contains("Mi información nutricional", cut.Find(".solo-impresion h1").TextContent);
+        Assert.Contains("no-print", Boton(cut, "Exportar PDF").ClassName);
     }
 
     [Theory]
@@ -321,8 +417,9 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Equal(segundo, api.UltimoConsumo!.Value.MenuId);
     }
 
-    private void Servicios(IPanelPacienteApi api, bool conEntidad = true)
+    private void Servicios(IPanelPacienteApi api, bool conEntidad = true, AdministracionApiFalsa? administracion = null)
     {
+        Services.AddSingleton<IAdministracionApi>(administracion ?? new AdministracionApiFalsa());
         List<Claim> claims = [new(ClaimTypes.Role, RolesDeUsuario.Paciente)];
         if (conEntidad)
         {
@@ -333,6 +430,12 @@ public sealed class PanelPacienteTests : BunitContext
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoFalso(usuario));
         Services.AddSingleton(api);
     }
+
+    private static AdministracionApiFalsa AdministracionConDietas(params (Guid Id, string Nombre)[] dietas)
+        => new() { DetalleDelPaciente = new(Paciente, "Paciente", 40, new(Guid.NewGuid(), "Sala"), [.. dietas.Select(d => new DietaInscrita(d.Id, d.Nombre))]) };
+
+    private static List<string> TitulosDeGrupo(IRenderedComponent<PanelPacientePage> cut)
+        => [.. cut.FindAll(".patient-assessment-group h3").Select(e => e.TextContent.Trim())];
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<PanelPacientePage> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);

@@ -87,6 +87,23 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public (Guid Restriccion, Guid Grupo)? UltimaExclusion { get; private set; }
     public (Guid Restriccion, Guid Grupo)? UltimaExclusionQuitada { get; private set; }
 
+    // Disponibilidad calórica de la dieta (R1, #395).
+    public static readonly Guid NivelBajo = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+    public static readonly Guid NivelMedio = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
+    public static readonly Guid NivelAlto = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003");
+
+    public DisponibilidadCalorica Disponibilidad { get; set; } = new(DietaId,
+    [
+        new(NivelBajo, "Bajo", 20, 6),
+        new(NivelMedio, "Medio", 14, 3),
+        new(NivelAlto, "Alto", 7, 1),
+    ]);
+
+    public Exception? ErrorAlCargarDisponibilidad { get; set; }
+    public TaskCompletionSource? PausaAlCargarDisponibilidad { get; set; }
+    public List<Guid> ConsultasDeDisponibilidad { get; } = [];
+    public int DisponibilidadesEntregadas { get; private set; }
+
     public async Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default)
     {
         DietasCreadas++;
@@ -200,6 +217,19 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
 
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => Resultado(ErrorAlCargarDieta, DietaDetalle);
+
+    public async Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default)
+    {
+        ConsultasDeDisponibilidad.Add(dietaId);
+        if (PausaAlCargarDisponibilidad is not null)
+        {
+            await PausaAlCargarDisponibilidad.Task;
+        }
+
+        var disponibilidad = await Resultado(ErrorAlCargarDisponibilidad, Disponibilidad with { DietaId = dietaId });
+        DisponibilidadesEntregadas++;
+        return disponibilidad;
+    }
 
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default)
     {

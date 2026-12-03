@@ -66,6 +66,10 @@ internal sealed class CatalogoApiPendiente : ICatalogoApi
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default) => _real.ObtenerDietaAsync(id, ct);
 
     /// <inheritdoc/>
+    public Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default)
+        => _real.ObtenerDisponibilidadCaloricaAsync(dietaId, ct);
+
+    /// <inheritdoc/>
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default) => _real.AgregarGrupoDietaAsync(dietaId, grupo, ct);
 
     /// <inheritdoc/>

@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentValidation;
 using Menus.Application.Comun;
 using Menus.Application.GeneracionDeMenus;
+using Menus.Application.GestionDeMenus.ConfeccionarMenuManual;
 using Menus.Application.IA;
 using Menus.Application.IA.Orquestacion;
 using Menus.Application.IA.Orquestacion.Provisionales;
@@ -55,6 +56,9 @@ public static class DependencyInjection
         // porque no implementa IHandler<,>: el caso de uso la recibe inyectada, no la crea.
         services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
         services.AddScoped<NombresDeValoraciones>();
+
+        // Evaluador de compatibilidad usado solo por ConfeccionarMenuManual (#393).
+        services.AddScoped<ICompatibilidadEvaluador, EvaluadorDeCompatibilidadMenu>();
 
         return services;
     }

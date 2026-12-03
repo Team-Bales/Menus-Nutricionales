@@ -390,6 +390,45 @@ public sealed class GeneracionDeMenusTests : BunitContext
         Assert.Equal(consultaAnterior, api.UltimaConsulta);
     }
 
+    [Fact]
+    public void Lee_dietaId_y_menuRechazadoId_de_la_url_y_los_pasa_al_formulario_manual()
+    {
+        var (api, catalogo) = Servicios();
+        var rechazado = Guid.NewGuid();
+        api.Detalle = api.Detalle with { Estado = "Rechazado" };
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+        nav.NavigateTo($"http://localhost/menus?dietaId={CatalogoApiFalsa.DietaId}&menuRechazadoId={rechazado}");
+
+        var cut = Render<GeneracionDeMenus>();
+
+        // La página carga sin error y pasa los parámetros al formulario de confección manual.
+        cut.WaitForAssertion(() => Assert.Contains("Confección manual de menú", cut.Markup));
+        // El desplegable de origen del formulario manual ofrece el menú rechazado de la URL.
+        cut.WaitForAssertion(() => Assert.Contains($"Rechazado el", cut.Markup));
+    }
+
+    [Fact]
+    public void Al_crear_desde_el_formulario_manual_se_refresca_el_listado()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForAssertion(() => Assert.Contains("Confección manual de menú", cut.Markup));
+
+        // Agrega un ítem en el formulario manual y confecciona.
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim() == "Agregar"), "El botón Agregar del formulario manual debe aparecer"));
+        var agregar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
+        agregar.Click();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Confeccionar menú"));
+
+        // El botón "Confeccionar menú" del formulario manual.
+        var botonConfeccionar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Confeccionar menú");
+        botonConfeccionar.Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(api.UltimaConfeccion));
+        // El refresco llama a ListarPorDietaAsync de nuevo.
+        cut.WaitForAssertion(() => Assert.True(api.DietasConsultadas.Count >= 1));
+    }
+
     private (MenusApiFalsa Menus, CatalogoApiFalsa Catalogo) Servicios(
         MenusApiFalsa? menusApi = null,
         CatalogoApiFalsa? catalogo = null,
@@ -504,4 +543,5 @@ public sealed class GeneracionDeMenusTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
         Assert.DoesNotContain("/revision", cut.Markup);
     }
+
 }

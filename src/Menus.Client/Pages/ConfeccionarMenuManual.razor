@@ -49,7 +49,7 @@
             <div class="row g-3">
                 <div class="col-12 col-md-8">
                     <label class="form-label" for="buscador">Buscar alimento o plato por nombre</label>
-                    <input id="buscador" class="form-control" @bind="_busqueda" @bind:event="oninput" placeholder="Busca por nombre…" disabled="@(_formulario.DietaId == Guid.Empty)" />
+                    <input id="buscador" class="form-control" @bind="Busqueda" @bind:event="oninput" placeholder="Busca por nombre…" disabled="@(_formulario.DietaId == Guid.Empty)" />
                 </div>
                 <div class="col-12 col-md-4 d-flex align-items-end">
                     <button class="btn btn-outline-secondary w-100" disabled="@(_itemsSeleccionados.Count == 0 || _guardando)" @onclick="LimpiarSeleccion">Limpiar selección</button>
@@ -135,6 +135,12 @@
     private IReadOnlyList<ItemCatalogo> _filtrados = [];
     private List<Guid> _itemsSeleccionados = [];
     private string _busqueda = string.Empty;
+    public string Busqueda
+    {
+        get => _busqueda;
+        set { _busqueda = value; AplicarFiltro(); }
+    }
+
     private MenuDetalle? _menuRechazado;
     private bool _cargando = true;
     private bool _guardando;
@@ -160,8 +166,15 @@
 
             var alimentos = (await Catalogo.ListarTodosLosAlimentosAsync())
                 .Select(a => new ItemCatalogo(a.Id, a.Nombre, "Alimento"));
-            var platos = (await Catalogo.ListarPlatosAsync(null, null, null, 1, 100)).Data
-                .Select(p => new ItemCatalogo(p.Id, p.Nombre, "Plato"));
+            var platos = new List<ItemCatalogo>();
+            var paginaPlatos = 1;
+            Pagina<Plato> paginaPlatosRes;
+            do
+            {
+                paginaPlatosRes = await Catalogo.ListarPlatosAsync(null, null, null, paginaPlatos++, 100);
+                platos.AddRange(paginaPlatosRes.Data.Select(p => new ItemCatalogo(p.Id, p.Nombre, "Plato")));
+            }
+            while (paginaPlatosRes.Data.Count > 0 && platos.Count < paginaPlatosRes.Total);
             _todosLosItems = [.. alimentos.Concat(platos)];
 
             if (DietaId != Guid.Empty && _dietasAutorizadas.Any(d => d.Id == DietaId))
@@ -230,6 +243,12 @@
 
     private async Task Confeccionar()
     {
+        // Doble envío: si ya se está confeccionando, ignora pulsaciones repetidas.
+        if (_guardando)
+        {
+            return;
+        }
+
         _error = null;
         _aviso = null;
         _advertencias = [];
@@ -239,10 +258,11 @@
             var resultado = await ApiDeMenus.ConfeccionarMenuManualAsync(
                 _formulario.DietaId,
                 _itemsSeleccionados,
-                _formulario.MenuRechazadoId);
+                _formulario.MenuRechazadoId == Guid.Empty ? null : _formulario.MenuRechazadoId);
 
             _advertencias = [.. resultado.Advertencias];
             _aviso = $"Menú creado correctamente ({resultado.Id}).";
+            _itemsSeleccionados = [];
             await OnConfeccionado.InvokeAsync(resultado);
         }
         catch (ApiException ex)

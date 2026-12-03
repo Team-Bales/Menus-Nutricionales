@@ -99,9 +99,9 @@ public sealed class ConfeccionarMenuManualIntegrationTests : IAsyncLifetime
 
         var item = await ItemAsync(TipoPreparacion.PlatoFuerte.Id, creador);
 
-        // Menú rechazado: lo crea el jefe y lo rechaza.
+        // Menú rechazado: lo crea el creador y lo rechaza el jefe (distinta persona).
         var rechazado = new Menu(
-            Guid.NewGuid(), dieta, jefe, DateTime.UtcNow.AddDays(-1), 1, false,
+            Guid.NewGuid(), dieta, creador, DateTime.UtcNow.AddDays(-1), 1, false,
             [(TipoPreparacion.PlatoFuerte.Id, 1m)], [GrupoCereales]);
         rechazado.Rechazar(jefe, DateTime.UtcNow, "No sirve");
         Guid rechazadoId;

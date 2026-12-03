@@ -72,6 +72,56 @@ public sealed class EvaluadorDeCompatibilidadMenuTests
     }
 
     [Fact]
+    public async Task Un_plato_con_ingredientes_de_grupos_permitidos_o_desconocidos_no_advierte()
+    {
+        var dieta = _dietasBanco.Agregar("Dieta renal");
+        dieta.AgregarGrupo(BancoDeDietasFalso.GrupoFrutas, TipoCobertura.Restringido);
+        var permitido = _itemsBanco.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
+        var plato = _itemsBanco.AgregarPlato("Arroz hervido", permitido);
+        _fichas.Fichas[plato.Id] = new FichaNutricionalDto(
+            plato.Id, "Plato", "compuesto",
+            new PorcionDeReferenciaDto(100, "g"), null, null, [], null,
+            [new IngredienteDeFichaDto(permitido.Id, "Arroz", null)], DateTime.UtcNow);
+
+        // Uno de los ingredientes ya no existe en el catálogo: se ignora, no es un error.
+        var advertencias = await Evaluador().EvaluarAsync(
+            dieta, [plato], new Dictionary<Guid, IReadOnlyList<Guid>> { [plato.Id] = [permitido.Id, Guid.NewGuid()] },
+            CancellationToken.None);
+
+        Assert.Empty(advertencias);
+    }
+
+    [Fact]
+    public async Task Una_ficha_sin_ningun_dato_de_composicion_advierte_incompleta()
+    {
+        var dieta = _dietasBanco.Agregar("Dieta renal");
+        var item = _itemsBanco.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
+        _fichas.Fichas[item.Id] = new FichaNutricionalDto(
+            item.Id, "Alimento", "simple", null, null, null, [], null, null, DateTime.UtcNow);
+
+        var advertencias = await Evaluador().EvaluarAsync(dieta, [item], new Dictionary<Guid, IReadOnlyList<Guid>>(), CancellationToken.None);
+
+        Assert.Single(advertencias);
+        Assert.Contains("incompleta", advertencias[0]);
+    }
+
+    [Fact]
+    public async Task Un_plato_con_ficha_sin_ingredientes_advierte_incompleta_aunque_tenga_otros_datos()
+    {
+        var dieta = _dietasBanco.Agregar("Dieta renal");
+        var plato = _itemsBanco.AgregarPlato("Guiso");
+        _fichas.Fichas[plato.Id] = new FichaNutricionalDto(
+            plato.Id, "Plato", "compuesto",
+            new PorcionDeReferenciaDto(100, "g"), null, null, [], null, [], DateTime.UtcNow);
+
+        var advertencias = await Evaluador().EvaluarAsync(
+            dieta, [plato], new Dictionary<Guid, IReadOnlyList<Guid>>(), CancellationToken.None);
+
+        Assert.Single(advertencias);
+        Assert.Contains("incompleta", advertencias[0]);
+    }
+
+    [Fact]
     public async Task Una_ficha_ausente_advierte_compatibilidad_desconocida()
     {
         var dieta = _dietasBanco.Agregar("Dieta renal");

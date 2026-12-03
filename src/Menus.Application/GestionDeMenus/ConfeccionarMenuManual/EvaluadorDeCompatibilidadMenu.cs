@@ -31,37 +31,27 @@ internal sealed class EvaluadorDeCompatibilidadMenu(
         var advertencias = new List<string>();
         var gruposProhibidos = new HashSet<Guid>(await _dietas.GetGruposProhibidosAsync(dieta.Id, ct));
 
-        // Grupos de los ítems elegidos y de los ingredientes de los platos elegidos.
-        var idsParaGrupo = new HashSet<Guid>(itemsElegidos.Select(i => i.Id));
-        foreach (var ingredientes in ingredientesPorPlato.Values)
-        {
-            foreach (var id in ingredientes)
-            {
-                idsParaGrupo.Add(id);
-            }
-        }
-
-        var itemsConGrupo = await _items.GetByIdsAsync(idsParaGrupo, ct);
-        var grupos = itemsConGrupo.ToDictionary(i => i.Id, i => i.GrupoNutricionalId);
-        var nombres = itemsConGrupo.ToDictionary(i => i.Id, i => i.Nombre);
+        // Los ítems elegidos ya traen su grupo; solo los ingredientes de los platos se leen aparte.
+        var idsDeIngredientes = new HashSet<Guid>(ingredientesPorPlato.Values.SelectMany(ids => ids));
+        var ingredientes = (await _items.GetByIdsAsync(idsDeIngredientes, ct)).ToDictionary(i => i.Id);
 
         // Ítem y, para cada plato, sus ingredientes relacionales: grupo prohibido advierte, no bloquea.
         foreach (var item in itemsElegidos)
         {
-            if (grupos.TryGetValue(item.Id, out var grupo) && gruposProhibidos.Contains(grupo))
+            if (gruposProhibidos.Contains(item.GrupoNutricionalId))
             {
                 advertencias.Add($"El ítem \"{item.Nombre}\" pertenece a un grupo nutricional prohibido por la dieta.");
             }
 
-            if (item is Plato plato && ingredientesPorPlato.TryGetValue(plato.Id, out var ingredientes))
+            if (item is Plato plato && ingredientesPorPlato.TryGetValue(plato.Id, out var idsDelPlato))
             {
-                foreach (var ingredienteId in ingredientes)
+                foreach (var ingredienteId in idsDelPlato)
                 {
-                    if (grupos.TryGetValue(ingredienteId, out var ig) && gruposProhibidos.Contains(ig))
+                    if (ingredientes.TryGetValue(ingredienteId, out var ingrediente)
+                        && gruposProhibidos.Contains(ingrediente.GrupoNutricionalId))
                     {
-                        var nombreIngrediente = nombres.TryGetValue(ingredienteId, out var ni) ? ni : "un ingrediente";
                         advertencias.Add(
-                            $"El plato \"{plato.Nombre}\" incluye el ingrediente \"{nombreIngrediente}\" cuyo grupo está prohibido por la dieta.");
+                            $"El plato \"{plato.Nombre}\" incluye el ingrediente \"{ingrediente.Nombre}\" cuyo grupo está prohibido por la dieta.");
                     }
                 }
             }
@@ -114,14 +104,8 @@ internal sealed class EvaluadorDeCompatibilidadMenu(
 
     private static bool FichaIncompleta(FichaNutricionalDto ficha, bool esPlato)
     {
-        if (esPlato && (ficha.Ingredientes is null || ficha.Ingredientes.Count == 0))
-        {
-            return true;
-        }
-
-        return ficha.PorcionReferencia is null
-            && ficha.Macronutrientes is null
-            && ficha.Micronutrientes is null
-            && ficha.ModoPreparacion is null;
+        var platoSinIngredientes = esPlato && (ficha.Ingredientes?.Count ?? 0) == 0;
+        object?[] datos = [ficha.PorcionReferencia, ficha.Macronutrientes, ficha.Micronutrientes, ficha.ModoPreparacion];
+        return platoSinIngredientes || datos.All(d => d is null);
     }
 }

@@ -124,11 +124,13 @@
 </div>
 
 @code {
+    private const int TamanoDePagina = 100;
+
     private sealed record ItemCatalogo(Guid Id, string Nombre, string Clase);
 
     private readonly ConfeccionarMenuManualFormulario _formulario = new();
     [Parameter] public Guid DietaId { get; set; } = Guid.Empty;
-    [Parameter] public Guid? MenuRechazadoId { get; set; }
+    [Parameter] public Guid MenuRechazadoId { get; set; }
     [Parameter] public EventCallback<ConfeccionMenuManualResultado> OnConfeccionado { get; set; }
     private IReadOnlyList<Dieta> _dietasAutorizadas = [];
     private IReadOnlyList<ItemCatalogo> _todosLosItems = [];
@@ -153,9 +155,8 @@
         try
         {
             var usuario = await Estado.GetAuthenticationStateAsync();
-            var entidadId = usuario.User.FindFirst("entidad_id")?.Value;
             var dietasAutorizadasIds = new HashSet<Guid>();
-            if (Guid.TryParse(entidadId, out var nutricionistaId))
+            if (Guid.TryParse(usuario.User.FindFirst("entidad_id")?.Value, out var nutricionistaId))
             {
                 var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
                 dietasAutorizadasIds = [.. detalle.DietasAutorizadas.Select(d => d.DietaId)];
@@ -167,15 +168,16 @@
             var alimentos = (await Catalogo.ListarTodosLosAlimentosAsync())
                 .Select(a => new ItemCatalogo(a.Id, a.Nombre, "Alimento"));
             var platos = new List<ItemCatalogo>();
-            var paginaPlatos = 1;
-            Pagina<Plato> paginaPlatosRes;
+            Pagina<Plato> paginaDePlatos;
+            var numeroDePagina = 0;
             do
             {
-                paginaPlatosRes = await Catalogo.ListarPlatosAsync(null, null, null, paginaPlatos++, 100);
-                platos.AddRange(paginaPlatosRes.Data.Select(p => new ItemCatalogo(p.Id, p.Nombre, "Plato")));
+                paginaDePlatos = await Catalogo.ListarPlatosAsync(null, null, null, ++numeroDePagina, TamanoDePagina);
+                platos.AddRange(paginaDePlatos.Data.Select(p => new ItemCatalogo(p.Id, p.Nombre, "Plato")));
             }
-            while (paginaPlatosRes.Data.Count > 0 && platos.Count < paginaPlatosRes.Total);
+            while (paginaDePlatos.Data.Count == TamanoDePagina);
             _todosLosItems = [.. alimentos.Concat(platos)];
+            AplicarFiltro();
 
             if (DietaId != Guid.Empty && _dietasAutorizadas.Any(d => d.Id == DietaId))
             {
@@ -186,20 +188,11 @@
                 _formulario.DietaId = _dietasAutorizadas[0].Id;
             }
 
-            if (MenuRechazadoId is { } rechazadoId && rechazadoId != Guid.Empty)
+            if (MenuRechazadoId != Guid.Empty)
             {
-                _formulario.MenuRechazadoId = rechazadoId;
-                try
-                {
-                    _menuRechazado = await ApiDeMenus.ObtenerAsync(rechazadoId);
-                }
-                catch
-                {
-                    // Si ya no se puede obtener, se deja el identificador y la API valida al crear.
-                }
+                _menuRechazado = await ApiDeMenus.ObtenerAsync(MenuRechazadoId);
+                _formulario.MenuRechazadoId = MenuRechazadoId;
             }
-
-            AplicarFiltro();
         }
         catch (ApiException ex)
         {
@@ -223,12 +216,10 @@
             : [.. _todosLosItems.Where(i => i.Nombre.ToLowerInvariant().Contains(texto))];
     }
 
+    // Quita el ítem si ya estaba y lo añade al final: nunca queda repetido.
     private void Agregar(Guid id)
     {
-        if (!_itemsSeleccionados.Contains(id))
-        {
-            _itemsSeleccionados = [.. _itemsSeleccionados, id];
-        }
+        _itemsSeleccionados = [.. _itemsSeleccionados.Where(i => i != id), id];
     }
 
     private void Quitar(Guid id)

@@ -74,7 +74,7 @@ public sealed class ConfeccionarMenuManualIntegrationTests : IAsyncLifetime
         await new UnitOfWork(ctx).CommitAsync();
         menuId = menu.Id;
 
-        var creado = await MenuPorIdAsync(menuId)!;
+        var creado = (await MenuPorIdAsync(menuId))!;
         Assert.False(creado.EsAutomatico);
         Assert.Equal(2, creado.CantidadTotalAlimentos);
         Assert.True(creado.EsPendiente);

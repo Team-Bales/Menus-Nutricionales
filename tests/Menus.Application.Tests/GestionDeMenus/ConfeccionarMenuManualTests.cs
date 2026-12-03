@@ -3,9 +3,11 @@ using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus.ConfeccionarMenuManual;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
+using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
+using Moq;
 
 namespace Menus.Application.Tests.GestionDeMenus;
 
@@ -53,6 +55,39 @@ public sealed class ConfeccionarMenuManualTests
             new HashSet<Guid>(menu.CoberturaGrupos.GrupoIds));
         Assert.Single(creado.Advertencias);
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Un_plato_entrega_al_evaluador_los_ingredientes_de_su_composicion()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var arroz = _items.Agregar("Arroz");
+        var pollo = _items.Agregar("Pollo");
+        var plato = _items.AgregarPlato("Arroz con pollo", arroz, pollo);
+
+        await Handler(nutricionista).HandleAsync(NuevoComando(dieta.Id, plato.Id), CancellationToken.None);
+
+        Assert.Equal([arroz.Id, pollo.Id], _evaluador.IngredientesRecibidos[plato.Id]);
+        Assert.Equal(1, Assert.Single(_banco.Menus).CantidadTotalAlimentos);
+    }
+
+    [Fact]
+    public async Task Un_plato_que_ya_no_se_puede_leer_con_ingredientes_se_evalua_sin_ellos()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var plato = _items.AgregarPlato("Guiso", _items.Agregar("Arroz"));
+        var platos = new Mock<IPlatoRepository>();
+        platos.Setup(r => r.GetConIngredientesAsync(plato.Id, It.IsAny<CancellationToken>())).ReturnsAsync((Plato?)null);
+        var handler = new ConfeccionarMenuManualHandler(
+            _banco.DietasRepo, _banco.NutricionistasRepo, _items.ItemsRepo, _banco.MenusRepo,
+            platos.Object, _banco.UnidadDeTrabajo, new ActorFalso(nutricionista), _evaluador);
+
+        await handler.HandleAsync(NuevoComando(dieta.Id, plato.Id), CancellationToken.None);
+
+        Assert.Empty(_evaluador.IngredientesRecibidos[plato.Id]);
+        Assert.Single(_banco.Menus);
     }
 
     [Fact]
@@ -242,6 +277,7 @@ public sealed class ConfeccionarMenuManualTests
     {
         public List<string> Advertencias { get; set; } = [];
         public Exception? Error { get; set; }
+        public IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> IngredientesRecibidos { get; private set; } = new Dictionary<Guid, IReadOnlyList<Guid>>();
 
         public Task<IReadOnlyList<string>> EvaluarAsync(
             Dieta dieta,
@@ -249,6 +285,7 @@ public sealed class ConfeccionarMenuManualTests
             IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> ingredientesPorPlato,
             CancellationToken ct)
         {
+            IngredientesRecibidos = ingredientesPorPlato;
             if (Error is OperationCanceledException)
             {
                 throw Error;

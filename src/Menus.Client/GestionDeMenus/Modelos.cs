@@ -214,15 +214,12 @@ public sealed record ConfeccionarMenuManualSolicitud(IReadOnlyList<Guid> ItemIds
 /// <param name="Advertencias">Advertencias de compatibilidad no bloqueantes.</param>
 public sealed record ConfeccionMenuManualResultado(Guid Id, IReadOnlyList<string> Advertencias);
 
-/// <summary>Formulario de confección manual de un menú: valida que se elija una dieta y al menos un ítem.</summary>
+/// <summary>Formulario de confección manual de un menú: la dieta y el menú rechazado que se eligen en pantalla.</summary>
 public sealed class ConfeccionarMenuManualFormulario
 {
     /// <summary>Dieta elegida; <see cref="Guid.Empty"/> mientras no se elige.</summary>
     public Guid DietaId { get; set; }
 
-    /// <summary>Ítems elegidos, sin repetir.</summary>
-    public List<Guid> ItemIds { get; set; } = [];
-
-    /// <summary>Menú rechazado al que reemplaza, si lo hay.</summary>
-    public Guid? MenuRechazadoId { get; set; }
+    /// <summary>Menú rechazado al que reemplaza; <see cref="Guid.Empty"/> si no reemplaza a ninguno.</summary>
+    public Guid MenuRechazadoId { get; set; }
 }

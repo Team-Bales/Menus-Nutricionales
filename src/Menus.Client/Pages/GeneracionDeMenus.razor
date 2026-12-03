@@ -9,7 +9,6 @@
 @inject ICatalogoApi Catalogo
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
-@inject NavigationManager Navegacion
 
 <PageTitle>Generación de menús</PageTitle>
 
@@ -97,9 +96,9 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_guardando">@(_guardando ? "Generando…" : "Generar menú")</button>
         </div>
     </EditForm>
-            <div class="mt-5">
-                <ConfeccionarMenuManual DietaId="@_dietaIdDesdeUrl" MenuRechazadoId="@_menuRechazadoIdDesdeUrl" OnConfeccionado="OnConfeccionadoManual" />
-            </div>
+    <div class="mt-5">
+        <ConfeccionarMenuManual DietaId="@DietaDelEnlace" MenuRechazadoId="@MenuRechazadoDelEnlace" OnConfeccionado="OnConfeccionadoManual" />
+    </div>
 }
 
 <section class="mt-5" aria-labelledby="menus-generados">
@@ -169,8 +168,15 @@ else
 
 @code {
     private readonly GenerarMenuFormulario _formulario = new();
-    private Guid _dietaIdDesdeUrl = Guid.Empty;
-    private Guid? _menuRechazadoIdDesdeUrl = null;
+
+    /// <summary>Dieta que llega desde un enlace (?dietaId=); <see cref="Guid.Empty"/> si no hay.</summary>
+    [SupplyParameterFromQuery(Name = "dietaId")]
+    public Guid DietaDelEnlace { get; set; }
+
+    /// <summary>Menú rechazado que llega desde un enlace (?menuRechazadoId=), al que reemplaza el menú manual; <see cref="Guid.Empty"/> si no hay.</summary>
+    [SupplyParameterFromQuery(Name = "menuRechazadoId")]
+    public Guid MenuRechazadoDelEnlace { get; set; }
+
     private IReadOnlyList<Dieta> _dietas = [];
     private bool _hayDietas;
     private IReadOnlyList<Nomenclador> _tipos = [];
@@ -206,7 +212,6 @@ else
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        LeerParametrosDeConsulta();
         try
         {
             var dietas = Catalogo.ListarTodasLasDietasAsync();
@@ -241,37 +246,6 @@ else
         }
     }
 
-
-    private void LeerParametrosDeConsulta()
-    {
-        var uri = Navegacion.Uri;
-        var inicio = uri.IndexOf('?');
-        if (inicio < 0)
-        {
-            return;
-        }
-
-        foreach (var par in uri[(inicio + 1)..].Split('&'))
-        {
-            var kv = par.Split('=');
-            if (kv.Length != 2)
-            {
-                continue;
-            }
-
-            var clave = System.Net.WebUtility.UrlDecode(kv[0]);
-            var valor = System.Net.WebUtility.UrlDecode(kv[1]);
-            if (clave == "dietaId" && Guid.TryParse(valor, out var dietaId))
-            {
-                _dietaIdDesdeUrl = dietaId;
-            }
-
-            if (clave == "menuRechazadoId" && Guid.TryParse(valor, out var menuRechazadoId))
-            {
-                _menuRechazadoIdDesdeUrl = menuRechazadoId;
-            }
-        }
-    }
 
     private string NombreTipo(Guid id) => _tipos.Single(t => t.Id == id).Nombre;
 

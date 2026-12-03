@@ -1,3 +1,4 @@
+using Menus.Application;
 using Menus.Application.Catalogo.Fichas;
 using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus.ConfeccionarMenuManual;
@@ -13,41 +14,53 @@ namespace Menus.Application.Tests.GestionDeMenus;
 /// <summary>Pruebas de registro del caso de uso en el contenedor real de la aplicación (#393).</summary>
 public sealed class ConfeccionarMenuManualRegistroTests
 {
-    [Fact]
-    public void AddApplication_registra_el_evaluador_de_compatibilidad_y_el_manejador()
+    /// <summary>
+    /// Registra con <c>AddApplication()</c> (el registro público que usa la API) y solo los puertos de salida falsos:
+    /// si el evaluador o el manejador dejaran de registrarse, la API no arrancaría en Development y daría 500 fuera de él.
+    /// </summary>
+    private static ServiceProvider ContenedorReal(BancoDeDietasFalso banco, BancoFalso items, Guid actor)
     {
         var services = new ServiceCollection();
-
-        // Repositorios en memoria que usa el caso de uso (mismo banco compartido que los manejadores).
-        var banco = new BancoDeDietasFalso();
-        var items = new BancoFalso();
         services.AddSingleton<IDietaRepository>(banco.DietasRepo);
         services.AddSingleton<INutricionistaRepository>(banco.NutricionistasRepo);
         services.AddSingleton<IMenuRepository>(banco.MenusRepo);
         services.AddSingleton<IUnitOfWork>(banco.UnidadDeTrabajo);
         services.AddSingleton<IItemAlimentarioRepository>(items.ItemsRepo);
         services.AddSingleton<IPlatoRepository>(items.PlatosRepo);
-        services.AddSingleton<IActorActual>(new ActorFalso(Guid.NewGuid()));
-
-        // Dependencias del evaluador de compatibilidad.
+        services.AddSingleton<IActorActual>(new ActorFalso(actor));
         services.AddSingleton<IAlmacenDeFichas>(new AlmacenDeFichasFalso());
         services.AddLogging();
+        services.AddApplication();
+        return services.BuildServiceProvider();
+    }
 
-        // El evaluador y el manejador se registran directamente (son internal al ensamblado de aplicación).
-        services.AddScoped<ICompatibilidadEvaluador, EvaluadorDeCompatibilidadMenu>();
-        services.AddScoped<ConfeccionarMenuManualHandler>();
-
-        using var proveedor = services.BuildServiceProvider();
+    [Fact]
+    public void AddApplication_registra_el_evaluador_y_resuelve_el_manejador_con_el_contenedor_real()
+    {
+        using var proveedor = ContenedorReal(new BancoDeDietasFalso(), new BancoFalso(), Guid.NewGuid());
         using var ambito = proveedor.CreateScope();
 
-        // El evaluador está registrado: sin esto la API no arranca en Development.
-        var evaluador = ambito.ServiceProvider.GetService<ICompatibilidadEvaluador>();
-        Assert.NotNull(evaluador);
-        Assert.IsType<EvaluadorDeCompatibilidadMenu>(evaluador);
+        Assert.IsType<EvaluadorDeCompatibilidadMenu>(ambito.ServiceProvider.GetRequiredService<ICompatibilidadEvaluador>());
+        Assert.IsType<ConfeccionarMenuManualHandler>(
+            ambito.ServiceProvider.GetRequiredService<IHandler<ConfeccionarMenuManualCommand, ConfeccionarMenuManualResultado>>());
+    }
 
-        // El manejador se resuelve con todas sus dependencias del contenedor real.
-        var handler = ambito.ServiceProvider.GetRequiredService<ConfeccionarMenuManualHandler>();
-        Assert.NotNull(handler);
+    [Fact]
+    public async Task El_despachador_del_contenedor_real_confecciona_un_menu_de_punta_a_punta()
+    {
+        var banco = new BancoDeDietasFalso();
+        var items = new BancoFalso();
+        var dieta = banco.Agregar("Dieta renal");
+        var nutricionista = banco.AgregarNutricionista(dieta.Id);
+        var item = items.Agregar("Arroz");
+        using var proveedor = ContenedorReal(banco, items, nutricionista.Id);
+        using var ambito = proveedor.CreateScope();
+
+        var creado = await ambito.ServiceProvider.GetRequiredService<IDespachador>().EnviarAsync(
+            new ConfeccionarMenuManualCommand(dieta.Id, [item.Id], null), CancellationToken.None);
+
+        Assert.Equal(creado.Id, Assert.Single(banco.Menus).Id);
+        Assert.Contains("Sin ficha nutricional", Assert.Single(creado.Advertencias));
     }
 
     private sealed class AlmacenDeFichasFalso : IAlmacenDeFichas

@@ -140,6 +140,8 @@ internal sealed class MenusApiFalsa : IMenusApi
 
     public (Guid DietaId, IReadOnlyList<Guid> ItemIds, Guid? MenuRechazadoId)? UltimaConfeccion { get; private set; }
     public Exception? ErrorAlConfeccionar { get; set; }
+    public TaskCompletionSource? PausaAlConfeccionar { get; set; }
+    public int Confecciones { get; private set; }
 
     public async Task<ConfeccionMenuManualResultado> ConfeccionarMenuManualAsync(
         Guid dietaId,
@@ -147,6 +149,12 @@ internal sealed class MenusApiFalsa : IMenusApi
         Guid? menuRechazadoId = null,
         CancellationToken ct = default)
     {
+        Confecciones++;
+        if (PausaAlConfeccionar is not null)
+        {
+            await PausaAlConfeccionar.Task;
+        }
+
         await Resultado(ErrorAlConfeccionar, true);
         UltimaConfeccion = (dietaId, itemIds, menuRechazadoId);
         return new ConfeccionMenuManualResultado(MenuId, AdvertenciasConfeccion);

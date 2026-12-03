@@ -51,6 +51,18 @@ public sealed class ConfeccionarMenuManualControllerTests
     }
 
     [Fact]
+    public async Task ConfeccionarManual_sin_items_en_el_cuerpo_los_envia_vacios_para_que_el_validador_responda_422()
+    {
+        // Program.cs suprime el [Required] implícito: un cuerpo «{}» llega con ItemIds nulo y no debe ser un 500.
+        _despachador.Resultado = new ConfeccionarMenuManualResultado(Guid.NewGuid(), []);
+
+        await Controlador.ConfeccionarManual(Dieta, new CuerpoDeConfeccionManual(null!, null), CancellationToken.None);
+
+        var comando = Assert.IsType<ConfeccionarMenuManualCommand>(_despachador.Recibida);
+        Assert.Empty(comando.ItemIds);
+    }
+
+    [Fact]
     public async Task ConfeccionarManual_con_cuerpo_nulo_responde_422()
     {
         var respuesta = await Controlador.ConfeccionarManual(Dieta, null!, CancellationToken.None);

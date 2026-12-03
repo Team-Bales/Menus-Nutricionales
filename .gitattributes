@@ -1,0 +1,4 @@
+# Los scripts de bash y el .env de ejemplo (que se copia a .env y lee scripts/datos-ejemplo/cargar.sh) van siempre
+# con fin de línea LF, aunque Git en Windows convierta a CRLF (core.autocrlf): con CRLF bash no los ejecuta.
+*.sh         text eol=lf
+.env.example text eol=lf

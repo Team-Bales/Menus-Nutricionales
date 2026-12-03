@@ -28,6 +28,14 @@ public interface IAdministracionApi
     /// <summary>Un nutricionista con sus dietas autorizadas (<c>GET api/nutricionistas/{id}</c>).</summary>
     Task<NutricionistaDetalle> ObtenerNutricionistaAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Cambia el nombre y la especialidad del nutricionista (<c>PUT api/nutricionistas/{id}</c>, solo Admin).</summary>
+    /// <exception cref="ApiException">404 si no existe; 422 con los errores por campo.</exception>
+    Task ActualizarNutricionistaAsync(Guid nutricionistaId, NutricionistaEdicionFormulario formulario, CancellationToken ct = default);
+
+    /// <summary>Cambia el nombre, la edad y la sala del paciente (<c>PUT api/pacientes/{id}</c>, solo Admin).</summary>
+    /// <exception cref="ApiException">404 si no existe; 422 con los errores por campo.</exception>
+    Task ActualizarPacienteAsync(Guid pacienteId, PacienteEdicionFormulario formulario, CancellationToken ct = default);
+
     /// <summary>Autoriza al nutricionista en una dieta (<c>POST api/nutricionistas/{id}/dietas</c>).</summary>
     Task AutorizarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default);
 

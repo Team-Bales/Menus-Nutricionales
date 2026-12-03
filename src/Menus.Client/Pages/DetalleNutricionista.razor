@@ -11,7 +11,7 @@
 
 @if (_nutricionista is not null)
 {
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><div><h1 class="h2 mb-1">@_nutricionista.Nombre</h1><p class="text-muted mb-0">@NombreEspecialidad(_nutricionista.EspecialidadId)</p></div><button class="btn btn-outline-secondary" @onclick="Volver">Volver a nutricionistas</button></div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><div><h1 class="h2 mb-1">@_nutricionista.Nombre</h1><p class="text-muted mb-0">@NombreEspecialidad(_nutricionista.EspecialidadId)</p></div><div class="d-flex gap-2"><a class="btn btn-outline-primary" href="@($"admin/nutricionistas/{Id}/editar")">Editar</a><button class="btn btn-outline-secondary" @onclick="Volver">Volver a nutricionistas</button></div></div>
     <AvisoDeError Mensaje="@_error" />
     <div class="card shadow-sm"><div class="card-body">
         <div class="d-flex justify-content-between align-items-center gap-2 mb-4"><h2 class="h5 mb-0">Dietas autorizadas</h2>@if (_nutricionista.EsJefe) { <span class="badge text-bg-success">Jefe de nutrición</span> } else { <button class="btn btn-outline-primary" @onclick="AsignarJefatura">Designar jefe</button> }</div>

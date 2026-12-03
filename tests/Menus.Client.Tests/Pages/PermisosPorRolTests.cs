@@ -27,6 +27,8 @@ public sealed class PermisosPorRolTests : BunitContext
     [InlineData(typeof(Nutricionistas), RolesDeUsuario.Admin)]
     [InlineData(typeof(DetalleNutricionista), RolesDeUsuario.Admin)]
     [InlineData(typeof(Salas), RolesDeUsuario.Admin)]
+    [InlineData(typeof(EditarNutricionista), RolesDeUsuario.Admin)]
+    [InlineData(typeof(EditarPaciente), RolesDeUsuario.Admin)]
     [InlineData(typeof(FormularioNutricionista), RolesDeUsuario.Admin)]
     [InlineData(typeof(FormularioPaciente), RolesDeUsuario.Admin)]
     [InlineData(typeof(Pacientes), RolesDeUsuario.Personal)]

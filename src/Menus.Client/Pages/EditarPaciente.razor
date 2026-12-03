@@ -1,0 +1,137 @@
+@* Edición de un paciente (/admin/pacientes/{id}/editar), solo Admin, como la API (#396). Cambia su nombre, su
+   edad y su sala (por ejemplo, un traslado); al guardar vuelve a su detalle, que recarga los datos desde la API. *@
+@page "/admin/pacientes/{Id:guid}/editar"
+@attribute [Authorize(Roles = RolesDeUsuario.Admin)]
+@inject IAdministracionApi Api
+@inject NavigationManager Navegacion
+
+<PageTitle>Editar paciente</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Editar paciente</h1>
+        <p class="page-subtitle">Cambia su nombre, su edad o su sala. El correo y la contraseña no se editan aquí.</p>
+    </div>
+</div>
+
+<AvisoDeError Mensaje="@_error" />
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (_salas is { Count: 0 })
+{
+    <div class="alert alert-info" role="status">
+        No hay salas registradas. <a href="admin/salas">Crea una sala</a> antes de editar pacientes.
+    </div>
+}
+else if (_paciente is not null && _salas is not null)
+{
+    <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm">
+        <DataAnnotationsValidator />
+        <ErroresDeLaApi Errores="@_errores" />
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label" for="nombre">Nombre</label>
+                <InputText id="nombre" class="form-control" @bind-Value="_formulario.Nombre" />
+                <ValidationMessage For="@(() => _formulario.Nombre)" />
+            </div>
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="edad">Edad</label>
+                    <InputNumber id="edad" class="form-control" @bind-Value="_formulario.Edad" ParsingErrorMessage="La edad tiene que ser un número entero." />
+                    <ValidationMessage For="@(() => _formulario.Edad)" />
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label" for="sala">Sala</label>
+                    <InputSelect id="sala" class="form-select" @bind-Value="_formulario.SalaId">
+                        <option value="@Guid.Empty">Elige una sala</option>
+                        @foreach (var sala in _salas)
+                        {
+                            <option value="@sala.Id">@sala.Nombre</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => _formulario.SalaId)" />
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Cancelar</button>
+            <button type="submit" class="btn btn-primary" disabled="@_guardando">Guardar cambios</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    /// <summary>Id del paciente, de la ruta.</summary>
+    [Parameter] public Guid Id { get; set; }
+    private readonly PacienteEdicionFormulario _formulario = new();
+    private PacienteDetalle? _paciente;
+    private IReadOnlyList<Sala>? _salas;
+    private IReadOnlyDictionary<string, string[]>? _errores;
+    private bool _cargando = true;
+    private bool _guardando;
+    private string? _error;
+
+    /// <summary>Carga el paciente y las salas; sin ellas no se puede completar el formulario.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _salas = await Api.ListarSalasAsync();
+            _paciente = await Api.ObtenerPacienteAsync(Id);
+            _formulario.Nombre = _paciente.Nombre;
+            _formulario.Edad = _paciente.Edad;
+            _formulario.SalaId = _paciente.Sala.Id;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        // Un segundo envío mientras se guarda no debe repetir la actualización.
+        if (_guardando)
+        {
+            return;
+        }
+
+        _guardando = true;
+        _error = null;
+        _errores = null;
+        try
+        {
+            await Api.ActualizarPacienteAsync(Id, _formulario);
+            Navegacion.NavigateTo($"/admin/pacientes/{Id}");
+        }
+        catch (ApiException ex)
+        {
+            // 404, 422 con errores por campo o sin servidor: lo escrito se conserva.
+            _error = ex.Message;
+            _errores = ex.Errores;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Volver() => Navegacion.NavigateTo($"/admin/pacientes/{Id}");
+}

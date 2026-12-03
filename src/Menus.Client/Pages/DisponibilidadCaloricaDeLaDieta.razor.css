@@ -1,10 +1,25 @@
 /* Barra de la distribución por nivel en los menús finales (#395): delgada y con los colores de la marca. */
 .barra-de-distribucion {
+    /* Ocupa lo que queda junto a la cifra y, si no cabe (en un móvil), pasa debajo de ella. */
+    flex: 1 1 4rem;
     height: .5rem;
-    min-width: 4rem;
     background-color: var(--brand-100);
 }
 
 .barra-de-distribucion .progress-bar {
     background-color: var(--brand-600);
+}
+
+/* Los encabezados de la app no parten línea; aquí sí, para que en un móvil se vean las cifras sin desplazar la tabla. */
+.tabla-de-disponibilidad th {
+    white-space: normal;
+}
+
+/* En un móvil, menos relleno lateral: las tres columnas caben sin desplazar la tabla. */
+@media (max-width: 575.98px) {
+    .tabla-de-disponibilidad th,
+    .tabla-de-disponibilidad td {
+        padding-left: .5rem;
+        padding-right: .5rem;
+    }
 }

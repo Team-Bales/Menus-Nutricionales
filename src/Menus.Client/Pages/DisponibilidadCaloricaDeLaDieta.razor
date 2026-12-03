@@ -23,7 +23,7 @@
         {
             var totalEnMenus = _disponibilidad.PorNivel.Sum(n => n.ItemsEnMenusFinales);
             <div class="table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table align-middle mb-0 tabla-de-disponibilidad">
                     <thead>
                         <tr>
                             <th>Nivel calórico</th>
@@ -44,9 +44,9 @@
                                 {
                                     var porcentaje = Porcentaje(nivel.ItemsEnMenusFinales, totalEnMenus);
                                     <td>
-                                        <div class="d-flex align-items-center gap-2">
+                                        <div class="d-flex flex-wrap align-items-center column-gap-2 row-gap-1">
                                             <span class="text-nowrap">@nivel.ItemsEnMenusFinales (@porcentaje %)</span>
-                                            <div class="progress barra-de-distribucion flex-grow-1" role="presentation">
+                                            <div class="progress barra-de-distribucion" role="presentation">
                                                 <div class="progress-bar" style="width: @(porcentaje)%;"></div>
                                             </div>
                                         </div>

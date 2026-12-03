@@ -39,7 +39,11 @@ duplicar la lógica de los reportes.
 4. **Los reportes quedan para Nutricionista y Admin**, como la política `NutricionistaOAdmin` de la API. «Todos los
    tipos de usuario» se interpreta como todos los que pueden consultar reportes: el botón de PDF está en las seis
    páginas. Para que el Admin pueda elegir el menú del reporte de desempeño, `GET /api/menus` pasa a
-   `NutricionistaOAdmin`; el detalle y las acciones del menú siguen siendo del nutricionista.
+   `NutricionistaOAdmin`; el detalle y las acciones del menú siguen siendo del nutricionista. En ese reporte, un
+   nutricionista solo elige entre las dietas que atiende, porque desde el #410 (RF-07) no puede listar los menús de
+   las demás.
+   - *Pendiente:* el paciente no entra en estos seis reportes. La exportación a PDF de su propia información (sus
+     valoraciones por dieta) queda para el #411.
 
 ## Alternativas consideradas
 

@@ -54,6 +54,10 @@
             </div>
 
             <AvisoDeError Mensaje="@_error" />
+            @if (_error is null && MotivoDeCierre == RutasDeSesion.SesionCaducada)
+            {
+                <div class="alert alert-warning" role="status">Tu sesión caducó. Vuelve a iniciar sesión para continuar.</div>
+            }
 
             <EditForm Model="_credenciales" OnValidSubmit="IniciarSesion" class="login-form">
                 <DataAnnotationsValidator />
@@ -95,6 +99,13 @@
     /// <summary>Página a la que se vuelve tras iniciar sesión; solo se aceptan rutas locales.</summary>
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+
+    /// <summary>
+    /// Por qué se cerró la sesión: <c>caducada</c> cuando el token caducó o la API lo rechazó (#424). Lo pone
+    /// el <see cref="AutorizacionHandler"/> al traer aquí.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = RutasDeSesion.ParametroSesion)]
+    public string? MotivoDeCierre { get; set; }
 
     private readonly CredencialesLogin _credenciales = new();
     private bool _enviando;

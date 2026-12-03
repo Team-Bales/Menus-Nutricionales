@@ -291,6 +291,26 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Sin_servidor_al_cargar_los_nutricionistas_muestra_el_aviso_de_conexion_en_la_revalorizacion()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlCargarNutricionistas = new HttpRequestException("Failed to fetch") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+
+        // El panel carga con menús, consumos y valoraciones a pesar del error en nutricionistas.
+        cut.WaitForAssertion(() => Assert.Contains("Pollo", cut.Markup));
+        // El error de conexión aparece solo en la zona de revalorización.
+        cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
+
+        // Se puede registrar un consumo.
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
+        Assert.NotNull(api.UltimoConsumo);
+    }
+
+    [Fact]
     public void Error_del_post_conserva_el_formulario_y_la_seleccion_para_reintentar()
     {
         var api = new PanelPacienteApiFalsa { ErrorAlSolicitar = new ApiException(HttpStatusCode.NotFound, "El nutricionista no existe.") };

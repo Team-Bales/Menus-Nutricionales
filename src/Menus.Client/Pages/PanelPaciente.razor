@@ -107,10 +107,6 @@ else
                 else if (_valoracionAbierta is { } abierta && abierta.Id == valoracion.Id)
                 {
                     <div class="d-flex flex-column gap-2 w-100">
-                        @if (!string.IsNullOrWhiteSpace(_errorNutricionistas))
-                        {
-                            <div class="text-danger small" role="alert">@_errorNutricionistas</div>
-                        }
                         <label class="form-label" for="nutricionista-@valoracion.Id">Nutricionista que atiende la revalorización</label>
                         <select id="nutricionista-@valoracion.Id" class="form-select" @onchange="CambiarNutricionista" value="@(_nutricionistaSeleccionado?.ToString() ?? string.Empty)" disabled="@_enviando">
                             @foreach (var nutricionista in _nutricionistas)

@@ -46,11 +46,9 @@ public sealed class ConfeccionarMenuManualTests
         Assert.False(menu.EsAutomatico);
         Assert.Equal(2, menu.CantidadTotalAlimentos);
         Assert.Equal([item1.Id, item2.Id], menu.Items.Select(i => i.ItemId));
-        // Distribución derivada: conteo / total por tipo de preparación.
         var distribucion = menu.Distribucion.AsReadOnly().ToDictionary(d => d.TipoPreparacionId, d => d.Valor);
         Assert.Equal(0.5m, distribucion[item1.TipoPreparacionId]);
         Assert.Equal(0.5m, distribucion[item2.TipoPreparacionId]);
-        // Cobertura: los grupos de los ítems, sin repetir.
         Assert.Equal(new HashSet<Guid> { item1.GrupoNutricionalId, item2.GrupoNutricionalId },
             new HashSet<Guid>(menu.CoberturaGrupos.GrupoIds));
         Assert.Single(creado.Advertencias);
@@ -121,14 +119,13 @@ public sealed class ConfeccionarMenuManualTests
         var nutricionista = UnNutricionistaAutorizado(dieta.Id);
         var prohibido = _items.Agregar("Manzana", grupo: BancoDeDietasFalso.GrupoFrutas);
         var compatible = _items.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
-        _evaluador.Advertencias = ["El grupo de Manzana está prohibido"];
+        _evaluador.Advertencias = ["El grupo de Manzana est\u00e1 prohibido"];
 
         var creado = await Handler(nutricionista).HandleAsync(
             NuevoComando(dieta.Id, prohibido.Id, compatible.Id), CancellationToken.None);
 
         var menu = Assert.Single(_banco.Menus);
         Assert.Equal(creado.Id, menu.Id);
-        // La advertencia se traslada a la respuesta sin bloquear la creación.
         Assert.Single(creado.Advertencias);
         Assert.Contains("prohibido", creado.Advertencias[0]);
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
@@ -193,6 +190,37 @@ public sealed class ConfeccionarMenuManualTests
         Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
     }
 
+    [Fact]
+    public async Task OperationCanceledException_del_evaluador_se_propaga()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item = _items.Agregar("Arroz");
+        _evaluador.Error = new OperationCanceledException();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => Handler(nutricionista).HandleAsync(
+                NuevoComando(dieta.Id, item.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Otro_error_del_evaluador_se_degrada_a_advertencia_y_no_bloquea()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item = _items.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
+        _evaluador.Error = new InvalidOperationException("Mongo caído");
+
+        var creado = await Handler(nutricionista).HandleAsync(
+            NuevoComando(dieta.Id, item.Id), CancellationToken.None);
+
+        var menu = Assert.Single(_banco.Menus);
+        Assert.Equal(creado.Id, menu.Id);
+        Assert.Single(creado.Advertencias);
+        Assert.Contains("Error:", creado.Advertencias[0]);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
     private sealed class EvaluadorFalso : ICompatibilidadEvaluador
     {
         public List<string> Advertencias { get; set; } = [];
@@ -204,9 +232,13 @@ public sealed class ConfeccionarMenuManualTests
             IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> ingredientesPorPlato,
             CancellationToken ct)
         {
-            if (Error is not null)
+            if (Error is OperationCanceledException)
             {
                 throw Error;
+            }
+            if (Error is not null)
+            {
+                Advertencias.Add($"Error: {Error.Message}");
             }
 
             return Task.FromResult<IReadOnlyList<string>>(Advertencias);

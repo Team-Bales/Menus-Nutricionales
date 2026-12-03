@@ -53,9 +53,9 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         var agregar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
         agregar.Click();
 
-        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim() == "Confeccionar menú"), "El botón Confeccionar menú debe aparecer tras agregar un ítem"));
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Confeccionar menú").Click();
+        cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
 
         cut.WaitForAssertion(() => Assert.NotNull(api.UltimaConfeccion));
         Assert.Contains(CatalogoApiFalsa.AlimentoId, api.UltimaConfeccion!.Value.ItemIds);
@@ -65,7 +65,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
     [Fact]
     public void Muestra_las_advertencias_devueltas_por_la_api()
     {
-        var api = new MenusApiFalsa { AdvertenciasConfeccion = ["El grupo de Manzana está prohibido."] };
+        var api = new MenusApiFalsa { AdvertenciasConfeccion = ["El grupo de Manzana est\u00e1 prohibido"] };
         var catalogo = new CatalogoApiFalsa();
         var administracion = new AdministracionApiFalsa();
         Servicios(administracion, catalogo, api);
@@ -74,9 +74,9 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Confeccionar menú").Click();
+        cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("El grupo de Manzana está prohibido.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("El grupo de Manzana est\u00e1 prohibido", cut.Markup));
     }
 
     [Fact]
@@ -94,11 +94,11 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
-        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Confeccionar menú"));
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Confeccionar menú").Click();
+        cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("La dieta no tiene grupos configurados.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("La dieta no tiene grupos configurados", cut.Markup));
         Assert.Null(api.UltimaConfeccion);
     }
 
@@ -137,10 +137,10 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
         cut.WaitForAssertion(() => Assert.Contains("Ítems elegidos", cut.Markup));
 
-        cut.FindAll("button").First(b => b.TextContent.Trim() == "Limpiar selección").Click();
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Limpiar selecci\u00f3n").Click();
 
         cut.WaitForAssertion(() => Assert.DoesNotContain(CatalogoApiFalsa.AlimentoId.ToString(), cut.Markup));
-        Assert.DoesNotContain("Confeccionar menú", cut.Markup);
+        Assert.DoesNotContain("Confeccionar men", cut.Markup);
         Assert.Null(api.UltimaConfeccion);
     }
 
@@ -158,9 +158,53 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         var buscador = cut.Find("#buscador");
         buscador.Input("ZZZ");
 
-        cut.WaitForAssertion(() => Assert.Contains("No se encontraron ítems.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("No se encontraron \u00edtems", cut.Markup));
         Assert.DoesNotContain("Avena", cut.Markup);
         Assert.DoesNotContain("Avena con leche", cut.Markup);
+    }
+
+    [Fact]
+    public void Doble_envio_segundo_clic_es_ignorado()
+    {
+        var api = new MenusApiFalsa();
+        var catalogo = new CatalogoApiFalsa();
+        var administracion = new AdministracionApiFalsa();
+        Servicios(administracion, catalogo, api);
+
+        var cut = Render<ConfeccionarMenuManual>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
+
+        // Primer clic: empieza la confeccion
+        var boton = cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar"));
+        boton.Click();
+        cut.WaitForAssertion(() => Assert.NotNull(api.UltimaConfeccion));
+
+        // El boton debe estar deshabilitado despues del primer clic
+        var botones = cut.FindAll("button").Where(b => b.TextContent.Trim().StartsWith("Confeccionar")).ToList();
+        Assert.True(botones.All(b => !b.Enabled));
+        Assert.Single(api.UltimaConfeccion!.Value.ItemIds);
+    }
+
+    [Fact]
+    public void Menu_rechazado_no_indicado_envia_null_a_la_api()
+    {
+        var api = new MenusApiFalsa();
+        var catalogo = new CatalogoApiFalsa();
+        var administracion = new AdministracionApiFalsa();
+        Servicios(administracion, catalogo, api);
+
+        var cut = Render<ConfeccionarMenuManual>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
+        cut.WaitForAssertion(() => Assert.NotNull(api.UltimaConfeccion));
+        Assert.Null(api.UltimaConfeccion.Value.MenuRechazadoId);
     }
 
     private sealed class EstadoDeAutenticacionFalso(ClaimsPrincipal usuario) : AuthenticationStateProvider

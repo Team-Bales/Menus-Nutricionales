@@ -104,18 +104,19 @@ else
                         <span class="text-danger small">No hay nutricionistas disponibles para solicitar la revalorización.</span>
                     }
                 }
-                else if (_valoracionAbierta is { } abierta && abierta.Id == valoracion.Id)
+                else if (_valoracionAbiertaId == valoracion.Id)
                 {
                     <div class="d-flex flex-column gap-2 w-100">
                         <label class="form-label" for="nutricionista-@valoracion.Id">Nutricionista que atiende la revalorización</label>
-                        <select id="nutricionista-@valoracion.Id" class="form-select" @onchange="CambiarNutricionista" value="@(_nutricionistaSeleccionado?.ToString() ?? string.Empty)" disabled="@_enviando">
-                            @foreach (var nutricionista in _nutricionistas)
+                        <select id="nutricionista-@valoracion.Id" class="form-select" @onchange="CambiarNutricionista" value="@_nutricionistaSeleccionado" disabled="@_enviando">
+                            @for (var i = 0; i < _nutricionistas.Count; i++)
                             {
+                                var nutricionista = _nutricionistas[i];
                                 <option value="@nutricionista.Id" selected="@(_nutricionistaSeleccionado == nutricionista.Id)">@nutricionista.Nombre</option>
                             }
                         </select>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-primary" disabled="@(_enviando || _nutricionistaSeleccionado is null)" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
+                            <button type="button" class="btn btn-primary" disabled="@_enviando" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
                             <button type="button" class="btn btn-outline-secondary" @onclick="CerrarRevalorizacion">Cancelar</button>
                         </div>
                     </div>
@@ -138,8 +139,8 @@ else
     private ConsumoDelPacienteFormulario _consumo = new();
     private Guid _pacienteId;
     private Guid? _abierto;
-    private ValoracionDePaciente? _valoracionAbierta;
-    private Guid? _nutricionistaSeleccionado;
+    private Guid _valoracionAbiertaId;
+    private Guid _nutricionistaSeleccionado;
     private string? _error;
     private string? _errorNutricionistas;
     private string? _aviso;
@@ -258,15 +259,15 @@ else
     {
         _error = null;
         _aviso = null;
-        _valoracionAbierta = valoracion;
+        _valoracionAbiertaId = valoracion.Id;
         // Por defecto queda elegido el nutricionista que emitió la valoración.
         _nutricionistaSeleccionado = valoracion.NutricionistaId;
     }
 
     private void CerrarRevalorizacion()
     {
-        _valoracionAbierta = null;
-        _nutricionistaSeleccionado = null;
+        _valoracionAbiertaId = Guid.Empty;
+        _nutricionistaSeleccionado = Guid.Empty;
         _error = null;
     }
 
@@ -281,7 +282,7 @@ else
 
         await EnviarAsync(async () =>
         {
-            await Api.SolicitarRevalorizacionAsync(valoracion.Id, _nutricionistaSeleccionado!.Value);
+            await Api.SolicitarRevalorizacionAsync(valoracion.Id, _nutricionistaSeleccionado);
             _solicitadas.Add(valoracion.Id);
             _aviso = "Revalorización solicitada.";
             CerrarRevalorizacion();

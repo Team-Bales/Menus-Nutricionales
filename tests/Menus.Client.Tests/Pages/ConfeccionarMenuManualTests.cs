@@ -53,7 +53,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         var agregar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
         agregar.Click();
 
-        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim().StartsWith("Confeccionar")));
 
         cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
 
@@ -94,7 +94,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
-        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim().StartsWith("Confeccionar")));
 
         cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
 
@@ -175,7 +175,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
-        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim().StartsWith("Confeccionar")));
 
         // Primer clic: empieza la confeccion
         var boton = cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar"));
@@ -200,7 +200,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar").Click();
-        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Any(b => b.TextContent.Trim().StartsWith("Confeccionar"))));
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim().StartsWith("Confeccionar")));
 
         cut.FindAll("button").First(b => b.TextContent.Trim().StartsWith("Confeccionar")).Click();
         cut.WaitForAssertion(() => Assert.NotNull(api.UltimaConfeccion));

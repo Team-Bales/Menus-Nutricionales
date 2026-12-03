@@ -184,7 +184,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
 
         // El boton debe estar deshabilitado despues del primer clic
         var botones = cut.FindAll("button").Where(b => b.TextContent.Trim().StartsWith("Confeccionar")).ToList();
-        Assert.True(botones.All(b => !b.Enabled));
+        Assert.True(botones.All(b => b.GetAttribute("disabled") is not null));
         Assert.Single(api.UltimaConfeccion!.Value.ItemIds);
     }
 

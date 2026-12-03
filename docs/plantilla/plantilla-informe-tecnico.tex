@@ -433,43 +433,58 @@ Ejemplo: PostgreSQL vs MongoDB: Se eligió PostgreSQL por requerimientos de inte
 
 \subsection{Organización de directorios}
 
-\subsubsection*{Ejemplo de estructura feature-based:}
+El código sigue Clean Architecture en cuatro capas, más el cliente web (ADR-001). Cada capa es un proyecto de .NET~10 dentro de \texttt{src/}, y cada uno tiene su proyecto de pruebas en \texttt{tests/}. La solución que los reúne es \texttt{MenusNutricionales.slnx}.
 
-\begin{lstlisting}
+\begin{lstlisting}[numbers=none]
 src/
-features/
-  auth/
-    components/
-    hooks/
-    services/
-    types/
-  users/
-  orders/
-shared/
-  components/
-  utils/
-  types/
-config/
-App.tsx
+  Menus.Domain/           entidades, objetos de valor, nomencladores,
+                          excepciones e interfaces de repositorio
+  Menus.Application/      casos de uso por carpeta (Catalogo, GeneracionDeMenus,
+                          GestionDeMenus, Valoraciones, Revalorizaciones,
+                          Reportes, IA, Auth...), validadores y DTO
+  Menus.Infrastructure/   Persistence (EF Core, PostgreSQL, migraciones),
+                          Mongo (fichas nutricionales), Cache (Redis),
+                          Security (JWT, contraseñas), IA (proveedor HTTP)
+  Menus.Api/              controladores REST, autenticación, errores
+                          (ProblemDetails), CORS, límite de peticiones; Dockerfile
+  Menus.Client/           Blazor WebAssembly: páginas, servicios de la API,
+                          nginx.conf y Dockerfile
+tests/
+  Menus.Domain.Tests/  Menus.Application.Tests/  Menus.Application.Tests.Auth/
+  Menus.Infrastructure.Tests/  Menus.Api.Tests/  Menus.Client.Tests/
+  Menus.Infrastructure.IntegrationTests/        (Testcontainers)
+  Menus.Infrastructure.IntegrationTests.Auth/   (Testcontainers)
+docs/          informe de la base de datos, decisions/ (ADR-001 a ADR-016),
+               ia/, seguridad/, consultas/, plantilla/ (este informe)
+scripts/       verificar-docker-compose.sh, datos-ejemplo/
+.github/workflows/   build.yml (CI), pr.yml (título del PR)
+docker-compose.yml, docker-compose.dev.yml, .env.example
 \end{lstlisting}
+
+Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Menus.Domain} no depende de ningún otro; \texttt{Menus.Application} depende solo del dominio; \texttt{Menus.Infrastructure} implementa las interfaces del dominio y de la aplicación; \texttt{Menus.Api} es el único que conoce a todos y los compone al arrancar. \texttt{Menus.Client} no referencia a ninguno: habla con la API por HTTP.
 
 \subsection{Convenciones de código}
 
+\begin{sloppypar}
 \begin{itemize}
-    \item \textbf{Nomenclatura:} PascalCase (clases), camelCase (variables/funciones), UPPER\_SNAKE\_CASE (constantes).
-    \item \textbf{Formato:} Prettier, ESLint, EditorConfig.
-    \item \textbf{Documentación:} JSDoc, TSDoc.
-    \item \textbf{Control de calidad:} Husky pre-commit hooks, lint-staged.
+    \item \textbf{Nomenclatura:} la de .NET (PascalCase en tipos, métodos y propiedades; camelCase en parámetros y variables locales; \texttt{\_camelCase} en campos privados). Los conceptos del dominio se nombran en español, igual que en el informe de la base de datos (\texttt{Dieta}, \texttt{Menu}, \texttt{ValoracionNutricional}); los términos técnicos conservan su nombre habitual (\texttt{Repository}, \texttt{Handler}, \texttt{Dto}).
+    \item \textbf{Formato:} \texttt{.editorconfig} en la raíz (UTF-8, fin de línea LF, sangría de 4 espacios en C\#, llaves en línea propia y obligatorias, \texttt{using System} primero). El CI ejecuta \texttt{dotnet format --verify-no-changes} y falla si algún archivo no lo cumple.
+    \item \textbf{Documentación:} comentarios XML (\texttt{///}) en los tipos y miembros públicos; los proyectos de \texttt{src/} generan su archivo de documentación (\texttt{GenerateDocumentationFile}). Las decisiones de diseño se registran como ADR en \texttt{docs/decisions/}.
+    \item \textbf{Control de calidad:} tipos de referencia anulables activados (\texttt{Nullable}) en todos los proyectos de \texttt{src/}; pruebas automáticas, cobertura (Codecov) y análisis estático (SonarCloud) en cada PR.
 \end{itemize}
+\end{sloppypar}
 
 \subsection{Gestión de repositorio}
 
+\begin{sloppypar}
 \begin{itemize}
-    \item URL del repositorio y estructura de ramas (GitFlow, trunk-based).
-    \item Protección de ramas: code review obligatorio, CI passing.
-    \item Convención de commits: Conventional Commits.
-    \item Política de acceso: quién puede mergear, aprobar.
+    \item \textbf{Repositorio:} \url{https://github.com/Team-Bales/Menus-Nutricionales}. La rama principal es \texttt{main}; cada issue se trabaja en una rama propia que sale de ella, con el nombre \texttt{tipo/número-descripción} (por ejemplo, \texttt{feat/393-confeccion-manual-menus}).
+    \item \textbf{Integración:} todo cambio entra a \texttt{main} por Pull Request con al menos una aprobación. Se mergea con \emph{merge commit}, sin \emph{squash}, para conservar los commits de cada integrante; la rama se borra al mergear.
+    \item \textbf{Convención de commits:} Conventional Commits (\texttt{feat}, \texttt{fix}, \texttt{refactor}, \texttt{docs}, \texttt{test}, \texttt{chore}, \texttt{perf}, \texttt{ci}). El workflow \texttt{pr.yml} rechaza un título de PR que no la cumpla.
+    \item \textbf{Integración continua:} \texttt{build.yml} corre en cada PR y en cada push a \texttt{main}. Comprueba el formato, compila en Release, verifica que la migración de EF Core refleja el modelo, ejecuta las pruebas con cobertura y las de integración contra PostgreSQL, MongoDB y Redis reales (Testcontainers), publica la cobertura (ReportGenerator, Codecov) y el análisis de SonarCloud, y en un segundo job verifica \texttt{docker-compose.yml} y construye la imagen de la API.
+    \item \textbf{Política de acceso:} [PENDIENTE: confirmar con el administrador del repositorio el número de aprobaciones exigidas y qué checks son obligatorios]. Un administrador configura el repositorio; el resto del equipo tiene permiso de escritura, revisa y mergea los PR aprobados.
 \end{itemize}
+\end{sloppypar}
 
 \newpage
 
@@ -477,36 +492,94 @@ App.tsx
 
 \subsection{Requisitos de hardware}
 
+El sistema completo corre en un solo equipo con Docker: PostgreSQL~16, MongoDB~7, Redis~7, la API (.NET~10) y nginx con el cliente. Con los datos de ejemplo cargados y la aplicación en uso, se midió (\texttt{docker stats}, \texttt{docker system df}): PostgreSQL 48~MB de memoria, MongoDB 287~MB, Redis 4~MB y la API 136~MB; en total, menos de 0,5~GB. En disco, las imágenes de las bases ocupan 1,9~GB y sus datos 0,37~GB (50~MB en PostgreSQL y 315~MB en MongoDB). [PENDIENTE: tamaño de las imágenes de la API y del cliente.] En Windows y macOS, Docker Desktop reserva además su propia máquina virtual, que es lo que más memoria pide.
+
 \begin{table}[H]
 \centering
 \caption{Requisitos de hardware}
 \label{tab:hardware}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
 \toprule
-\textbf{Recurso} & \textbf{Mínimo} & \textbf{Recomendado} & \textbf{Producción} \\
+\textbf{Recurso} & \textbf{Mínimo} & \textbf{Recomendado} & \textbf{Producción (estimación)} \\
 \midrule
-CPU & 2 cores & 4 cores & 8+ cores (cluster) \\
-RAM & 4 GB & 8 GB & 16+ GB \\
-Almacenamiento & 20 GB SSD & 50 GB SSD & 100+ GB SSD RAID \\
-Red & 100 Mbps & 1 Gbps & 1 Gbps redundante \\
+CPU & 2 núcleos & 4 núcleos & 4 núcleos dedicados \\
+RAM & 4 GB (Linux) / 8 GB (Docker Desktop) & 8 GB & 8 GB dedicados \\
+Almacenamiento & 10 GB libres & 20 GB SSD & 40 GB SSD, más espacio para respaldos \\
+Red & Conexión a Internet para la primera construcción & Banda ancha (la primera construcción descarga las imágenes y los paquetes) & 100 Mbps; HTTPS terminado delante de nginx \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+El mínimo deja margen sobre lo medido para el sistema operativo y para construir las imágenes, que es el momento de mayor consumo (compilar la API y el cliente con el SDK de .NET). La columna de producción es una estimación para un despliegue en una institución con un solo servidor: el volumen de datos de un hospital es del orden de miles de pacientes y menús, muy por debajo de lo que esos servicios manejan con estos recursos.
+
 \subsection{Variables de entorno}
 
-\subsubsection*{Buenas prácticas:}
+La API se configura con variables de entorno. \texttt{.env.example}, en la raíz, las trae todas con valores de ejemplo y sin secretos reales. Se copia a \texttt{.env}, que \texttt{.gitignore} excluye y Docker Compose pasa al contenedor de la API. El doble guion bajo (\texttt{\_\_}) separa las secciones de la configuración de ASP.NET Core: \texttt{Jwt\_\_Key} es la clave \texttt{Jwt:Key}. La API valida al arrancar lo que no puede faltar: sin \texttt{Jwt\_\_Key} (o con menos de 32 bytes), o con un proveedor de IA externo sin sus términos aceptados, se detiene con un mensaje que dice qué falta.
 
-\begin{itemize}
-    \item Nunca hardcodee secrets; use variables de entorno o vaults.
-    \item Documente todas las variables requeridas con descripción y ejemplo.
-    \item Use archivos \texttt{.env.example} (sin valores reales) en repositorio.
-    \item Valide variables al inicio de la aplicación.
-\end{itemize}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}@{}}
+\caption{Variables de entorno de \texttt{.env.example}}\label{tab:variables}\\
+\toprule
+\textbf{Variable} & \textbf{Obligatoria} & \textbf{Descripción} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Obligatoria} & \textbf{Descripción} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{ASPNETCORE\_ENVIRONMENT} & No & Entorno de ASP.NET Core (\texttt{Development} o \texttt{Production}). \\
+\texttt{ASPNETCORE\_URLS} & No & Dirección en la que escucha la API dentro del contenedor (\texttt{http://+:8080}). \\
+\texttt{POSTGRES\_HOST}, \texttt{POSTGRES\_PORT} & Sí & Servidor y puerto de PostgreSQL (en Docker, el servicio \texttt{postgres} y 5432). \\
+\texttt{POSTGRES\_DB}, \texttt{POSTGRES\_USER}, \texttt{POSTGRES\_PASSWORD} & Sí & Base, usuario y contraseña; el contenedor de PostgreSQL los crea al iniciarse por primera vez. \\
+\texttt{ConnectionStrings\_\_Postgres} & Sí & Cadena de conexión de la API, armada con las cinco anteriores. \\
+\texttt{MONGO\_HOST}, \texttt{MONGO\_PORT}, \texttt{MONGO\_DB} & No & Servidor, puerto y base de las fichas nutricionales. \\
+\texttt{MONGO\_USER}, \texttt{MONGO\_PASSWORD} & No & Usuario administrador que crea el contenedor de MongoDB. \\
+\texttt{ConnectionStrings\_\_Mongo} & No & Cadena de conexión a MongoDB. Sin ella, la API arranca sin fichas nutricionales y sus rutas responden 503. \\
+\texttt{REDIS\_HOST}, \texttt{REDIS\_PORT} & No & Servidor y puerto de la caché. \\
+\texttt{REDIS\_PASSWORD} & Sí (Docker) & Contraseña de Redis. \texttt{docker compose} se detiene si falta, porque la caché guarda datos de pacientes. \\
+\texttt{ConnectionStrings\_\_Redis} & No & Cadena de conexión a Redis. Sin ella, la API funciona sin caché. \\
+\texttt{Jwt\_\_Key} & Sí & Clave para firmar los tokens; al menos 32 bytes y nunca versionada. \\
+\texttt{Jwt\_\_Issuer}, \texttt{Jwt\_\_Audience} & Sí & Emisor y audiencia que la API pone y exige en los tokens. \\
+\texttt{Jwt\_\_ExpiresMinutes} & No & Vigencia del token, en minutos (15). \\
+\texttt{Jwt\_\_ClockSkewSeconds} & No & Margen de reloj al validar la vigencia, en segundos (30). \\
+\texttt{AuthBootstrap\_\_Email}, \texttt{AuthBootstrap\_\_Password} & No & Primer usuario Admin, que la API crea al arrancar si todavía no hay ninguno. \\
+\texttt{IA\_\_Habilitada} & No & Enciende el asistente de IA (\texttt{false} por defecto). \\
+\texttt{IA\_\_BaseUrl}, \texttt{IA\_\_Model} & Si hay IA & Dirección compatible con OpenAI del proveedor (por defecto, Ollama local) y modelo. \\
+\texttt{IA\_\_ApiKey} & Si hay IA externa & Clave del proveedor; se define con \texttt{user-secrets} o en \texttt{.env}, nunca en el repositorio. \\
+\texttt{IA\_\_Terminos\_\_Version}, \texttt{\_\_AceptadoPor}, \texttt{\_\_Fecha}, \texttt{\_\_RetencionDesactivada} & Si hay IA externa & Constancia de que se aceptaron los términos de la integración y se desactivó la retención en el proveedor; sin ellas, la API no arranca con un proveedor externo. \\
+\end{longtable}
+
+\begin{sloppypar}
+Otras opciones tienen un valor por defecto en \texttt{appsettings.json} y no hace falta definirlas, aunque se pueden cambiar con la misma convención: \texttt{RateLimiting\_\_PermitLimit} y \texttt{RateLimiting\_\_WindowSeconds} (intentos de login por dirección y ventana, 60 en 60~s), \texttt{IA\_\_TimeoutSegundos} (30), \texttt{Conciliacion\_\_*} (conciliación diaria entre PostgreSQL y MongoDB, ADR-009), \texttt{Seguridad\_\_RedesDeProxy\_\_0} (la red de Docker desde la que se acepta \texttt{X-Forwarded-For}; la fija \texttt{docker-compose.yml}) y \texttt{Cors\_\_OrigenesDelCliente\_\_0} (solo en desarrollo, el origen del cliente con \texttt{dotnet run}). El cliente Blazor no lee variables de entorno: la dirección de la API está en \texttt{src/\allowbreak Menus.Client/\allowbreak wwwroot/\allowbreak appsettings*.json}.
+\end{sloppypar}
 
 \subsection{Automatización de tareas}
 
-Documente scripts disponibles: build, test, lint, deploy, etc.
+\begin{table}[H]
+\centering
+\caption{Scripts y comandos del proyecto}
+\label{tab:tareas}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45\textwidth}>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
+\toprule
+\textbf{Comando} & \textbf{Qué hace} \\
+\midrule
+\texttt{docker compose up -d --build} & Construye y levanta los cinco servicios; solo publica nginx en el puerto 5000. \\
+\texttt{docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d} & Igual, pero publica además PostgreSQL, MongoDB, Redis y la API en \texttt{127.0.0.1}, para desarrollar y aplicar migraciones. \\
+\texttt{dotnet tool restore} & Instala la versión de \texttt{dotnet-ef} fijada en \texttt{dotnet-tools.json}. \\
+\texttt{dotnet ef database update ...} & Aplica las migraciones de EF Core a PostgreSQL (la API no las aplica al arrancar). \\
+\texttt{scripts/datos-ejemplo/cargar.sh} & Carga los datos de ejemplo en los contenedores de PostgreSQL y MongoDB. \\
+\texttt{scripts/datos-ejemplo/generar.py} & Regenera \texttt{datos-ejemplo.sql} y \texttt{fichas-nutricionales.js}. \\
+\texttt{scripts/verificar-docker-compose.sh} & Comprueba que solo se publica nginx, que Redis exige contraseña y que el compose de desarrollo publica solo en \texttt{127.0.0.1}. \\
+\texttt{dotnet build MenusNutricionales.slnx} & Compila la solución. \\
+\texttt{dotnet test MenusNutricionales.slnx \allowbreak --filter "FullyQualifiedName!\textasciitilde\allowbreak IntegrationTests"} & Ejecuta las pruebas que no necesitan Docker; sin el filtro corren también las de integración. \\
+\texttt{dotnet format MenusNutricionales.slnx} & Aplica el formato de \texttt{.editorconfig}. \\
+\texttt{latexmk -pdf plantilla-informe-tecnico.tex} & Compila este informe, desde \texttt{docs/plantilla/}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los workflows de GitHub Actions automatizan el resto en cada PR: \texttt{build.yml} (formato, compilación, migración al día, pruebas, cobertura, SonarCloud y la imagen de la API) y \texttt{pr.yml} (título en Conventional Commits).
 
 \newpage
 
@@ -759,16 +832,93 @@ M003 & Integración con SAP & Baja & v2.1 \\
 
 \section{Manual de Instalación para Evaluadores}
 
-Requisitos previos detallados, comandos paso a paso, verificación, solución de problemas.
+Este manual instala el sistema en un equipo propio, con los datos de ejemplo, para recorrerlo con todos los roles. Sigue los mismos pasos que el \texttt{README.md} del repositorio.
 
-\begin{lstlisting}
-# Verificacion de instalacion
-npm run health-check
-# Esperado: Database connected, Redis connected, API responding
+\subsection*{Requisitos previos}
 
-# Verificacion de endpoints
-curl http://localhost:3000/api/health
-# Esperado: {"status":"ok","version":"1.0.0"}
+\begin{itemize}
+    \item \textbf{Git} y una terminal \textbf{bash}: en Linux y macOS, la del sistema; en Windows, Git Bash (se instala con Git for Windows) o WSL. Los comandos de este manual se escriben en esa terminal.
+    \item \textbf{Docker} con Docker Compose~v2 (Docker Desktop en Windows y macOS), en marcha.
+    \item \textbf{SDK de .NET~10}, para aplicar las migraciones de la base de datos (\url{https://dotnet.microsoft.com/download}).
+    \item \textbf{Puertos libres} en el equipo: 5000 (la aplicación) y, durante la instalación, 5432, 27017, 6379 y 8080 en \texttt{127.0.0.1}. Si hay un PostgreSQL instalado en el equipo, ocupa el 5432 y hay que detenerlo antes.
+    \item Los recursos del cuadro~\ref{tab:hardware} y conexión a Internet para la primera construcción.
+\end{itemize}
+
+\subsection*{Instalación paso a paso}
+
+\begin{enumerate}
+    \item \textbf{Clonar el repositorio y crear el \texttt{.env}.} Los valores de \texttt{.env.example} sirven para evaluar en el propio equipo; para cualquier otro uso hay que cambiar las contraseñas y \texttt{Jwt\_\_Key} (cuadro~\ref{tab:variables}).
+\begin{lstlisting}[numbers=none]
+git clone https://github.com/Team-Bales/Menus-Nutricionales.git
+cd Menus-Nutricionales
+cp .env.example .env
+\end{lstlisting}
+
+    \item \textbf{Construir y levantar los servicios.} Se usa también \texttt{docker-compose.dev.yml}, que publica las bases en \texttt{127.0.0.1} para el paso siguiente. La primera vez descarga las imágenes y compila la API y el cliente: [PENDIENTE: tiempo medido] minutos con una conexión de banda ancha. Hasta aplicar las migraciones, el contenedor \texttt{menus\_api} se reinicia una y otra vez porque todavía no hay tablas; es lo esperado.
+\begin{lstlisting}[numbers=none]
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+\end{lstlisting}
+
+    \item \textbf{Aplicar las migraciones.} La API no las aplica sola. \texttt{dotnet build} descarga los paquetes del proyecto, que \texttt{dotnet ef} necesita; \texttt{dotnet tool restore} instala la versión de \texttt{dotnet-ef} que fija el repositorio. La contraseña es la de \texttt{POSTGRES\_PASSWORD} en el \texttt{.env}. Termina con \texttt{Done.}, y a partir de ahí la API arranca y crea el Admin de \texttt{AuthBootstrap\_\_*}.
+\begin{lstlisting}[numbers=none]
+dotnet build src/Menus.Infrastructure
+dotnet tool restore
+dotnet ef database update \
+  --project src/Menus.Infrastructure --startup-project src/Menus.Infrastructure \
+  --connection "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"
+\end{lstlisting}
+
+    \item \textbf{Cargar los datos de ejemplo} en PostgreSQL y MongoDB (unos segundos). Termina con \texttt{Fichas nutricionales escritas: 84} y \texttt{Listo.}
+\begin{lstlisting}[numbers=none]
+scripts/datos-ejemplo/cargar.sh
+\end{lstlisting}
+\end{enumerate}
+
+\subsection*{Verificación}
+
+\begin{enumerate}
+    \item Los cinco servicios están en marcha: \texttt{docker compose ps} lista \texttt{menus\_api}, \texttt{menus\_client}, \texttt{menus\_postgres}, \texttt{menus\_mongo} y \texttt{menus\_redis}, todos en estado \texttt{Up}.
+    \item La API responde a través de nginx. Un usuario de ejemplo recibe su token (código 200); sin token, una ruta protegida responde 401:
+\begin{lstlisting}[numbers=none]
+curl -i -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@menus.demo","password":"Demo1234!"}'
+# Esperado: HTTP/1.1 200 OK y {"token":"eyJ..."}
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5000/api/dietas
+# Esperado: 401
+\end{lstlisting}
+    \item En el navegador, \url{http://localhost:5000} muestra el inicio de sesión. Con \texttt{admin@menus.demo} y la contraseña \texttt{Demo1234!} se entra a la portada, que muestra 66 alimentos, 27 platos, 8 dietas, 10 nutricionistas y 6 salas. Todos los usuarios de ejemplo usan esa contraseña (nutricionistas, jefes de nutrición y pacientes; la lista está en \texttt{scripts/datos-ejemplo/README.md}). Es solo para demostración.
+\end{enumerate}
+
+\subsection*{Solución de problemas}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.52\textwidth}@{}}
+\caption{Problemas frecuentes de la instalación}\label{tab:problemas}\\
+\toprule
+\textbf{Síntoma} & \textbf{Causa y solución} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Síntoma} & \textbf{Causa y solución} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{docker compose} se detiene con «Falta REDIS\_PASSWORD en .env» & No se creó el \texttt{.env}: paso~1. \\
+«port is already allocated» o «address already in use» al levantar los servicios & Otro programa usa uno de los puertos (a menudo un PostgreSQL local en el 5432). Detenerlo y repetir el paso~2. \\
+\texttt{dotnet ef}: «Assets file \ldots project.assets.json not found» & Falta \texttt{dotnet build src/Menus.Infrastructure} antes de \texttt{dotnet ef} (paso~3). \\
+\texttt{dotnet ef} no conecta con la base & Los servicios se levantaron sin \texttt{docker-compose.dev.yml} y PostgreSQL no escucha en \texttt{localhost:5432}: repetir el paso~2 tal cual. \\
+\texttt{menus\_api} se reinicia; \texttt{docker compose logs api} muestra «relation "usuarios" does not exist» & Las migraciones no están aplicadas: paso~3. Después la API arranca sola. \\
+El login muestra «No se pudo conectar con el servidor» & La API no está en marcha: ver la fila anterior y \texttt{docker compose logs api}. \\
+\texttt{cargar.sh}: «La base no tiene las migraciones aplicadas» & Paso~3 antes que el~4. \\
+\texttt{cargar.sh}: «Los datos de ejemplo ya están cargados» & Ya se cargaron; no hace falta repetirlo. Para empezar de cero: \texttt{docker compose down -v} y volver al paso~2. \\
+\end{longtable}
+
+\subsection*{Detener y desinstalar}
+
+\begin{lstlisting}[numbers=none]
+docker compose down      # detiene los servicios y conserva los datos
+docker compose down -v   # ademas borra las bases (los datos de ejemplo se pierden)
 \end{lstlisting}
 
 \newpage

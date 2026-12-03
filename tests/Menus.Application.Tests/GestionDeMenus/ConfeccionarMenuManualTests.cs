@@ -221,6 +221,23 @@ public sealed class ConfeccionarMenuManualTests
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
     }
 
+    [Fact]
+    public async Task Ficha_incompleta_alimento_sin_nada_advierte()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var item = _items.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
+        _evaluador.Advertencias = ["\"Arroz\" tiene la ficha nutricional incompleta: compatibilidad desconocida."];
+
+        var creado = await Handler(nutricionista).HandleAsync(
+            NuevoComando(dieta.Id, item.Id), CancellationToken.None);
+
+        var menu = Assert.Single(_banco.Menus);
+        Assert.Equal(creado.Id, menu.Id);
+        Assert.Single(creado.Advertencias);
+        Assert.Contains("incompleta", creado.Advertencias[0]);
+    }
+
     private sealed class EvaluadorFalso : ICompatibilidadEvaluador
     {
         public List<string> Advertencias { get; set; } = [];

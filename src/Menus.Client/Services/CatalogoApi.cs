@@ -199,6 +199,22 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
     public Task QuitarIngredienteAsync(Guid platoId, Guid alimentoId, CancellationToken ct = default)
         => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/platos/{platoId}/ingredientes/{alimentoId}", null, ct);
 
+    /// <inheritdoc />
+    public async Task<FichaNutricional?> ObtenerFichaAlimentoAsync(Guid id, CancellationToken ct = default)
+        => await ObtenerONullAsync($"api/alimentos/{id}/ficha", ct);
+
+    /// <inheritdoc />
+    public async Task<FichaNutricional?> ObtenerFichaPlatoAsync(Guid id, CancellationToken ct = default)
+        => await ObtenerONullAsync($"api/platos/{id}/ficha", ct);
+
+    /// <inheritdoc />
+    public async Task<FichaNutricional> GuardarFichaAlimentoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)
+        => await EnviarFichaAsync(HttpMethod.Put, $"api/alimentos/{id}/ficha", ficha, ct);
+
+    /// <inheritdoc />
+    public async Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)
+        => await EnviarFichaAsync(HttpMethod.Put, $"api/platos/{id}/ficha", ficha, ct);
+
     private async Task<IReadOnlyList<Nomenclador>> ObtenerListaAsync(string route, CancellationToken ct)
         => await ObtenerAsync<List<Nomenclador>>(route, ct);
 
@@ -229,6 +245,27 @@ public sealed class CatalogoApi(HttpClient http) : ICatalogoApi
 
         using var response = await http.SendAsync(request, ct);
         await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
+    }
+
+    private async Task<FichaNutricional?> ObtenerONullAsync(string route, CancellationToken ct)
+    {
+        using var response = await http.GetAsync(route, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<FichaNutricional>(Json, ct)
+            ?? throw new ApiException(response.StatusCode, "La API devolvió una respuesta vacía.");
+    }
+
+    private async Task<FichaNutricional> EnviarFichaAsync(HttpMethod method, string route, FichaNutricional ficha, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, route) { Content = JsonContent.Create(ficha, options: Json) };
+        using var response = await http.SendAsync(request, ct);
+        await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<FichaNutricional>(Json, ct)
+            ?? throw new ApiException(response.StatusCode, "La API devolvió una respuesta vacía.");
     }
 
     private static object Clasificacion(ClasificacionFormulario item) => new

@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Bunit;
 using Bunit.TestDoubles;
+using Menus.Client.Catalogo;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -162,5 +164,32 @@ public sealed class DetallePlatoTests : BunitContext
         Assert.Contains("Cargando plato", cut.Markup);
         api.Completar();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+    }
+
+    [Fact]
+    public void Muestra_la_ficha_nutricional_en_el_detalle_del_plato()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaPlato = new FichaNutricional(
+                CatalogoApiFalsa.PlatoId,
+                new PorcionReferencia(350, "ración"),
+                new JsonObject { ["energia"] = 450 },
+                new JsonObject { ["calcio"] = 200 },
+                ["leche"],
+                new JsonObject { ["tiempo"] = 30 },
+                null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("350 ración", cut.Markup);
+            Assert.Contains("energia", cut.Markup);
+            Assert.Contains("leche", cut.Markup);
+        });
     }
 }

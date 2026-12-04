@@ -1,0 +1,82 @@
+@* Editor de un bloque JSON libre: filas clave + valor JSON crudo, con add/quitar. *@
+<div class="mb-4">
+    <h3 class="h6">@Titulo</h3>
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr><th style="width:35%">Clave</th><th>Valor (JSON)</th><th class="text-end" style="width:10%">&#160;</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var kvp in Valores)
+            {
+                <tr>
+                    <td>
+                        <input type="text" class="form-control form-control-sm"
+                               value="@kvp.Key" @onchange="(e => RenombrarClave(kvp.Key, e.Value!.ToString()))" />
+                        @if (Errores.TryGetValue(kvp.Key, out var error))
+                        {
+                            <div class="text-danger small">@error</div>
+                        }
+                    </td>
+                    <td>
+                        <textarea class="form-control form-control-sm" rows="2"
+                                  value="@kvp.Value" @oninput="(e) => Valores[kvp.Key] = e.Value!.ToString()"></textarea>
+                    </td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                @onclick="() => QuitarFila(kvp.Key)">Quitar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="input-group mt-2">
+        <input type="text" class="form-control" placeholder="Nueva clave"
+               @bind="_nuevaClave" />
+        <button class="btn btn-outline-secondary" type="button"
+                @onclick="AgregarFila">Agregar fila</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Título que se muestra sobre el bloque.</summary>
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Valores del bloque, vinculados en dos direcciones con el editor.</summary>
+    [Parameter, EditorRequired]
+    public Dictionary<string, string> Valores { get; set; } = [];
+
+    /// <summary>Errores de validación por clave.</summary>
+    [Parameter]
+    public Dictionary<string, string> Errores { get; set; } = [];
+
+    private string? _nuevaClave;
+
+    private void AgregarFila()
+    {
+        if (string.IsNullOrWhiteSpace(_nuevaClave) || Valores.ContainsKey(_nuevaClave.Trim()))
+        {
+            return;
+        }
+
+        var clave = _nuevaClave.Trim();
+        Valores[clave] = "null";
+        _nuevaClave = string.Empty;
+    }
+
+    private void QuitarFila(string clave)
+        => Valores.Remove(clave);
+
+    private void RenombrarClave(string claveAnterior, string claveNueva)
+    {
+        claveNueva = claveNueva.Trim();
+        if (string.IsNullOrEmpty(claveNueva) || claveNueva == claveAnterior || Valores.ContainsKey(claveNueva))
+        {
+            return;
+        }
+
+        var valor = Valores[claveAnterior];
+        Valores.Remove(claveAnterior);
+        Valores[claveNueva] = valor;
+    }
+}

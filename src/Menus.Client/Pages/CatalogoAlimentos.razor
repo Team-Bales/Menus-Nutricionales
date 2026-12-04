@@ -85,6 +85,7 @@ else if (_pagina is not null)
                         <td>@Nombre(_tipos, alimento.TipoPreparacionId)</td>
                         <td>@Nombre(_niveles, alimento.NivelCaloricoId)</td>
                         <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-outline-secondary me-2" @onclick="(() => Ver(alimento.Id))">Ver</button>
                             <AuthorizeView Roles="@RolesDeUsuario.Nutricionista" Context="permiso">
                                 <button class="btn btn-sm btn-outline-primary me-2" @onclick="(() => Editar(alimento.Id))">Editar</button>
                                 <button class="btn btn-sm btn-outline-danger" @onclick="(() => Eliminar(alimento))">Eliminar</button>
@@ -179,6 +180,7 @@ else if (_pagina is not null)
     }
 
     private void Nuevo() => Navegacion.NavigateTo("/catalogo/alimentos/nuevo");
+    private void Ver(Guid id) => Navegacion.NavigateTo($"/catalogo/alimentos/{id}");
     private void Editar(Guid id) => Navegacion.NavigateTo($"/catalogo/alimentos/{id}/editar");
 
     private static string Nombre(IEnumerable<Nomenclador> nomencladores, Guid id)

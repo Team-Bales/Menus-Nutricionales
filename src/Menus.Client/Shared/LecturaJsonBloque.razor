@@ -1,0 +1,35 @@
+@* Vista de lectura de un bloque JSON libre: tabla clave → valor. *@
+<div class="mb-3">
+    <h3 class="h6">@Titulo</h3>
+    @if (Bloque is { Count: > 0 })
+    {
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr><th style="width:40%">Clave</th><th>Valor</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var propiedad in Bloque)
+                {
+                    <tr>
+                        <td>@propiedad.Key</td>
+                        <td>@(propiedad.Value?.ToJsonString() ?? "null")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <span class="text-muted">—</span>
+    }
+</div>
+
+@code {
+    /// <summary>Título que se muestra sobre el bloque.</summary>
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Bloque JSON a mostrar; nulo significa "sin bloque".</summary>
+    [Parameter]
+    public JsonObject? Bloque { get; set; }
+}

@@ -103,5 +103,9 @@ public sealed class CatalogoPagesTests : BunitContext
         public Task EliminarPlatoAsync(Guid id, CancellationToken ct = default) => Task.CompletedTask;
         public Task AgregarIngredienteAsync(Guid platoId, IngredienteFormulario ingrediente, CancellationToken ct = default) => Task.CompletedTask;
         public Task QuitarIngredienteAsync(Guid platoId, Guid alimentoId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<FichaNutricional?> ObtenerFichaAlimentoAsync(Guid id, CancellationToken ct = default) => Task.FromResult<FichaNutricional?>(null);
+        public Task<FichaNutricional?> ObtenerFichaPlatoAsync(Guid id, CancellationToken ct = default) => Task.FromResult<FichaNutricional?>(null);
+        public Task<FichaNutricional> GuardarFichaAlimentoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default) => Task.FromResult(ficha);
+        public Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default) => Task.FromResult(ficha);
     }
 }

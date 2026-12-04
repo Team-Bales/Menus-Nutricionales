@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Text.Json.Nodes;
 using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Catalogo;
@@ -145,5 +147,80 @@ public sealed class FormularioAlimentoTests : BunitContext
         Assert.Contains("Cargando formulario", cut.Markup);
         api.Completar();
         cut.WaitForElement("#nombre");
+    }
+
+    [Fact]
+    public void Editar_alimento_muestra_la_ficha_despues_de_cargar()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = new FichaNutricional(
+                CatalogoApiFalsa.AlimentoId,
+                new PorcionReferencia(100, "g"),
+                new JsonObject { ["energia"] = 200 },
+                new JsonObject(),
+                ["gluten"],
+                new JsonObject { ["horno"] = 180 },
+                null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
+        cut.WaitForElement("#nombre");
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("100 g", cut.Markup);
+            Assert.Contains("energia", cut.Markup);
+            Assert.Contains("gluten", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Editar_alimento_no_muestra_ficha_en_alta()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
+        cut.WaitForElement("#nombre");
+
+        Assert.DoesNotContain("Ficha nutricional", cut.Markup);
+    }
+
+    [Fact]
+    public void Editar_alimento_guarda_la_ficha_modificada()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = new FichaNutricional(
+                CatalogoApiFalsa.AlimentoId,
+                new PorcionReferencia(100, "g"),
+                new JsonObject { ["energia"] = 200 },
+                new JsonObject(),
+                ["gluten"],
+                new JsonObject { ["horno"] = 180 },
+                null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims([new Claim("entidad_id", api.Alimento.NutricionistaId.ToString())]);
+
+        var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
+        cut.WaitForElement("#nombre");
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var textareas = cut.FindAll("textarea");
+        textareas[0].Input("250");
+        cut.Find("#guardar-ficha").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotNull(api.UltimaFichaAlimentoGuardada);
+            Assert.Equal(250, api.UltimaFichaAlimentoGuardada!.Value.Ficha.Macronutrientes!["energia"]!.GetValue<double>());
+        });
     }
 }

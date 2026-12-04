@@ -97,8 +97,9 @@ trap cleanup EXIT
 # Cada ejecución empieza con volúmenes nuevos.
 "${COMPOSE[@]}" down -v --remove-orphans
 
-# Levanta PostgreSQL, MongoDB, Redis, API y cliente (el cliente expone el puerto 5000).
-"${COMPOSE[@]}" up -d postgres mongo redis api client
+# Levanta primero solo las bases: la API no aplica las migraciones al arrancar y, sin las tablas, no llega a estar
+# lista. Después de migrar y sembrar se levantan la API y el cliente (que expone el puerto 5000).
+"${COMPOSE[@]}" up -d postgres mongo redis
 
 # Espera de readiness con reintentos acotados (sin healthchecks de producción).
 wait_for() {
@@ -123,12 +124,10 @@ export REDIS_PASSWORD=redis_pw
 wait_for PostgreSQL "pg_isready -h 127.0.0.1 -p 5432"
 wait_for MongoDB "docker exec menus_mongo mongosh \"mongodb://menus_app:mongo_pw@localhost:27017/fichas_nutricionales?authSource=admin\" --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q 1"
 wait_for Redis "docker exec menus_redis redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"
-# Respuesta satisfactoria de la API: el servidor responde (código HTTP, sin imprimir cuerpo ni credenciales).
-wait_for API "curl -s -o /dev/null --max-time 5 http://127.0.0.1:8080/api/auth/login"
-# Respuesta satisfactoria del cliente en http://localhost:5000
-wait_for Cliente "curl -sf http://localhost:5000/ | grep -qi 'menus'"
 
 # Aplica migraciones a PostgreSQL (la API no las aplica al arrancar).
+# dotnet-ef viene fijado en dotnet-tools.json: se restaura por si el runner no lo tiene instalado.
+dotnet tool restore >/dev/null
 dotnet ef database update \
     --project "$RAIZ/src/Menus.Infrastructure" \
     --startup-project "$RAIZ/src/Menus.Infrastructure" \
@@ -136,6 +135,13 @@ dotnet ef database update \
 
 # Carga los datos de ejemplo (lee el .env temporal).
 ENV_FILE="$ENV_TMP" "$RAIZ/scripts/datos-ejemplo/cargar.sh"
+
+# Con la base migrada y sembrada, levanta la API y el cliente y espera a que respondan.
+"${COMPOSE[@]}" up -d api client
+# Respuesta satisfactoria de la API: el servidor responde (código HTTP, sin imprimir cuerpo ni credenciales).
+wait_for API "curl -s -o /dev/null --max-time 5 http://127.0.0.1:8080/api/auth/login"
+# Respuesta satisfactoria del cliente en http://localhost:5000
+wait_for Cliente "curl -sf http://localhost:5000/ | grep -qi 'menus'"
 
 # Compila el proyecto E2E, instala Chromium con el playwright.ps1 generado en su salida y ejecuta solo ese ensamblado.
 dotnet build "$RAIZ/tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj" -c Release

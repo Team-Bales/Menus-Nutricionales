@@ -997,4 +997,29 @@ public sealed class FichaNutricionalTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("proteinas", cut.Markup));
     }
+
+    [Fact]
+    public void Al_presionar_enter_con_alergenero_vacio_no_se_agrega()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
+        nuevoAlergeno.Change("");
+        nuevoAlergeno.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
+        Assert.DoesNotContain("vacio", cut.Markup);
+    }
 }

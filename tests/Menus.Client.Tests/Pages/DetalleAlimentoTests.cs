@@ -54,4 +54,18 @@ public sealed class DetalleAlimentoTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("No se pudo cargar el alimento.", cut.Markup));
     }
+
+    [Fact]
+    public void Volver_navega_al_listado_de_alimentos()
+    {
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+
+        var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+
+        cut.Find("button.btn-outline-secondary").Click();
+
+        cut.WaitForAssertion(() => Assert.EndsWith("/catalogo/alimentos", nav.Uri));
+    }
 }

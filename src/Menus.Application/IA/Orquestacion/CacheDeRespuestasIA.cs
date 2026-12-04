@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Menus.Application.Comun;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Menus.Application.IA.Orquestacion;
@@ -15,7 +16,7 @@ namespace Menus.Application.IA.Orquestacion;
 /// Un fallo de la caché nunca impide responder: la búsqueda devuelve <see langword="null"/> y el guardado no propaga
 /// la excepción, como exige el contrato de <see cref="ICache"/>.
 /// </remarks>
-internal sealed class CacheDeRespuestasIA(ICache cache, IOptions<IAOptions> opciones) : ICacheDeRespuestasIA
+internal sealed class CacheDeRespuestasIA(ICache cache, IOptions<IAOptions> opciones, ILogger<CacheDeRespuestasIA> logger) : ICacheDeRespuestasIA
 {
     /// <summary>Tiempo de vida de cada respuesta (contrato de IA §9). Solo limpia claves huérfanas.</summary>
     private static readonly TimeSpan TiempoDeVida = TimeSpan.FromHours(24);
@@ -29,6 +30,7 @@ internal sealed class CacheDeRespuestasIA(ICache cache, IOptions<IAOptions> opci
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            logger.LogWarning(ex, "No se pudo leer la caché de respuestas de IA; la respuesta se calcula de nuevo.");
             return null;
         }
     }
@@ -43,6 +45,7 @@ internal sealed class CacheDeRespuestasIA(ICache cache, IOptions<IAOptions> opci
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Sin caché la respuesta se calcula de nuevo la próxima vez: no es motivo para fallar la consulta.
+            logger.LogWarning(ex, "No se pudo guardar la respuesta de IA en la caché; se calculará de nuevo la próxima vez.");
         }
     }
 

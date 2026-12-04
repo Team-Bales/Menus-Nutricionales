@@ -3,6 +3,8 @@ using System.Text;
 using Menus.Application.Comun;
 using Menus.Application.IA;
 using Menus.Application.IA.Orquestacion;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace Menus.Application.Tests.IA;
@@ -45,7 +47,7 @@ public sealed class CacheDeRespuestasIATests
     {
         var espia = new CacheEspia();
         var opciones = new IAOptions { VersionDePrompt = "v7" };
-        var cache = new CacheDeRespuestasIA(espia, Options.Create(opciones));
+        var cache = new CacheDeRespuestasIA(espia, Options.Create(opciones), NullLogger<CacheDeRespuestasIA>.Instance);
 
         await cache.GuardarAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, "entrada", Respuesta, CancellationToken.None);
 
@@ -106,8 +108,40 @@ public sealed class CacheDeRespuestasIATests
         await cache.GuardarAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, "entrada", Respuesta, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task Cada_fallo_de_la_cache_se_registra_como_advertencia_sin_la_entrada()
+    {
+        var logger = new LoggerEspia();
+        var cache = new CacheDeRespuestasIA(new CacheQueFalla(), Options.Create(new IAOptions()), logger);
+        const string entrada = "Juan Pérez, 34 años, valoración 34 de 50";
+
+        await cache.ObtenerAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, entrada, CancellationToken.None);
+        await cache.GuardarAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, entrada, Respuesta, CancellationToken.None);
+
+        var advertencias = logger.Registros.Where(r => r.Nivel == LogLevel.Warning).ToList();
+        Assert.Equal(2, advertencias.Count);
+        Assert.All(advertencias, r =>
+        {
+            Assert.DoesNotContain(entrada, r.Mensaje);
+            Assert.DoesNotContain("Juan", r.Mensaje);
+        });
+    }
+
     private static CacheDeRespuestasIA Cache(ICache cache)
-        => new(cache, Options.Create(new IAOptions()));
+        => new(cache, Options.Create(new IAOptions()), NullLogger<CacheDeRespuestasIA>.Instance);
+
+    /// <summary>Logger que guarda el nivel y el mensaje formateado de cada registro.</summary>
+    private sealed class LoggerEspia : ILogger<CacheDeRespuestasIA>
+    {
+        public List<(LogLevel Nivel, string Mensaje)> Registros { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Registros.Add((logLevel, formatter(state, exception)));
+    }
 
     /// <summary>Caché en memoria que registra las claves y los tiempos de vida con los que se guarda.</summary>
     private sealed class CacheEspia : ICache

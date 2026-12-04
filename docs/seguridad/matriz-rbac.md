@@ -47,7 +47,8 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Plato | Crear, editar o borrar | ✗ | ✓ | ✗ |
 | Dieta | Leer | ✓ | ✓ | ✓ |
 | Dieta | Crear, editar o borrar | ✗ | ✗ | ✓ |
-| Menú | Generar, listar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
+| Menú | Listar | ✗ | ✓ | ✓ |
+| Menú | Generar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
 | Servicio y consumo | Registrar | · | ✓ | ✗ |
 | Paciente | Gestionar | ✗ | ✓ | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
@@ -133,7 +134,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 |---|---|---|---|---|---|
 | `POST /api/dietas/{dietaId}/menus/generacion-automatica` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/dietas/{dietaId}/menus` | — | ✗ | ✓ | ✗ | SoloNutricionista |
-| `GET /api/menus` | — | ✗ | · | ✗ | SoloNutricionista |
+| `GET /api/menus` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 | `GET /api/menus/{id}` | — | ✗ | · | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/validar` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/reemplazo` | — | ✗ | ✓ | ✗ | SoloNutricionista |
@@ -150,6 +151,9 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 > El servicio con su consumo lo registra cualquier nutricionista, o el propio paciente (#385). Que un paciente solo
 > registre lo suyo lo comprueba `RegistrarServicioHandler`, antes de buscar nada, porque en esta ruta el parámetro
 > `id` es el menú y no el paciente; por eso no sirve `PacientePropioOPersonal`, que además dejaría pasar al Admin.
+>
+> Además, el Admin puede listar los menús de cualquier dieta para el reporte de
+> desempeño (#91); el detalle y las acciones siguen siendo del Nutricionista.
 
 ### Pacientes
 

@@ -23,8 +23,9 @@ namespace Menus.Api.Controladores;
 /// <remarks>
 /// <para>
 /// Las acciones son para un nutricionista (#74), salvo registrar el servicio, que también lo hace el propio paciente
-/// (#385). Por eso la política va en cada acción y no en la clase: la de la clase se sumaría a la de la acción, y un
-/// paciente nunca pasaría (lo mismo que arregló el #285 en las valoraciones).
+/// (#385), y el listado, que el Admin necesita para el reporte de desempeño (#91). Por eso la política va en cada
+/// acción y no en la clase: la de la clase se sumaría a la de la acción, y un paciente nunca pasaría (lo mismo que
+/// arregló el #285 en las valoraciones).
 /// </para>
 /// <para>
 /// Además, generar exige que el nutricionista esté autorizado para la dieta (RF-06) y dictaminar, que sea jefe de
@@ -112,7 +113,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <response code="200">La página, en el sobre <c>{ data, total, page, size }</c>.</response>
     /// <response code="404">La dieta no existe.</response>
     /// <response code="422">Falta la dieta, o la paginación no es válida.</response>
-    [Authorize(Policy = Politicas.SoloNutricionista)]
+    [Authorize(Policy = Politicas.NutricionistaOAdmin)]
     [HttpGet]
     [ProducesResponseType<ResultadoPaginado<MenuDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -10,6 +10,9 @@ namespace Menus.Client.PanelPaciente;
 /// <summary>Valoración de un menú asignado al paciente.</summary>
 public sealed record ValoracionDePaciente(Guid Id, Guid MenuId, Guid PacienteId, Guid NutricionistaId, ResultadoNutricional Resultado, DateTime FechaValoracion);
 
+/// <summary>Nutricionista al que el paciente puede pedir una revalorización (id y nombre, contrato mínimo de GET api/revalorizaciones/nutricionistas, #386).</summary>
+public sealed record NutricionistaElegible(Guid Id, string Nombre);
+
 /// <summary>Consumo que registra el propio paciente de un menú servido: el día y si aceptó cada ítem (RF-14, #385).</summary>
 public sealed class ConsumoDelPacienteFormulario
 {

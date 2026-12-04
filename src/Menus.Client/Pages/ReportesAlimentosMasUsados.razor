@@ -1,0 +1,163 @@
+@* Reporte 2 (/reportes/alimentos-mas-usados): alimentos simples más utilizados en los menús finales de una
+   dieta, con top-N configurable. Tabla ordenable, gráfico de usos y exportación a PDF. *@
+@page "/reportes/alimentos-mas-usados"
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+@inject IReportesApi Api
+@inject ICatalogoApi Catalogo
+
+<PageTitle>Alimentos más usados</PageTitle>
+
+<EncabezadoDeImpresion Titulo="Alimentos más usados por dieta"
+                       Subtitulo="Alimentos simples más utilizados en los menús finales de una dieta." />
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Alimentos más usados</h1>
+        <p class="page-subtitle">Alimentos simples más utilizados en los menús finales de una dieta.</p>
+    </div>
+    <div class="page-actions">
+        <BotonExportarPdf />
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+<div class="card shadow-sm mb-4 no-print">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="form-label" for="dieta">Dieta</label>
+                <select id="dieta" class="form-select" @bind="_dietaId" @bind:after="CargarAsync">
+                    @foreach (var dieta in _dietas)
+                    {
+                        <option value="@dieta.Id">@dieta.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="top">Cantidad</label>
+                <input id="top" class="form-control" type="number" min="1" max="20" @bind="_top" @bind:after="CargarAsync" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando el reporte…" />
+}
+else if (_filas is not null)
+{
+    <div class="row g-4">
+        <div class="col-12 col-xl-5">
+            <GraficoDeBarras Titulo="Menús finales que lo contienen" Datos="_barras" Sufijo=" menús" />
+        </div>
+        <div class="col-12 col-xl-7">
+            <div class="table-responsive data-table">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <EncabezadoOrdenable Titulo="Alimento" Columna="alimento" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Nivel calórico" Columna="nivelCalorico" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Grupo nutricional" Columna="grupoNutricional" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Menús finales" Columna="menusFinales" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_filas.Count == 0)
+                        {
+                            <tr><td colspan="4"><EstadoVacio Texto="La dieta no tiene menús finales con alimentos." /></td></tr>
+                        }
+                        @foreach (var fila in _filas)
+                        {
+                            <tr>
+                                <td>@fila.Alimento</td>
+                                <td>@fila.NivelCalorico</td>
+                                <td>@fila.GrupoNutricional</td>
+                                <td>@fila.MenusFinales</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted small">@_filas.Count resultado(s).</p>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Dieta> _dietas = [];
+    private IReadOnlyList<AlimentoMasUsado>? _filas;
+    private IReadOnlyList<BarraDeGrafico> _barras = [];
+    private Guid? _dietaId;
+    private int _top = 10;
+    private OrdenDeReporte _orden = new("menusFinales", "desc");
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _dietas = await Catalogo.ListarTodasLasDietasAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = ex is ApiException api ? api.Message : MensajesDeConexion.SinServidor;
+            _cargando = false;
+            return;
+        }
+
+        if (_dietas.Count == 0)
+        {
+            _error = "No hay dietas registradas.";
+            _cargando = false;
+            return;
+        }
+
+        _dietaId = _dietas[0].Id;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_dietaId is not { } dietaId)
+        {
+            return;
+        }
+
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _filas = await Api.AlimentosMasUsadosAsync(dietaId, Math.Clamp(_top, 1, 20), _orden);
+            _barras = [.. _filas.Select(fila => new BarraDeGrafico(fila.Alimento, fila.MenusFinales))];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _filas = null;
+            _barras = [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+            _filas = null;
+            _barras = [];
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task OrdenarAsync(string columna)
+    {
+        _orden = _orden.AlPulsar(columna);
+        return CargarAsync();
+    }
+}

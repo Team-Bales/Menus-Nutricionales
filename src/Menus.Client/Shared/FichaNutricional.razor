@@ -154,6 +154,7 @@ else
     private bool _ocultarSeccion;
     private bool _puedeEditar;
     private bool _sePuedeReintentar;
+    private bool _alergenosModificados;
 
     // Estado de edición: valores crudos (JSON como texto) por clave, para bloques libres.
     private Dictionary<string, string> _macros = [];
@@ -249,6 +250,7 @@ else
             _micros = APlaniccionario(_ficha.Micronutrientes);
             _preparacion = APlaniccionario(_ficha.ModoPreparacion);
             _alergenos = [.. (_ficha.Alergenos ?? [])];
+            _alergenosModificados = false;
             _porcionCantidad = _ficha.PorcionReferencia?.Cantidad;
             _porcionUnidad = _ficha.PorcionReferencia?.Unidad ?? string.Empty;
         }
@@ -280,7 +282,7 @@ else
                 : null,
             AJsonObject(_macros),
             AJsonObject(_micros),
-            _alergenos.Count > 0 ? _alergenos : (_ficha?.Alergenos ?? null),
+            _alergenosModificados ? _alergenos : (_ficha?.Alergenos ?? null),
             AJsonObject(_preparacion),
             _ficha?.Ingredientes);
 
@@ -368,6 +370,7 @@ else
         }
 
         _alergenos.Add(valor);
+        _alergenosModificados = true;
         _nuevoAlergeno = string.Empty;
     }
 
@@ -384,6 +387,7 @@ else
         if (indice >= 0 && indice < _alergenos.Count)
         {
             _alergenos.RemoveAt(indice);
+            _alergenosModificados = true;
         }
     }
 

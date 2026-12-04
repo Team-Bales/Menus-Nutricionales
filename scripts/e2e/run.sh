@@ -84,6 +84,12 @@ fi
 cp "$ENV_TMP" "$ENV_RAIZ"
 
 cleanup() {
+    local rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "=== run.sh falló (código $rc): estado y final de los logs de la pila ===" >&2
+        "${COMPOSE[@]}" ps -a >&2 2>&1 || true
+        "${COMPOSE[@]}" logs --no-color --tail 80 api client >&2 2>&1 || true
+    fi
     "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
     if [ -n "$ENV_RESPALDO" ]; then
         mv -f "$ENV_RESPALDO" "$ENV_RAIZ"

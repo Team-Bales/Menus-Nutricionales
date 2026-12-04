@@ -77,7 +77,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
         await RunAsync(ctxJavier, nameof(GenerarMenuYQueJefaLoApruebeHastaEstadoFinal), async () =>
         {
-            var pageJavier = ctxJavier.Pages[0];
+            var pageJavier = await ctxJavier.NewPageAsync();
 
             // Captura el id del menú creado desde la respuesta de la aplicación (API), no por fecha ni por posición de tabla.
             var respuestaGeneracion = pageJavier.WaitForResponseAsync(
@@ -115,7 +115,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         // Nueva sesión como jefa distinta del creador; abre la revisión y aprueba.
         await RunAsync(ctxLaura, nameof(GenerarMenuYQueJefaLoApruebeHastaEstadoFinal), async () =>
         {
-            var pageLaura = ctxLaura.Pages[0];
+            var pageLaura = await ctxLaura.NewPageAsync();
             await pageLaura.GotoAsync(ClientBase + $"/menus/{_menuId}/revision");
             await pageLaura.WaitForURLAsync($"**/menus/{_menuId}/revision");
 
@@ -142,7 +142,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
         await RunAsync(ctx, nameof(RegistrarConsumoDePacienteEnServicioDelMenu), async () =>
         {
-            var page = ctx.Pages[0];
+            var page = await ctx.NewPageAsync();
 
             await page.GotoAsync(ClientBase + "/mi-atencion");
             await page.WaitForURLAsync("**/mi-atencion");
@@ -177,7 +177,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
         await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
         {
-            var pagePaciente = ctxPaciente.Pages[0];
+            var pagePaciente = await ctxPaciente.NewPageAsync();
 
             await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
             await pagePaciente.WaitForURLAsync("**/mi-atencion");
@@ -202,7 +202,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
         await RunAsync(ctxNutri, nameof(SolicitarYEjecutarRevalorizacion), async () =>
         {
-            var pageNutri = ctxNutri.Pages[0];
+            var pageNutri = await ctxNutri.NewPageAsync();
             await pageNutri.GotoAsync(ClientBase + "/revalorizaciones");
             await pageNutri.WaitForURLAsync("**/revalorizaciones");
 
@@ -220,7 +220,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         // Vuelve al panel del paciente: existe la valoración nueva y la original permanece.
         await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
         {
-            var pagePaciente = ctxPaciente.Pages[0];
+            var pagePaciente = await ctxPaciente.NewPageAsync();
             await pagePaciente.ReloadAsync();
             await pagePaciente.WaitForURLAsync("**/mi-atencion");
             var valoracionesDespues = await pagePaciente.Locator(".patient-assessment").CountAsync();

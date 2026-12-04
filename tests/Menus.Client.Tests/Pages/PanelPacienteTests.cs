@@ -223,6 +223,22 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Valor_invalido_en_el_selector_conserva_el_nutricionista_preseleccionado()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion).Change("no-es-un-guid");
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
+        Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
+    }
+
+    [Fact]
     public void Elige_otro_nutricionista_y_lo_envia()
     {
         var api = new PanelPacienteApiFalsa();

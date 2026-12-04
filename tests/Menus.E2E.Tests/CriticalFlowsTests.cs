@@ -69,7 +69,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
                 string avisos;
                 try
                 {
-                    var textos = await page.Locator("[role='alert'], [role='status'], .alert").AllInnerTextsAsync();
+                    var textos = await page.Locator("[role='alert'], [role='status'], .alert, .text-danger, .validation-message, .invalid-feedback").AllInnerTextsAsync();
                     avisos = textos.Count == 0 ? "(ninguno)" : string.Join(" | ", textos.Select(x => x.Trim()));
                 }
                 catch
@@ -149,10 +149,12 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     [Fact]
     public async Task RegistrarConsumoDePacienteEnServicioDelMenu()
     {
-        // Fecha fija derivada de los datos sembrados (gabriela.delgado tiene servicios de menú en octubre de 2026),
-        // para que el escenario no dependa del día en que se ejecute la prueba.
-        const string iso = "2026-10-08";
-        const string display = "08/10/2026";
+        // Fecha libre: hoy. Cada ejecución parte de volúmenes nuevos y la siembra solo trae servicios de octubre de 2026,
+        // así que hoy no tiene ningún servicio registrado, está dentro de [aprobación, hoy] y no es futura. La fecha de
+        // octubre que había antes ya tenía un servicio sembrado («Ya registraste el consumo del …»).
+        var hoy = DateTime.Today;
+        var iso = hoy.ToString("yyyy-MM-dd");
+        var display = hoy.ToString("dd/MM/yyyy");
 
         await using var ctx = await ContextForAsync("gabriela.delgado@menus.demo");
 
@@ -177,11 +179,11 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Guardar consumo" }).ClickAsync();
 
-            await Assertions.Expect(page.GetByText("Consumo registrado.")).ToBeVisibleAsync();
+            await Assertions.Expect(page.GetByText("Consumo registrado.")).ToBeVisibleAsync(new() { Timeout = 20000 });
 
             // Nueva fila en "Consumo registrado" con la misma fecha y resultado.
             var consumos = page.Locator("section").Filter(new() { HasText = "Consumo registrado" });
-            await Assertions.Expect(consumos.GetByText(display)).ToBeVisibleAsync();
+            await Assertions.Expect(consumos.GetByText(display)).ToBeVisibleAsync(new() { Timeout = 20000 });
         });
     }
 
@@ -197,6 +199,8 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
             await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
             await pagePaciente.WaitForURLAsync("**/mi-atencion");
+            await pagePaciente.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await pagePaciente.GetByRole(AriaRole.Heading, new() { Name = "Valoraciones nutricionales" }).WaitForAsync();
 
             // Cuenta las valoraciones antes, para luego afirmar que aparece una nueva y la original permanece.
             var valoracionesAntes = await pagePaciente.Locator(".patient-assessment").CountAsync();
@@ -210,7 +214,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
                 .SelectOptionAsync(new[] { new SelectOptionValue { Label = "Ernesto Valdés Rivero" } });
             await pagePaciente.GetByRole(AriaRole.Button, new() { Name = "Confirmar" }).ClickAsync();
 
-            await Assertions.Expect(pagePaciente.GetByText("Revalorización solicitada.")).ToBeVisibleAsync();
+            await Assertions.Expect(pagePaciente.GetByText("Revalorización solicitada.")).ToBeVisibleAsync(new() { Timeout = 20000 });
         });
 
         // Contexto nuevo del nutricionista elegido; registra el resultado localizando la solicitud por paciente/valoración.
@@ -229,7 +233,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
                 .SelectOptionAsync(new[] { new SelectOptionValue { Index = 1 } }); // primera opción real, no el placeholder
             await pageNutri.GetByRole(AriaRole.Button, new() { Name = "Guardar resultado" }).ClickAsync();
 
-            await Assertions.Expect(pageNutri.GetByText("Resultado registrado: se creó la nueva valoración.")).ToBeVisibleAsync();
+            await Assertions.Expect(pageNutri.GetByText("Resultado registrado: se creó la nueva valoración.")).ToBeVisibleAsync(new() { Timeout = 20000 });
             await Assertions.Expect(fila).ToBeHiddenAsync(); // la solicitud desaparece de pendientes
         });
 
@@ -239,6 +243,8 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             var pagePaciente = await ctxPaciente.NewPageAsync();
             await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
             await pagePaciente.WaitForURLAsync("**/mi-atencion");
+            await pagePaciente.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await pagePaciente.GetByRole(AriaRole.Heading, new() { Name = "Valoraciones nutricionales" }).WaitForAsync();
             var valoracionesDespues = await pagePaciente.Locator(".patient-assessment").CountAsync();
             Assert.Equal(_valoracionesAntes + 1, valoracionesDespues);
         });

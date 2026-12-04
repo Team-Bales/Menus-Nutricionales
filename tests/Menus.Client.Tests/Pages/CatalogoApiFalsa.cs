@@ -213,7 +213,7 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     }
 
     public Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
-        => Resultado<IReadOnlyList<Dieta>>(ErrorAlCargarDieta, [.. Dietas]);
+        => Resultado<IReadOnlyList<Dieta>>(ErrorDeConexion ?? ErrorAlCargarDieta, [.. Dietas]);
 
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => Resultado(ErrorAlCargarDieta, DietaDetalle);

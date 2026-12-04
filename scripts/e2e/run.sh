@@ -128,6 +128,8 @@ wait_for Redis "docker exec menus_redis redis-cli -a \"$REDIS_PASSWORD\" ping | 
 # Aplica migraciones a PostgreSQL (la API no las aplica al arrancar).
 # dotnet-ef viene fijado en dotnet-tools.json: se restaura por si el runner no lo tiene instalado.
 dotnet tool restore >/dev/null
+# dotnet ef necesita el project.assets.json de Infrastructure, que el restore del proyecto E2E no genera.
+dotnet restore "$RAIZ/src/Menus.Infrastructure/Menus.Infrastructure.csproj" >/dev/null
 dotnet ef database update \
     --project "$RAIZ/src/Menus.Infrastructure" \
     --startup-project "$RAIZ/src/Menus.Infrastructure" \

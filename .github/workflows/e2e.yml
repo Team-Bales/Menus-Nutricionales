@@ -1,0 +1,58 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  e2e:
+    name: Pruebas E2E (Playwright)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restaurar dependencias
+        run: dotnet restore tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj
+
+      - name: Compilar proyecto E2E
+        run: dotnet build tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj --no-restore --configuration Release
+
+      - name: Instalar Chromium (Playwright)
+        shell: pwsh
+        run: |
+          $ps1 = Get-ChildItem -Path "$HOME/.nuget/packages/microsoft.playwright" -Filter playwright.ps1 -Recurse | Select-Object -First 1
+          if (-not $ps1) { throw "No se encontró playwright.ps1 del paquete Microsoft.Playwright" }
+          & $ps1.FullName install --with-deps chromium
+
+      - name: Ejecutar pruebas E2E
+        env:
+          MENUS_E2E_PASSWORD: ${{ secrets.MENUS_E2E_PASSWORD }}
+        run: bash scripts/e2e/run.sh
+
+      - name: Subir evidencias de fallo (traces y capturas)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-evidencias-${{ github.run_number }}
+          retention-days: 7
+          path: |
+            test-results/traces/
+            test-results/screenshots/

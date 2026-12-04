@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# scripts/e2e/run.sh - Único punto de entrada reproducible para las pruebas E2E (#92).
+#
+# Requisitos: Docker y .NET SDK 10. Se levanta PostgreSQL/MongoDB/Redis/API/Cliente con Docker Compose,
+# se aplican las migraciones, se cargan los datos de ejemplo y se ejecutan sólo las pruebas
+# Menus.E2E.Tests con Playwright (Chromium). Al terminar (éxito o fallo) se detienen los contenedores
+# con `down -v` para que cada ejecución empiece con volúmenes nuevos.
+set -euo pipefail
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker es obligatorio para ejecutar las pruebas E2E." >&2
+    exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+    echo "El demonio de Docker no está disponible." >&2
+    exit 1
+fi
+
+if [ -z "${MENUS_E2E_PASSWORD:-}" ]; then
+    echo "Falta la variable de entorno MENUS_E2E_PASSWORD (credencial de prueba para los actores E2E)." >&2
+    exit 1
+fi
+
+CARPETA="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAIZ="$(cd "$CARPETA/../.." && pwd)"
+COMPOSE=(docker compose -f "$RAIZ/docker-compose.yml" -f "$RAIZ/docker-compose.dev.yml")
+
+# .env temporal con valores de prueba no sensibles y una clave JWT de al menos 32 bytes.
+# Ni este archivo ni sus secretos se versionan; la clave JWT nunca se imprime por consola.
+ENV_TMP="$(mktemp)"
+JWT_KEY="$(head -c 32 /dev/urandom | base64 -w0)"
+
+cat > "$ENV_TMP" <<EOF
+ASPNETCORE_ENVIRONMENT=Development
+ASPNETCORE_URLS=http://+:8080
+
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+POSTGRES_DB=menus_nutricionales
+POSTGRES_USER=menus_app
+POSTGRES_PASSWORD=menus_app_pw
+
+MONGO_HOST=mongo
+MONGO_PORT=27017
+MONGO_DB=fichas_nutricionales
+MONGO_USER=menus_app
+MONGO_PASSWORD=mongo_pw
+
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_PASSWORD=redis_pw
+
+ConnectionStrings__Postgres=Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=menus_app_pw
+ConnectionStrings__Mongo=mongodb://menus_app:mongo_pw@localhost:27017/fichas_nutricionales?authSource=admin
+ConnectionStrings__Redis=localhost:6379,password=redis_pw
+
+Jwt__Key=$JWT_KEY
+Jwt__Issuer=menus-nutricionales-api
+Jwt__Audience=menus-nutricionales-api
+Jwt__ExpiresMinutes=15
+Jwt__ClockSkewSeconds=30
+
+AuthBootstrap__Email=admin@ejemplo.com
+AuthBootstrap__Password=bootstrap_pw_min_8_chars
+
+IA__Habilitada=false
+EOF
+
+cleanup() {
+    "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+    rm -f "$ENV_TMP"
+}
+trap cleanup EXIT
+
+# Cada ejecución empieza con volúmenes nuevos.
+"${COMPOSE[@]}" down -v --remove-orphans
+
+# Levanta PostgreSQL, MongoDB, Redis, API y cliente (el cliente expone el puerto 5000).
+"${COMPOSE[@]}" up -d postgres mongo redis api client
+
+# Espera de readiness con reintentos acotados (sin healthchecks de producción).
+wait_for() {
+    local desc="$1"; shift
+    local max=30
+    for i in $(seq 1 "$max"); do
+        if eval "$@" >/dev/null 2>&1; then
+            echo "Listo: $desc"
+            return 0
+        fi
+        echo "Esperando $desc ($i/$max)..."
+        sleep 2
+    done
+    echo "No se pudo confirmar la disponibilidad de $desc." >&2
+    return 1
+}
+
+export PGPASSWORD=menus_app_pw
+export MONGO_PASSWORD=mongo_pw
+export REDIS_PASSWORD=redis_pw
+
+wait_for PostgreSQL "pg_isready -h 127.0.0.1 -p 5432"
+wait_for MongoDB "docker exec menus_mongo mongosh \"mongodb://menus_app:mongo_pw@localhost:27017/fichas_nutricionales?authSource=admin\" --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q 1"
+wait_for Redis "docker exec menus_redis redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"
+# Respuesta satisfactoria de la API: el servidor responde (código HTTP, sin imprimir cuerpo ni credenciales).
+wait_for API "curl -s -o /dev/null --max-time 5 http://127.0.0.1:8080/api/auth/login"
+# Respuesta satisfactoria del cliente en http://localhost:5000
+wait_for Cliente "curl -sf http://localhost:5000/ | grep -qi 'menus'"
+
+# Aplica migraciones a PostgreSQL (la API no las aplica al arrancar).
+dotnet ef database update \
+    --project "$RAIZ/src/Menus.Infrastructure" \
+    --startup-project "$RAIZ/src/Menus.Infrastructure" \
+    --connection "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=menus_app_pw"
+
+# Carga los datos de ejemplo (lee el .env temporal).
+ENV_FILE="$ENV_TMP" "$RAIZ/scripts/datos-ejemplo/cargar.sh"
+
+# Instala/usa Chromium y ejecuta sólo el ensamblado Menus.E2E.Tests.
+PLAYWRIGHT_PS1="$(find ~/.nuget/packages/microsoft.playwright -maxdepth 2 -name playwright.ps1 2>/dev/null | head -1 || true)"
+if [ -n "$PLAYWRIGHT_PS1" ] && command -v pwsh >/dev/null 2>&1; then
+    pwsh "$PLAYWRIGHT_PS1" install --with-deps chromium
+fi
+
+dotnet test "$RAIZ/tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj"

@@ -167,6 +167,33 @@ dotnet test MenusNutricionales.slnx --filter "FullyQualifiedName!~IntegrationTes
 
 **Nota:** Las pruebas de `tests/Menus.Infrastructure.IntegrationTests` necesitan Docker (Testcontainers) y se ejecutan en CI; sin Docker se excluyen con el filtro anterior y la ejecución completa (`dotnet test MenusNutricionales.slnx`) falla en ese proyecto.
 
+### Pruebas E2E (issue #92)
+
+Las pruebas end-to-end con Playwright .NET cubren los flujos críticos de `#92` (generación y aprobación de menú, registro de consumo, solicitud y ejecución de revalorización) contra la API y el cliente reales, con autenticación y persistencia de verdad.
+
+Requisitos:
+- [Docker](https://docs.docker.com/get-docker/) y Docker Compose.
+- [.NET SDK 10.0](https://dotnet.microsoft.com/download).
+- La variable de entorno `MENUS_E2E_PASSWORD` con la contraseña de los usuarios de prueba (los datos de ejemplo usan `Demo1234!`; es solo para entornos de demostración y nunca se graba en el repositorio).
+
+Único punto de entrada:
+
+```bash
+bash scripts/e2e/run.sh
+```
+
+Qué hace `scripts/e2e/run.sh`:
+1. Exige Docker y levanta PostgreSQL, MongoDB, Redis, API y cliente con `docker compose` (volúmenes nuevos cada ejecución: `down -v --remove-orphans`).
+2. Genera un `.env` temporal con valores de prueba no sensibles y una clave JWT de al menos 32 bytes (nunca se imprime).
+3. Aplica las migraciones con `dotnet ef database update` y carga `scripts/datos-ejemplo/cargar.sh`.
+4. Espera explícitamente (reintentos acotados, sin healthchecks de producción) que la API y `http://localhost:5000` respondan.
+5. Instala/usa Chromium y ejecuta solo `tests/Menus.E2E.Tests`.
+6. Con `trap`, detiene todo con `down -v` aunque falle.
+
+Autenticación: cada escenario inicia sesión por API antes de tocar la UI y usa un `storageState` temporal por actor; ni la contraseña ni los JWT/tokens se escriben en consola, repositorio ni artefactos, y los estados autenticados se eliminan al terminar. Si el JWT expira, se renueva el estado por escenario; los tres casos no se encadenan en una sola sesión.
+
+Evidencia de fallos: trace y captura de pantalla solo se conservan al fallar (no hay vídeo). En CI (`.github/workflows/e2e.yml`), `scripts/e2e/run.sh` se ejecuta en PR y push a `main`, y si falla se suben traces y capturas con retención de 7 días. Se necesita el secreto `MENUS_E2E_PASSWORD` configurado en el repositorio.
+
 ## Flujo de trabajo del equipo
 
 Metodología Scrumban, tablero en GitHub Projects, ramas por issue (`tipo/numero-descripcion`), commits en formato [Conventional Commits](https://www.conventionalcommits.org/), Pull Request con al menos 1 revisión antes de mergear a `main` (sin squash, para conservar la evidencia de aporte individual por commit). Detalle completo en el documento de propuesta técnica del equipo.

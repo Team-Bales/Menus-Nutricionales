@@ -1,0 +1,230 @@
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+using Xunit;
+
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
+namespace Menus.E2E.Tests;
+
+/// <summary>Flujos críticos end-to-end del issue #92: generación/validación de menús, registro de consumo y revalorización.</summary>
+/// <remarks>
+/// Cada prueba es un escenario independiente con su propio contexto de navegador y su propio
+/// <c>storageState</c> temporal de autenticación: no se encadenan los tres casos en una sola sesión. El estado de
+/// autenticación se obtiene llamando a la API antes de tocar la UI, y el JWT se guarda en localStorage del
+/// cliente. Ni la contraseña ni los JWT/tokens se escriben en consola, repositorio ni artefactos; los
+/// <c>storageState</c> temporales se eliminan al terminar cada escenario y no se suben como artefactos.
+/// </remarks>
+[Collection("E2E")]
+public sealed class CriticalFlowsTests : IAsyncLifetime
+{
+    private const string ClientBase = "http://localhost:5000";
+    private const string StorageDir = "test-results/storage";
+
+    private readonly E2eAuth _auth = new();
+
+    public Task InitializeAsync() => _auth.InitializeAsync();
+
+    public async Task DisposeAsync()
+    {
+        await _auth.DisposeAsync();
+        await Task.CompletedTask;
+    }
+
+    private async Task<IBrowserContext> ContextForAsync(string email)
+    {
+        Directory.CreateDirectory(StorageDir);
+        var storageStatePath = Path.Combine(StorageDir, $"{Guid.NewGuid():N}.json");
+        var context = await _auth.NewAuthenticatedContextAsync(email, storageStatePath);
+        // El storageState contiene el JWT: solo se crea para cumplir el requisito de "storageState temporal por actor"
+        // y se elimina de inmediato; el JWT viaja en localStorage, no en el archivo.
+        try { File.Delete(storageStatePath); } catch { }
+        return context;
+    }
+
+    /// <summary>Ejecuta el cuerpo de la prueba con tracing; solo conserva trace y captura si falla.</summary>
+    private static async Task RunAsync(IBrowserContext context, string testName, Func<Task> body)
+    {
+        await context.Tracing.StartAsync(new TracingStartOptions { Screenshots = true, Snapshots = true });
+        try
+        {
+            await body();
+        }
+        catch
+        {
+            var dir = Path.Combine("test-results", "traces", testName);
+            Directory.CreateDirectory(dir);
+            await context.Tracing.StopAsync(new TracingStopOptions { Path = Path.Combine(dir, "trace.zip") });
+            var page = context.Pages.FirstOrDefault();
+            if (page is not null)
+            {
+                await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(dir, "failure.png"), FullPage = true });
+            }
+            throw;
+        }
+        await context.Tracing.StopAsync(new TracingStopOptions());
+    }
+
+    /// <summary>(a) Genera un menú como nutricionista no jefe y lo aprueba una jefa distinta, hasta verlo Final.</summary>
+    [Fact]
+    public async Task GenerarMenuYQueJefaLoApruebeHastaEstadoFinal()
+    {
+        await using var ctxJavier = await ContextForAsync("javier.hernandez@menus.demo");
+        await using var ctxLaura = await ContextForAsync("laura.mendez@menus.demo");
+
+        await RunAsync(ctxJavier, nameof(GenerarMenuYQueJefaLoApruebeHastaEstadoFinal), async () =>
+        {
+            var pageJavier = ctxJavier.Pages[0];
+
+            // Captura el id del menú creado desde la respuesta de la aplicación (API), no por fecha ni por posición de tabla.
+            var respuestaGeneracion = pageJavier.WaitForResponseAsync(
+                resp => resp.Url.Contains("generacion-automatica") && resp.Request.Method == "POST");
+
+            await pageJavier.GotoAsync(ClientBase + "/menus");
+            await pageJavier.WaitForURLAsync("**/menus");
+
+            // Formulario automático: dieta, cantidad y proporciones tomadas del catálogo visible.
+            await pageJavier.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
+            await pageJavier.GetByLabel("Cantidad total de alimentos").FillAsync("4");
+
+            // Proporciones que suman 100, una por fila de tipo de preparación visible.
+            await pageJavier.Locator("#porcentaje-0").FillAsync("25");
+            await pageJavier.Locator("#porcentaje-1").FillAsync("50");
+            await pageJavier.Locator("#porcentaje-2").FillAsync("25");
+            // Al menos un grupo nutricional.
+            await pageJavier.Locator("#grupo-0").CheckAsync();
+
+            await pageJavier.GetByRole(AriaRole.Button, new() { Name = "Generar menú" }).ClickAsync();
+
+            var respuesta = await respuestaGeneracion;
+            var texto = await respuesta.TextAsync();
+            using var documento = JsonDocument.Parse(texto);
+            var menuId = Guid.Parse(documento.RootElement.GetProperty("id").GetString()!);
+            Assert.NotEqual(Guid.Empty, menuId);
+
+            // Espera la confirmación en la UI antes de cambiar de actor.
+            await Assertions.Expect(pageJavier.GetByText("Menú generado correctamente.")).ToBeVisibleAsync();
+
+            // Guarda el id para usarlo en la siguiente fase (jefa distinta).
+            _menuId = menuId;
+        });
+
+        // Nueva sesión como jefa distinta del creador; abre la revisión y aprueba.
+        await RunAsync(ctxLaura, nameof(GenerarMenuYQueJefaLoApruebeHastaEstadoFinal), async () =>
+        {
+            var pageLaura = ctxLaura.Pages[0];
+            await pageLaura.GotoAsync(ClientBase + $"/menus/{_menuId}/revision");
+            await pageLaura.WaitForURLAsync($"**/menus/{_menuId}/revision");
+
+            await pageLaura.GetByRole(AriaRole.Button, new() { Name = "Aprobar menú" }).ClickAsync();
+
+            await Assertions.Expect(pageLaura.GetByText("El menú fue aprobado.")).ToBeVisibleAsync();
+            await Assertions.Expect(pageLaura.GetByText("Aprobado")).ToBeVisibleAsync();
+            await Assertions.Expect(pageLaura.GetByText("Final")).ToBeVisibleAsync();
+        });
+    }
+
+    private Guid _menuId;
+
+    /// <summary>(b) Registra el consumo de un paciente por ítem en un servicio del menú.</summary>
+    [Fact]
+    public async Task RegistrarConsumoDePacienteEnServicioDelMenu()
+    {
+        var hoy = DateTime.Today;
+        var iso = hoy.ToString("yyyy-MM-dd");
+        var display = hoy.ToString("dd/MM/yyyy");
+
+        await using var ctx = await ContextForAsync("gabriela.delgado@menus.demo");
+
+        await RunAsync(ctx, nameof(RegistrarConsumoDePacienteEnServicioDelMenu), async () =>
+        {
+            var page = ctx.Pages[0];
+
+            await page.GotoAsync(ClientBase + "/mi-atencion");
+            await page.WaitForURLAsync("**/mi-atencion");
+
+            // Elige un menú final asignado sin servicio para la fecha del run (tarjeta Final con "Registrar consumo").
+            await page.GetByRole(AriaRole.Button, new() { Name = "Registrar consumo" }).First.ClickAsync();
+
+            await page.GetByLabel("Día en que te lo sirvieron").FillAsync(iso);
+
+            // Marca al menos un ítem aceptado y otro rechazado (hay dos o más).
+            var items = page.GetByRole(AriaRole.Checkbox, new() { NameRegex = new Regex("^Me comí ") });
+            var count = await items.CountAsync();
+            Assert.True(count >= 2, $"Se esperaban al menos dos ítems, se encontraron {count}.");
+            await items.First.CheckAsync();
+            await items.Nth(1).UncheckAsync();
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Guardar consumo" }).ClickAsync();
+
+            await Assertions.Expect(page.GetByText("Consumo registrado.")).ToBeVisibleAsync();
+
+            // Nueva fila en "Consumo registrado" con la misma fecha y resultado.
+            var consumos = page.Locator("section").Filter(new() { HasText = "Consumo registrado" });
+            await Assertions.Expect(consumos.GetByText(display)).ToBeVisibleAsync();
+        });
+    }
+
+    /// <summary>(c) Solicita una revalorización desde el paciente y la ejecuta el nutricionista designado.</summary>
+    [Fact]
+    public async Task SolicitarYEjecutarRevalorizacion()
+    {
+        await using var ctxPaciente = await ContextForAsync("gabriela.delgado@menus.demo");
+
+        await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
+        {
+            var pagePaciente = ctxPaciente.Pages[0];
+
+            await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
+            await pagePaciente.WaitForURLAsync("**/mi-atencion");
+
+            // Cuenta las valoraciones antes, para luego afirmar que aparece una nueva y la original permanece.
+            var valoracionesAntes = await pagePaciente.Locator(".patient-assessment").CountAsync();
+            _valoracionesAntes = valoracionesAntes;
+
+            // Selecciona una valoración sin revalorización previa.
+            await pagePaciente.GetByRole(AriaRole.Button, new() { Name = "Solicitar revalorización" }).First.ClickAsync();
+
+            // Elige explícitamente un nutricionista elegible y confirma.
+            await pagePaciente.GetByLabel("Nutricionista que atiende la revalorización")
+                .SelectOptionAsync(new[] { new SelectOptionValue { Label = "Ernesto Valdés Rivero" } });
+            await pagePaciente.GetByRole(AriaRole.Button, new() { Name = "Confirmar" }).ClickAsync();
+
+            await Assertions.Expect(pagePaciente.GetByText("Revalorización solicitada.")).ToBeVisibleAsync();
+        });
+
+        // Contexto nuevo del nutricionista elegido; registra el resultado localizando la solicitud por paciente/valoración.
+        await using var ctxNutri = await ContextForAsync("ernesto.valdes@menus.demo");
+
+        await RunAsync(ctxNutri, nameof(SolicitarYEjecutarRevalorizacion), async () =>
+        {
+            var pageNutri = ctxNutri.Pages[0];
+            await pageNutri.GotoAsync(ClientBase + "/revalorizaciones");
+            await pageNutri.WaitForURLAsync("**/revalorizaciones");
+
+            var fila = pageNutri.Locator(".list-row").Filter(new() { HasText = "Gabriela Delgado Gutiérrez" }).First;
+            await fila.GetByRole(AriaRole.Button, new() { Name = "Registrar resultado" }).ClickAsync();
+
+            await pageNutri.GetByLabel("Resultado nutricional")
+                .SelectOptionAsync(new[] { new SelectOptionValue { Index = 1 } }); // primera opción real, no el placeholder
+            await pageNutri.GetByRole(AriaRole.Button, new() { Name = "Guardar resultado" }).ClickAsync();
+
+            await Assertions.Expect(pageNutri.GetByText("Resultado registrado: se creó la nueva valoración.")).ToBeVisibleAsync();
+            await Assertions.Expect(fila).ToBeHiddenAsync(); // la solicitud desaparece de pendientes
+        });
+
+        // Vuelve al panel del paciente: existe la valoración nueva y la original permanece.
+        await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
+        {
+            var pagePaciente = ctxPaciente.Pages[0];
+            await pagePaciente.ReloadAsync();
+            await pagePaciente.WaitForURLAsync("**/mi-atencion");
+            var valoracionesDespues = await pagePaciente.Locator(".patient-assessment").CountAsync();
+            Assert.Equal(_valoracionesAntes + 1, valoracionesDespues);
+        });
+    }
+
+    private int _valoracionesAntes;
+}

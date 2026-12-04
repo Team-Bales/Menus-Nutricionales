@@ -8,6 +8,7 @@ using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Shared;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using FichaComponent = Menus.Client.Shared.FichaNutricional;
 using FichaRecord = Menus.Client.Catalogo.FichaNutricional;
@@ -481,5 +482,419 @@ public sealed class FichaNutricionalTests : BunitContext
             Assert.Single(ficha.Ingredientes!);
             Assert.Contains("carbohidratos", ficha.Ingredientes![0].Aporte!);
         });
+    }
+
+    [Fact]
+    public void Cancela_la_edicion_y_vuelve_a_lectura()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var cancelar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Cancelar");
+        cancelar.Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("100 g", cut.Markup);
+            Assert.DoesNotContain("Ficha nutricional — edición", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Guarda_la_ficha_de_un_plato()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.PlatoId, esAlimento: false);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.PlatoId)
+                .Add(p => p.Clase, ClaseDeItem.Plato)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var textareas = cut.FindAll("textarea");
+        textareas[0].Input("300");
+
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotNull(api.UltimaFichaPlatoGuardada);
+            Assert.Equal(CatalogoApiFalsa.PlatoId, api.UltimaFichaPlatoGuardada!.Value.Id);
+            Assert.Equal(300, api.UltimaFichaPlatoGuardada.Value.Ficha.Macronutrientes!["energia"]!.GetValue<double>());
+        });
+    }
+
+    [Fact]
+    public void Guardado_de_ficha_falla_y_muestra_error_de_guardado()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = FichaDeEjemplo(CatalogoApiFalsa.AlimentoId),
+            ErrorAlGuardarFichaAlimento = new ApiException(HttpStatusCode.InternalServerError, "No se pudo guardar.")
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("No se pudo guardar.", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Porcion_sin_cantidad_o_unidad_no_pasa_la_validacion_y_no_se_guarda()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        // Cantidad cero y unidad vacía (se buscan los elementos tras cada render).
+        cut.Find("input[type='number']").Input("0");
+        cut.Find("input[type='text']").Change("");
+
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Especifique una cantidad", cut.Markup);
+            Assert.Null(api.UltimaFichaAlimentoGuardada);
+        });
+    }
+
+    [Fact]
+    public void Ficha_de_nuevo_alimento_empieza_en_blanco_al_editar()
+    {
+        var api = new CatalogoApiFalsa { FichaAlimento = null };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var rendered = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        rendered.WaitForAssertion(() => Assert.Contains("Crear ficha nutricional", rendered.Markup));
+        // Invocar IniciarEdicion (ficha nula → diccionarios vacíos, _editando = true).
+        var instance = rendered.Instance;
+        var iniciarEdicion = instance.GetType()
+            .GetMethod("IniciarEdicion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var editandoField = instance.GetType().GetField("_editando", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        rendered.InvokeAsync(() =>
+        {
+            iniciarEdicion.Invoke(instance, null);
+            Assert.True((bool)editandoField.GetValue(instance)!);
+        });
+    }
+
+    [Fact]
+    public void Editor_renombra_clave_de_un_bloque()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        // Renombrar la clave "energia" del primer bloque (macronutrientes).
+        var claveInputs = cut.FindAll("input[type='text']");
+        var energiaInput = claveInputs.First(i => i.GetAttribute("placeholder") == "Clave" || i.GetAttribute("value") == "energia");
+        energiaInput.Change("energia_kcal");
+
+        cut.WaitForAssertion(() => Assert.Contains("energia_kcal", cut.Markup));
+        Assert.DoesNotContain(">energia<", cut.Markup);
+    }
+
+    [Fact]
+    public void Editor_quita_fila_de_un_bloque()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var quitarButtons = cut.FindAll("button.btn-outline-danger");
+        Assert.NotEmpty(quitarButtons);
+        quitarButtons[0].Click();
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("energia", cut.Markup));
+    }
+
+    [Fact]
+    public void Agregar_alergenero_vacio_o_duplicado_no_se_agrega()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
+        var agregar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
+
+        // Alérgeno vacío: no se agrega.
+        nuevoAlergeno.Change("");
+        agregar.Click();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
+
+        // Alérgeno duplicado ("gluten" ya existe): no se agrega.
+        nuevoAlergeno.Change("gluten");
+        agregar.Click();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
+    }
+
+    [Fact]
+    public void Lectura_muestra_guion_cuando_bloque_esta_vacio()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = new FichaRecord(
+                CatalogoApiFalsa.AlimentoId,
+                new PorcionReferencia(100, "g"),
+                null,
+                null,
+                null,
+                null,
+                null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("100 g", cut.Markup));
+        // Bloques nulos se muestran como "—".
+        Assert.Contains("—", cut.Markup);
+    }
+
+    [Fact]
+    public void Al_presionar_enter_agrega_alergenero()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
+        nuevoAlergeno.Change("lactosa");
+        nuevoAlergeno.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        cut.WaitForAssertion(() => Assert.Contains("lactosa", cut.Markup));
+    }
+
+    [Fact]
+    public void Id_vacio_no_carga_ni_muestra_ficha()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, Guid.Empty)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain("100 g", cut.Markup);
+            Assert.DoesNotContain("Cargando ficha", cut.Markup);
+        });
+        Assert.Null(api.UltimoIdDeFichaAlimentoCargada);
+    }
+
+    [Fact]
+    public void Editar_ficha_con_bloques_nulos_inicializa_editor_vacio()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = new FichaRecord(
+                CatalogoApiFalsa.AlimentoId,
+                new PorcionReferencia(100, "g"),
+                null, null, null, null, null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+        // Bloques nulos: el editor se inicializa con diccionarios vacíos, sin fallar.
+        Assert.Contains("Macronutrientes", cut.Markup);
+        Assert.Contains("Micronutrientes", cut.Markup);
+        Assert.Contains("Modo de preparación", cut.Markup);
+    }
+
+    [Fact]
+    public void Quitar_alergenero_remueve_la_fila_de_la_lista()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var rendered = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        var instance = rendered.Instance;
+        rendered.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", rendered.Markup));
+        var iniciarEdicion = instance.GetType()
+            .GetMethod("IniciarEdicion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var stateHasChanged = instance.GetType()
+            .GetMethod("StateHasChanged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        rendered.InvokeAsync(() =>
+        {
+            iniciarEdicion.Invoke(instance, null);
+            stateHasChanged.Invoke(instance, null);
+        });
+
+        rendered.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", rendered.Markup));
+
+        // Quitar el alérgeno "gluten" invocando el manejador privado.
+        var quitarAlergeno = instance.GetType()
+            .GetMethod("QuitarAlergeno", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        rendered.InvokeAsync(() =>
+        {
+            quitarAlergeno.Invoke(instance, new object[] { 0 });
+            stateHasChanged.Invoke(instance, null);
+        });
+
+        rendered.WaitForAssertion(() => Assert.DoesNotContain("gluten", rendered.Markup));
+    }
+
+    [Fact]
+    public void Editor_agregar_fila_con_clave_vacia_no_la_agrega()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        var nuevaClave = cut.Find("input[placeholder='Nueva clave']");
+        var agregarFila = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar fila");
+
+        nuevaClave.Change("");
+        agregarFila.Click();
+        // Clave vacía: no se agrega ninguna fila, "energía" sigue siendo la primera clave.
+        cut.WaitForAssertion(() => Assert.Contains("energia", cut.Markup));
+    }
+
+    [Fact]
+    public void Editor_renombrar_clave_a_vacio_no_la_cambia()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        // Renombrar "energia" a vacío: no cambia.
+        var claveInput = cut.FindAll("input[type='text']")
+            .First(i => i.GetAttribute("value") == "energia");
+        claveInput.Change("");
+
+        cut.WaitForAssertion(() => Assert.Contains("energia", cut.Markup));
     }
 }

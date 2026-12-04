@@ -146,4 +146,18 @@ public sealed class CatalogoAlimentosTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("No hay alimentos con esos filtros.", cut.Markup));
     }
+
+    [Fact]
+    public void Ver_navega_al_detalle_del_alimento()
+    {
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+
+        var cut = Render<CatalogoAlimentos>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Ver").Click();
+
+        cut.WaitForAssertion(() => Assert.EndsWith($"/catalogo/alimentos/{CatalogoApiFalsa.AlimentoId}", nav.Uri));
+    }
 }

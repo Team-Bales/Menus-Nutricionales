@@ -917,6 +917,51 @@ public sealed class CatalogoApiTests
         Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
     }
 
+    [Fact]
+    public async Task ObtenerFichaAlimentoAsync_propaga_503_mongo_no_configurado()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("""{"detail":"La ficha nutricional no está disponible: MongoDB no está configurado."}""", Encoding.UTF8, "application/problem+json")
+        });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
+        Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
+    }
+
+    [Fact]
+    public async Task ObtenerFichaPlatoAsync_propaga_503_mongo_no_configurado()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("""{"detail":"La ficha nutricional no está disponible: MongoDB no está configurado."}""", Encoding.UTF8, "application/problem+json")
+        });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaPlatoAsync(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
+        Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
+    }
+
+    [Fact]
+    public async Task GuardarFichaAlimentoAsync_propaga_503_mongo_no_configurado()
+    {
+        var id = Guid.NewGuid();
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+        {
+            Content = new StringContent("""{"detail":"La ficha nutricional no está disponible: MongoDB no está configurado."}""", Encoding.UTF8, "application/problem+json")
+        });
+
+        var ficha = new FichaNutricional(id, null, null, null, null, null, null);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).GuardarFichaAlimentoAsync(id, ficha));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
+        Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
+    }
+
     private static HttpResponseMessage Json(HttpRequestMessage _, string json)
         => new(HttpStatusCode.OK) { Content = JsonContent.Create(JsonDocument.Parse(json).RootElement) };
 

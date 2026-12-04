@@ -45,6 +45,9 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         return context;
     }
 
+    /// <summary>Carpeta de artefactos de fallo: E2E_ARTIFACTS (la fija run.sh en la raíz del repo) o test-results.</summary>
+    private static string ArtifactsDir => Environment.GetEnvironmentVariable("E2E_ARTIFACTS") ?? "test-results";
+
     /// <summary>Ejecuta el cuerpo de la prueba con tracing; solo conserva trace y captura si falla.</summary>
     private static async Task RunAsync(IBrowserContext context, string testName, Func<Task> body)
     {
@@ -53,15 +56,27 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         {
             await body();
         }
-        catch
+        catch (Exception ex)
         {
-            var dir = Path.Combine("test-results", "traces", testName);
+            var dir = Path.Combine(ArtifactsDir, "traces", testName);
             Directory.CreateDirectory(dir);
             await context.Tracing.StopAsync(new TracingStopOptions { Path = Path.Combine(dir, "trace.zip") });
-            var page = context.Pages.FirstOrDefault();
+            var page = context.Pages.LastOrDefault();
             if (page is not null)
             {
                 await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(dir, "failure.png"), FullPage = true });
+                // Los avisos visibles y la URL explican el fallo en el propio log de CI, sin descargar artefactos.
+                string avisos;
+                try
+                {
+                    var textos = await page.Locator("[role='alert'], [role='status'], .alert").AllInnerTextsAsync();
+                    avisos = textos.Count == 0 ? "(ninguno)" : string.Join(" | ", textos.Select(x => x.Trim()));
+                }
+                catch
+                {
+                    avisos = "(no se pudieron leer)";
+                }
+                throw new InvalidOperationException($"{ex.Message}\nURL: {page.Url}\nAvisos visibles en pantalla: {avisos}", ex);
             }
             throw;
         }
@@ -122,8 +137,9 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await pageLaura.GetByRole(AriaRole.Button, new() { Name = "Aprobar menú" }).ClickAsync();
 
             await Assertions.Expect(pageLaura.GetByText("El menú fue aprobado.")).ToBeVisibleAsync();
-            await Assertions.Expect(pageLaura.GetByText("Aprobado")).ToBeVisibleAsync();
-            await Assertions.Expect(pageLaura.GetByText("Final")).ToBeVisibleAsync();
+            // Exact: «Aprobado» también está contenido en el aviso «El menú fue aprobado.».
+            await Assertions.Expect(pageLaura.GetByText("Aprobado", new() { Exact = true })).ToBeVisibleAsync();
+            await Assertions.Expect(pageLaura.GetByText("Final", new() { Exact = true }).First).ToBeVisibleAsync();
         });
     }
 
@@ -221,7 +237,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
         {
             var pagePaciente = await ctxPaciente.NewPageAsync();
-            await pagePaciente.ReloadAsync();
+            await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
             await pagePaciente.WaitForURLAsync("**/mi-atencion");
             var valoracionesDespues = await pagePaciente.Locator(".patient-assessment").CountAsync();
             Assert.Equal(_valoracionesAntes + 1, valoracionesDespues);

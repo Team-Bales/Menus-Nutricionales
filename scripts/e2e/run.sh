@@ -30,6 +30,8 @@ if [ -z "${MENUS_E2E_PASSWORD:-}" ]; then
     exit 1
 fi
 export MENUS_E2E_PASSWORD
+# Carpeta de artefactos de fallo (traces y capturas): en la raíz, donde la busca el workflow.
+export E2E_ARTIFACTS="$RAIZ/test-results"
 
 # .env temporal con valores de prueba no sensibles y una clave JWT de al menos 32 bytes.
 # Ni este archivo ni sus secretos se versionan; la clave JWT nunca se imprime por consola.

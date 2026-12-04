@@ -16,19 +16,26 @@ if ! docker info >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ -z "${MENUS_E2E_PASSWORD:-}" ]; then
-    echo "Falta la variable de entorno MENUS_E2E_PASSWORD (credencial de prueba para los actores E2E)." >&2
-    exit 1
-fi
-
 CARPETA="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$CARPETA/../.." && pwd)"
-COMPOSE=(docker compose -f "$RAIZ/docker-compose.yml" -f "$RAIZ/docker-compose.dev.yml" --env-file "$ENV_TMP")
+
+# Credencial de los usuarios de demostración que carga scripts/datos-ejemplo. Si no se da por variable de
+# entorno, se toma de la línea «Contraseña de todos» de su README (entorno de demostración, ya documentada
+# allí), para no escribirla de nuevo en el código de las pruebas ni exigir un secreto de GitHub.
+if [ -z "${MENUS_E2E_PASSWORD:-}" ]; then
+    MENUS_E2E_PASSWORD="$(sed -n '/^Contraseña de todos/ s/.*\*\*`\(.*\)`\*\*.*/\1/p' "$RAIZ/scripts/datos-ejemplo/README.md" | head -1)"
+fi
+if [ -z "${MENUS_E2E_PASSWORD:-}" ]; then
+    echo "No se encontró la credencial de demostración: define MENUS_E2E_PASSWORD o revisa scripts/datos-ejemplo/README.md." >&2
+    exit 1
+fi
+export MENUS_E2E_PASSWORD
 
 # .env temporal con valores de prueba no sensibles y una clave JWT de al menos 32 bytes.
 # Ni este archivo ni sus secretos se versionan; la clave JWT nunca se imprime por consola.
 ENV_TMP="$(mktemp)"
 JWT_KEY="$(head -c 32 /dev/urandom | base64 -w0)"
+COMPOSE=(docker compose -f "$RAIZ/docker-compose.yml" -f "$RAIZ/docker-compose.dev.yml" --env-file "$ENV_TMP")
 
 cat > "$ENV_TMP" <<EOF
 ASPNETCORE_ENVIRONMENT=Development
@@ -115,10 +122,11 @@ dotnet ef database update \
 # Carga los datos de ejemplo (lee el .env temporal).
 ENV_FILE="$ENV_TMP" "$RAIZ/scripts/datos-ejemplo/cargar.sh"
 
-# Instala/usa Chromium y ejecuta sólo el ensamblado Menus.E2E.Tests.
-PLAYWRIGHT_PS1="$(find ~/.nuget/packages/microsoft.playwright -maxdepth 2 -name playwright.ps1 2>/dev/null | head -1 || true)"
-if [ -n "$PLAYWRIGHT_PS1" ] && command -v pwsh >/dev/null 2>&1; then
+# Compila el proyecto E2E, instala Chromium con el playwright.ps1 generado en su salida y ejecuta solo ese ensamblado.
+dotnet build "$RAIZ/tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj" -c Release
+PLAYWRIGHT_PS1="$RAIZ/tests/Menus.E2E.Tests/bin/Release/net10.0/playwright.ps1"
+if [ -f "$PLAYWRIGHT_PS1" ] && command -v pwsh >/dev/null 2>&1; then
     pwsh "$PLAYWRIGHT_PS1" install --with-deps chromium
 fi
 
-dotnet test "$RAIZ/tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj"
+dotnet test "$RAIZ/tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj" -c Release --no-build

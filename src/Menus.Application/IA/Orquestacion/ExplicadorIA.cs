@@ -39,6 +39,7 @@ namespace Menus.Application.IA.Orquestacion;
 internal sealed class ExplicadorIA(
     IPacienteRepository pacientes,
     IDietaRepository dietas,
+    ISalaRepository salas,
     IEnumerable<IProveedorDeContexto> proveedores,
     IConstructorDePrompt constructor,
     IAuditorDePrompt auditor,
@@ -241,6 +242,8 @@ internal sealed class ExplicadorIA(
         var paciente = await pacientes.GetByIdAsync(valoracion.PacienteId, ct)
             ?? throw new NoEncontradoException("paciente", valoracion.PacienteId);
         var susDietas = await dietas.GetByIdsAsync([.. paciente.Dietas.Select(d => d.DietaId)], ct);
+        var sala = await salas.GetByIdAsync(paciente.SalaId, ct)
+            ?? throw new NoEncontradoException("sala", paciente.SalaId);
 
         var snapshot = new PacienteSnapshot
         {
@@ -248,6 +251,7 @@ internal sealed class ExplicadorIA(
             Nombre = paciente.Nombre,
             Edad = paciente.Edad,
             SalaId = paciente.SalaId,
+            SalaNombre = sala.Nombre,
             ConsentimientoIA = EstadoConsentimientoIA.NoRegistrado,
 
             // La dieta no tiene un tipo clínico en el modelo: «dieta» es el tipo genérico que usa el transformador.

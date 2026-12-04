@@ -174,7 +174,7 @@ Las pruebas end-to-end con Playwright .NET cubren los flujos críticos de `#92` 
 Requisitos:
 - [Docker](https://docs.docker.com/get-docker/) y Docker Compose.
 - [.NET SDK 10.0](https://dotnet.microsoft.com/download).
-- La variable de entorno `MENUS_E2E_PASSWORD` con la contraseña de los usuarios de prueba (los datos de ejemplo usan `Demo1234!`; es solo para entornos de demostración y nunca se graba en el repositorio).
+- La variable de entorno `MENUS_E2E_PASSWORD` con la contraseña de los usuarios de prueba (solo para entornos de demostración; su valor nunca se graba en el repositorio ni se menciona aquí).
 
 Único punto de entrada:
 

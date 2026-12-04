@@ -38,9 +38,11 @@ jobs:
       - name: Instalar Chromium (Playwright)
         shell: pwsh
         run: |
-          $ps1 = Get-ChildItem -Path "$HOME/.nuget/packages/microsoft.playwright" -Filter playwright.ps1 -Recurse | Select-Object -First 1
-          if (-not $ps1) { throw "No se encontró playwright.ps1 del paquete Microsoft.Playwright" }
-          & $ps1.FullName install --with-deps chromium
+          # El ps1 que instala navegadores viaja con la salida de compilación del proyecto E2E, junto a
+          # Microsoft.Playwright.dll. El del paquete NuGet (build/) no trae la dll, por eso fallaba.
+          $ps1 = "tests/Menus.E2E.Tests/bin/Release/net10.0/playwright.ps1"
+          if (-not (Test-Path $ps1)) { throw "No se encontró playwright.ps1 generado en la salida de compilación: $ps1" }
+          & $ps1 install --with-deps chromium
 
       - name: Ejecutar pruebas E2E
         env:

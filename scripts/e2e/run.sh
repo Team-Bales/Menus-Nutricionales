@@ -23,7 +23,7 @@ fi
 
 CARPETA="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$CARPETA/../.." && pwd)"
-COMPOSE=(docker compose -f "$RAIZ/docker-compose.yml" -f "$RAIZ/docker-compose.dev.yml")
+COMPOSE=(docker compose -f "$RAIZ/docker-compose.yml" -f "$RAIZ/docker-compose.dev.yml" --env-file "$ENV_TMP")
 
 # .env temporal con valores de prueba no sensibles y una clave JWT de al menos 32 bytes.
 # Ni este archivo ni sus secretos se versionan; la clave JWT nunca se imprime por consola.

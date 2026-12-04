@@ -54,7 +54,7 @@ jobs:
           dotnet test MenusNutricionales.slnx \
             --no-build \
             --configuration Release \
-            --filter "FullyQualifiedName!~IntegrationTests" \
+            --filter "FullyQualifiedName!~IntegrationTests&FullyQualifiedName!~Menus.E2E.Tests" \
             --collect:"XPlat Code Coverage;Format=opencover" \
             --settings coverlet.runsettings \
             --results-directory ./coverage \

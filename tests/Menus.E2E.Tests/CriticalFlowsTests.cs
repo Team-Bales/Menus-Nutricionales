@@ -18,6 +18,7 @@ namespace Menus.E2E.Tests;
 /// <c>storageState</c> temporales se eliminan al terminar cada escenario y no se suben como artefactos.
 /// </remarks>
 [Collection("E2E")]
+[Trait("Category", "E2E")]
 public sealed class CriticalFlowsTests : IAsyncLifetime
 {
     private const string ClientBase = "http://localhost:5000";
@@ -132,9 +133,10 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     [Fact]
     public async Task RegistrarConsumoDePacienteEnServicioDelMenu()
     {
-        var hoy = DateTime.Today;
-        var iso = hoy.ToString("yyyy-MM-dd");
-        var display = hoy.ToString("dd/MM/yyyy");
+        // Fecha fija derivada de los datos sembrados (gabriela.delgado tiene servicios de menú en octubre de 2026),
+        // para que el escenario no dependa del día en que se ejecute la prueba.
+        const string iso = "2026-10-08";
+        const string display = "08/10/2026";
 
         await using var ctx = await ContextForAsync("gabriela.delgado@menus.demo");
 

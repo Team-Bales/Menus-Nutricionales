@@ -68,7 +68,10 @@ public sealed class E2eAuth : IAsyncLifetime, IDisposable
     /// <param name="storageStatePath">Ruta donde se guarda el storageState temporal del actor.</param>
     public async Task<IBrowserContext> NewAuthenticatedContextAsync(string email, string storageStatePath)
     {
-        if (_browser is null) throw new InvalidOperationException("El navegador no está iniciado.");
+        if (_browser is null)
+        {
+            throw new InvalidOperationException("El navegador no está iniciado.");
+        }
 
         var token = await LoginAsync(email);
         var context = await _browser.NewContextAsync();

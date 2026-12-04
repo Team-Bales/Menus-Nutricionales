@@ -161,4 +161,38 @@ public sealed class AuditorDePromptTests
         var caso = new ContextoDeCaso([datoInvalido], new DateOnly(2026, 11, 22));
         new AuditorDePrompt().Auditar(Prompt("-1 años"), caso);
     }
+
+    [Fact]
+    public void No_aborta_por_cero_anos_en_otro_contexto_cuando_la_edad_del_paciente_es_cero()
+    {
+        // Falso positivo del issue #455: con Edad = 0 el auditor buscaba «0 años» en cualquier sitio,
+        // así que un prompt limpio con «0 años» en otro contexto (una cantidad, una antigüedad...) abortaba.
+        // Edad 0 no se trata como edad exacta del paciente, así que no se busca.
+        var bebe = Paciente with { Edad = 0 };
+        var caso = new ContextoDeCaso([bebe], new DateOnly(2026, 11, 22));
+        new AuditorDePrompt().Auditar(Prompt("Antigüedad del nutricionista: 0 años"), caso);
+    }
+
+    [Fact]
+    public void No_aborta_por_edad_cero_incluso_si_el_prompt_dice_cero_anos()
+    {
+        // Con edad 0 el auditor no busca «0 años»: ni siquiera la edad del paciente escrita así aborta.
+        var bebe = Paciente with { Edad = 0 };
+        var caso = new ContextoDeCaso([bebe], new DateOnly(2026, 11, 22));
+        new AuditorDePrompt().Auditar(Prompt("Tiene 0 años"), caso);
+    }
+
+    [Theory]
+    [InlineData(34)]
+    [InlineData(1)]
+    [InlineData(12)]
+    public void Aborta_por_edad_exacta_real_del_paciente_en_forma_N_anos(int edadReal)
+    {
+        // La edad real distinta de cero sigue detectándose en forma «N años» con límite de dígitos.
+        var paciente = Paciente with { Edad = edadReal };
+        var caso = new ContextoDeCaso([paciente], new DateOnly(2026, 11, 22));
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(
+            () => new AuditorDePrompt().Auditar(Prompt($"Tiene {edadReal} años"), caso));
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
+    }
 }

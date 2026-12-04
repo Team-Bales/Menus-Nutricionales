@@ -41,7 +41,7 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
                     && texto.Contains(p.Nombre.Trim(), StringComparison.OrdinalIgnoreCase))
                 || (!string.IsNullOrWhiteSpace(p.SalaNombre)
                     && texto.Contains(p.SalaNombre.Trim(), StringComparison.OrdinalIgnoreCase))
-                || (p.Edad >= 0
+                || (p.Edad > 0
                     && Regex.IsMatch(texto, string.Create(CultureInfo.InvariantCulture, $@"(?<!\d){p.Edad}\s*años"), RegexOptions.IgnoreCase)));
 
         if (prohibido)

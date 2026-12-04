@@ -13,7 +13,8 @@ env:
 jobs:
   e2e:
     name: Pruebas E2E (Playwright)
-    runs-on: ubuntu-latest
+    # ubuntu-latest ya resuelve a ubuntu-26.04, que Playwright 1.52.0 no soporta (falla al instalar Chromium).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: write

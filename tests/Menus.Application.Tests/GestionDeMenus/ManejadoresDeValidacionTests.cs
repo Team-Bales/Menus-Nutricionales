@@ -5,6 +5,7 @@ using Menus.Application.GestionDeMenus.ValidarMenu;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Comun;
+using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
@@ -19,16 +20,20 @@ public sealed class ManejadoresDeValidacionTests
     private readonly CacheFalsa _cache = new();
     private readonly Dieta _dieta;
     private readonly Guid _creador = Guid.NewGuid();
+    private readonly Guid _nutricionistaAutorizado;
 
     public ManejadoresDeValidacionTests()
     {
         _dieta = _banco.Agregar("Dieta renal");
+        _nutricionistaAutorizado = _nutricionistas.Agregar(esJefe: false, _dieta.Id).Id;
     }
 
     private ValidarMenuHandler Validar(Guid actor)
         => new(_banco.MenusRepo, _nutricionistas, _banco.UnidadDeTrabajo, new ActorFalso(actor), _cache);
 
-    private RegistrarReemplazoHandler Reemplazar() => new(_banco.MenusRepo, _banco.UnidadDeTrabajo);
+    private RegistrarReemplazoHandler Reemplazar(Guid? nutricionistaId = null)
+        => new(_banco.MenusRepo, _banco.UnidadDeTrabajo,
+            new IdentidadFalsa(RolesUsuario.Nutricionista, nutricionistaId ?? Guid.NewGuid()), _nutricionistas);
 
     private Menu NuevoMenu(Guid? dietaId = null)
     {
@@ -270,7 +275,7 @@ public sealed class ManejadoresDeValidacionTests
         var rechazado = await RechazadoAsync();
         var nuevo = NuevoMenu();
 
-        await Reemplazar().HandleAsync(new RegistrarReemplazoCommand(nuevo.Id, rechazado.Id), CancellationToken.None);
+        await Reemplazar(_nutricionistaAutorizado).HandleAsync(new RegistrarReemplazoCommand(nuevo.Id, rechazado.Id), CancellationToken.None);
 
         Assert.Equal(rechazado.Id, nuevo.ValidacionOrigenId);
         Assert.True(nuevo.EsPendiente);
@@ -285,7 +290,7 @@ public sealed class ManejadoresDeValidacionTests
         var nuevo = NuevoMenu();
 
         await Assert.ThrowsAsync<ReglaDeNegocioException>(
-            () => Reemplazar().HandleAsync(new RegistrarReemplazoCommand(nuevo.Id, aprobado.Id), CancellationToken.None));
+            () => Reemplazar(_nutricionistaAutorizado).HandleAsync(new RegistrarReemplazoCommand(nuevo.Id, aprobado.Id), CancellationToken.None));
 
         Assert.Null(nuevo.ValidacionOrigenId);
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
@@ -295,10 +300,12 @@ public sealed class ManejadoresDeValidacionTests
     public async Task El_reemplazo_tiene_que_ser_de_la_misma_dieta_RS18()
     {
         var rechazado = await RechazadoAsync();
-        var deOtraDieta = NuevoMenu(_banco.Agregar("Dieta blanda").Id);
+        var otraDieta = _banco.Agregar("Dieta blanda");
+        var deOtraDieta = NuevoMenu(otraDieta.Id);
+        var autorizadoParaAmbas = _nutricionistas.Agregar(esJefe: false, _dieta.Id, otraDieta.Id).Id;
 
         await Assert.ThrowsAsync<ReglaDeNegocioException>(
-            () => Reemplazar().HandleAsync(new RegistrarReemplazoCommand(deOtraDieta.Id, rechazado.Id), CancellationToken.None));
+            () => Reemplazar(autorizadoParaAmbas).HandleAsync(new RegistrarReemplazoCommand(deOtraDieta.Id, rechazado.Id), CancellationToken.None));
 
         Assert.Null(deOtraDieta.ValidacionOrigenId);
     }
@@ -328,5 +335,68 @@ public sealed class ManejadoresDeValidacionTests
         Assert.Equal(
             ["MenuRechazadoId"],
             validador.Validate(new RegistrarReemplazoCommand(Guid.NewGuid(), Guid.Empty)).Errors.Select(e => e.PropertyName));
+    }
+
+    // ---- RF-07: autorización por dieta en reemplazo ----
+
+    [Fact]
+    public async Task Reemplazar_exitoso_quando_el_nutricionista_esta_autorizado_para_ambas_dietas()
+    {
+        var nutricionista = _nutricionistas.Agregar(esJefe: false, _dieta.Id);
+        var rechazado = await RechazadoAsync();
+        var nuevo = NuevoMenu();
+
+        await Reemplazar(nutricionista.Id).HandleAsync(new RegistrarReemplazoCommand(nuevo.Id, rechazado.Id), CancellationToken.None);
+
+        Assert.Equal(rechazado.Id, nuevo.ValidacionOrigenId);
+        Assert.Equal(2, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Reemplazar_403_quando_no_esta_autorizado_para_la_dieta_del_nuevo()
+    {
+        var otro = _banco.Agregar("Dieta blanda");
+        var nutricionista = _nutricionistas.Agregar(esJefe: false, otro.Id);
+        var rechazado = await RechazadoAsync();
+        var nuevo = NuevoMenu();
+
+        var antes = _banco.UnidadDeTrabajo.Confirmaciones;
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Reemplazar(nutricionista.Id).HandleAsync(
+            new RegistrarReemplazoCommand(nuevo.Id, rechazado.Id), CancellationToken.None));
+
+        Assert.Equal("Solo puedes acceder a las dietas en las que estás autorizado.", error.Message);
+        Assert.Null(nuevo.ValidacionOrigenId);
+        Assert.Equal(antes, _banco.UnidadDeTrabajo.Confirmaciones); // el 403 no confirma
+    }
+
+    [Fact]
+    public async Task Reemplazar_403_quando_no_esta_autorizado_para_la_dieta_del_rechazado()
+    {
+        var dietaDelNuevo = _banco.Agregar("Dieta del nuevo");
+        var nutricionista = _nutricionistas.Agregar(esJefe: false, dietaDelNuevo.Id);
+        var rechazado = await RechazadoAsync(); // menú de _dieta, para la que el nutricionista no está autorizado
+        var nuevo = NuevoMenu(dietaDelNuevo.Id);
+
+        var antes = _banco.UnidadDeTrabajo.Confirmaciones;
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Reemplazar(nutricionista.Id).HandleAsync(
+            new RegistrarReemplazoCommand(nuevo.Id, rechazado.Id), CancellationToken.None));
+
+        Assert.Equal("Solo puedes acceder a las dietas en las que estás autorizado.", error.Message);
+        Assert.Null(nuevo.ValidacionOrigenId);
+        Assert.Equal(antes, _banco.UnidadDeTrabajo.Confirmaciones); // el 403 no confirma
+    }
+
+    [Fact]
+    public async Task Reemplazar_menu_nuevo_inexistente_devuelve_404_antes_que_403()
+    {
+        var nutricionista = _nutricionistas.Agregar(esJefe: false, _dieta.Id);
+        var rechazado = await RechazadoAsync();
+        var inexistente = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Reemplazar(nutricionista.Id).HandleAsync(
+            new RegistrarReemplazoCommand(inexistente, rechazado.Id), CancellationToken.None));
+
+        Assert.Equal("menú", error.Recurso);
+        Assert.Equal(inexistente, error.Id);
     }
 }

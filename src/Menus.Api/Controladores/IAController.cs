@@ -41,6 +41,7 @@ public sealed class IAController(IDespachador despachador) : ControllerBase
     /// <response code="200">Respuesta de la IA o determinista (<c>ExplicarAnalisis</c> con IA caída).</response>
     /// <response code="401">Sin token.</response>
     /// <response code="403">El rol no es nutricionista.</response>
+    /// <response code="403">El nutricionista no está autorizado para la dieta del menú de la valoración.</response>
     /// <response code="404">La valoración no existe.</response>
     /// <response code="422">Entrada inválida (tarea, bloque o pregunta).</response>
     /// <response code="503">IA no disponible en <c>SugerirAcciones</c> o <c>GuionParaPaciente</c>.</response>

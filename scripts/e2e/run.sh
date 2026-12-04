@@ -73,8 +73,23 @@ AuthBootstrap__Password=bootstrap_pw_min_8_chars
 IA__Habilitada=false
 EOF
 
+# El servicio api de docker-compose.yml declara `env_file: .env` (relativo a la raíz): hay que dejar ahí el .env
+# temporal durante la ejecución. Si el desarrollador ya tiene un .env propio, se aparta y se restaura al salir.
+ENV_RAIZ="$RAIZ/.env"
+ENV_RESPALDO=""
+if [ -e "$ENV_RAIZ" ]; then
+    ENV_RESPALDO="$(mktemp)"
+    cp -p "$ENV_RAIZ" "$ENV_RESPALDO"
+fi
+cp "$ENV_TMP" "$ENV_RAIZ"
+
 cleanup() {
     "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+    if [ -n "$ENV_RESPALDO" ]; then
+        mv -f "$ENV_RESPALDO" "$ENV_RAIZ"
+    else
+        rm -f "$ENV_RAIZ"
+    fi
     rm -f "$ENV_TMP"
 }
 trap cleanup EXIT

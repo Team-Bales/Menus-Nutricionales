@@ -90,12 +90,12 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await pageJavier.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
             await pageJavier.GetByLabel("Cantidad total de alimentos").FillAsync("4");
 
-            // Proporciones que suman 100, una por fila de tipo de preparación visible.
-            await pageJavier.Locator("#porcentaje-0").FillAsync("25");
-            await pageJavier.Locator("#porcentaje-1").FillAsync("50");
-            await pageJavier.Locator("#porcentaje-2").FillAsync("25");
-            // Al menos un grupo nutricional.
-            await pageJavier.Locator("#grupo-0").CheckAsync();
+            // Proporciones que suman 100, por etiqueta de tipo de preparación (texto visible del formulario).
+            await pageJavier.GetByLabel("Entrante").FillAsync("25");
+            await pageJavier.GetByLabel("Plato fuerte").FillAsync("50");
+            await pageJavier.GetByLabel("Postre").FillAsync("25");
+            // Al menos un grupo nutricional, por atributo de prueba estable (el nombre del grupo viene del seed de la base).
+            await pageJavier.GetByTestId("grupo-nutricional-0").CheckAsync();
 
             await pageJavier.GetByRole(AriaRole.Button, new() { Name = "Generar menú" }).ClickAsync();
 

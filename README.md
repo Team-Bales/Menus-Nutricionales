@@ -151,7 +151,7 @@ Para recorrer la aplicación con todos los roles y ejecutar las 6 consultas con 
 scripts/datos-ejemplo/cargar.sh
 ```
 
-Todos los usuarios de ejemplo usan la contraseña `Demo1234!` (por ejemplo, `admin@menus.demo`). Es solo para entornos de demostración.
+Las credenciales de los usuarios de ejemplo están en [`scripts/datos-ejemplo/README.md`](scripts/datos-ejemplo/README.md); son solo para entornos de demostración.
 
 ### Compilar y probar sin `sudo` ni Docker
 

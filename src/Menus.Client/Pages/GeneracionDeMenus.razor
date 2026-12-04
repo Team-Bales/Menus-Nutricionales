@@ -85,6 +85,7 @@ else
                 var grupo = _grupos[index];
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="@($"grupo-{index}")"
+                           data-testid="@($"grupo-nutricional-{index}")"
                            checked="@_formulario.GruposNutricionalesIds.Contains(grupo.Id)"
                            @onchange="(() => AlternarGrupo(grupo.Id))" />
                     <label class="form-check-label" for="@($"grupo-{index}")">@grupo.Nombre</label>

@@ -124,6 +124,37 @@ public sealed class ConstructorDePromptTests
         Assert.Contains("lenguaje llano", construido.Prompt.Sistema);
     }
 
+    [Fact]
+    public void Descarca_todos_los_bloques_sobrantes_al_pasar_el_tope_de_bloques()
+    {
+        var bloques = new[] { Bloque("valoracion", "v"), Bloque("aceptacion", "a"), Bloque("ficha", "f") };
+        var construido = Constructor(maxBloques: 1).Construir(TareaIA.ExplicarAnalisis, bloques, null);
+
+        Assert.Equal(["valoracion"], construido.BloquesUsados.Select(b => b.Fuente));
+        Assert.Equal(
+        [
+            "Se dejó fuera la fuente «aceptacion» por el tope de bloques.",
+            "Se dejó fuera la fuente «ficha» por el tope de bloques.",
+        ],
+        construido.Advertencias);
+    }
+
+    [Fact]
+    public void Un_bloque_demasiado_grande_no_impide_que_quepan_los_siguientes()
+    {
+        var bloques = new[]
+        {
+            Bloque("valoracion", new string('a', 50)),
+            Bloque("aceptacion", "b"),
+        };
+        var construido = Constructor(maxCaracteres: 40).Construir(TareaIA.ExplicarAnalisis, bloques, null);
+
+        // El bloque grande se descarta por el tope de texto, pero se sigue probando el siguiente.
+        Assert.Equal(["aceptacion"], construido.BloquesUsados.Select(b => b.Fuente));
+        Assert.Equal(["Se dejó fuera la fuente «valoracion» por el tope de texto."], construido.Advertencias);
+        Assert.Equal("Datos del caso:\n[aceptacion] b", construido.Prompt.Usuario);
+    }
+
     private static ConstructorDePrompt Constructor(int maxBloques = 4, int maxCaracteres = 6000)
         => new(Options.Create(new IAOptions { MaxBloques = maxBloques, MaxCaracteresDeContexto = maxCaracteres }));
 }

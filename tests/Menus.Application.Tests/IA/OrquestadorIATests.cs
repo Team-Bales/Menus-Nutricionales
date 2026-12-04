@@ -241,6 +241,22 @@ public sealed class OrquestadorIATests
     }
 
     [Fact]
+    public async Task La_valoracion_de_un_paciente_de_una_sala_no_registrada_lanza_NoEncontradoException_de_sala()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Paciente Sin Sala", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(paciente);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), paciente.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() =>
+            Handler().HandleAsync(
+                new ConsultarIAQuery(TareaIA.ExplicarAnalisis, valoracion.Id, null, null), CancellationToken.None));
+
+        Assert.Contains("sala", error.Message);
+    }
+
+    [Fact]
     public async Task El_prompt_centinela_no_filtra_datos_del_paciente_y_lleva_la_pregunta()
     {
         await Consultar(TareaIA.SugerirAcciones, pregunta: "¿Qué cambio en la cena?");

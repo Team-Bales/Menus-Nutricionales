@@ -127,4 +127,38 @@ public sealed class AuditorDePromptTests
         var sinDatos = new ContextoDeCaso([Paciente with { Nombre = " ", SalaNombre = " " }], new DateOnly(2026, 11, 22));
         new AuditorDePrompt().Auditar(Prompt("Juan Pérez"), sinDatos);
     }
+
+    [Fact]
+    public void Lanza_ArgumentNullException_si_prompt_es_nulo()
+        => Assert.Throws<ArgumentNullException>(() => new AuditorDePrompt().Auditar(null!, Caso));
+
+    [Fact]
+    public void Lanza_ArgumentNullException_si_caso_es_nulo()
+        => Assert.Throws<ArgumentNullException>(() => new AuditorDePrompt().Auditar(Prompt("algo"), null!));
+
+    [Fact]
+    public void Aborta_por_dato_de_segundo_paciente_del_mismo_caso()
+    {
+        var otro = Paciente with
+        {
+            Id = Guid.Parse("4fa85f64-5717-4562-b3fc-2c963f66afa6"),
+            Nombre = "María García",
+            Edad = 41,
+            SalaNombre = "Sala 4C",
+        };
+        var casoConDosPacientes = new ContextoDeCaso([Paciente, otro], new DateOnly(2026, 11, 22));
+
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(
+            () => new AuditorDePrompt().Auditar(Prompt("María García"), casoConDosPacientes));
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
+    }
+
+    [Fact]
+    public void No_aborta_por_edad_negativa_el_dominio_no_la_considera_edad_de_paciente()
+    {
+        // Edad >= 0 es la guardia del auditor: una edad negativa nunca es la «edad exacta» de un paciente.
+        var datoInvalido = Paciente with { Edad = -1 };
+        var caso = new ContextoDeCaso([datoInvalido], new DateOnly(2026, 11, 22));
+        new AuditorDePrompt().Auditar(Prompt("-1 años"), caso);
+    }
 }

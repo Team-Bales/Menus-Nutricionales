@@ -1,0 +1,47 @@
+@* Portada de reportes (/reportes): los seis reportes de las consultas informacionales, cada uno con su
+   página. La ven el Admin y los nutricionistas, igual que la API; ocultar el enlace no protege las páginas,
+   porque cada una declara su propio [Authorize]. *@
+@page "/reportes"
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+
+<PageTitle>Reportes</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Reportes</h1>
+        <p class="page-subtitle">Resultados de las consultas informacionales, con tablas, gráficos y exportación a PDF.</p>
+    </div>
+</div>
+
+<div class="quick-grid">
+    <a class="quick-card" href="reportes/menus-automaticos">
+        <Icon Name="chart" />
+        <span>Menús automáticos<small>Menús generados automáticamente para una dieta.</small></span>
+        <Icon Name="chevron-right" />
+    </a>
+    <a class="quick-card" href="reportes/alimentos-mas-usados">
+        <Icon Name="basket" />
+        <span>Alimentos más usados<small>Alimentos de los menús finales de una dieta.</small></span>
+        <Icon Name="chevron-right" />
+    </a>
+    <a class="quick-card" href="reportes/dictamenes">
+        <Icon Name="check" />
+        <span>Dictámenes<small>Aprobaciones y rechazos de un revisor.</small></span>
+        <Icon Name="chevron-right" />
+    </a>
+    <a class="quick-card" href="reportes/desempeno-menu">
+        <Icon Name="utensils" />
+        <span>Desempeño ante un menú<small>Aceptaciones y rechazos por ítem.</small></span>
+        <Icon Name="chevron-right" />
+    </a>
+    <a class="quick-card" href="reportes/comparacion-dietas">
+        <Icon Name="clipboard" />
+        <span>Comparación entre dietas<small>Grupos, niveles calóricos y equilibrio.</small></span>
+        <Icon Name="chevron-right" />
+    </a>
+    <a class="quick-card" href="reportes/correlacion-nutricional">
+        <Icon Name="sparkles" />
+        <span>Correlación nutricional<small>Correlación, rechazos y revalorizaciones.</small></span>
+        <Icon Name="chevron-right" />
+    </a>
+</div>

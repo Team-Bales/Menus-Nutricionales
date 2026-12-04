@@ -14,6 +14,21 @@ public sealed record Dieta(Guid Id, string Nombre, Guid ProgramaAtencionId, int 
 /// <summary>Detalle de una dieta con sus grupos nutricionales y restricciones alimentarias.</summary>
 public sealed record DietaDetalle(Guid Id, string Nombre, Guid ProgramaAtencionId, IReadOnlyList<GrupoCubierto> Grupos, IReadOnlyList<Guid> Restricciones);
 
+/// <summary>
+/// Disponibilidad calórica de una dieta (informe, «R1»; #395): por cada nivel calórico, los ítems del banco compatibles
+/// con la dieta y los ítems de sus menús finales.
+/// </summary>
+/// <param name="DietaId">Identificador de la dieta.</param>
+/// <param name="PorNivel">Los tres niveles del catálogo, en el orden en que los da la API (bajo, medio, alto).</param>
+public sealed record DisponibilidadCalorica(Guid DietaId, IReadOnlyList<DisponibilidadPorNivel> PorNivel);
+
+/// <summary>Disponibilidad de un nivel calórico para una dieta.</summary>
+/// <param name="NivelCaloricoId">Identificador del nivel calórico.</param>
+/// <param name="NivelCaloricoNombre">Nombre del nivel calórico.</param>
+/// <param name="ItemsDelBanco">Ítems del banco cuyo grupo no prohíbe la dieta, en este nivel.</param>
+/// <param name="ItemsEnMenusFinales">Ítems de este nivel incluidos en los menús finales de la dieta.</param>
+public sealed record DisponibilidadPorNivel(Guid NivelCaloricoId, string NivelCaloricoNombre, int ItemsDelBanco, int ItemsEnMenusFinales);
+
 /// <summary>Grupo nutricional cubierto por una dieta y el tipo de cobertura aplicado.</summary>
 public sealed record GrupoCubierto(Guid GrupoNutricionalId, TipoCobertura Tipo);
 

@@ -183,17 +183,91 @@ public sealed class AutenticacionTests
     }
 
     [Fact]
-    public async Task AutorizacionHandler_no_manda_y_borra_un_token_caducado()
+    public async Task AutorizacionHandler_con_un_token_caducado_no_llama_a_la_api_cierra_la_sesion_y_va_al_login()
     {
+        // #424: antes se mandaba sin token y el 401 se ignoraba, así que la UI seguía mostrando la sesión.
         using var contexto = new BunitContext();
+        var sesion = new SesionAutenticadaFalsa();
         var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(-1), "Admin"));
         var interno = new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        using var cliente = CrearCliente(contexto, almacen, new SesionAutenticadaFalsa(), interno);
+        using var cliente = CrearCliente(contexto, almacen, sesion, interno);
+        var navegacion = contexto.Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/catalogo/dietas?page=2");
 
-        await cliente.GetAsync("api/alimentos");
+        var respuesta = await cliente.GetAsync("api/alimentos");
 
+        Assert.Null(interno.Recibida);
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+        Assert.Null(almacen.Token);
+        Assert.True(sesion.SeCerro);
+        Assert.EndsWith("/login?returnUrl=%2Fcatalogo%2Fdietas%3Fpage%3D2&sesion=caducada", navegacion.Uri);
+    }
+
+    [Fact]
+    public async Task AutorizacionHandler_con_un_token_caducado_responde_un_problema_que_explica_la_caducidad()
+    {
+        // La página que hizo la llamada muestra este mensaje mientras se navega al login.
+        using var contexto = new BunitContext();
+        var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(-1), "Nutricionista"));
+        using var cliente = CrearCliente(contexto, almacen, new SesionAutenticadaFalsa(), new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.OK)));
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => new AutenticacionApi(cliente).ObtenerPerfilAsync());
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+        Assert.Equal(AutorizacionHandler.MensajeSesionCaducada, error.Message);
+    }
+
+    [Fact]
+    public async Task AutorizacionHandler_deja_pasar_el_login_sin_token_aunque_haya_uno_caducado()
+    {
+        using var contexto = new BunitContext();
+        var sesion = new SesionAutenticadaFalsa();
+        var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(-1), "Admin"));
+        var interno = new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        using var cliente = CrearCliente(contexto, almacen, sesion, interno);
+        var navegacion = contexto.Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/login");
+
+        var respuesta = await cliente.PostAsync("api/auth/login", null);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         Assert.Null(interno.Recibida!.Headers.Authorization);
         Assert.Null(almacen.Token);
+        Assert.False(sesion.SeCerro);
+        Assert.EndsWith("/login", navegacion.Uri);
+    }
+
+    [Fact]
+    public async Task AutorizacionHandler_si_ya_esta_en_el_login_cierra_la_sesion_sin_volver_a_navegar()
+    {
+        // Varias peticiones en paralelo (p. ej. una página que carga con Task.WhenAll): la primera lleva al login
+        // con el returnUrl, y las siguientes no lo pisan con un /login sin él.
+        using var contexto = new BunitContext();
+        var sesion = new SesionAutenticadaFalsa();
+        var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(-1), "Nutricionista"));
+        using var cliente = CrearCliente(contexto, almacen, sesion, new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.OK)));
+        var navegacion = contexto.Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/login?returnUrl=%2Fmenus&sesion=caducada");
+
+        await cliente.GetAsync("api/menus");
+
+        Assert.True(sesion.SeCerro);
+        Assert.EndsWith("/login?returnUrl=%2Fmenus&sesion=caducada", navegacion.Uri);
+    }
+
+    [Fact]
+    public async Task AutorizacionHandler_ante_un_401_con_token_si_ya_esta_en_el_login_no_vuelve_a_navegar()
+    {
+        using var contexto = new BunitContext();
+        var sesion = new SesionAutenticadaFalsa();
+        var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(5), "Admin"));
+        using var cliente = CrearCliente(contexto, almacen, sesion, new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+        var navegacion = contexto.Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/login?returnUrl=%2Fmenus&sesion=caducada");
+
+        await cliente.GetAsync("api/menus");
+
+        Assert.True(sesion.SeCerro);
+        Assert.EndsWith("/login?returnUrl=%2Fmenus&sesion=caducada", navegacion.Uri);
     }
 
     [Fact]
@@ -211,7 +285,7 @@ public sealed class AutenticacionTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
         Assert.True(sesion.SeCerro);
-        Assert.EndsWith("/login?returnUrl=%2Fcatalogo%2Fdietas%3Fpage%3D2", navegacion.Uri);
+        Assert.EndsWith("/login?returnUrl=%2Fcatalogo%2Fdietas%3Fpage%3D2&sesion=caducada", navegacion.Uri);
     }
 
     [Fact]

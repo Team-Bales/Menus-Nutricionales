@@ -1,9 +1,9 @@
 ﻿@* Portada (/), para cualquier usuario con sesión (#337). Explica qué es la aplicación y ofrece accesos a las
-   secciones que ya existen, con los mismos criterios de rol que NavMenu: el catálogo al personal (Admin y
-   nutricionista), la administración al Admin y el perfil a todos. Ocultar un acceso no protege la página: cada
-   una declara su propio [Authorize]. El #349 añade las métricas del catálogo, presenta esos accesos como
-   tarjetas del sistema de diseño (#346) y lista las primeras dietas; el panel del
-   paciente con menús, consumo y valoraciones llegará con el #88. *@
+   secciones que ya existen, con los mismos criterios de rol que NavMenu: el catálogo, los pacientes y los reportes
+   al personal (Admin y nutricionista), la administración al Admin y el perfil a todos. Ocultar un acceso no
+   protege la página: cada una declara su propio [Authorize]. El #349 añade las métricas del catálogo, presenta
+   esos accesos como tarjetas del sistema de diseño (#346) y lista las primeras dietas; el panel del paciente con
+   menús, consumo y valoraciones llegará con el #88. *@
 @page "/"
 @attribute [Authorize]
 @inject ICatalogoApi Catalogo
@@ -92,6 +92,20 @@
                 <div class="quick-grid">
                     @AccesoRapido("menus", "sparkles", "Menús", "Generar menús y consultar los creados")
                     @AccesoRapido("revalorizaciones", "clipboard", "Revalorizaciones", "Las que te pidieron los pacientes, pendientes de resultado")
+                </div>
+            </section>
+        }
+        @if (RolesDeUsuario.EsPersonal(estado.User))
+        {
+            <section class="mb-4" aria-labelledby="portada-reportes">
+                <h2 id="portada-reportes" class="section-title">Reportes</h2>
+                <div class="quick-grid">
+                    @AccesoRapido("reportes/menus-automaticos", "chart", "Menús automáticos", "Menús generados para una dieta")
+                    @AccesoRapido("reportes/alimentos-mas-usados", "basket", "Alimentos más usados", "Alimentos de los menús finales")
+                    @AccesoRapido("reportes/dictamenes", "check", "Dictámenes", "Aprobaciones y rechazos por revisor")
+                    @AccesoRapido("reportes/desempeno-menu", "utensils", "Desempeño ante un menú", "Aceptaciones y rechazos por ítem")
+                    @AccesoRapido("reportes/comparacion-dietas", "clipboard", "Comparación entre dietas", "Grupos, niveles y equilibrio")
+                    @AccesoRapido("reportes/correlacion-nutricional", "sparkles", "Correlación nutricional", "Correlación, rechazos y revalorizaciones")
                 </div>
             </section>
         }

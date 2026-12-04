@@ -1,0 +1,244 @@
+@* Reporte 6 (/reportes/correlacion-nutricional): correlación de Spearman por dieta, top-10 de ítems con más
+   rechazos y pacientes revalorizados frente al promedio de su sala. Se filtra por período y mínimo de consumos.
+   Tablas ordenables, gráficos y exportación a PDF. *@
+@page "/reportes/correlacion-nutricional"
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+@inject IReportesApi Api
+
+<PageTitle>Correlación nutricional</PageTitle>
+
+<EncabezadoDeImpresion Titulo="Correlación nutricional"
+                       Subtitulo="Correlación por dieta, ítems más rechazados y revalorizaciones." />
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Correlación nutricional</h1>
+        <p class="page-subtitle">Correlación por dieta, ítems más rechazados y revalorizaciones frente a la sala.</p>
+    </div>
+    <div class="page-actions">
+        <BotonExportarPdf />
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+<div class="card shadow-sm mb-4 no-print">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="desde">Desde</label>
+                <input id="desde" class="form-control" type="date" @bind="_desde" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="hasta">Hasta</label>
+                <input id="hasta" class="form-control" type="date" @bind="_hasta" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="minimo">Mínimo de consumos</label>
+                <input id="minimo" class="form-control" type="number" min="1" @bind="_minimo" />
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="button" class="btn btn-outline-primary" @onclick="CargarAsync">Generar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Calculando la correlación…" />
+}
+else if (_datos is not null)
+{
+    <section class="mb-4">
+        <h2 class="h4">Correlación por dieta</h2>
+        <div class="row g-4">
+            <div class="col-12 col-xl-5">
+                <GraficoDeBarras Titulo="Menús valorados por dieta" Datos="_barrasCorrelacion" />
+            </div>
+            <div class="col-12 col-xl-7">
+                <div class="table-responsive data-table">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <EncabezadoOrdenable Titulo="Dieta" Columna="dieta" Orden="_ordenCorrelacion" OnOrdenar="OrdenarCorrelacionAsync" />
+                                <EncabezadoOrdenable Titulo="Menús valorados" Columna="menusValorados" Orden="_ordenCorrelacion" OnOrdenar="OrdenarCorrelacionAsync" />
+                                <EncabezadoOrdenable Titulo="Coeficiente" Columna="coeficienteSpearman" Orden="_ordenCorrelacion" OnOrdenar="OrdenarCorrelacionAsync" />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_datos.Correlaciones.Count == 0)
+                            {
+                                <tr><td colspan="3"><EstadoVacio Texto="No hay menús valorados en el período." /></td></tr>
+                            }
+                            @foreach (var fila in _datos.Correlaciones)
+                            {
+                                <tr>
+                                    <td>@fila.Dieta</td>
+                                    <td>@fila.MenusValorados</td>
+                                    <td>@(fila.CoeficienteSpearman is { } coeficiente ? coeficiente.ToString("0.##") : "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mb-4">
+        <h2 class="h4">Ítems con mayor tasa de rechazo</h2>
+        <div class="row g-4">
+            <div class="col-12 col-xl-5">
+                <GraficoDeBarras Titulo="Tasa de rechazo por ítem" Datos="_barrasRechazos" Sufijo=" %" />
+            </div>
+            <div class="col-12 col-xl-7">
+                <div class="table-responsive data-table">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <EncabezadoOrdenable Titulo="Ítem" Columna="item" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                                <EncabezadoOrdenable Titulo="Clase" Columna="clase" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                                <EncabezadoOrdenable Titulo="Descriptor" Columna="descriptor" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                                <EncabezadoOrdenable Titulo="Consumos" Columna="consumos" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                                <EncabezadoOrdenable Titulo="Rechazos" Columna="rechazos" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                                <EncabezadoOrdenable Titulo="Tasa" Columna="tasaRechazo" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                                <EncabezadoOrdenable Titulo="Dietas" Columna="dietas" Orden="_ordenRechazos" OnOrdenar="OrdenarRechazosAsync" />
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_datos.ItemsMasRechazados.Count == 0)
+                            {
+                                <tr><td colspan="7"><EstadoVacio Texto="No hay ítems con rechazos en el período." /></td></tr>
+                            }
+                            @foreach (var fila in _datos.ItemsMasRechazados)
+                            {
+                                <tr>
+                                    <td>@fila.Item</td>
+                                    <td>@fila.Clase</td>
+                                    <td>@fila.Descriptor</td>
+                                    <td>@fila.Consumos</td>
+                                    <td>@fila.Rechazos</td>
+                                    <td>@fila.TasaRechazo.ToString("P0")</td>
+                                    <td>@fila.Dietas</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mb-4">
+        <h2 class="h4">Revalorizaciones frente al promedio de la sala</h2>
+        <div class="table-responsive data-table">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <EncabezadoOrdenable Titulo="Paciente" Columna="paciente" Orden="_ordenRevalorizaciones" OnOrdenar="OrdenarRevalorizacionesAsync" />
+                        <EncabezadoOrdenable Titulo="Sala" Columna="sala" Orden="_ordenRevalorizaciones" OnOrdenar="OrdenarRevalorizacionesAsync" />
+                        <EncabezadoOrdenable Titulo="Dieta" Columna="dieta" Orden="_ordenRevalorizaciones" OnOrdenar="OrdenarRevalorizacionesAsync" />
+                        <EncabezadoOrdenable Titulo="Valor" Columna="valorRevalorizacion" Orden="_ordenRevalorizaciones" OnOrdenar="OrdenarRevalorizacionesAsync" />
+                        <EncabezadoOrdenable Titulo="Promedio de la sala" Columna="promedioSala" Orden="_ordenRevalorizaciones" OnOrdenar="OrdenarRevalorizacionesAsync" />
+                        <EncabezadoOrdenable Titulo="Diferencia" Columna="diferencia" Orden="_ordenRevalorizaciones" OnOrdenar="OrdenarRevalorizacionesAsync" />
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_datos.Revalorizaciones.Count == 0)
+                    {
+                        <tr><td colspan="6"><EstadoVacio Texto="No hay revalorizaciones en el período." /></td></tr>
+                    }
+                    @foreach (var fila in _datos.Revalorizaciones)
+                    {
+                        <tr>
+                            <td>@fila.Paciente</td>
+                            <td>@fila.Sala</td>
+                            <td>@fila.Dieta</td>
+                            <td>@fila.ValorRevalorizacion</td>
+                            <td>@(fila.PromedioSala is { } promedio ? promedio.ToString("0.##") : "—")</td>
+                            <td>@(fila.Diferencia is { } diferencia ? diferencia.ToString("+0.##;-0.##;0") : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private CorrelacionNutricional? _datos;
+    private IReadOnlyList<BarraDeGrafico> _barrasCorrelacion = [];
+    private IReadOnlyList<BarraDeGrafico> _barrasRechazos = [];
+    private DateTime? _desde;
+    private DateTime? _hasta;
+    private int _minimo = 1;
+    private OrdenDeReporte _ordenCorrelacion = new("dieta", "asc");
+    private OrdenDeReporte _ordenRechazos = new("tasaRechazo", "desc");
+    private OrdenDeReporte _ordenRevalorizaciones = new("diferencia", "desc");
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _datos = await Api.CorrelacionNutricionalAsync(
+                AOffset(_desde),
+                AOffset(_hasta),
+                Math.Max(1, _minimo),
+                _ordenCorrelacion,
+                _ordenRechazos,
+                _ordenRevalorizaciones);
+            _barrasCorrelacion = [.. _datos.Correlaciones.Select(fila => new BarraDeGrafico(fila.Dieta, fila.MenusValorados))];
+            _barrasRechazos = [.. _datos.ItemsMasRechazados.Select(fila => new BarraDeGrafico(fila.Item, (double)fila.TasaRechazo * 100))];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _datos = null;
+            _barrasCorrelacion = [];
+            _barrasRechazos = [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+            _datos = null;
+            _barrasCorrelacion = [];
+            _barrasRechazos = [];
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task OrdenarCorrelacionAsync(string columna)
+    {
+        _ordenCorrelacion = _ordenCorrelacion.AlPulsar(columna);
+        return CargarAsync();
+    }
+
+    private Task OrdenarRechazosAsync(string columna)
+    {
+        _ordenRechazos = _ordenRechazos.AlPulsar(columna);
+        return CargarAsync();
+    }
+
+    private Task OrdenarRevalorizacionesAsync(string columna)
+    {
+        _ordenRevalorizaciones = _ordenRevalorizaciones.AlPulsar(columna);
+        return CargarAsync();
+    }
+
+    private static DateTimeOffset? AOffset(DateTime? fecha)
+        => fecha is { } valor ? new DateTimeOffset(DateTime.SpecifyKind(valor, DateTimeKind.Utc)) : null;
+}

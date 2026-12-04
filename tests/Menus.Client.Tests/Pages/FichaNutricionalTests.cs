@@ -1022,4 +1022,44 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
         Assert.DoesNotContain("vacio", cut.Markup);
     }
+
+    [Fact]
+    public void Editar_ficha_sin_porcion_inicializa_cantidad_y_unidad_vacias()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = new FichaRecord(
+                CatalogoApiFalsa.AlimentoId,
+                null,
+                new JsonObject { ["energia"] = 200 },
+                new JsonObject(),
+                ["gluten"],
+                new JsonObject(),
+                null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        // Sin porción: los inputs de cantidad y unidad empiezan vacíos y no fallan.
+        cut.Find("input[type='number']").Input("");
+        cut.Find("input[type='text']").Change("");
+
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Especifique una cantidad", cut.Markup);
+            Assert.Null(api.UltimaFichaAlimentoGuardada);
+        });
+    }
 }

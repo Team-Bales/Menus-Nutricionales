@@ -57,9 +57,11 @@ REDIS_HOST=redis
 REDIS_PORT=6379
 REDIS_PASSWORD=redis_pw
 
-ConnectionStrings__Postgres=Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=menus_app_pw
-ConnectionStrings__Mongo=mongodb://menus_app:mongo_pw@localhost:27017/fichas_nutricionales?authSource=admin
-ConnectionStrings__Redis=localhost:6379,password=redis_pw
+# La API corre dentro de Docker: ve las bases por el nombre de su servicio, no por localhost.
+# (Las herramientas del anfitrión, dotnet ef y los wait_for, usan sus propias cadenas con localhost.)
+ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=menus_app_pw
+ConnectionStrings__Mongo=mongodb://menus_app:mongo_pw@mongo:27017/fichas_nutricionales?authSource=admin
+ConnectionStrings__Redis=redis:6379,password=redis_pw
 
 Jwt__Key=$JWT_KEY
 Jwt__Issuer=menus-nutricionales-api

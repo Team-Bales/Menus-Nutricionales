@@ -30,7 +30,9 @@ public sealed record DietaInscritaDto(Guid Id, string Nombre);
 /// <param name="Edad">Edad en años enteros (RD-06, RD-09).</param>
 /// <param name="Sala">Sala de hospitalización a la que pertenece.</param>
 /// <param name="Dietas">Dietas en las que está inscrito, ordenadas por nombre.</param>
-/// <param name="ConsentimientoIA">Consentimiento del paciente para el soporte de IA (#334); nunca es nulo.</param>
+/// <param name="ConsentimientoIA">
+/// Consentimiento del paciente para el soporte de IA (#334). La consulta del detalle siempre lo informa.
+/// </param>
 public sealed record PacienteDetalleDto(
     Guid Id,
     string Nombre,
@@ -47,8 +49,12 @@ public sealed record PacienteDetalleDto(
 /// sin fecha se considera no registrado (equivale a no autorizado).
 /// </param>
 /// <param name="Fecha">Fecha y hora (UTC) del último registro o revocación, o <see langword="null"/> si nunca se registró.</param>
-/// <param name="RegistradoPorUsuarioId">Usuario que lo registró o revocó, o <see langword="null"/> si nunca se registró.</param>
-/// <param name="RegistradoPorEmail">Correo de ese usuario, si se pudo resolver.</param>
+/// <param name="RegistradoPorUsuarioId">
+/// Usuario que lo registró o revocó; <see langword="null"/> si nunca se registró o si quien consulta es el paciente.
+/// </param>
+/// <param name="RegistradoPorEmail">
+/// Correo de ese usuario, si se pudo resolver; <see langword="null"/> si quien consulta es el paciente.
+/// </param>
 public sealed record ConsentimientoIADto(
     bool Otorgado,
     DateTime? Fecha,

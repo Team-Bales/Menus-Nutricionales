@@ -5,7 +5,11 @@ using Menus.Application.Pacientes.DesinscribirDieta;
 using Menus.Application.Pacientes.InscribirDieta;
 using Menus.Application.Pacientes.ListarPacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
+using Menus.Application.Pacientes.RegistrarConsentimientoIA;
+using Menus.Application.Pacientes.RevocarConsentimientoIA;
+using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
+using Menus.Domain;
 using Menus.Domain.Entidades;
 
 namespace Menus.Application.Tests.Pacientes;
@@ -26,7 +30,15 @@ public sealed class ManejadoresDePacientesTests
 
     private ListarPacientesHandler Listar() => new(_banco.PacientesRepo);
 
-    private ObtenerPacienteHandler Obtener() => new(_banco.PacientesRepo, _salas, _banco.DietasRepo);
+    /// <summary>El manejador, con la identidad del token; por defecto, del personal.</summary>
+    private ObtenerPacienteHandler Obtener(IIdentidadAutenticada? identidad = null) =>
+        new(_banco.PacientesRepo, _salas, _banco.DietasRepo, _banco.UsuariosRepo, identidad ?? Personal());
+
+    private static IdentidadFalsa Personal() => new(RolesUsuario.Nutricionista, Guid.NewGuid());
+
+    private RegistrarConsentimientoIAHandler Registrar() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
+
+    private RevocarConsentimientoIAHandler Revocar() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
 
     private ActualizarPacienteHandler Actualizar() => new(_banco.PacientesRepo, _salas, _banco.UnidadDeTrabajo);
 
@@ -293,6 +305,124 @@ public sealed class ManejadoresDePacientesTests
         Assert.Equal("paciente", error.Recurso);
     }
 
+    // ---- Consentimiento para la IA (#334) ----
+
+    [Fact]
+    public async Task Obtener_sin_consentimiento_registrado_lo_devuelve_sin_fecha()
+    {
+        var paciente = NuevoPaciente();
+
+        var detalle = await Obtener().HandleAsync(new ObtenerPacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.NotNull(detalle.ConsentimientoIA);
+        Assert.False(detalle.ConsentimientoIA.Otorgado);
+        Assert.Null(detalle.ConsentimientoIA.Fecha);
+        Assert.Null(detalle.ConsentimientoIA.RegistradoPorUsuarioId);
+        Assert.Null(detalle.ConsentimientoIA.RegistradoPorEmail);
+    }
+
+    [Fact]
+    public async Task Obtener_con_consentimiento_devuelve_la_fecha_y_el_email_del_registrador()
+    {
+        var usuario = _banco.AgregarUsuario("nutri@example.com");
+        var paciente = NuevoPaciente();
+        paciente.RegistrarConsentimientoIA(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), usuario.Id);
+
+        var detalle = await Obtener().HandleAsync(new ObtenerPacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.True(detalle.ConsentimientoIA!.Otorgado);
+        Assert.Equal(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), detalle.ConsentimientoIA.Fecha);
+        Assert.Equal(usuario.Id, detalle.ConsentimientoIA.RegistradoPorUsuarioId);
+        Assert.Equal("nutri@example.com", detalle.ConsentimientoIA.RegistradoPorEmail);
+    }
+
+    [Fact]
+    public async Task Obtener_al_paciente_no_le_devuelve_quien_registro_el_consentimiento()
+    {
+        var usuario = _banco.AgregarUsuario("nutri@example.com");
+        var paciente = NuevoPaciente();
+        var fecha = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        paciente.RegistrarConsentimientoIA(fecha, usuario.Id);
+
+        var detalle = await Obtener(new IdentidadFalsa(RolesUsuario.Paciente, paciente.Id))
+            .HandleAsync(new ObtenerPacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.True(detalle.ConsentimientoIA.Otorgado);
+        Assert.Equal(fecha, detalle.ConsentimientoIA.Fecha);
+        Assert.Null(detalle.ConsentimientoIA.RegistradoPorUsuarioId);
+        Assert.Null(detalle.ConsentimientoIA.RegistradoPorEmail);
+    }
+
+    [Theory]
+    [InlineData(RolesUsuario.Admin)]
+    [InlineData(RolesUsuario.Nutricionista)]
+    public async Task Obtener_al_personal_le_devuelve_quien_registro_el_consentimiento(string rol)
+    {
+        var usuario = _banco.AgregarUsuario("nutri@example.com");
+        var paciente = NuevoPaciente();
+        var fecha = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        paciente.RegistrarConsentimientoIA(fecha, usuario.Id);
+
+        var detalle = await Obtener(new IdentidadFalsa(rol, null))
+            .HandleAsync(new ObtenerPacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.True(detalle.ConsentimientoIA.Otorgado);
+        Assert.Equal(fecha, detalle.ConsentimientoIA.Fecha);
+        Assert.Equal(usuario.Id, detalle.ConsentimientoIA.RegistradoPorUsuarioId);
+        Assert.Equal("nutri@example.com", detalle.ConsentimientoIA.RegistradoPorEmail);
+    }
+
+    [Fact]
+    public async Task Registrar_guarda_el_consentimiento_con_el_usuario_y_confirma()
+    {
+        var paciente = NuevoPaciente();
+        var usuario = Guid.NewGuid();
+
+        await Registrar().HandleAsync(new RegistrarConsentimientoIACommand(paciente.Id, usuario), CancellationToken.None);
+
+        Assert.True(paciente.ConsentimientoIA);
+        Assert.NotNull(paciente.FechaConsentimientoIA);
+        Assert.Equal(usuario, paciente.RegistradoPorUsuarioId);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Revocar_deja_el_consentimiento_en_falso_y_registra_la_revocacion()
+    {
+        var paciente = NuevoPaciente();
+        paciente.RegistrarConsentimientoIA(DateTime.UtcNow, Guid.NewGuid());
+        var usuarioQueRevoca = Guid.NewGuid();
+
+        await Revocar().HandleAsync(new RevocarConsentimientoIACommand(paciente.Id, usuarioQueRevoca), CancellationToken.None);
+
+        Assert.False(paciente.ConsentimientoIA);
+        Assert.NotNull(paciente.FechaConsentimientoIA);
+        Assert.Equal(usuarioQueRevoca, paciente.RegistradoPorUsuarioId);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Registrar_a_un_paciente_que_no_existe_es_404()
+    {
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Registrar().HandleAsync(
+            new RegistrarConsentimientoIACommand(Guid.NewGuid(), Guid.NewGuid()),
+            CancellationToken.None));
+
+        Assert.Equal("paciente", error.Recurso);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Revocar_a_un_paciente_que_no_existe_es_404()
+    {
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Revocar().HandleAsync(
+            new RevocarConsentimientoIACommand(Guid.NewGuid(), Guid.NewGuid()),
+            CancellationToken.None));
+
+        Assert.Equal("paciente", error.Recurso);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
     // ---- DTO ----
 
     [Fact]
@@ -300,7 +430,8 @@ public sealed class ManejadoresDePacientesTests
     {
         var sala = new SalaDelPacienteDto(_salaA.Id, "Sala A");
         var dieta = new DietaInscritaDto(Guid.NewGuid(), "Dieta renal");
-        var detalle = new PacienteDetalleDto(Guid.NewGuid(), "Ana", 30, sala, [dieta]);
+        var detalle = new PacienteDetalleDto(Guid.NewGuid(), "Ana", 30, sala, [dieta],
+            new ConsentimientoIADto(false, null, null, null));
 
         Assert.Equal(_salaA.Id, sala.Id);
         Assert.Equal("Sala A", sala.Nombre);

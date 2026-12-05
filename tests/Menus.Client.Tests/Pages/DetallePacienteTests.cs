@@ -1,7 +1,9 @@
+using System;
 using System.Net;
 using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
+using Menus.Client.Administracion;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -321,6 +323,73 @@ public sealed class DetallePacienteTests : BunitContext
         Assert.Empty(menus.DietasConsultadas);
     }
 
+    [Fact]
+    public void Muestra_el_consentimiento_sin_registrar_y_permite_otorgarlo()
+    {
+        ComoAdmin();
+        var api = new AdministracionApiFalsa();
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Sin registrar", cut.Markup));
+        EsperarMenus(cut);
+
+        Assert.Equal("Registrar consentimiento", cut.Find("#consentimiento-ia").TextContent.Trim());
+        cut.Find("#consentimiento-ia").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Consentimiento para la IA registrado.", cut.Markup));
+        Assert.Equal(1, api.RegistrosDeConsentimiento);
+        Assert.Contains("Otorgado", cut.Markup);
+        Assert.Equal("Revocar consentimiento", cut.Find("#consentimiento-ia").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Muestra_el_consentimiento_otorgado_y_permite_revocarlo()
+    {
+        ComoAdmin();
+        var api = new AdministracionApiFalsa
+        {
+            DetalleDelPaciente = new(
+                AdministracionApiFalsa.PacienteId,
+                "Yudivián Almeida",
+                45,
+                new(AdministracionApiFalsa.SalaId, "Sala 101"),
+                [new(CatalogoApiFalsa.DietaId, "Dieta basal")],
+                new ConsentimientoIAPaciente(true, DateTime.UtcNow, Guid.NewGuid(), "nutri@centro.test")),
+        };
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Otorgado", cut.Markup));
+        EsperarMenus(cut);
+
+        cut.Find("#consentimiento-ia").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Consentimiento para la IA revocado.", cut.Markup));
+        Assert.Equal(1, api.RevocacionesDeConsentimiento);
+        Assert.Contains("No otorgado", cut.Markup);
+    }
+
+    [Fact]
+    public void Un_error_al_registrar_el_consentimiento_se_muestra()
+    {
+        ComoAdmin();
+        var api = new AdministracionApiFalsa
+        {
+            ErrorAlRegistrarConsentimiento = new(HttpStatusCode.InternalServerError, "No se pudo registrar."),
+        };
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Registrar consentimiento", cut.Markup));
+        EsperarMenus(cut);
+
+        cut.Find("#consentimiento-ia").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("No se pudo registrar.", cut.Markup));
+        Assert.Equal(1, api.RegistrosDeConsentimiento);
+    }
+
     private void ComoAdmin()
         => AddAuthorization().SetAuthorized("admin@centro.test").SetRoles(RolesDeUsuario.Admin);
 
@@ -338,5 +407,30 @@ public sealed class DetallePacienteTests : BunitContext
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
 
         Assert.Contains("loading-state", cut.Markup);
+    }
+
+    public static TheoryData<ConsentimientoIAPaciente?, string, string> EstadosDelConsentimiento => new()
+    {
+        { null, "Sin registrar (equivale a no autorizado)", "Registrar consentimiento" },
+        { new(false, null, null, null), "Sin registrar (equivale a no autorizado)", "Registrar consentimiento" },
+        { new(false, new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc), Guid.NewGuid(), null), "No otorgado", "Registrar consentimiento" },
+        { new(true, new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc), Guid.NewGuid(), null), "Otorgado", "Revocar consentimiento" },
+    };
+
+    [Theory]
+    [MemberData(nameof(EstadosDelConsentimiento))]
+    public void La_tarjeta_muestra_cada_estado_del_consentimiento_sin_registrador_conocido(
+        ConsentimientoIAPaciente? consentimiento, string estado, string accion)
+    {
+        var api = new AdministracionApiFalsa();
+        api.DetalleDelPaciente = api.DetalleDelPaciente with { ConsentimientoIA = consentimiento };
+        ComoAdmin();
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        cut.WaitForAssertion(() => Assert.Equal(accion, cut.Find("#consentimiento-ia").TextContent.Trim()));
+        Assert.Contains(estado, cut.Markup);
+        Assert.DoesNotContain("registrado por", cut.Markup);
     }
 }

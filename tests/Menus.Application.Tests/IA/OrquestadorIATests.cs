@@ -325,6 +325,26 @@ public sealed class OrquestadorIATests
         Assert.Equal(_valoracion.Id, caso.ValoracionId);
     }
 
+    [Fact]
+    public async Task El_caso_refleja_el_consentimiento_registrado_y_su_revocacion()
+    {
+        _paciente.RegistrarConsentimientoIA(DateTime.UtcNow, Guid.NewGuid());
+
+        await Consultar(TareaIA.ExplicarAnalisis);
+
+        Assert.Equal(
+            EstadoConsentimientoIA.Si,
+            Assert.Single(_proveedores["valoracion"].UltimoCaso!.Pacientes).ConsentimientoIA);
+
+        _paciente.RevocarConsentimientoIA(DateTime.UtcNow, Guid.NewGuid());
+
+        await Consultar(TareaIA.ExplicarAnalisis);
+
+        Assert.Equal(
+            EstadoConsentimientoIA.No,
+            Assert.Single(_proveedores["valoracion"].UltimoCaso!.Pacientes).ConsentimientoIA);
+    }
+
     // ---- manejadores ----
 
     [Theory]

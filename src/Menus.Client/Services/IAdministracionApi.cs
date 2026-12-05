@@ -25,6 +25,12 @@ public interface IAdministracionApi
     /// <summary>Retira la inscripción del paciente en una dieta (<c>DELETE api/pacientes/{id}/dietas/{dietaId}</c>).</summary>
     Task DesinscribirPacienteDeDietaAsync(Guid pacienteId, Guid dietaId, CancellationToken ct = default);
 
+    /// <summary>Registra el consentimiento del paciente para el soporte de IA (<c>POST api/pacientes/{id}/consentimiento-ia</c>).</summary>
+    Task RegistrarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default);
+
+    /// <summary>Revoca el consentimiento del paciente para el soporte de IA (<c>DELETE api/pacientes/{id}/consentimiento-ia</c>).</summary>
+    Task RevocarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default);
+
     /// <summary>Un nutricionista con sus dietas autorizadas (<c>GET api/nutricionistas/{id}</c>).</summary>
     Task<NutricionistaDetalle> ObtenerNutricionistaAsync(Guid id, CancellationToken ct = default);
 

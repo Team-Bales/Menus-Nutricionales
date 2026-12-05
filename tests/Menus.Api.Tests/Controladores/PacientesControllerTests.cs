@@ -9,6 +9,8 @@ using Menus.Application.Pacientes.DesinscribirDieta;
 using Menus.Application.Pacientes.InscribirDieta;
 using Menus.Application.Pacientes.ListarPacientes;
 using Menus.Application.Pacientes.ObtenerPaciente;
+using Menus.Application.Pacientes.RegistrarConsentimientoIA;
+using Menus.Application.Pacientes.RevocarConsentimientoIA;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Menus.Api.Tests.Controladores;
@@ -23,8 +25,9 @@ public sealed class PacientesControllerTests
     private static readonly Guid Dieta = Guid.NewGuid();
 
     private readonly DespachadorFalso _despachador = new();
+    private readonly IdentidadFalsa _identidad = new();
 
-    private PacientesController Controlador => new(_despachador);
+    private PacientesController Controlador => new(_despachador, _identidad);
 
     [Fact]
     public async Task Listar_arma_la_consulta_con_los_filtros_y_la_paginacion()
@@ -52,7 +55,8 @@ public sealed class PacientesControllerTests
     public async Task Obtener_arma_la_consulta_con_el_id_de_la_ruta()
     {
         var id = Guid.NewGuid();
-        var dto = new PacienteDetalleDto(id, "Ana", 30, new SalaDelPacienteDto(Sala, "Sala A"), []);
+        var dto = new PacienteDetalleDto(id, "Ana", 30, new SalaDelPacienteDto(Sala, "Sala A"), [],
+            new ConsentimientoIADto(false, null, null, null));
         _despachador.Resultado = dto;
 
         var respuesta = await Controlador.Obtener(id, CancellationToken.None);
@@ -124,6 +128,30 @@ public sealed class PacientesControllerTests
     }
 
     [Fact]
+    public async Task RegistrarConsentimientoIA_usa_el_id_de_la_ruta_y_el_usuario_del_token_y_responde_204()
+    {
+        var id = Guid.NewGuid();
+        _despachador.Resultado = Unidad.Valor;
+
+        var respuesta = await Controlador.RegistrarConsentimientoIA(id, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(respuesta);
+        Assert.Equal(new RegistrarConsentimientoIACommand(id, _identidad.UsuarioId), _despachador.Recibida);
+    }
+
+    [Fact]
+    public async Task RevocarConsentimientoIA_usa_el_id_de_la_ruta_y_el_usuario_del_token_y_responde_204()
+    {
+        var id = Guid.NewGuid();
+        _despachador.Resultado = Unidad.Valor;
+
+        var respuesta = await Controlador.RevocarConsentimientoIA(id, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(respuesta);
+        Assert.Equal(new RevocarConsentimientoIACommand(id, _identidad.UsuarioId), _despachador.Recibida);
+    }
+
+    [Fact]
     public void Los_cuerpos_exponen_lo_que_reciben()
     {
         var datos = new DatosDePaciente("Ana", 7, Sala);
@@ -133,5 +161,14 @@ public sealed class PacientesControllerTests
         Assert.Equal(7, datos.Edad);
         Assert.Equal(Sala, datos.SalaId);
         Assert.Equal(Dieta, inscripcion.DietaId);
+    }
+
+    private sealed class IdentidadFalsa : IIdentidadAutenticada
+    {
+        public Guid UsuarioId { get; } = Guid.NewGuid();
+
+        public Guid? EntidadId => null;
+
+        public string Rol => "Admin";
     }
 }

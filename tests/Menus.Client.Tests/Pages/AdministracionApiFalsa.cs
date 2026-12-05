@@ -22,6 +22,10 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public ApiException? ErrorAlListarPacientes { get; set; }
     public ApiException? ErrorAlInscribir { get; set; }
     public ApiException? ErrorAlDesinscribir { get; set; }
+    public ApiException? ErrorAlRegistrarConsentimiento { get; set; }
+    public ApiException? ErrorAlRevocarConsentimiento { get; set; }
+    public int RegistrosDeConsentimiento { get; private set; }
+    public int RevocacionesDeConsentimiento { get; private set; }
     public ApiException? ErrorAlListarNutricionistas { get; set; }
     public ApiException? ErrorAlListarSalas { get; set; }
     public Exception? ErrorDeConexion { get; set; }
@@ -91,6 +95,36 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     {
         UltimaDesinscripcion = (pacienteId, dietaId);
         return Resultado(ErrorAlDesinscribir);
+    }
+
+    public Task RegistrarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default)
+    {
+        RegistrosDeConsentimiento++;
+        if (ErrorAlRegistrarConsentimiento is not null)
+        {
+            return Resultado(ErrorAlRegistrarConsentimiento);
+        }
+
+        DetalleDelPaciente = DetalleDelPaciente with
+        {
+            ConsentimientoIA = new(true, DateTime.UtcNow, Guid.NewGuid(), "nutri@centro.test"),
+        };
+        return Resultado();
+    }
+
+    public Task RevocarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default)
+    {
+        RevocacionesDeConsentimiento++;
+        if (ErrorAlRevocarConsentimiento is not null)
+        {
+            return Resultado(ErrorAlRevocarConsentimiento);
+        }
+
+        DetalleDelPaciente = DetalleDelPaciente with
+        {
+            ConsentimientoIA = new(false, DateTime.UtcNow, Guid.NewGuid(), "nutri@centro.test"),
+        };
+        return Resultado();
     }
 
     public Task<NutricionistaDetalle> ObtenerNutricionistaAsync(Guid id, CancellationToken ct = default)

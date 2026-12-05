@@ -17,7 +17,7 @@ namespace Menus.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -359,9 +359,19 @@ namespace Menus.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("ConsentimientoIA")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("consentimiento_ia");
+
                     b.Property<int>("Edad")
                         .HasColumnType("integer")
                         .HasColumnName("edad");
+
+                    b.Property<DateTime?>("FechaConsentimientoIA")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_consentimiento_ia");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -369,16 +379,24 @@ namespace Menus.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nombre");
 
+                    b.Property<Guid?>("RegistradoPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registrado_por_usuario_id");
+
                     b.Property<Guid>("SalaId")
                         .HasColumnType("uuid")
                         .HasColumnName("sala_id");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RegistradoPorUsuarioId");
+
                     b.HasIndex("SalaId");
 
                     b.ToTable("pacientes", null, t =>
                         {
+                            t.HasCheckConstraint("ck_pacientes_consentimiento_ia_coherente", "(fecha_consentimiento_ia IS NULL AND registrado_por_usuario_id IS NULL AND consentimiento_ia = false) OR (fecha_consentimiento_ia IS NOT NULL AND registrado_por_usuario_id IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_pacientes_r6_14_edad", "edad >= 0");
 
                             t.HasCheckConstraint("ck_pacientes_r6_15_nombre", "btrim(nombre) <> ''");
@@ -1188,6 +1206,11 @@ namespace Menus.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Menus.Domain.Entidades.Paciente", b =>
                 {
+                    b.HasOne("Menus.Domain.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Menus.Domain.Entidades.Sala", null)
                         .WithMany()
                         .HasForeignKey("SalaId")

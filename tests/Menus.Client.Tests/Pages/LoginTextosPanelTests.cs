@@ -68,6 +68,18 @@ public sealed class LoginTextosPanelTests : BunitContext
     }
 
     [Fact]
+    public void El_título_tiene_énfasis_en_dos_colores_con_etiqueta_em()
+    {
+        var cut = RenderLogin();
+
+        var titulo = cut.Find(".login-brand-title");
+        // Verifica que existe un <em> dentro del título con el texto de énfasis
+        var em = titulo.QuerySelector("em");
+        Assert.NotNull(em);
+        Assert.Equal("valida con rigor", em.TextContent.Trim());
+    }
+
+    [Fact]
     public void Muestra_la_descripción_original_del_panel_de_marca()
     {
         var cut = RenderLogin();

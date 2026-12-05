@@ -1330,6 +1330,12 @@ hr { border-color: var(--border); opacity: 1; }
 
 .login-brand-center .eyebrow { color: var(--brand-300); }
 
+.login-brand-title em {
+    color: var(--brand-200);
+    font-style: normal;
+    font-weight: 600;
+}
+
 .login-brand-center p {
     color: rgba(255, 255, 255, .72);
     font-size: 1rem;

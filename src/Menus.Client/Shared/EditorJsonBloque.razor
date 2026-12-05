@@ -1,6 +1,10 @@
 @* Editor de un bloque JSON libre: filas clave + valor JSON crudo, con add/quitar. *@
 <div class="mb-4">
     <h3 class="h6">@Titulo</h3>
+    @if (_aviso is not null)
+    {
+        <div class="alert alert-warning small py-2" role="alert">@_aviso</div>
+    }
     <table class="table table-sm align-middle">
         <thead>
             <tr><th style="width:35%">Clave</th><th>Valor (JSON)</th><th class="text-end" style="width:10%">&#160;</th></tr>
@@ -8,7 +12,7 @@
         <tbody>
             @foreach (var kvp in Valores)
             {
-                <tr>
+                <tr @key="(kvp.Key, _rechazos)">
                     <td>
                         <input type="text" class="form-control form-control-sm"
                                value="@kvp.Key" @onchange="(e => RenombrarClave(kvp.Key, e.Value!.ToString()))" />
@@ -51,6 +55,9 @@
     public Dictionary<string, string> Errores { get; set; } = [];
 
     private string? _nuevaClave;
+    private string? _aviso;
+    // Al cambiar, las filas se vuelven a crear y el campo recupera la clave que se conserva.
+    private int _rechazos;
 
     private void AgregarFila()
     {
@@ -62,16 +69,28 @@
         var clave = _nuevaClave.Trim();
         Valores[clave] = "null";
         _nuevaClave = string.Empty;
+        _aviso = null;
     }
 
     private void QuitarFila(string clave)
-        => Valores.Remove(clave);
+    {
+        Valores.Remove(clave);
+        _aviso = null;
+    }
 
     private void RenombrarClave(string claveAnterior, string claveNueva)
     {
         claveNueva = claveNueva.Trim();
-        if (string.IsNullOrEmpty(claveNueva) || claveNueva == claveAnterior || Valores.ContainsKey(claveNueva))
+        _aviso = null;
+        if (claveNueva == claveAnterior)
         {
+            return;
+        }
+
+        if (claveNueva.Length == 0 || Valores.ContainsKey(claveNueva))
+        {
+            _aviso = claveNueva.Length == 0 ? "La clave no puede quedar vacía." : $"Ya existe la clave «{claveNueva}».";
+            _rechazos++;
             return;
         }
 

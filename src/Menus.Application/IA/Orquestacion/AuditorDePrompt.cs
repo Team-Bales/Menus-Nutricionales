@@ -6,7 +6,7 @@ namespace Menus.Application.IA.Orquestacion;
 
 /// <summary>
 /// Implementación definitiva de <see cref="IAuditorDePrompt"/> (#326): la red de seguridad que revisa el prompt
-/// antes de enviarlo al proveedor (contrato de IA §5.3).
+/// antes de enviarlo al proveedor (contrato de IA §5.4).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,10 +14,10 @@ namespace Menus.Application.IA.Orquestacion;
 /// aborta antes del proveedor con <see cref="AsistenteIANoDisponibleException"/> si encuentra:
 /// <list type="bullet">
 /// <item>cualquier <c>Guid</c>;</item>
-/// <item>el nombre o los apellidos sueltos de cualquier paciente del caso, sin distinguir mayúsculas ni tildes,
-/// solo como palabras completas e ignorando partículas como «de», «la», «del»;</item>
-/// <item>el nombre de la <c>SalaNombre</c> de cualquier paciente del caso, sin distinguir mayúsculas y tras ignorar
-/// valores en blanco;</item>
+/// <item>el <b>nombre completo</b> de cualquier paciente del caso, en todo el prompt (sistema + usuario), sin distinguir mayúsculas ni tildes;</item>
+/// <item>el <b>nombre o los apellidos sueltos</b> de cualquier paciente del caso, <b>solo en la pregunta libre del nutricionista</b>,
+/// sin distinguir mayúsculas ni tildes (la eñe conserva su identidad), solo como palabras completas e ignorando partículas como «de», «la», «del»;</item>
+/// <item>el nombre de la <c>SalaNombre</c> de cualquier paciente del caso, en todo el prompt, sin distinguir mayúsculas ni tildes;</item>
 /// <item>la edad exacta solo en forma «<c>N años</c>», con límite de dígitos para no confundirla con cifras
 /// legítimas de los bloques;</item>
 /// <item>algo con forma de clave o token (<c>sk-…</c>, <c>Bearer …</c>, <c>Authorization</c>).</item>
@@ -39,14 +39,19 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
     {
         ArgumentNullException.ThrowIfNull(prompt);
         ArgumentNullException.ThrowIfNull(caso);
-        var texto = prompt.Sistema + "\n" + prompt.Usuario;
 
-        var prohibido = UnGuid().IsMatch(texto)
-            || FormaDeClave().IsMatch(texto)
+        var textoCompleto = prompt.Sistema + "\n" + prompt.Usuario;
+        const string marcaPregunta = "\nPregunta del nutricionista: ";
+        var inicioPregunta = prompt.Usuario.IndexOf(marcaPregunta, StringComparison.Ordinal);
+        var pregunta = inicioPregunta >= 0 ? prompt.Usuario[(inicioPregunta + marcaPregunta.Length)..] : null;
+
+        var prohibido = UnGuid().IsMatch(textoCompleto)
+            || FormaDeClave().IsMatch(textoCompleto)
             || caso.Pacientes.Any(p =>
-                ContieneNombreOApellido(texto, p)
-                || ContieneSala(texto, p)
-                || ContieneEdadExacta(texto, p));
+                ContieneNombreCompleto(textoCompleto, p)
+                || (pregunta is not null && ContieneNombreOApellidoSueltos(pregunta, p))
+                || ContieneSala(textoCompleto, p)
+                || ContieneEdadExacta(textoCompleto, p));
 
         if (prohibido)
         {
@@ -55,11 +60,29 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
     }
 
     /// <summary>
+    /// Comprueba si el texto contiene el <b>nombre completo</b> del paciente.
+    /// Se aplica en <b>todo el prompt</b> (sistema + usuario).
+    /// Coincidencia exacta normalizada (sin mayúsculas ni tildes), como subcadena.
+    /// </summary>
+    private static bool ContieneNombreCompleto(string texto, PacienteSnapshot paciente)
+    {
+        if (string.IsNullOrWhiteSpace(paciente.Nombre) || ObtenerPartesNombre(paciente.Nombre).Count == 0)
+        {
+            return false;
+        }
+
+        var nombreNormalizado = NormalizarParaComparacion(paciente.Nombre.Trim());
+        var textoNormalizado = NormalizarParaComparacion(texto);
+        return textoNormalizado.Contains(nombreNormalizado, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Comprueba si el texto contiene el nombre o algún apellido suelto del paciente.
-    /// Solo coincide con palabras completas, sin distinguir mayúsculas ni tildes,
+    /// <b>Solo se aplica a la pregunta libre del nutricionista</b>, no a los bloques de datos del sistema.
+    /// Solo coincide con palabras completas, sin distinguir mayúsculas ni tildes (con ñ preservada),
     /// e ignora partículas como «de», «la», «del».
     /// </summary>
-    private static bool ContieneNombreOApellido(string texto, PacienteSnapshot paciente)
+    private static bool ContieneNombreOApellidoSueltos(string textoUsuario, PacienteSnapshot paciente)
     {
         if (string.IsNullOrWhiteSpace(paciente.Nombre))
         {
@@ -72,7 +95,7 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
             return false;
         }
 
-        var textoNormalizado = NormalizarParaComparacion(texto);
+        var textoNormalizado = NormalizarParaComparacion(textoUsuario);
 
         // Un solo patrón con alternancia compila una vez por llamada en lugar de un regex por parte.
         var patron = $@"\b({string.Join("|", partes.Select(p => Regex.Escape(NormalizarParaComparacion(p))))})\b";
@@ -89,7 +112,6 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
 
         foreach (var palabra in palabras)
         {
-            // Split con RemoveEmptyEntries ya descarta los vacíos; solo importa quitar las partículas.
             var limpia = palabra.Trim();
             if (!Particulas.Contains(limpia))
             {
@@ -101,13 +123,17 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
     }
 
     /// <summary>
-    /// Normaliza una cadena para comparación: pasa a minúsculas y quita diacríticos (tildes).
+    /// Normaliza una cadena para comparación: pasa a minúsculas y quita diacríticos (tildes),
+    /// <b>preservando la eñe (ñ/Ñ)</b> que no se convierte en n.
     /// </summary>
     private static string NormalizarParaComparacion(string texto)
     {
+        // Protege la eñe antes de normalizar: ñ → \u0001, Ñ → \u0002 (caracteres de control no usados)
+        var conEñeProtegida = texto.Replace("ñ", "\u0001").Replace("Ñ", "\u0002");
+
         // FormD descompone caracteres con diacríticos en carácter base + diacrítico
-        var normalizado = texto.Normalize(NormalizationForm.FormD);
-        var sb = new System.Text.StringBuilder(normalizado.Length);
+        var normalizado = conEñeProtegida.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(normalizado.Length);
 
         foreach (var c in normalizado)
         {
@@ -119,8 +145,14 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
             }
         }
 
-        // Vuelve a componer y pasa a minúsculas con cultura invariante
-        return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+        // Restaura la eñe y compone
+        var resultado = sb.ToString()
+            .Replace("\u0001", "ñ")
+            .Replace("\u0002", "Ñ")
+            .Normalize(NormalizationForm.FormC)
+            .ToLowerInvariant();
+
+        return resultado;
     }
 
     /// <summary>
@@ -129,7 +161,6 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
     /// </summary>
     private static bool EsPalabraCompleta(string texto, string parte)
     {
-        // Escapa la parte para uso en regex y usa límites de palabra
         var patron = $@"\b{Regex.Escape(parte)}\b";
         return Regex.IsMatch(texto, patron, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }

@@ -109,7 +109,7 @@ public sealed class PiezasProvisionalesTests
     [InlineData("Perez")]          // apellido sin tilde
     public void El_auditor_detecta_nombre_o_apellido_sueltos_sin_importar_mayusculas_tildes(string parte)
     {
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"El paciente {parte} consulta")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], $"El paciente {parte} consulta").Prompt;
 
         var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, Caso));
 
@@ -123,7 +123,7 @@ public sealed class PiezasProvisionalesTests
     [InlineData("maría")]          // "María" no debería bloquear "mariano" (con tilde)
     public void El_auditor_solo_bloquea_palabras_completas_no_subcadenas(string texto)
     {
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", texto)], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], texto).Prompt;
 
         new AuditorDePrompt().Auditar(prompt, Caso); // no debe lanzar
     }
@@ -136,7 +136,7 @@ public sealed class PiezasProvisionalesTests
     [InlineData("LA")]             // partícula en mayúsculas
     public void El_auditor_ignora_particulas_como_de_la(string particula)
     {
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"Apellido {particula} la persona")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], $"Apellido {particula} la persona").Prompt;
 
         new AuditorDePrompt().Auditar(prompt, Caso); // no debe lanzar
     }
@@ -149,21 +149,21 @@ public sealed class PiezasProvisionalesTests
         var casoConParticula = new ContextoDeCaso([pacienteConParticula], new DateOnly(2026, 11, 22));
 
         // "García" y "Cruz" deben bloquear (no son partículas)
-        var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "García consulta")], null).Prompt;
+        var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "García consulta").Prompt;
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptG, casoConParticula));
 
-        var promptC = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Cruz pregunta")], null).Prompt;
+        var promptC = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "Cruz pregunta").Prompt;
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptC, casoConParticula));
 
         // "de" y "la" NO deben bloquear (son partículas)
-        var promptDe = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "de la persona")], null).Prompt;
+        var promptDe = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "de la persona").Prompt;
         new AuditorDePrompt().Auditar(promptDe, casoConParticula); // no debe lanzar
     }
 
     [Fact]
     public void El_mensaje_de_error_no_repite_el_dato_encontrado()
     {
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Juan consulta hoy")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "Juan consulta hoy").Prompt;
 
         var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, Caso));
 
@@ -179,11 +179,11 @@ public sealed class PiezasProvisionalesTests
         var casoMulti = new ContextoDeCaso([Paciente, otro], new DateOnly(2026, 11, 22));
 
         // Debería bloquear por "María"
-        var promptM = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "María pregunta")], null).Prompt;
+        var promptM = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "María pregunta").Prompt;
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptM, casoMulti));
 
         // Debería bloquear por "González"
-        var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "González pregunta")], null).Prompt;
+        var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "González pregunta").Prompt;
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptG, casoMulti));
     }
 
@@ -206,7 +206,7 @@ public sealed class PiezasProvisionalesTests
     public void El_auditor_bloquea_un_nombre_de_una_letra_como_palabra_completa(string inicial)
     {
         var caso = new ContextoDeCaso([Paciente with { Nombre = $"Juan {inicial} Pérez" }], new DateOnly(2026, 11, 22));
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"la inicial {inicial} va aquí")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], $"la inicial {inicial} va aquí").Prompt;
 
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
     }
@@ -217,7 +217,7 @@ public sealed class PiezasProvisionalesTests
     public void El_auditor_escapa_caracteres_especiales_del_apellido(string apellido)
     {
         var caso = new ContextoDeCaso([Paciente with { Nombre = $"Juan {apellido}" }], new DateOnly(2026, 11, 22));
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"El paciente {apellido} consulta")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], $"El paciente {apellido} consulta").Prompt;
 
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
     }
@@ -227,7 +227,38 @@ public sealed class PiezasProvisionalesTests
     {
         // Sin Regex.Escape, "A.B" caería también con "AxB".
         var caso = new ContextoDeCaso([Paciente with { Nombre = "Juan A.B" }], new DateOnly(2026, 11, 22));
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "AxB consulta")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "AxB consulta").Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
+    }
+
+    // ---- auditor: review Heily #495 ----
+
+    // Issue 1: apellidos NO deben buscarse en bloques de datos (ítems, dietas).
+    // El nombre completo SÍ sigue prohibido en todo el prompt.
+    // Aquí probamos que un apellido suelto en un bloque de datos NO bloquea.
+    [Fact]
+    public void El_auditor_no_bloquea_por_apellido_suelto_en_bloque_de_datos()
+    {
+        // Paciente "Ana Blanco", bloque de datos menciona "Arroz blanco" (ítem de menú)
+        var caso = new ContextoDeCaso([Paciente with { Nombre = "Ana Blanco" }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Arroz blanco con pollo")], null).Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
+
+        // La misma palabra en la pregunta libre sí aborta.
+        var pregunta = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "Arroz blanco con pollo").Prompt;
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(pregunta, caso));
+    }
+
+    // Issue 1b: la ñ no debe perder su identidad (ñ ≠ n con tilde).
+    // "Peña" normalizado NO debe ser "pena".
+    [Fact]
+    public void El_auditor_preserva_la_eñe_no_la_convierte_en_n()
+    {
+        // Paciente "Juan Peña", texto libre dice "vale la pena"
+        var caso = new ContextoDeCaso([Paciente with { Nombre = "Juan Peña" }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "vale la pena intentarlo").Prompt;
 
         new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
     }

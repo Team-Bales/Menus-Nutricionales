@@ -46,6 +46,9 @@ internal sealed class MenusApiFalsa : IMenusApi
     public (Guid MenuNuevo, Guid MenuRechazado)? UltimoReemplazo { get; private set; }
     public Exception? ErrorAlReemplazar { get; set; }
 
+    /// <summary>Veces que se llamó a registrar un reemplazo, también las que terminaron en error.</summary>
+    public int ReemplazosIntentados { get; private set; }
+
     public async Task ValidarAsync(Guid menuId, bool aprobado, DictamenFormulario formulario, CancellationToken ct = default)
     {
         Dictamenes++;
@@ -65,6 +68,7 @@ internal sealed class MenusApiFalsa : IMenusApi
 
     public async Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default)
     {
+        ReemplazosIntentados++;
         await Resultado(ErrorAlReemplazar, true);
         UltimoReemplazo = (menuNuevoId, menuRechazadoId);
         Menus = [.. Menus.Select(m => m.Id == menuNuevoId ? m with { ReemplazaA = menuRechazadoId } : m)];

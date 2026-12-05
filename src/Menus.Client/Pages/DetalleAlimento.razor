@@ -1,0 +1,64 @@
+@* Detalle de un alimento (/catalogo/alimentos/{id}). Lo ven el Admin y los nutricionistas;
+    la ficha nutricional se lee aquí y solo el nutricionista descriptor puede editarla. *@
+@page "/catalogo/alimentos/{Id:guid}"
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+@inject ICatalogoApi Api
+@inject NavigationManager Navegacion
+
+<PageTitle>@(_alimento?.Nombre ?? "Detalle del alimento")</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">@(_alimento?.Nombre ?? "Detalle del alimento")</h1>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando alimento…" />
+}
+else if (_alimento is not null)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><div><h2 class="h5">@_alimento.Nombre</h2><p class="text-muted mb-0">Alimento del catálogo.</p></div><div class="d-flex gap-2"><button class="btn btn-outline-secondary" @onclick="Volver">Volver</button></div></div>
+    <AvisoDeError Mensaje="@_error" />
+    <div class="card shadow-sm mb-4"><div class="card-body"><h2 class="h5">Clasificación</h2><table class="table align-middle mb-0"><tbody><tr><th>Grupo nutricional</th><td>@Nombre(_grupos, _alimento.GrupoNutricionalId)</td></tr><tr><th>Tipo de preparación</th><td>@Nombre(_tipos, _alimento.TipoPreparacionId)</td></tr><tr><th>Nivel calórico</th><td>@Nombre(_niveles, _alimento.NivelCaloricoId)</td></tr></tbody></table></div></div>
+    <FichaNutricional Id="@_alimento.Id" Clase="ClaseDeItem.Alimento" NutricionistaId="@_alimento.NutricionistaId" />
+}
+else
+{
+    <AvisoDeError Mensaje="@(_error ?? "No se pudo cargar el alimento.")" />
+}
+
+@code {
+    /// <summary>Id del alimento, de la ruta.</summary>
+    [Parameter] public Guid Id { get; set; }
+
+    private Alimento? _alimento;
+    private IReadOnlyList<Nomenclador> _grupos = [];
+    private IReadOnlyList<Nomenclador> _tipos = [];
+    private IReadOnlyList<Nomenclador> _niveles = [];
+    private bool _cargando = true;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _grupos = await Api.ListarGruposAsync();
+            _tipos = await Api.ListarTiposPreparacionAsync();
+            _niveles = await Api.ListarNivelesCaloricosAsync();
+            _alimento = await Api.ObtenerAlimentoAsync(Id);
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _cargando = false; }
+    }
+
+    private static string Nombre(IEnumerable<Nomenclador> nomencladores, Guid id)
+        => nomencladores.FirstOrDefault(n => n.Id == id)?.Nombre ?? "—";
+
+    private void Volver() => Navegacion.NavigateTo("/catalogo/alimentos");
+}

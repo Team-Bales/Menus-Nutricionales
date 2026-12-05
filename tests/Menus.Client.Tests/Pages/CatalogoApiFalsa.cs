@@ -55,6 +55,18 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public Guid? UltimoEliminado { get; private set; }
     public IReadOnlyList<IngredienteFormulario>? UltimosIngredientesCreados { get; private set; }
 
+    // Ficha nutricional (#394).
+    public FichaNutricional? FichaAlimento { get; set; }
+    public FichaNutricional? FichaPlato { get; set; }
+    public ApiException? ErrorAlCargarFichaAlimento { get; set; }
+    public ApiException? ErrorAlCargarFichaPlato { get; set; }
+    public ApiException? ErrorAlGuardarFichaAlimento { get; set; }
+    public ApiException? ErrorAlGuardarFichaPlato { get; set; }
+    public (Guid Id, FichaNutricional Ficha)? UltimaFichaAlimentoGuardada { get; private set; }
+    public (Guid Id, FichaNutricional Ficha)? UltimaFichaPlatoGuardada { get; private set; }
+    public Guid? UltimoIdDeFichaAlimentoCargada { get; private set; }
+    public Guid? UltimoIdDeFichaPlatoCargada { get; private set; }
+
     // Guarda (AlimentoId, Cantidad) copiados, no la instancia de IngredienteFormulario: la página reutiliza y
     // reinicia ese mismo objeto después de llamar aquí, así que guardar la referencia vería el valor ya reseteado.
     public (Guid PlatoId, Guid AlimentoId, decimal Cantidad)? UltimoIngredienteAgregado { get; private set; }
@@ -329,6 +341,52 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     {
         UltimoIngredienteQuitado = (platoId, alimentoId);
         return Resultado(ErrorAlQuitarIngrediente);
+    }
+
+    public Task<FichaNutricional?> ObtenerFichaAlimentoAsync(Guid id, CancellationToken ct = default)
+    {
+        UltimoIdDeFichaAlimentoCargada = id;
+        if (ErrorAlCargarFichaAlimento is not null)
+        {
+            return Task.FromException<FichaNutricional?>(ErrorAlCargarFichaAlimento);
+        }
+
+        return Resultado(ErrorAlCargarFichaAlimento, FichaAlimento);
+    }
+
+    public Task<FichaNutricional?> ObtenerFichaPlatoAsync(Guid id, CancellationToken ct = default)
+    {
+        UltimoIdDeFichaPlatoCargada = id;
+        if (ErrorAlCargarFichaPlato is not null)
+        {
+            return Task.FromException<FichaNutricional?>(ErrorAlCargarFichaPlato);
+        }
+
+        return Resultado(ErrorAlCargarFichaPlato, FichaPlato);
+    }
+
+    public Task<FichaNutricional> GuardarFichaAlimentoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)
+    {
+        UltimaFichaAlimentoGuardada = (id, ficha);
+        if (ErrorAlGuardarFichaAlimento is not null)
+        {
+            return Task.FromException<FichaNutricional>(ErrorAlGuardarFichaAlimento);
+        }
+
+        FichaAlimento = ficha;
+        return Resultado(ErrorAlGuardarFichaAlimento, ficha);
+    }
+
+    public Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)
+    {
+        UltimaFichaPlatoGuardada = (id, ficha);
+        if (ErrorAlGuardarFichaPlato is not null)
+        {
+            return Task.FromException<FichaNutricional>(ErrorAlGuardarFichaPlato);
+        }
+
+        FichaPlato = ficha;
+        return Resultado(ErrorAlGuardarFichaPlato, ficha);
     }
 
     // Cede el hilo de verdad (en vez de Task.FromResult) para que las páginas pasen por su estado "cargando":

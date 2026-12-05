@@ -137,4 +137,16 @@ internal sealed class CatalogoApiPendiente : ICatalogoApi
 
     /// <inheritdoc/>
     public Task QuitarIngredienteAsync(Guid platoId, Guid alimentoId, CancellationToken ct = default) => _real.QuitarIngredienteAsync(platoId, alimentoId, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional?> ObtenerFichaAlimentoAsync(Guid id, CancellationToken ct = default) => _real.ObtenerFichaAlimentoAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional?> ObtenerFichaPlatoAsync(Guid id, CancellationToken ct = default) => _real.ObtenerFichaPlatoAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional> GuardarFichaAlimentoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default) => _real.GuardarFichaAlimentoAsync(id, ficha, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default) => _real.GuardarFichaPlatoAsync(id, ficha, ct);
 }

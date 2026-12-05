@@ -67,6 +67,10 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_guardando">@(_guardando ? "Guardando…" : "Guardar")</button>
         </div>
     </EditForm>
+    @if (_esEdicion && _alimentoCargado)
+    {
+        <FichaNutricional Id="@Id.Value" Clase="ClaseDeItem.Alimento" NutricionistaId="@_alimentoNutricionistaId" />
+    }
 }
 
 @code {
@@ -81,6 +85,8 @@ else
     private bool _guardando;
     private string? _error;
     private bool _esEdicion => Id is not null;
+    private bool _alimentoCargado;
+    private Guid _alimentoNutricionistaId;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -98,6 +104,8 @@ else
                 _formulario.GrupoNutricionalId = alimento.GrupoNutricionalId;
                 _formulario.TipoPreparacionId = alimento.TipoPreparacionId;
                 _formulario.NivelCaloricoId = alimento.NivelCaloricoId;
+                _alimentoNutricionistaId = alimento.NutricionistaId;
+                _alimentoCargado = true;
             }
         }
         catch (ApiException ex)

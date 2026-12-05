@@ -17,7 +17,8 @@ namespace Menus.Application.IA.Orquestacion;
 /// <item>el <b>nombre completo</b> de cualquier paciente del caso, en todo el prompt (sistema + usuario), sin distinguir mayúsculas ni tildes;</item>
 /// <item>el <b>nombre o los apellidos sueltos</b> de cualquier paciente del caso, <b>solo en la pregunta libre del nutricionista</b>,
 /// sin distinguir mayúsculas ni tildes (la eñe conserva su identidad), solo como palabras completas e ignorando partículas como «de», «la», «del»;</item>
-/// <item>el nombre de la <c>SalaNombre</c> de cualquier paciente del caso, en todo el prompt, sin distinguir mayúsculas ni tildes;</item>
+/// <item>el nombre de la <c>SalaNombre</c> de cualquier paciente del caso, en todo el prompt, sin distinguir mayúsculas ni tildes,
+/// como palabra completa (límites que admiten paréntesis, corchetes, guiones y otros separadores no alfanuméricos);</item>
 /// <item>la edad exacta solo en forma «<c>N años</c>», con límite de dígitos para no confundirla con cifras
 /// legítimas de los bloques;</item>
 /// <item>algo con forma de clave o token (<c>sk-…</c>, <c>Bearer …</c>, <c>Authorization</c>).</item>
@@ -157,11 +158,13 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
 
     /// <summary>
     /// Comprueba si <paramref name="parte"/> aparece como palabra completa en <paramref name="texto"/>.
-    /// Usa límites de palabra (\b) para evitar coincidencias parciales (ej. "Ana" en "banana").
+    /// Usa límites de palabra extendidos que admiten paréntesis, corchetes, guiones y otros separadores
+    /// no alfanuméricos al final/inicio del nombre (ej. "Sala B (norte)").
     /// </summary>
-    private static bool EsPalabraCompleta(string texto, string parte)
+    private static bool EsPalabraCompletaExtendida(string texto, string parte)
     {
-        var patron = $@"\b{Regex.Escape(parte)}\b";
+        // Solo letras, números o guion bajo prolongan una palabra; cualquier otro carácter la delimita.
+        var patron = $@"(?<![\p{{L}}\p{{N}}_]){Regex.Escape(parte)}(?![\p{{L}}\p{{N}}_])";
         return Regex.IsMatch(texto, patron, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
@@ -174,7 +177,7 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
 
         var salaNormalizada = NormalizarParaComparacion(paciente.SalaNombre.Trim());
         var textoNormalizado = NormalizarParaComparacion(texto);
-        return EsPalabraCompleta(textoNormalizado, salaNormalizada);
+        return EsPalabraCompletaExtendida(textoNormalizado, salaNormalizada);
     }
 
     private static bool ContieneEdadExacta(string texto, PacienteSnapshot paciente)

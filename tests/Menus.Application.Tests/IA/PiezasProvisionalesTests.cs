@@ -263,6 +263,36 @@ public sealed class PiezasProvisionalesTests
         new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
     }
 
+    // Issue 2: regresión en sala - "Sala B (norte)" debe detectarse.
+    // \b no cierra después de paréntesis; comportamiento original era Contains simple.
+    [Fact]
+    public void El_auditor_detecta_sala_con_parentesis_como_antes()
+    {
+        var sala = "Sala B (norte)";
+        var pacienteConSala = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Juan Pérez", Edad = 34, SalaId = Guid.NewGuid(), SalaNombre = sala };
+        var caso = new ContextoDeCaso([pacienteConSala], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"El paciente está en {sala} hoy")], null).Prompt;
+
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
+    }
+
+    // Issue 2b: buscar otros caracteres no alfanuméricos al final de nombre de sala con mismo problema
+    [Theory]
+    [InlineData("Sala B (sur)")]
+    [InlineData("Sala 1 [norte]")]
+    [InlineData("UCI-Coronaria")]
+    [InlineData("Planta 2ª")]
+    public void El_auditor_detecta_sala_con_varios_caracteres_no_alfanumericos(string sala)
+    {
+        var pacienteConSala = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "Juan Pérez", Edad = 34, SalaId = Guid.NewGuid(), SalaNombre = sala };
+        var caso = new ContextoDeCaso([pacienteConSala], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"Ingreso en {sala} confirmado")], null).Prompt;
+
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
+    }
+
     // ---- intérprete ----
 
     [Fact]

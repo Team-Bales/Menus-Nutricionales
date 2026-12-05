@@ -30,6 +30,11 @@ if [ -z "${MENUS_E2E_PASSWORD:-}" ]; then
     exit 1
 fi
 export MENUS_E2E_PASSWORD
+# Nombres de contenedor del proyecto E2E (-p menus-e2e, sin container_name en el compose).
+# Docker Compose los nombra como menus-e2e-<servicio>-1; se pasan a cargar.sh.
+export CONTENEDOR_POSTGRES="menus-e2e-postgres-1"
+export CONTENEDOR_MONGO="menus-e2e-mongo-1"
+export CONTENEDOR_REDIS="menus-e2e-redis-1"
 # Carpeta de artefactos de fallo (traces y capturas): en la raíz, donde la busca el workflow.
 export E2E_ARTIFACTS="$RAIZ/test-results"
 
@@ -37,7 +42,7 @@ export E2E_ARTIFACTS="$RAIZ/test-results"
 # Ni este archivo ni sus secretos se versionan; la clave JWT nunca se imprime por consola.
 ENV_TMP="$(mktemp)"
 JWT_KEY="$(head -c 32 /dev/urandom | base64 -w0)"
-COMPOSE=(docker compose -f "$RAIZ/docker-compose.yml" -f "$RAIZ/docker-compose.dev.yml" --env-file "$ENV_TMP")
+COMPOSE=(docker compose -f "$RAIZ/docker-compose.e2e.yml" --env-file "$ENV_TMP" -p menus-e2e)
 
 cat > "$ENV_TMP" <<EOF
 ASPNETCORE_ENVIRONMENT=Development
@@ -132,8 +137,8 @@ export MONGO_PASSWORD=mongo_pw
 export REDIS_PASSWORD=redis_pw
 
 wait_for PostgreSQL "pg_isready -h 127.0.0.1 -p 5432"
-wait_for MongoDB "docker exec menus_mongo mongosh \"mongodb://menus_app:mongo_pw@localhost:27017/fichas_nutricionales?authSource=admin\" --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q 1"
-wait_for Redis "docker exec menus_redis redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"
+wait_for MongoDB "docker exec \"$CONTENEDOR_MONGO\" mongosh \"mongodb://menus_app:mongo_pw@localhost:27017/fichas_nutricionales?authSource=admin\" --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q 1"
+wait_for Redis "docker exec \"$CONTENEDOR_REDIS\" redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"
 
 # Aplica migraciones a PostgreSQL (la API no las aplica al arrancar).
 # dotnet-ef viene fijado en dotnet-tools.json: se restaura por si el runner no lo tiene instalado.
@@ -146,7 +151,7 @@ dotnet ef database update \
     --connection "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=menus_app_pw"
 
 # Carga los datos de ejemplo (lee el .env temporal).
-ENV_FILE="$ENV_TMP" "$RAIZ/scripts/datos-ejemplo/cargar.sh"
+ENV_FILE="$ENV_TMP" CONTENEDOR_POSTGRES="$CONTENEDOR_POSTGRES" CONTENEDOR_MONGO="$CONTENEDOR_MONGO" "$RAIZ/scripts/datos-ejemplo/cargar.sh"
 
 # Con la base migrada y sembrada, levanta la API y el cliente y espera a que respondan.
 "${COMPOSE[@]}" up -d api client

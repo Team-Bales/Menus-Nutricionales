@@ -174,7 +174,7 @@ Las pruebas end-to-end con Playwright .NET cubren los flujos críticos de `#92` 
 Requisitos:
 - [Docker](https://docs.docker.com/get-docker/) y Docker Compose.
 - [.NET SDK 10.0](https://dotnet.microsoft.com/download).
-- La variable de entorno `MENUS_E2E_PASSWORD` con la contraseña de los usuarios de prueba (solo para entornos de demostración; su valor nunca se graba en el repositorio ni se menciona aquí).
+- La variable de entorno `MENUS_E2E_PASSWORD` con la contraseña de los usuarios de prueba (solo para entornos de demostración; opcional: si no se define, `scripts/e2e/run.sh` la toma de la línea «Contraseña de todos» de `scripts/datos-ejemplo/README.md`; su valor nunca se graba en el repositorio ni se menciona aquí).
 
 Único punto de entrada:
 
@@ -192,7 +192,7 @@ Qué hace `scripts/e2e/run.sh`:
 
 Autenticación: cada escenario inicia sesión por API antes de tocar la UI y usa un `storageState` temporal por actor; ni la contraseña ni los JWT/tokens se escriben en consola, repositorio ni artefactos, y los estados autenticados se eliminan al terminar. Si el JWT expira, se renueva el estado por escenario; los tres casos no se encadenan en una sola sesión.
 
-Evidencia de fallos: trace y captura de pantalla solo se conservan al fallar (no hay vídeo). En CI (`.github/workflows/e2e.yml`), `scripts/e2e/run.sh` se ejecuta en PR y push a `main`, y si falla se suben traces y capturas con retención de 7 días. Se necesita el secreto `MENUS_E2E_PASSWORD` configurado en el repositorio.
+Evidencia de fallos: trace y captura de pantalla solo se conservan al fallar (no hay vídeo). En CI (`.github/workflows/e2e.yml`), `scripts/e2e/run.sh` se ejecuta en PR y push a `main`, y si falla se suben traces y capturas con retención de 7 días. El secreto `MENUS_E2E_PASSWORD` es opcional: si no está definido, el script lo toma de `scripts/datos-ejemplo/README.md`; en CI se configura como secreto del repositorio.
 
 ## Flujo de trabajo del equipo
 

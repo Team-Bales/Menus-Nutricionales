@@ -234,6 +234,19 @@ public sealed class JwtTokenServiceTests
     }
 
     [Fact]
+    public void Validate_EmisorVacio_LanzaInvalidOperationException()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+        {
+            var opciones = CreateOptions();
+            opciones.Issuer = " ";
+            JwtBearerConfiguration.Validate(opciones);
+        });
+
+        Assert.Contains("Jwt:Issuer", error.Message);
+    }
+
+    [Fact]
     public void Validate_AudienceVacia_LanzaInvalidOperationException()
     {
         Assert.Throws<InvalidOperationException>(

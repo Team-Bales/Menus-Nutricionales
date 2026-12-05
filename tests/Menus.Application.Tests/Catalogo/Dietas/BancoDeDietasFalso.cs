@@ -1,8 +1,8 @@
 using Menus.Application.Comun;
+using Menus.Domain;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
-using Menus.Domain;
 using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Tests.Catalogo.Dietas;

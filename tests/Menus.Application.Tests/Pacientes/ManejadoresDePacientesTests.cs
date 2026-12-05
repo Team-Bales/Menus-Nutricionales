@@ -353,15 +353,17 @@ public sealed class ManejadoresDePacientesTests
         Assert.Null(detalle.ConsentimientoIA.RegistradoPorEmail);
     }
 
-    [Fact]
-    public async Task Obtener_al_personal_le_devuelve_quien_registro_el_consentimiento()
+    [Theory]
+    [InlineData(RolesUsuario.Admin)]
+    [InlineData(RolesUsuario.Nutricionista)]
+    public async Task Obtener_al_personal_le_devuelve_quien_registro_el_consentimiento(string rol)
     {
         var usuario = _banco.AgregarUsuario("nutri@example.com");
         var paciente = NuevoPaciente();
         var fecha = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
         paciente.RegistrarConsentimientoIA(fecha, usuario.Id);
 
-        var detalle = await Obtener(new IdentidadFalsa(RolesUsuario.Nutricionista, Guid.NewGuid()))
+        var detalle = await Obtener(new IdentidadFalsa(rol, null))
             .HandleAsync(new ObtenerPacienteQuery(paciente.Id), CancellationToken.None);
 
         Assert.True(detalle.ConsentimientoIA.Otorgado);

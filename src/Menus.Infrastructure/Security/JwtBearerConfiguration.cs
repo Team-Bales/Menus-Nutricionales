@@ -79,7 +79,8 @@ public static class JwtBearerConfiguration
         if (EsMarcadorDeEjemplo(options.Key))
         {
             throw new InvalidOperationException(
-                "La clave JWT (Jwt:Key) todavía usa un marcador de ejemplo. Sustitúyelo por un secreto aleatorio en una variable de entorno o en user secrets.");
+                "La clave JWT (Jwt:Key) todavía usa un marcador de ejemplo. Sustitúyelo por un secreto aleatorio "
+                + "(por ejemplo, generado con `openssl rand -base64 48`) en una variable de entorno o en user secrets.");
         }
 
         if (Encoding.UTF8.GetByteCount(options.Key) < JwtOptions.MinimumKeyLengthBytes)

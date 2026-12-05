@@ -3,6 +3,7 @@ using Menus.Application.Comun;
 using Menus.Application.GeneracionDeMenus.GenerarMenuAutomaticamente;
 using Menus.Application.GestionDeMenus;
 using Menus.Application.GestionDeMenus.AsignarMenu;
+using Menus.Application.GestionDeMenus.ConfeccionarMenuManual;
 using Menus.Application.GestionDeMenus.ListarMenus;
 using Menus.Application.GestionDeMenus.ObtenerMenu;
 using Menus.Application.GestionDeMenus.RegistrarReemplazo;
@@ -22,8 +23,9 @@ namespace Menus.Api.Controladores;
 /// <remarks>
 /// <para>
 /// Las acciones son para un nutricionista (#74), salvo registrar el servicio, que también lo hace el propio paciente
-/// (#385). Por eso la política va en cada acción y no en la clase: la de la clase se sumaría a la de la acción, y un
-/// paciente nunca pasaría (lo mismo que arregló el #285 en las valoraciones).
+/// (#385), y el listado, que el Admin necesita para el reporte de desempeño (#91). Por eso la política va en cada
+/// acción y no en la clase: la de la clase se sumaría a la de la acción, y un paciente nunca pasaría (lo mismo que
+/// arregló el #285 en las valoraciones).
 /// </para>
 /// <para>
 /// Además, generar exige que el nutricionista esté autorizado para la dieta (RF-06) y dictaminar, que sea jefe de
@@ -70,6 +72,36 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     }
 
     /// <summary>
+    /// Confecciona manualmente un menú para la dieta, eligiendo los ítems uno a uno (informe, RF-11).
+    /// El creador es el actor autenticado y debe estar autorizado para la dieta (RS-03).
+    /// </summary>
+    /// <response code="201">Creado; <c>Location</c> apunta al menú.</response>
+    /// <response code="404">La dieta no existe, o algún ítem no existe.</response>
+    /// <response code="409">El nutricionista no está autorizado para la dieta (RF-06, RS-03).</response>
+    /// <response code="422">La entrada no es válida.</response>
+    [Authorize(Policy = Politicas.SoloNutricionista)]
+    [HttpPost("~/api/dietas/{dietaId:guid}/menus")]
+    [ProducesResponseType<ConfeccionarMenuManualResultado>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ConfeccionarManual(Guid dietaId, CuerpoDeConfeccionManual? cuerpo, CancellationToken ct)
+    {
+        if (cuerpo is null)
+        {
+            return UnprocessableEntity(new ProblemDetails
+            {
+                Status = StatusCodes.Status422UnprocessableEntity,
+                Detail = "El cuerpo de la solicitud es obligatorio."
+            });
+        }
+
+        var comando = new ConfeccionarMenuManualCommand(dietaId, cuerpo.ItemIds ?? [], cuerpo.MenuRechazadoId);
+        var creado = await despachador.EnviarAsync(comando, ct);
+        return Created($"/api/menus/{creado.Id}", creado);
+    }
+
+    /// <summary>
     /// Lista por páginas los menús de una dieta, del más reciente al más antiguo, los haya creado cualquiera de los
     /// nutricionistas autorizados para ella.
     /// </summary>
@@ -81,7 +113,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <response code="200">La página, en el sobre <c>{ data, total, page, size }</c>.</response>
     /// <response code="404">La dieta no existe.</response>
     /// <response code="422">Falta la dieta, o la paginación no es válida.</response>
-    [Authorize(Policy = Politicas.SoloNutricionista)]
+    [Authorize(Policy = Politicas.NutricionistaOAdmin)]
     [HttpGet]
     [ProducesResponseType<ResultadoPaginado<MenuDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

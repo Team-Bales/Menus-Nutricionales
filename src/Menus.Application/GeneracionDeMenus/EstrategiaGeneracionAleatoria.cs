@@ -22,7 +22,7 @@ public sealed class EstrategiaGeneracionAleatoria : IEstrategiaGeneracionMenu
         var gruposCubiertos = new HashSet<Guid>(cobertura.GrupoIds);
         var seleccionados = new List<Guid>();
 
-        foreach (var (tipoId, cantidad) in RepartirPorTipo(distribucion, cantidadTotal))
+        foreach (var (tipoId, cantidad) in RepartirPorTipo(distribucion, cantidadTotal.Valor))
         {
             var delTipo = itemsCompatibles.Where(i => i.TipoPreparacionId == tipoId).ToList();
             if (delTipo.Count < cantidad)
@@ -42,19 +42,25 @@ public sealed class EstrategiaGeneracionAleatoria : IEstrategiaGeneracionMenu
     }
 
     /// <summary>
-    /// Reparte <paramref name="cantidadTotal"/> entre los tipos de preparación de <paramref name="distribucion"/>
+    /// Reparte <paramref name="total"/> entre los tipos de preparación de <paramref name="distribucion"/>
     /// según sus proporciones. Usa el método del resto mayor (apportionment): cada tipo recibe el piso de su
     /// cuota exacta, y los puestos que faltan para llegar al total se asignan, de a uno, a los tipos con mayor
     /// resto. Así la suma siempre coincide exactamente con el total, aunque las proporciones no den números enteros.
     /// </summary>
-    private static List<(Guid TipoPreparacionId, int Cantidad)> RepartirPorTipo(
+    /// <remarks>
+    /// Las proporciones se normalizan (cada una dividida por su suma) antes de calcular las cuotas (#423): RS-08
+    /// admite que sumen entre 0,999 y 1,001, y sin normalizar, con totales grandes, faltaban más puestos que tipos
+    /// (o sobraban ítems). Normalizadas, las cuotas suman el total, los pisos quedan a menos de un puesto por tipo y
+    /// el faltante nunca supera la cantidad de tipos.
+    /// </remarks>
+    internal static List<(Guid TipoPreparacionId, int Cantidad)> RepartirPorTipo(
         DistribucionTiposPreparacion distribucion,
-        CantidadTotalAlimentos cantidadTotal)
+        int total)
     {
-        var total = cantidadTotal.Valor;
+        var suma = distribucion.Proporciones.Sum(p => p.Valor);
 
         var cuotas = distribucion.Proporciones
-            .Select(p => (p.TipoPreparacionId, Exacta: p.Valor * total))
+            .Select(p => (p.TipoPreparacionId, Exacta: p.Valor / suma * total))
             .Select(c => (c.TipoPreparacionId, Piso: (int)Math.Floor(c.Exacta), Resto: c.Exacta - Math.Floor(c.Exacta)))
             .ToArray();
 

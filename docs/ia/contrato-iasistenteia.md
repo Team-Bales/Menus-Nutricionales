@@ -70,7 +70,7 @@ public sealed record PromptIA(string Sistema, string Usuario);
 - **No se registra el prompt ni la respuesta** (ni en logs ni en la caché de la base); solo la tarea, los bloques
   usados, la latencia y el resultado.
 
-Lo que orquesta el servicio `ExplicadorIA` (#330, en `Menus.Application/IA/Orquestacion/`). Lo llaman `ConsultarIAQuery` (§11.1) y `ObtenerExplicacionQuery` (§11.2). Sus piezas son interfaces de ese mismo espacio de nombres, con versiones provisionales en `Orquestacion/Provisionales/` que cada issue reemplaza sin tocar el orquestador: `IConstructorDePrompt` y `IAuditorDePrompt` (#326), `IGeneradorDeterminista` (#328) e `ICacheDeRespuestasIA` (#329). El modelo responde un JSON con la forma de `RespuestaIADto`; si no lo hace, su texto va a `Resumen` con una advertencia.
+Lo que orquesta el servicio `ExplicadorIA` (#330, en `Menus.Application/IA/Orquestacion/`). Lo llaman `ConsultarIAQuery` (§11.1) y `ObtenerExplicacionQuery` (§11.2). Sus piezas son interfaces de ese mismo espacio de nombres, con versiones provisionales en `Orquestacion/Provisionales/` que cada issue reemplaza sin tocar el orquestador: `IConstructorDePrompt` y `IAuditorDePrompt` (#326), `IGeneradorDeterminista` (#328). La caché (`ICacheDeRespuestasIA`, #329) ya es la definitiva, `CacheDeRespuestasIA`. El modelo responde un JSON con la forma de `RespuestaIADto`; si no lo hace, su texto va a `Resumen` con una advertencia.
 
 ```csharp
 public enum TareaIA { ExplicarAnalisis, SugerirAcciones, GuionParaPaciente }

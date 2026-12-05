@@ -391,7 +391,7 @@ public sealed class OrquestadorIATests
         Assert.Contains(servicios, s => s.ServiceType == typeof(IConstructorDePrompt) && s.ImplementationType == typeof(ConstructorDePrompt));
         Assert.Contains(servicios, s => s.ServiceType == typeof(IAuditorDePrompt) && s.ImplementationType == typeof(AuditorDePrompt));
         Assert.Contains(servicios, s => s.ServiceType == typeof(IGeneradorDeterminista) && s.ImplementationType == typeof(GeneradorDeterminista));
-        Assert.Contains(servicios, s => s.ServiceType == typeof(ICacheDeRespuestasIA) && s.ImplementationType == typeof(CacheDeRespuestasIANula));
+        Assert.Contains(servicios, s => s.ServiceType == typeof(ICacheDeRespuestasIA) && s.ImplementationType == typeof(CacheDeRespuestasIA));
     }
 
     [Fact]

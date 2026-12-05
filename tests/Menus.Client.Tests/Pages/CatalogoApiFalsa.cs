@@ -27,6 +27,9 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public List<Nomenclador> Programas { get; set; } = [new(Programa, "Atención primaria")];
     public List<Nomenclador> Especialidades { get; set; } = [new(Especialidad, "Nutrición clínica")];
     public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())];
+    /// <summary>Si es verdadero, el listado de platos devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarPlatos { get; set; }
+
     public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), 2)];
     public List<Dieta> Dietas { get; set; } = [new(DietaId, "Dieta basal", Programa, 1, 1)];
     public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), [new(AlimentoId, "Avena", 100m)]);
@@ -42,7 +45,7 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public ApiException? ErrorAlEliminar { get; set; }
     public ApiException? ErrorAlAgregarIngrediente { get; set; }
     public ApiException? ErrorAlQuitarIngrediente { get; set; }
-    public ApiException? ErrorAlCargarDieta { get; set; }
+    public Exception? ErrorAlCargarDieta { get; set; }
     public Exception? ErrorDeConexion { get; set; }
     public ApiException? ErrorAlGuardarDieta { get; set; }
     public ApiException? ErrorAlEliminarDieta { get; set; }
@@ -213,7 +216,7 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     }
 
     public Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
-        => Resultado<IReadOnlyList<Dieta>>(ErrorAlCargarDieta, [.. Dietas]);
+        => Resultado<IReadOnlyList<Dieta>>(ErrorDeConexion ?? ErrorAlCargarDieta, [.. Dietas]);
 
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => Resultado(ErrorAlCargarDieta, DietaDetalle);
@@ -290,7 +293,8 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaPlatos = (grupo, tipo, nivel, page, size);
-        return Resultado(ErrorAlCargarPlato, new Pagina<Plato>([.. Platos], Platos.Count, page, size));
+        IReadOnlyList<Plato> pagina = PaginarPlatos ? [.. Platos.Skip((page - 1) * size).Take(size)] : [.. Platos];
+        return Resultado(ErrorAlCargarPlato, new Pagina<Plato>(pagina, Platos.Count, page, size));
     }
 
     public Task<PlatoDetalle> ObtenerPlatoAsync(Guid id, CancellationToken ct = default)

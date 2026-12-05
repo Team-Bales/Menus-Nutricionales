@@ -1,0 +1,200 @@
+@* Reporte 3 (/reportes/dictamenes): dictámenes registrados por un revisor, con su resultado y sus
+   observaciones. El Admin elige el revisor; un nutricionista ve los suyos, que son los que puede emitir.
+   Tabla ordenable, gráfico de aprobados y rechazados, y exportación a PDF. *@
+@page "/reportes/dictamenes"
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+@inject IReportesApi Api
+@inject IAdministracionApi Administracion
+@inject AuthenticationStateProvider Estado
+
+<PageTitle>Dictámenes por revisor</PageTitle>
+
+<EncabezadoDeImpresion Titulo="Dictámenes por revisor"
+                       Subtitulo="Aprobaciones y rechazos registrados por un revisor." />
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Dictámenes por revisor</h1>
+        <p class="page-subtitle">Aprobaciones y rechazos registrados por un revisor.</p>
+    </div>
+    <div class="page-actions">
+        <BotonExportarPdf />
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+@if (_esAdmin)
+{
+    <div class="card shadow-sm mb-4 no-print">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="revisor">Revisor</label>
+                    <select id="revisor" class="form-select" @bind="_revisorId" @bind:after="CargarAsync">
+                        @foreach (var revisor in _revisores)
+                        {
+                            <option value="@revisor.Id">@revisor.Nombre</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando el reporte…" />
+}
+else if (_filas is not null)
+{
+    <div class="row g-4">
+        <div class="col-12 col-xl-4">
+            <GraficoTorta Titulo="Resultado de los dictámenes" Datos="_porciones" />
+        </div>
+        <div class="col-12 col-xl-8">
+            <div class="table-responsive data-table">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <EncabezadoOrdenable Titulo="Menú" Columna="menuId" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Dieta" Columna="dieta" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Creador" Columna="creador" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Creado" Columna="fechaCreacion" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Validado" Columna="fechaValidacion" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Dictamen" Columna="aprobado" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Observaciones" Columna="observaciones" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_filas.Count == 0)
+                        {
+                            <tr><td colspan="7"><EstadoVacio Texto="El revisor no tiene dictámenes registrados." /></td></tr>
+                        }
+                        @foreach (var fila in _filas)
+                        {
+                            <tr>
+                                <td><span title="@fila.MenuId">@fila.MenuId.ToString("N")[..8]</span></td>
+                                <td>@fila.Dieta</td>
+                                <td>@fila.Creador</td>
+                                <td>@fila.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td>@fila.FechaValidacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    @if (fila.Aprobado)
+                                    {
+                                        <span class="badge text-bg-success">Aprobado</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-danger">Rechazado</span>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(fila.Observaciones) ? "—" : fila.Observaciones)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted small">@_filas.Count resultado(s).</p>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Nutricionista> _revisores = [];
+    private IReadOnlyList<Dictamen>? _filas;
+    private IReadOnlyList<PorcionDeGrafico> _porciones = [];
+    private Guid? _revisorId;
+    private bool _esAdmin;
+    private OrdenDeReporte _orden = new("fechaValidacion", "desc");
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        _esAdmin = usuario.IsInRole(RolesDeUsuario.Admin);
+
+        if (_esAdmin)
+        {
+            try
+            {
+                _revisores = (await Administracion.ListarNutricionistasAsync(null, 1, 100)).Data;
+            }
+            catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+            {
+                _error = ex is ApiException api ? api.Message : MensajesDeConexion.SinServidor;
+                _cargando = false;
+                return;
+            }
+
+            if (_revisores.Count == 0)
+            {
+                _error = "No hay nutricionistas registrados.";
+                _cargando = false;
+                return;
+            }
+
+            _revisorId = _revisores[0].Id;
+        }
+        else if (Guid.TryParse(usuario.FindFirst(ClaimsDeSesion.EntidadId)?.Value, out var entidadId))
+        {
+            _revisorId = entidadId;
+        }
+        else
+        {
+            _error = "La sesión no tiene un nutricionista asociado.";
+            _cargando = false;
+            return;
+        }
+
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_revisorId is not { } revisorId)
+        {
+            return;
+        }
+
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _filas = await Api.DictamenesAsync(revisorId, _orden);
+            _porciones =
+            [
+                new("Aprobados", _filas.Count(fila => fila.Aprobado)),
+                new("Rechazados", _filas.Count(fila => !fila.Aprobado)),
+            ];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _filas = null;
+            _porciones = [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+            _filas = null;
+            _porciones = [];
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task OrdenarAsync(string columna)
+    {
+        _orden = _orden.AlPulsar(columna);
+        return CargarAsync();
+    }
+}

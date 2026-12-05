@@ -68,6 +68,24 @@ public sealed class ItemAlimentarioRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetGruposDeIngredientesPorPlatoAsync_trae_los_grupos_distintos_de_los_ingredientes_de_cada_plato()
+    {
+        var arroz = await _s.AlimentoConAsync(GrupoCereales, nombre: "Arroz");
+        var avena = await _s.AlimentoConAsync(GrupoCereales, nombre: "Avena");
+        var guayaba = await _s.AlimentoConAsync(GrupoFrutas, nombre: "Guayaba");
+        var mixto = await _s.PlatoConAsync(null, null, arroz, avena, guayaba);
+        var soloCereales = await _s.PlatoConAsync(null, null, arroz);
+
+        await using var ctx = _fixture.CrearContexto();
+        var grupos = await new ItemAlimentarioRepository(ctx).GetGruposDeIngredientesPorPlatoAsync();
+
+        Assert.Equal(new[] { mixto, soloCereales }.Order(), grupos.Keys.Order());
+        Assert.Equal(new[] { GrupoCereales, GrupoFrutas }.Order(), grupos[mixto].Order());
+        Assert.Equal([GrupoCereales], grupos[soloCereales]);
+        Assert.Empty(ctx.ChangeTracker.Entries());
+    }
+
+    [Fact]
     public async Task ExisteNombreAsync_abarca_tambien_a_los_platos()
     {
         await _s.PlatoConAsync(null, null, await _s.AlimentoConAsync());

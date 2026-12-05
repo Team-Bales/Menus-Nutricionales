@@ -31,7 +31,7 @@ public sealed class LoginTextosPanelTests : BunitContext
         "Menús automáticos o confeccionados a mano",
         "Dietas, restricciones y disponibilidad calórica",
         "Consumo y valoraciones de los pacientes",
-        "Valoración con asistencia de IA",
+        "Explicaciones de la valoración",
     ];
 
     private IRenderedComponent<Login> RenderLogin(string entorno = "Production")
@@ -91,6 +91,18 @@ public sealed class LoginTextosPanelTests : BunitContext
 
         var textos = puntos.Select(p => p.TextContent.Trim()).ToList();
         Assert.All(TextosPR.Skip(2), t => Assert.Contains(t, textos));
+    }
+
+    [Fact]
+    public void No_afirma_que_la_ia_valora_al_paciente_sino_que_explica_la_valoracion()
+    {
+        var cut = RenderLogin();
+
+        // La IA no valora: solo explica y sugiere sobre datos ya calculados (contrato IA §1, §5.4)
+        Assert.DoesNotContain("Valoración con asistencia de IA", cut.Markup);
+
+        // El texto correcto indica que la app explica la valoración
+        Assert.Contains("Explicaciones de la valoración", cut.Markup);
     }
 
     [Fact]

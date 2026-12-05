@@ -975,4 +975,25 @@ public sealed class CatalogoApiTests
             return Task.FromResult(responder(request));
         }
     }
+
+    [Fact]
+    public async Task ObtenerFichaAlimentoAsync_con_respuesta_vacia_lanza_ApiException()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("null", Encoding.UTF8, "application/json") });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
+
+        Assert.Equal("La API devolvió una respuesta vacía.", error.Message);
+    }
+
+    [Fact]
+    public async Task GuardarFichaAlimentoAsync_con_respuesta_vacia_lanza_ApiException()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("null", Encoding.UTF8, "application/json") });
+        var ficha = new FichaNutricional(Guid.NewGuid(), null, null, null, null, null, null);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).GuardarFichaAlimentoAsync(ficha.ItemId, ficha));
+
+        Assert.Equal("La API devolvió una respuesta vacía.", error.Message);
+    }
 }

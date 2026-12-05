@@ -1,14 +1,13 @@
-using System.Globalization;
 using Menus.Client;
 using Menus.Client.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
-// Punto de entrada del cliente Blazor WebAssembly: fija la cultura es-ES para porcentajes y decimales con
-// cualquier idioma del navegador (#473), y registra los componentes raíz y los servicios.
-// NOTA: se usa FormatoEsEs (NumberFormatInfo manual) en lugar de CultureInfo("es-ES") para no depender de
-// datos ICU ni romper el arranque WASM en modo invariable (ver FormatoEsEs.cs).
+// Punto de entrada del cliente Blazor WebAssembly: registra los componentes raíz, los servicios y el reloj
+// del sistema (TimeProvider.System, usado por Hoy en los paneles del paciente), y apunta el HttpClient a la API.
+// Los porcentajes y decimales en es-ES (#473) se forman con FormatoEsEs (NumberFormatInfo manual), sin
+// depender de datos ICU ni del arranque del navegador (ver FormatoEsEs.cs).
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");

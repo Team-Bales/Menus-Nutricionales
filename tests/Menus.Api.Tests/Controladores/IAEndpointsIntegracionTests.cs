@@ -50,6 +50,7 @@ public sealed class IAEndpointsIntegracionTests
                         // Repositorios mínimos en memoria
                         servicios.AddScoped<IValoracionRepository, ValoracionRepositoryFalso>();
                         servicios.AddScoped<IPacienteRepository, PacienteRepositoryFalso>();
+                        servicios.AddScoped<ISalaRepository, SalaRepositoryFalso>();
                         servicios.AddScoped<IDietaRepository, DietaRepositoryFalso>();
                         servicios.AddScoped<IMenuRepository, MenuRepositoryFalso>();
                         servicios.AddScoped<IConteoDePacientesPorDieta, ConteoDePacientesPorDietaFalso>();
@@ -435,6 +436,27 @@ public sealed class IAEndpointsIntegracionTests
                 PacienteDePrueba is not null ? [PacienteDePrueba] : []);
 
         public void Remove(Paciente entity) { }
+    }
+
+    /// <summary>Repositorio de salas en memoria para la prueba: devuelve la sala del paciente de prueba.</summary>
+    private sealed class SalaRepositoryFalso : ISalaRepository
+    {
+        public Task<bool> ExisteNombreAsync(string nombre, Guid? excluirId = null, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task<Sala?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            var paciente = PacienteRepositoryFalso.PacienteDePrueba;
+            return Task.FromResult<Sala?>(
+                paciente is not null && paciente.SalaId == id ? new Sala(id, "Sala 3B") : null);
+        }
+
+        public Task<IReadOnlyList<Sala>> ListAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<Sala>>([]);
+
+        public Task AddAsync(Sala entity, CancellationToken ct = default) => Task.CompletedTask;
+
+        public void Remove(Sala entity) { }
     }
 
     /// <summary>Repositorio de dietas en memoria para la prueba (mínimo).</summary>

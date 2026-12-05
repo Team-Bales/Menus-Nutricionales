@@ -28,13 +28,24 @@ public sealed class GenerarMenuFormularioTests
         Assert.Contains("Selecciona una dieta.", Validar(formulario));
     }
 
-    [Fact]
-    public void Exige_una_cantidad_positiva()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(51)]
+    public void Exige_una_cantidad_entre_1_y_50(int cantidad)
     {
         var formulario = Valido();
-        formulario.CantidadTotalAlimentos = 0;
+        formulario.CantidadTotalAlimentos = cantidad;
 
-        Assert.Contains("La cantidad total debe ser mayor que cero.", Validar(formulario));
+        Assert.Contains("La cantidad total debe estar entre 1 y 50.", Validar(formulario));
+    }
+
+    [Fact]
+    public void Acepta_50_alimentos()
+    {
+        var formulario = Valido();
+        formulario.CantidadTotalAlimentos = 50;
+
+        Assert.Empty(Validar(formulario));
     }
 
     [Fact]

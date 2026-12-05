@@ -108,7 +108,7 @@ public sealed class ProporcionFormulario
 
 /// <summary>
 /// Formulario de generación automática. Valida en el cliente lo mismo que exige la API (#80): dieta elegida,
-/// cantidad positiva, proporciones entre 0 y 100 de las que al menos una es positiva, que sumen 100 sin repetir
+/// cantidad entre 1 y 50 (RD-10), proporciones entre 0 y 100 de las que al menos una es positiva, que sumen 100 sin repetir
 /// tipos, y al menos un grupo nutricional. Un tipo con porcentaje 0 se omite, como admite el dominio (RD-11).
 /// </summary>
 public sealed class GenerarMenuFormulario : IValidatableObject
@@ -117,7 +117,7 @@ public sealed class GenerarMenuFormulario : IValidatableObject
     public Guid DietaId { get; set; }
 
     /// <summary>Cantidad total de alimentos del menú.</summary>
-    [Range(1, int.MaxValue, ErrorMessage = "La cantidad total debe ser mayor que cero.")]
+    [Range(1, 50, ErrorMessage = "La cantidad total debe estar entre 1 y 50.")]
     public int CantidadTotalAlimentos { get; set; } = 10;
 
     /// <summary>Proporciones por tipo de preparación, en porcentaje.</summary>

@@ -24,7 +24,8 @@ namespace Menus.Api.Controladores;
 /// No hay <c>POST /api/pacientes</c>: el alta se hace con la cuenta del paciente, en
 /// <c>/api/auth/registro/paciente</c> (#70). La gestión es para un nutricionista o el administrador (#74); el detalle
 /// del paciente, los menús asignados (#84) y el histórico de consumo (#85) los ve además el propio paciente. La baja
-/// de una dieta queda reservada al administrador (#77). Por eso la política va en cada acción y no en la clase: la de
+/// de una dieta (#77) y la edición de los datos del paciente (#478) quedan reservadas al administrador, y el
+/// consentimiento para la IA lo gestionan el administrador y los nutricionistas que atienden al paciente. Por eso la política va en cada acción y no en la clase: la de
 /// la clase se sumaría a la de cada acción.
 /// </remarks>
 [ApiController]
@@ -64,13 +65,15 @@ public sealed class PacientesController(IDespachador despachador, IIdentidadAute
     public Task<PacienteDetalleDto> Obtener(Guid id, CancellationToken ct)
         => despachador.EnviarAsync(new ObtenerPacienteQuery(id), ct);
 
-    /// <summary>Cambia el nombre, la edad y la sala de un paciente.</summary>
+    /// <summary>Cambia el nombre, la edad y la sala de un paciente. Solo el administrador, como el alta (#478).</summary>
     /// <response code="204">Actualizado.</response>
+    /// <response code="403">El token no es de un administrador.</response>
     /// <response code="404">El paciente no existe, o la sala nueva no existe.</response>
     /// <response code="422">La entrada no es válida (por ejemplo, una edad negativa).</response>
-    [Authorize(Policy = Politicas.NutricionistaOAdmin)]
+    [Authorize(Policy = Politicas.SoloAdmin)]
     [HttpPut("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Actualizar(Guid id, DatosDePaciente cuerpo, CancellationToken ct)
@@ -111,13 +114,15 @@ public sealed class PacientesController(IDespachador despachador, IIdentidadAute
 
     /// <summary>
     /// Registra que el paciente autoriza el uso de sus datos clínicos en el soporte de IA (#334). Queda registrada la
-    /// fecha y el usuario del token.
+    /// fecha y el usuario del token. Lo registran el Admin y los nutricionistas que atienden al paciente (#478).
     /// </summary>
     /// <response code="204">Registrado, o ya lo estaba (se actualiza la fecha y el usuario).</response>
+    /// <response code="403">Es un nutricionista que no está autorizado en ninguna dieta del paciente.</response>
     /// <response code="404">El paciente no existe.</response>
     [Authorize(Policy = Politicas.NutricionistaOAdmin)]
     [HttpPost("{id:guid}/consentimiento-ia")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RegistrarConsentimientoIA(Guid id, CancellationToken ct)
     {
@@ -125,12 +130,17 @@ public sealed class PacientesController(IDespachador despachador, IIdentidadAute
         return NoContent();
     }
 
-    /// <summary>Revoca el consentimiento del paciente para el soporte de IA (#334). Surte efecto desde la siguiente petición.</summary>
+    /// <summary>
+    /// Revoca el consentimiento del paciente para el soporte de IA (#334). Surte efecto desde la siguiente petición. Lo
+    /// revocan el Admin y los nutricionistas que atienden al paciente (#478).
+    /// </summary>
     /// <response code="204">Revocado, o ya lo estaba (se actualiza la fecha y el usuario).</response>
+    /// <response code="403">Es un nutricionista que no está autorizado en ninguna dieta del paciente.</response>
     /// <response code="404">El paciente no existe.</response>
     [Authorize(Policy = Politicas.NutricionistaOAdmin)]
     [HttpDelete("{id:guid}/consentimiento-ia")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RevocarConsentimientoIA(Guid id, CancellationToken ct)
     {

@@ -4,6 +4,7 @@
     Lee la ficha tras recibir un Id no vacío; su 404 significa "sin ficha", no ítem inexistente. *@
 @inject ICatalogoApi Api
 @inject AuthenticationStateProvider Autenticacion
+@using System.Globalization
 @using FichaNutricionalRecord = Menus.Client.Catalogo.FichaNutricional
 @using PorcionReferenciaRecord = Menus.Client.Catalogo.PorcionReferencia
 @using IngredienteDeFichaRecord = Menus.Client.Catalogo.IngredienteDeFicha
@@ -46,7 +47,7 @@ else if (_editando)
                     <div class="col-6 col-md-3">
                         <label class="form-label">Cantidad</label>
                         <input type="number" class="form-control" step="any" min="0"
-                               value="@(_porcionCantidad?.ToString() ?? string.Empty)" @oninput="OnCantidadCambiada" />
+                               value="@(_porcionCantidad?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @oninput="OnCantidadCambiada" />
                         @if (_erroresDeValor.ContainsKey("porcion"))
                         {
                             <div class="text-danger small">@_erroresDeValor["porcion"]</div>
@@ -394,6 +395,6 @@ else
     private void OnCantidadCambiada(ChangeEventArgs e)
     {
         var s = e.Value as string;
-        _porcionCantidad = string.IsNullOrWhiteSpace(s) ? null : double.Parse(s!);
+        _porcionCantidad = string.IsNullOrWhiteSpace(s) ? null : double.Parse(s!, CultureInfo.InvariantCulture);
     }
 }

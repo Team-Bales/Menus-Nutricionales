@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
@@ -647,6 +648,66 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
         cut.WaitForAssertion(() => Assert.Contains("Porción de referencia", cut.Markup));
         Assert.DoesNotContain("Crear ficha nutricional", cut.Markup);
+    }
+
+    [Fact]
+    public void Con_cultura_es_ES_la_cantidad_se_lee_y_escribe_con_punto_invariante()
+    {
+        var culturaOriginal = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("es-ES");
+
+            var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+            Services.AddSingleton<ICatalogoApi>(api);
+            EntrarComoNutricionistaDescriptor();
+
+            var cut = Render<FichaComponent>(
+                ps => ps
+                    .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                    .Add(p => p.Clase, ClaseDeItem.Alimento)
+                    .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+            cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+            cut.Find("button.btn-outline-primary").Click();
+            cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+            // Escribir "1.5" en cultura es-ES: con la invariante se guarda 1.5 (no 15).
+            cut.Find("input[type='number']").Input("1.5");
+            cut.Find("button.btn-primary").Click();
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.NotNull(api.UltimaFichaAlimentoGuardada);
+                Assert.Equal(1.5, api.UltimaFichaAlimentoGuardada!.Value.Ficha.PorcionReferencia!.Cantidad);
+            });
+
+            // Una ficha de 2,5 se muestra como "2.5" en el input, nunca "2,5".
+            api.FichaAlimento = new FichaRecord(
+                CatalogoApiFalsa.AlimentoId,
+                new PorcionReferencia(2.5, "g"),
+                new JsonObject { ["energia"] = 200 },
+                new JsonObject(),
+                ["gluten"],
+                new JsonObject(),
+                null);
+            var cut2 = Render<FichaComponent>(
+                ps => ps
+                    .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                    .Add(p => p.Clase, ClaseDeItem.Alimento)
+                    .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+            cut2.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut2.Markup));
+            cut2.Find("button.btn-outline-primary").Click();
+            cut2.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut2.Markup));
+
+            var input2 = cut2.Find("input[type='number']");
+            Assert.Equal("2.5", input2.GetAttribute("value"));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culturaOriginal;
+        }
     }
 
     [Fact]

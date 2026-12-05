@@ -8,6 +8,7 @@ using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Valoraciones;
 using Menus.Domain;
+using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
@@ -24,6 +25,7 @@ namespace Menus.Application.Tests.IA;
 public sealed class OrquestadorIATests
 {
     private const string NombreDelPaciente = "Juan Pérez Gómez";
+    private const string NombreDeSala = "Sala 3B";
     private const string ResumenValoracion = "Valoración nutricional del paciente sobre el menú valorado: Buena (4 de 5).";
     private const string ResumenAceptacion = "Aceptación del paciente en el menú valorado: aceptó el 57 % (4 de 7) de los ítems servidos.";
 
@@ -38,8 +40,10 @@ public sealed class OrquestadorIATests
 
     private readonly BancoDeDietasFalso _banco = new();
     private readonly ValoracionesFalsas _valoraciones;
+    private readonly Nutricionista _nutricionista;
     private readonly AsistenteFalso _asistente = new();
     private readonly CacheEnMemoria _cache = new();
+    private readonly SalaRepositorioFalso _salas = new();
     private readonly Paciente _paciente;
     private readonly ValoracionNutricional _valoracion;
     private readonly Dictionary<string, ProveedorFijo> _proveedores;
@@ -48,11 +52,17 @@ public sealed class OrquestadorIATests
     {
         _valoraciones = new ValoracionesFalsas(_banco);
         var dieta = _banco.Agregar("Hiposódica");
+        _nutricionista = _banco.AgregarNutricionista(dieta.Id);
         _paciente = new Paciente(Guid.NewGuid(), NombreDelPaciente, 34, Guid.NewGuid());
         _paciente.InscribirDieta(dieta.Id);
         _banco.Pacientes.Add(_paciente);
+        _salas.Registrar(_paciente.SalaId, NombreDeSala);
+        var menuId = Guid.NewGuid();
+        _banco.Menus.Add(new Menu(
+            menuId, dieta.Id, Guid.NewGuid(), DateTime.UtcNow.AddDays(-1), 1, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]));
         _valoracion = new ValoracionNutricional(
-            Guid.NewGuid(), Guid.NewGuid(), _paciente.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+            Guid.NewGuid(), menuId, _paciente.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
         _valoraciones.Valoraciones.Add(_valoracion);
 
         _proveedores = new Dictionary<string, ProveedorFijo>
@@ -116,8 +126,10 @@ public sealed class OrquestadorIATests
     [Fact]
     public async Task Si_el_paciente_de_la_valoracion_no_existe_da_404()
     {
+        // La valoración apunta al menú real de _valoracion (dieta autorizada) pero a un paciente inexistente:
+        // el 404 debe venir del paciente en el explicador, no del menú ni de la autorización.
         var huerfana = new ValoracionNutricional(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+            Guid.NewGuid(), _valoracion.MenuId, Guid.NewGuid(), Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
         _valoraciones.Valoraciones.Add(huerfana);
 
         var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Handler()
@@ -227,6 +239,51 @@ public sealed class OrquestadorIATests
         Assert.Equal(0, _asistente.Llamadas);
     }
 
+    [Fact]
+    public async Task Con_el_nombre_de_sala_en_un_bloque_el_auditor_aborta_y_no_llama_al_modelo()
+    {
+        _proveedores["valoracion"].Resultado = BloqueDeValoracion($"Valoración en {NombreDeSala}: Buena (4 de 5).");
+
+        await Assert.ThrowsAsync<ServicioNoDisponibleException>(() => Consultar(TareaIA.SugerirAcciones));
+        Assert.Equal(0, _asistente.Llamadas);
+    }
+
+    [Fact]
+    public async Task La_valoracion_de_un_paciente_de_una_sala_no_registrada_lanza_NoEncontradoException_de_sala()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Paciente Sin Sala", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(paciente);
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), _valoracion.MenuId, paciente.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(valoracion);
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() =>
+            Handler().HandleAsync(
+                new ConsultarIAQuery(TareaIA.ExplicarAnalisis, valoracion.Id, null, null), CancellationToken.None));
+
+        Assert.Contains("sala", error.Message);
+    }
+
+    [Fact]
+    public async Task El_prompt_centinela_no_filtra_datos_del_paciente_y_lleva_la_pregunta()
+    {
+        await Consultar(TareaIA.SugerirAcciones, pregunta: "¿Qué cambio en la cena?");
+
+        var prompt = _asistente.UltimoPrompt!;
+        var completo = prompt.Sistema + "\n" + prompt.Usuario;
+
+        Assert.DoesNotContain(NombreDelPaciente, completo);
+        Assert.DoesNotContain(_paciente.Id.ToString(), completo);
+        Assert.DoesNotContain(_paciente.SalaId.ToString(), completo);
+        Assert.DoesNotContain(NombreDeSala, completo);
+        Assert.DoesNotContain("34 años", completo);
+        Assert.DoesNotContain("sk-", completo);
+        Assert.DoesNotContain("Bearer", completo);
+        Assert.DoesNotContain("Authorization", completo);
+
+        Assert.Contains("¿Qué cambio en la cena?", prompt.Usuario);
+    }
+
     // ---- caché ----
 
     [Fact]
@@ -261,6 +318,7 @@ public sealed class OrquestadorIATests
         var paciente = Assert.Single(caso.Pacientes);
         Assert.Equal(_paciente.Id, paciente.Id);
         Assert.Equal(34, paciente.Edad);
+        Assert.Equal(NombreDeSala, paciente.SalaNombre);
         Assert.Equal(["Hiposódica"], paciente.Dietas.Keys);
         Assert.Equal(EstadoConsentimientoIA.NoRegistrado, paciente.ConsentimientoIA);
         Assert.Equal(new DateOnly(2026, 11, 22), caso.FechaReferencia);
@@ -273,13 +331,60 @@ public sealed class OrquestadorIATests
     [InlineData(RolesUsuario.Paciente)]
     [InlineData(RolesUsuario.Admin)]
     public async Task Solo_un_nutricionista_consulta_la_IA(string rol)
-        => await Assert.ThrowsAsync<AccesoDenegadoException>(() => new ConsultarIAHandler(_valoraciones, new IdentidadFalsa(rol, _paciente.Id), Explicador())
+        => await Assert.ThrowsAsync<AccesoDenegadoException>(() => new ConsultarIAHandler(_valoraciones, _banco.MenusRepo, new IdentidadFalsa(rol, _paciente.Id), _banco.NutricionistasRepo, Explicador())
             .HandleAsync(new ConsultarIAQuery(TareaIA.ExplicarAnalisis, _valoracion.Id, null, null), CancellationToken.None));
 
     [Fact]
     public async Task Consultar_una_valoracion_que_no_existe_da_404()
         => await Assert.ThrowsAsync<NoEncontradoException>(() => Handler()
             .HandleAsync(new ConsultarIAQuery(TareaIA.ExplicarAnalisis, Guid.NewGuid(), null, null), CancellationToken.None));
+
+    [Fact]
+    public async Task Consultar_IA_exitoso_quando_el_nutricionista_esta_autorizado_para_la_dieta()
+    {
+        var respuesta = await Handler().HandleAsync(
+            new ConsultarIAQuery(TareaIA.ExplicarAnalisis, _valoracion.Id, null, null), CancellationToken.None);
+
+        Assert.True(respuesta.GeneradoPorIA);
+        Assert.Equal(1, _asistente.Llamadas);
+    }
+
+    [Fact]
+    public async Task Consultar_IA_403_quando_el_nutricionista_no_esta_autorizado_para_la_dieta()
+    {
+        var intruso = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Handler(intruso)
+            .HandleAsync(new ConsultarIAQuery(TareaIA.ExplicarAnalisis, _valoracion.Id, null, null), CancellationToken.None));
+
+        Assert.Equal("Solo puedes acceder a las dietas en las que estás autorizado.", error.Message);
+        Assert.Equal(0, _asistente.Llamadas);
+    }
+
+    [Fact]
+    public async Task Consultar_IA_valoracion_inexistente_devuelve_404_antes_que_403()
+    {
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Handler()
+            .HandleAsync(new ConsultarIAQuery(TareaIA.ExplicarAnalisis, Guid.NewGuid(), null, null), CancellationToken.None));
+
+        Assert.Equal("valoración", error.Recurso);
+        Assert.Equal(0, _asistente.Llamadas);
+    }
+
+    [Fact]
+    public async Task Consultar_IA_menu_de_la_valoracion_inexistente_devuelve_404_antes_que_403()
+    {
+        var huérfana = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), _paciente.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id, FechaValoracion);
+        _valoraciones.Valoraciones.Add(huérfana);
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Handler()
+            .HandleAsync(new ConsultarIAQuery(TareaIA.ExplicarAnalisis, huérfana.Id, null, null), CancellationToken.None));
+
+        Assert.Equal("menú", error.Recurso);
+        Assert.Equal(huérfana.MenuId, error.Id);
+        Assert.Equal(0, _asistente.Llamadas);
+    }
 
     [Fact]
     public async Task El_paciente_ve_la_explicacion_de_su_valoracion_sin_llamar_al_modelo()
@@ -333,15 +438,32 @@ public sealed class OrquestadorIATests
     }
 
     [Fact]
-    public void AddIA_registra_el_orquestador_sus_piezas_y_el_generador_determinista()
+    public void AddIA_registra_el_orquestador_y_piezas_definitivas()
     {
         var servicios = new ServiceCollection().AddIA();
 
         Assert.Contains(servicios, s => s.ServiceType == typeof(ExplicadorIA));
-        Assert.Contains(servicios, s => s.ServiceType == typeof(IConstructorDePrompt) && s.ImplementationType == typeof(ConstructorDePromptProvisional));
-        Assert.Contains(servicios, s => s.ServiceType == typeof(IAuditorDePrompt) && s.ImplementationType == typeof(AuditorDePromptProvisional));
+        Assert.Contains(servicios, s => s.ServiceType == typeof(IConstructorDePrompt) && s.ImplementationType == typeof(ConstructorDePrompt));
+        Assert.Contains(servicios, s => s.ServiceType == typeof(IAuditorDePrompt) && s.ImplementationType == typeof(AuditorDePrompt));
         Assert.Contains(servicios, s => s.ServiceType == typeof(IGeneradorDeterminista) && s.ImplementationType == typeof(GeneradorDeterminista));
-        Assert.Contains(servicios, s => s.ServiceType == typeof(ICacheDeRespuestasIA) && s.ImplementationType == typeof(CacheDeRespuestasIANula));
+        Assert.Contains(servicios, s => s.ServiceType == typeof(ICacheDeRespuestasIA) && s.ImplementationType == typeof(CacheDeRespuestasIA));
+    }
+
+    [Fact]
+    public void AddIA_es_idempotente_y_resuelve_una_implementacion_por_interfaz_desde_el_contenedor()
+    {
+        var servicios = new ServiceCollection()
+            .AddSingleton(Options.Create(new IAOptions()))
+            .AddSingleton<ISalaRepository>(_salas)
+            .AddIA()
+            .AddIA();
+
+        Assert.Equal(1, servicios.Count(s => s.ServiceType == typeof(IConstructorDePrompt)));
+        Assert.Equal(1, servicios.Count(s => s.ServiceType == typeof(IAuditorDePrompt)));
+
+        var proveedor = servicios.BuildServiceProvider();
+        Assert.IsType<ConstructorDePrompt>(proveedor.GetService<IConstructorDePrompt>());
+        Assert.IsType<AuditorDePrompt>(proveedor.GetService<IAuditorDePrompt>());
     }
 
     // ---- ayudas ----
@@ -349,15 +471,18 @@ public sealed class OrquestadorIATests
     private ExplicadorIA Explicador() => new(
         _banco.PacientesRepo,
         _banco.DietasRepo,
+        _salas,
         _proveedores.Values,
-        new ConstructorDePromptProvisional(Options.Create(new IAOptions())),
-        new AuditorDePromptProvisional(),
+        new ConstructorDePrompt(Options.Create(new IAOptions())),
+        new AuditorDePrompt(),
         new GeneradorDeterminista(),
         _cache,
         _asistente);
 
-    private ConsultarIAHandler Handler()
-        => new(_valoraciones, new IdentidadFalsa(RolesUsuario.Nutricionista, Guid.NewGuid()), Explicador());
+    private ConsultarIAHandler Handler(Guid? nutricionistaId = null)
+        => new(_valoraciones, _banco.MenusRepo,
+            new IdentidadFalsa(RolesUsuario.Nutricionista, nutricionistaId ?? _nutricionista.Id),
+            _banco.NutricionistasRepo, Explicador());
 
     private Task<RespuestaIADto> Consultar(TareaIA tarea, IReadOnlyList<string>? bloques = null, string? pregunta = null)
         => Handler().HandleAsync(new ConsultarIAQuery(tarea, _valoracion.Id, bloques, pregunta), CancellationToken.None);
@@ -438,6 +563,43 @@ public sealed class OrquestadorIATests
         {
             _guardadas[(tarea, modo, entrada)] = respuesta;
             return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Repositorio de salas en memoria para las pruebas del orquestador: devuelve la sala registrada para un id o
+    /// null cuando no existe.
+    /// </summary>
+    private sealed class SalaRepositorioFalso : ISalaRepository
+    {
+        private readonly Dictionary<Guid, Sala> _salas = [];
+
+        public Task<bool> ExisteNombreAsync(
+            string nombre,
+            Guid? excluirId = null,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(_salas.Values.Any(s =>
+                s.Id != excluirId && string.Equals(s.Nombre.Trim(), nombre.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+        public Task<Sala?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_salas.GetValueOrDefault(id));
+
+        public Task<IReadOnlyList<Sala>> ListAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Sala>>([.. _salas.Values]);
+
+        public Task AddAsync(Sala entity, CancellationToken cancellationToken = default)
+        {
+            _salas[entity.Id] = entity;
+            return Task.CompletedTask;
+        }
+
+        public void Remove(Sala entity) => _salas.Remove(entity.Id);
+
+        public Sala Registrar(Guid id, string nombre)
+        {
+            var sala = new Sala(id, nombre);
+            _salas[id] = sala;
+            return sala;
         }
     }
 }

@@ -108,7 +108,7 @@ Para depurar la API o trabajar en el cliente con recarga, se corren los dos con 
 2. **Correr la API** (se queda en primer plano, en `http://localhost:5119`). Necesita al menos `Jwt__Key` y la cadena de PostgreSQL. Sin la clave se cae al arrancar con «La clave JWT (Jwt:Key) no está configurada».
 
    ```bash
-   export Jwt__Key="clave-local-de-desarrollo-de-al-menos-32-bytes"
+   export Jwt__Key="$(openssl rand -base64 48)"
    export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"
    # Opcionales:
    # export ConnectionStrings__Mongo="mongodb://menus_app:change_me@localhost:27017/fichas_nutricionales?authSource=admin"
@@ -118,6 +118,16 @@ Para depurar la API o trabajar en el cliente con recarga, se corren los dos con 
    ```
 
    En PowerShell, cada variable se define con `$env:Jwt__Key = "..."`.
+
+   Para no repetir los secretos en cada terminal, se pueden guardar fuera del repositorio con `user-secrets`
+   (la API los lee en `Development`; los nombres usan `:` en lugar de `__`):
+
+   ```bash
+   dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)" --project src/Menus.Api
+   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me" --project src/Menus.Api
+   ```
+
+   Qué es secreto y dónde va en cada entorno: [gestión de secretos](docs/seguridad/gestion-de-secretos.md).
 
 3. **Correr el cliente** en otra terminal:
 

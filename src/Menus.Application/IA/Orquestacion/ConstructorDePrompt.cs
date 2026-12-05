@@ -1,26 +1,28 @@
 using System.Text;
 using Microsoft.Extensions.Options;
 
-namespace Menus.Application.IA.Orquestacion.Provisionales;
+namespace Menus.Application.IA.Orquestacion;
 
 /// <summary>
-/// Versión provisional de <see cref="IConstructorDePrompt"/> hasta el #326 (decisión del #330): un prompt de sistema
-/// restringido por tarea y los bloques en texto, con los topes del §4.
+/// Implementación definitiva de <see cref="IConstructorDePrompt"/> (#326): el único lugar que arma el
+/// <see cref="PromptIA"/> que ve el modelo, a partir de <see cref="TareaIA"/>, los bloques ya transformados y la
+/// <c>Pregunta</c> opcional del nutricionista (contrato de IA §3 y §4).
 /// </summary>
 /// <remarks>
 /// <para>
-/// El prompt de sistema sigue el §6.1: usar solo los datos dados, no inventar cifras, no diagnosticar y marcar como
+/// El prompt de sistema sigue el §6: usar solo los datos dados, no inventar cifras, no diagnosticar y marcar como
 /// «a confirmar por el nutricionista» lo que sea una sugerencia. Pide la respuesta en JSON con la forma de
-/// <see cref="RespuestaIADto"/>, que interpreta <see cref="InterpreteDeRespuesta"/>.
+/// <see cref="RespuestaIADto"/> e incluye <see cref="IAOptions.VersionDePrompt"/>.
 /// </para>
 /// <para>
-/// Los bloques llegan en orden de prioridad. Si hay más de <see cref="IAOptions.MaxBloques"/>, o si con uno se pasa de
-/// <see cref="IAOptions.MaxCaracteresDeContexto"/>, se descarta ese y se avisa. El #326 puede mejorar los textos sin
-/// tocar el orquestador.
+/// Los bloques llegan en orden de prioridad (el primero es el más prioritario). Si hay más de
+/// <see cref="IAOptions.MaxBloques"/>, o si sumando el <see cref="BloqueDeContexto.Resumen"/> de un bloque se pasa de
+/// <see cref="IAOptions.MaxCaracteresDeContexto"/>, se descarta ese y los siguientes y se avisa en
+/// <see cref="PromptConstruido.Advertencias"/>, una advertencia por fuente descartada.
 /// </para>
 /// </remarks>
 /// <param name="opciones">Opciones de IA: los topes y la versión del prompt.</param>
-internal sealed class ConstructorDePromptProvisional(IOptions<IAOptions> opciones) : IConstructorDePrompt
+internal sealed class ConstructorDePrompt(IOptions<IAOptions> opciones) : IConstructorDePrompt
 {
     private const string Formato =
         "Responde solo con un objeto JSON con esta forma: "

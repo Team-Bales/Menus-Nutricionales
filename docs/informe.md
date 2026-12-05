@@ -189,7 +189,7 @@ Los cuatro criterios pueden incumplirse: ninguno es una restricción que la base
 
 A diferencia de las seis anteriores, estas dos no son reportes que se piden de vez en cuando, sino consultas de fondo que acompañan el trabajo diario. El enunciado no las define, así que el primer paso es precisar qué significan en términos del modelo.
 
-**R1 — Disponibilidad calórica de una dieta.** Para cada nivel calórico, cuántos ítems del banco son compatibles con la dieta y cómo se distribuyen por nivel calórico los ítems de sus menús finales. Un ítem es compatible cuando su grupo nutricional no está prohibido para esa dieta, es decir, cuando no lo excluye ninguna de sus restricciones (`Restringe + Excluye`) ni lo marca como *Restringido* su propia cobertura (`CubreDieta`). Es el dato que un nutricionista consulta antes de confeccionar un menú: con qué cuenta, y en qué franja calórica.
+**R1 — Disponibilidad calórica de una dieta.** Para cada nivel calórico, cuántos ítems del banco son compatibles con la dieta y cómo se distribuyen por nivel calórico los ítems de sus menús finales. Un ítem es compatible cuando su grupo nutricional no está prohibido para esa dieta, es decir, cuando no lo excluye ninguna de sus restricciones (`Restringe + Excluye`) ni lo marca como *Restringido* su propia cobertura (`CubreDieta`). R1 juzga cada ítem por su grupo propio; la generación automática (RF-10) además descarta los platos con algún ingrediente de un grupo prohibido (ver «Alcance de la compatibilidad»), así que R1 puede contar como disponible un plato que la generación no elegirá. Es el dato que un nutricionista consulta antes de confeccionar un menú: con qué cuenta, y en qué franja calórica.
 
 > La disponibilidad se expresa en los tres niveles del nomenclador `NivelCalórico` —bajo, medio y alto—, no en kilocalorías. El modelo relacional no almacena ningún valor energético: los macronutrientes pertenecen a la ficha nutricional (§4.3), cuya estructura es variable y no se presta a agregación. La alternativa de que cada dieta declarase los niveles calóricos que admite, mediante una relación `Dieta`–`NivelCalórico`, se descartó: el enunciado habla de lo que está *disponible* para la dieta, no de un límite que la dieta imponga.
 
@@ -316,7 +316,7 @@ Las restricciones se agrupan por su origen: **clave**, **referenciales**, **domi
 | RD-07 | `Nombre` es obligatorio y no vacío en `Dieta`, `Nutricionista`, `Paciente`, `Sala` y en los tres nomencladores. |
 | RD-08 | `Nombre` es único dentro de cada nomenclador. |
 | RD-09 | `Edad` se registra como un número entero de años. |
-| RD-10 | `CantidadTotalAlimentos` es un entero estrictamente positivo. |
+| RD-10 | `CantidadTotalAlimentos` es un entero estrictamente positivo. Al generar un menú automáticamente (RF-10) no puede superar 50. |
 | RD-11 | `Proporción` de `Distribuye` está en el intervalo (0, 1]. |
 | RD-12 | `EsAutomático` (menú) y `Aprobado` (validación) son booleanos obligatorios. |
 | RD-13 | `Aceptación` de `Consume` toma exactamente los valores *aceptado* y *rechazado*. |

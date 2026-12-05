@@ -195,6 +195,18 @@ public sealed class FichaNutricionalAjustesTests : BunitContext
     }
 
     [Fact]
+    public void Agregar_una_fila_sin_haber_escrito_la_clave_lo_avisa()
+    {
+        var api = new CatalogoApiFalsa { FichaAlimento = Ficha(macros: new JsonObject { ["energia"] = 200 }) };
+        var cut = Editar(api);
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar fila").Click();
+
+        Assert.Contains("La clave no puede quedar vacía.", cut.Find("[role='alert']").TextContent);
+        Assert.Single(cut.FindAll("textarea"));
+    }
+
+    [Fact]
     public void Un_alergeno_repetido_se_muestra_una_vez_y_se_quita_entero()
     {
         var api = new CatalogoApiFalsa { FichaAlimento = Ficha() with { Alergenos = ["gluten", "lactosa", "gluten"] } };

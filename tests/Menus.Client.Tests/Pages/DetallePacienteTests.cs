@@ -1,3 +1,4 @@
+using System;
 using System.Net;
 using System.Security.Claims;
 using Bunit;
@@ -406,5 +407,30 @@ public sealed class DetallePacienteTests : BunitContext
         var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
 
         Assert.Contains("loading-state", cut.Markup);
+    }
+
+    public static TheoryData<ConsentimientoIAPaciente?, string, string> EstadosDelConsentimiento => new()
+    {
+        { null, "Sin registrar (equivale a no autorizado)", "Registrar consentimiento" },
+        { new(false, null, null, null), "Sin registrar (equivale a no autorizado)", "Registrar consentimiento" },
+        { new(false, new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc), Guid.NewGuid(), null), "No otorgado", "Registrar consentimiento" },
+        { new(true, new DateTime(2026, 11, 3, 12, 0, 0, DateTimeKind.Utc), Guid.NewGuid(), null), "Otorgado", "Revocar consentimiento" },
+    };
+
+    [Theory]
+    [MemberData(nameof(EstadosDelConsentimiento))]
+    public void La_tarjeta_muestra_cada_estado_del_consentimiento_sin_registrador_conocido(
+        ConsentimientoIAPaciente? consentimiento, string estado, string accion)
+    {
+        var api = new AdministracionApiFalsa();
+        api.DetalleDelPaciente = api.DetalleDelPaciente with { ConsentimientoIA = consentimiento };
+        ComoAdmin();
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+
+        cut.WaitForAssertion(() => Assert.Equal(accion, cut.Find("#consentimiento-ia").TextContent.Trim()));
+        Assert.Contains(estado, cut.Markup);
+        Assert.DoesNotContain("registrado por", cut.Markup);
     }
 }

@@ -23,7 +23,7 @@
         @if (_paciente.ConsentimientoIA is { Fecha: { } fecha })
         {
             <p class="text-muted mb-3">
-                @fecha.ToLocalTime().ToString("g")
+                @fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
                 @if (!string.IsNullOrWhiteSpace(_paciente.ConsentimientoIA.RegistradoPorEmail))
                 {
                     <text> · registrado por @_paciente.ConsentimientoIA.RegistradoPorEmail</text>

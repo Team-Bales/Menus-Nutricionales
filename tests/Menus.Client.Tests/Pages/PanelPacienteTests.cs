@@ -235,6 +235,24 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Registrar consumo");
     }
 
+    [Fact]
+    public void El_formulario_de_consumo_usa_los_mensajes_de_la_app_y_no_la_validacion_del_navegador()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+
+        // Sin `novalidate` el navegador bloquea el envío con su propio globo y la app nunca muestra su aviso.
+        Assert.True(cut.Find("#formulario-consumo").HasAttribute("novalidate"));
+        // El selector sigue sin ofrecer días fuera de rango.
+        var fecha = cut.Find("#fecha-consumo");
+        Assert.NotNull(fecha.GetAttribute("min"));
+        Assert.NotNull(fecha.GetAttribute("max"));
+    }
+
     [Theory]
     [InlineData(1, "La fecha del consumo no puede ser futura.")]
     [InlineData(-10, "El menú se aprobó el")]

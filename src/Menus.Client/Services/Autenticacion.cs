@@ -130,15 +130,33 @@ public interface ISesionAutenticada
 
     /// <summary>Elimina el token y publica el estado anónimo.</summary>
     Task CerrarSesionAsync();
+
+    /// <summary>
+    /// Elimina el token, publica el estado anónimo y recuerda que la sesión terminó porque el token caducó o la
+    /// API lo rechazó, para que el login lo avise (#483).
+    /// </summary>
+    Task CerrarSesionPorCaducidadAsync();
+
+    /// <summary>
+    /// Si la sesión terminó por caducidad desde la última vez que se preguntó. Lo olvida al responder, y también
+    /// al iniciar o cerrar sesión, para que un cierre normal no muestre el aviso.
+    /// </summary>
+    bool TomarAvisoDeCaducidad();
 }
 
 /// <summary>Expone el JWT almacenado como estado de autenticación de Blazor.</summary>
 public sealed class ProveedorDeEstadoDeAutenticacion(IAlmacenDeSesion almacen) : AuthenticationStateProvider, ISesionAutenticada
 {
     private static readonly AuthenticationState Anonimo = new(new ClaimsPrincipal(new ClaimsIdentity()));
+    private bool _avisoDeCaducidad;
 
     /// <inheritdoc/>
-    /// <remarks>Un token caducado o mal formado se borra del almacén y cuenta como anónimo.</remarks>
+    /// <remarks>
+    /// Un token caducado o mal formado cierra la sesión por caducidad: se borra del almacén, se publica el estado
+    /// anónimo y se recuerda el aviso. Sin publicarlo, el enrutador seguía con el usuario autenticado que tenía
+    /// guardado y la página que leyó la sesión no llevaba al login (#483). Lo llama también el enrutador en cada
+    /// navegación (App.razor).
+    /// </remarks>
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
         var token = await almacen.ObtenerTokenAsync();
@@ -147,7 +165,7 @@ public sealed class ProveedorDeEstadoDeAutenticacion(IAlmacenDeSesion almacen) :
         {
             if (token is not null)
             {
-                await almacen.EliminarTokenAsync();
+                await CerrarSesionPorCaducidadAsync();
             }
 
             return Anonimo;
@@ -159,14 +177,29 @@ public sealed class ProveedorDeEstadoDeAutenticacion(IAlmacenDeSesion almacen) :
     /// <summary>Guarda el token y publica el usuario autenticado.</summary>
     public async Task IniciarSesionAsync(string token)
     {
+        _avisoDeCaducidad = false;
         await almacen.GuardarTokenAsync(token);
         var claims = TokenJwt.LeerClaimsVigentes(token);
         NotifyAuthenticationStateChanged(Task.FromResult(claims is null ? Anonimo : Autenticado(claims)));
     }
 
     /// <summary>Elimina el token y publica el estado anónimo.</summary>
-    public async Task CerrarSesionAsync()
+    public Task CerrarSesionAsync() => CerrarAsync(porCaducidad: false);
+
+    /// <inheritdoc/>
+    public Task CerrarSesionPorCaducidadAsync() => CerrarAsync(porCaducidad: true);
+
+    /// <inheritdoc/>
+    public bool TomarAvisoDeCaducidad()
     {
+        var aviso = _avisoDeCaducidad;
+        _avisoDeCaducidad = false;
+        return aviso;
+    }
+
+    private async Task CerrarAsync(bool porCaducidad)
+    {
+        _avisoDeCaducidad = porCaducidad;
         await almacen.EliminarTokenAsync();
         NotifyAuthenticationStateChanged(Task.FromResult(Anonimo));
     }
@@ -240,7 +273,8 @@ public sealed class AutorizacionHandler(IAlmacenDeSesion almacen, IServiceProvid
     /// </summary>
     private async Task CerrarLaSesionAsync()
     {
-        await servicios.GetRequiredService<ISesionAutenticada>().CerrarSesionAsync();
+        // Por caducidad: si RedirigirALogin llega antes al login que este handler, también lo avisa (#483).
+        await servicios.GetRequiredService<ISesionAutenticada>().CerrarSesionPorCaducidadAsync();
         var navegacion = servicios.GetRequiredService<NavigationManager>();
         if (!RutasDeSesion.EstaEnElLogin(navegacion))
         {

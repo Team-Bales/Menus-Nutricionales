@@ -1,7 +1,9 @@
 ﻿@* Raíz del cliente: el enrutador con autorización. Cada página declara su rol con [Authorize]; si no
    lo cumple, se muestra AccesoDenegado o se redirige al login (ver NotAuthorized). *@
+@inject AuthenticationStateProvider EstadoDeAutenticacion
+
 <CascadingAuthenticationState>
-    <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+    <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)" OnNavigateAsync="ComprobarLaSesionAsync">
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <NotAuthorized Context="estado">
@@ -20,3 +22,11 @@
         </Found>
     </Router>
 </CascadingAuthenticationState>
+
+@code {
+    // El estado de la sesión que usa el enrutador solo cambia cuando alguien lo publica. Leerlo antes de cada
+    // navegación hace que un token que caducó con la pestaña abierta lleve al login antes de mostrar la página
+    // pedida, aunque esta no lea la sesión ni llame a la API (#483).
+    private async Task ComprobarLaSesionAsync(NavigationContext contexto)
+        => await EstadoDeAutenticacion.GetAuthenticationStateAsync();
+}

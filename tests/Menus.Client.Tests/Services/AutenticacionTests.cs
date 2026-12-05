@@ -328,6 +328,101 @@ public sealed class AutenticacionTests
         Assert.Null(almacen.Token);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(null)]
+    public async Task ProveedorDeEstadoDeAutenticacion_con_un_token_caducado_o_malformado_publica_el_estado_anonimo(int? minutos)
+    {
+        // #483: sin publicarlo, el router seguía con el usuario autenticado y la página no iba al login.
+        var token = minutos is { } m ? CrearToken(DateTimeOffset.UtcNow.AddMinutes(m), "Paciente") : "no-es-un-jwt";
+        var proveedor = new ProveedorDeEstadoDeAutenticacion(new AlmacenDeSesionFalso(token));
+        Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? publicado = null;
+        proveedor.AuthenticationStateChanged += estado => publicado = estado;
+
+        await proveedor.GetAuthenticationStateAsync();
+
+        Assert.NotNull(publicado);
+        Assert.False((await publicado).User.Identity!.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task ProveedorDeEstadoDeAutenticacion_con_un_token_caducado_avisa_de_la_caducidad_una_sola_vez()
+    {
+        var proveedor = new ProveedorDeEstadoDeAutenticacion(
+            new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(-1), "Paciente")));
+
+        await proveedor.GetAuthenticationStateAsync();
+        await proveedor.GetAuthenticationStateAsync();
+
+        Assert.True(proveedor.TomarAvisoDeCaducidad());
+        Assert.False(proveedor.TomarAvisoDeCaducidad());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProveedorDeEstadoDeAutenticacion_sin_token_o_con_uno_vigente_no_publica_ni_avisa(bool conToken)
+    {
+        var token = conToken ? CrearToken(DateTimeOffset.UtcNow.AddMinutes(5), "Paciente") : null;
+        var proveedor = new ProveedorDeEstadoDeAutenticacion(new AlmacenDeSesionFalso(token));
+        var publicaciones = 0;
+        proveedor.AuthenticationStateChanged += _ => publicaciones++;
+
+        await proveedor.GetAuthenticationStateAsync();
+
+        Assert.Equal(0, publicaciones);
+        Assert.False(proveedor.TomarAvisoDeCaducidad());
+    }
+
+    [Fact]
+    public async Task CerrarSesionPorCaducidadAsync_borra_el_token_publica_el_estado_anonimo_y_avisa_de_la_caducidad()
+    {
+        var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(5), "Admin"));
+        var proveedor = new ProveedorDeEstadoDeAutenticacion(almacen);
+        Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? publicado = null;
+        proveedor.AuthenticationStateChanged += estado => publicado = estado;
+
+        await proveedor.CerrarSesionPorCaducidadAsync();
+
+        Assert.Null(almacen.Token);
+        Assert.False((await publicado!).User.Identity!.IsAuthenticated);
+        Assert.True(proveedor.TomarAvisoDeCaducidad());
+    }
+
+    [Fact]
+    public async Task CerrarSesionAsync_y_IniciarSesionAsync_olvidan_el_aviso_de_caducidad()
+    {
+        // Un cierre de sesión a mano o un nuevo inicio no deben mostrar «Tu sesión caducó» en el login.
+        var proveedor = new ProveedorDeEstadoDeAutenticacion(new AlmacenDeSesionFalso());
+
+        await proveedor.CerrarSesionPorCaducidadAsync();
+        await proveedor.CerrarSesionAsync();
+        var trasCerrar = proveedor.TomarAvisoDeCaducidad();
+        await proveedor.CerrarSesionPorCaducidadAsync();
+        await proveedor.IniciarSesionAsync(CrearToken(DateTimeOffset.UtcNow.AddMinutes(5), "Paciente"));
+        var trasIniciar = proveedor.TomarAvisoDeCaducidad();
+
+        Assert.False(trasCerrar);
+        Assert.False(trasIniciar);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AutorizacionHandler_cierra_la_sesion_por_caducidad_con_un_token_caducado_o_rechazado(bool caducado)
+    {
+        // Así el aviso no depende de quién navegue primero al login, el handler o RedirigirALogin (#483).
+        using var contexto = new BunitContext();
+        var sesion = new SesionAutenticadaFalsa();
+        var minutos = caducado ? -1 : 5;
+        var almacen = new AlmacenDeSesionFalso(CrearToken(DateTimeOffset.UtcNow.AddMinutes(minutos), "Admin"));
+        using var cliente = CrearCliente(contexto, almacen, sesion, new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+        await cliente.GetAsync("api/menus");
+
+        Assert.True(sesion.SeCerroPorCaducidad);
+    }
+
     [Fact]
     public async Task ProveedorDeEstadoDeAutenticacion_reconoce_varios_roles_en_un_array()
     {

@@ -62,6 +62,9 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public ApiException? ErrorAlCargarFichaPlato { get; set; }
     public ApiException? ErrorAlGuardarFichaAlimento { get; set; }
     public ApiException? ErrorAlGuardarFichaPlato { get; set; }
+    /// <summary>Si se indica, el guardado de la ficha de un alimento no termina hasta que se complete.</summary>
+    public TaskCompletionSource? PausaAlGuardarFicha { get; set; }
+    public int GuardadosDeFicha { get; private set; }
     public (Guid Id, FichaNutricional Ficha)? UltimaFichaAlimentoGuardada { get; private set; }
     public (Guid Id, FichaNutricional Ficha)? UltimaFichaPlatoGuardada { get; private set; }
     public Guid? UltimoIdDeFichaAlimentoCargada { get; private set; }
@@ -374,7 +377,14 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         }
 
         FichaAlimento = ficha;
-        return Resultado(ErrorAlGuardarFichaAlimento, ficha);
+        GuardadosDeFicha++;
+        return PausaAlGuardarFicha is { } pausa ? TrasLaPausaAsync(pausa, ficha) : Resultado(ErrorAlGuardarFichaAlimento, ficha);
+    }
+
+    private static async Task<FichaNutricional> TrasLaPausaAsync(TaskCompletionSource pausa, FichaNutricional ficha)
+    {
+        await pausa.Task;
+        return ficha;
     }
 
     public Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)

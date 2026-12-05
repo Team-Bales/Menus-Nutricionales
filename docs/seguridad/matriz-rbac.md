@@ -50,7 +50,9 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Menú | Listar | ✗ | ✓ | ✓ |
 | Menú | Generar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
 | Servicio y consumo | Registrar | · | ✓ | ✗ |
-| Paciente | Gestionar | ✗ | ✓ | ✓ |
+| Paciente | Listar o inscribir en una dieta | ✗ | ✓ | ✓ |
+| Paciente | Editar sus datos o retirarlo de una dieta | ✗ | ✗ | ✓ |
+| Paciente | Registrar o revocar su consentimiento para la IA | ✗ | · | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
 | Sala | Leer | ✗ | ✓ | ✓ |
 | Sala | Crear, editar o borrar | ✗ | ✗ | ✓ |
@@ -161,13 +163,13 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 |---|---|---|---|---|---|
 | `GET /api/pacientes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/pacientes/{id}` | — | · | ✓ | ✓ | PacientePropioOPersonal |
-| `PUT /api/pacientes/{id}` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `PUT /api/pacientes/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/pacientes/{id}/dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `DELETE /api/pacientes/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/pacientes/{id}/menus` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 | `GET /api/pacientes/{id}/consumos` | — | · | ✓ | ✓ | PacientePropioOPersonal |
-| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
-| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | · | ✓ | NutricionistaOAdmin |
+| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 
 > En el detalle (`GET /api/pacientes/{id}`), `menus` y `consumos`, el Paciente solo pasa si el `entidad_id`
 > del token coincide con el `id` de la ruta; si no, 403 (#77, #285).
@@ -175,11 +177,15 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 > La baja de una dieta (`DELETE /api/pacientes/{id}/dietas/{dietaId}`) queda reservada al Admin (#77): el
 > nutricionista puede inscribir, pero no retirar la inscripción.
 >
+> La edición de los datos del paciente (`PUT /api/pacientes/{id}`: nombre, edad y sala) queda reservada al Admin,
+> como el alta (#478).
+>
 > En el detalle del paciente (`GET /api/pacientes/{id}`), quién registró o revocó el consentimiento (usuario y correo)
 > solo lo ve el personal; el paciente recibe el estado y la fecha (#334).
 >
-> El consentimiento para la IA (#334) lo registran y lo revocan el Nutricionista y el Admin; el paciente no lo gestiona
-> por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
+> El consentimiento para la IA (#334) lo registran y lo revocan el Admin y el Nutricionista que atiende al paciente, es
+> decir, el autorizado en al menos una de las dietas en las que está inscrito (#478; a otro nutricionista, 403); el
+> paciente no lo gestiona por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
 
 ### Salas
 
@@ -301,6 +307,7 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
 | RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
 | — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
+| — | `RegistrarConsentimientoIAHandler`, `RevocarConsentimientoIAHandler` | Solo el Admin o un nutricionista autorizado en alguna dieta del paciente (#478): 404 del paciente antes que 403; un paciente sin dietas, solo el Admin. |
 | RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. |
 | RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. |
 | RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. |

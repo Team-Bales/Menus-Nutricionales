@@ -39,7 +39,7 @@ public sealed record PacienteDetalleDto(
     int Edad,
     SalaDelPacienteDto Sala,
     IReadOnlyList<DietaInscritaDto> Dietas,
-    ConsentimientoIADto? ConsentimientoIA = null);
+    ConsentimientoIADto ConsentimientoIA);
 
 /// <summary>
 /// Consentimiento del paciente para el uso de sus datos clínicos en el soporte de IA (#334).

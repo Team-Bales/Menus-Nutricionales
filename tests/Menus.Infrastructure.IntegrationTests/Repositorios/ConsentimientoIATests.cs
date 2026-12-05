@@ -19,6 +19,9 @@ namespace Menus.Infrastructure.IntegrationTests.Repositorios;
 /// filas incoherentes (<c>ck_pacientes_consentimiento_ia_coherente</c>) y un registrador inexistente, y la migración
 /// sube y baja.
 /// </summary>
+/// <remarks>
+/// Requieren contenedor PostgreSQL (Testcontainers): no se ejecutan en este equipo sin Docker; la CI las corre.
+/// </remarks>
 [Collection("PostgreSQL")]
 public sealed class ConsentimientoIATests : IAsyncLifetime
 {

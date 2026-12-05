@@ -35,12 +35,14 @@ internal sealed class ObtenerPacienteHandler(
                 .OrderBy(d => d.Nombre, StringComparer.CurrentCulture),
         ];
 
+        // Solo el personal ve quién registró o revocó el consentimiento; el paciente recibe el estado y la fecha.
         var esPersonal = identidad.Rol is RolesUsuario.Admin or RolesUsuario.Nutricionista;
 
         // El usuario que registró el consentimiento existe mientras la fila lo referencia (FK con ON DELETE RESTRICT).
         var registradoPor = esPersonal && paciente.RegistradoPorUsuarioId is { } usuarioId
             ? (await usuarios.GetByIdAsync(usuarioId, ct))?.Email
             : null;
+
         var consentimiento = ConsentimientoIADto.Desde(paciente, registradoPor);
 
         return new PacienteDetalleDto(

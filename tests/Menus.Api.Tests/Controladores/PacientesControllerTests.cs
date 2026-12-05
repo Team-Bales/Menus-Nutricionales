@@ -55,7 +55,8 @@ public sealed class PacientesControllerTests
     public async Task Obtener_arma_la_consulta_con_el_id_de_la_ruta()
     {
         var id = Guid.NewGuid();
-        var dto = new PacienteDetalleDto(id, "Ana", 30, new SalaDelPacienteDto(Sala, "Sala A"), []);
+        var dto = new PacienteDetalleDto(id, "Ana", 30, new SalaDelPacienteDto(Sala, "Sala A"), [],
+            new ConsentimientoIADto(false, null, null, null));
         _despachador.Resultado = dto;
 
         var respuesta = await Controlador.Obtener(id, CancellationToken.None);

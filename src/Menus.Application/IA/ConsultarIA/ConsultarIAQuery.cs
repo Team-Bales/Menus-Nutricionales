@@ -1,5 +1,6 @@
 using FluentValidation;
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus;
 using Menus.Application.IA.Orquestacion;
 using Menus.Domain;
 using Menus.Domain.Abstractions.Repositories;
@@ -28,11 +29,16 @@ public sealed record ConsultarIAQuery(
 /// </remarks>
 internal sealed class ConsultarIAHandler(
     IValoracionRepository valoraciones,
+    IMenuRepository menus,
     IIdentidadAutenticada identidad,
+    INutricionistaRepository nutricionistas,
     ExplicadorIA explicador) : IHandler<ConsultarIAQuery, RespuestaIADto>
 {
-    /// <exception cref="AccesoDenegadoException">Si quien la pide no es un nutricionista.</exception>
-    /// <exception cref="NoEncontradoException">Si la valoración no existe.</exception>
+    /// <exception cref="AccesoDenegadoException">
+    /// Si quien la pide no es un nutricionista, o si el nutricionista no está autorizado para la dieta del menú
+    /// de la valoración (RF-07).
+    /// </exception>
+    /// <exception cref="NoEncontradoException">Si la valoración o su menú no existen.</exception>
     public async Task<RespuestaIADto> HandleAsync(ConsultarIAQuery solicitud, CancellationToken ct)
     {
         if (identidad.Rol != RolesUsuario.Nutricionista)
@@ -42,6 +48,11 @@ internal sealed class ConsultarIAHandler(
 
         var valoracion = await valoraciones.GetByIdAsync(solicitud.ValoracionId, ct)
             ?? throw new NoEncontradoException("valoración", solicitud.ValoracionId);
+
+        var menu = await menus.GetByIdAsync(valoracion.MenuId, ct)
+            ?? throw new NoEncontradoException("menú", valoracion.MenuId);
+
+        await AutorizacionPorDieta.ComprobarAsync(identidad, nutricionistas, menu.DietaId, ct);
 
         return await explicador.ConsultarAsync(solicitud.Tarea, valoracion, solicitud.Bloques, solicitud.Pregunta, ct);
     }

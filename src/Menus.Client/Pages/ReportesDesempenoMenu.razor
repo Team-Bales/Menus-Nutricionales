@@ -1,0 +1,251 @@
+@* Reporte 4 (/reportes/desempeno-menu): aceptaciones y rechazos de los pacientes ante los ítems de un menú.
+   Se elige la dieta y después el menú. Tabla ordenable, gráfico de tasa de aceptación y exportación a PDF.
+   El Admin elige entre todas las dietas; un nutricionista, solo entre las suyas, que son las únicas cuyos menús puede
+   listar (RF-07). *@
+@page "/reportes/desempeno-menu"
+@using System.Security.Claims
+@attribute [Authorize(Roles = RolesDeUsuario.Personal)]
+@inject IReportesApi Api
+@inject ICatalogoApi Catalogo
+@inject IMenusApi Menus
+@inject IAdministracionApi Administracion
+@inject AuthenticationStateProvider Estado
+
+<PageTitle>Desempeño ante un menú</PageTitle>
+
+<EncabezadoDeImpresion Titulo="Desempeño ante un menú"
+                       Subtitulo="Aceptaciones y rechazos de los pacientes ante los ítems de un menú." />
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Desempeño ante un menú</h1>
+        <p class="page-subtitle">Aceptaciones y rechazos de los pacientes ante los ítems de un menú.</p>
+    </div>
+    <div class="page-actions">
+        <BotonExportarPdf />
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+<div class="card shadow-sm mb-4 no-print">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="form-label" for="dieta">Dieta</label>
+                <select id="dieta" class="form-select" @bind="_dietaId" @bind:after="CargarMenusAsync">
+                    @foreach (var dieta in _dietas)
+                    {
+                        <option value="@dieta.Id">@dieta.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label" for="menu">Menú</label>
+                <select id="menu" class="form-select" @bind="_menuId" @bind:after="CargarAsync">
+                    @foreach (var menu in _menus)
+                    {
+                        <option value="@menu.Id">@EtiquetaDeMenu(menu)</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando el reporte…" />
+}
+else if (_error is null && _menus.Count == 0)
+{
+    <EstadoVacio Texto="La dieta no tiene menús." Detalle="Generá un menú para la dieta antes de consultar su desempeño." />
+}
+else if (_filas is not null)
+{
+    <div class="row g-4">
+        <div class="col-12 col-xl-5">
+            <GraficoDeBarras Titulo="Tasa de aceptación por ítem" Datos="_barras" Sufijo=" %" />
+        </div>
+        <div class="col-12 col-xl-7">
+            <div class="table-responsive data-table">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <EncabezadoOrdenable Titulo="Ítem" Columna="item" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Clase" Columna="clase" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Nivel calórico" Columna="nivelCalorico" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Servicios" Columna="serviciosConConsumo" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Aceptaciones" Columna="aceptaciones" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Rechazos" Columna="rechazos" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Tasa" Columna="tasaAceptacion" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_filas.Count == 0)
+                        {
+                            <tr><td colspan="7"><EstadoVacio Texto="El menú no tiene consumos registrados." /></td></tr>
+                        }
+                        @foreach (var fila in _filas)
+                        {
+                            <tr>
+                                <td>@fila.Item</td>
+                                <td>@fila.Clase</td>
+                                <td>@fila.NivelCalorico</td>
+                                <td>@fila.ServiciosConConsumo</td>
+                                <td>@fila.Aceptaciones</td>
+                                <td>@fila.Rechazos</td>
+                                <td>@(fila.TasaAceptacion is { } tasa ? $"{tasa:P0}" : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted small">@_filas.Count resultado(s).</p>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Dieta> _dietas = [];
+    private IReadOnlyList<MenuResumen> _menus = [];
+    private IReadOnlyList<DesempenoItem>? _filas;
+    private IReadOnlyList<BarraDeGrafico> _barras = [];
+    private Guid? _dietaId;
+    private Guid? _menuId;
+    private OrdenDeReporte _orden = new("tasaAceptacion", "desc");
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        var hayDietas = false;
+        try
+        {
+            var todas = await Catalogo.ListarTodasLasDietasAsync();
+            hayDietas = todas.Count > 0;
+            _dietas = usuario.IsInRole(RolesDeUsuario.Admin) ? todas : await SoloLasAutorizadasAsync(usuario, todas);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _error = ex is ApiException api ? api.Message : MensajesDeConexion.SinServidor;
+            _cargando = false;
+            return;
+        }
+
+        if (_dietas.Count == 0)
+        {
+            _error = hayDietas ? "No estás autorizado en ninguna dieta." : "No hay dietas registradas.";
+            _cargando = false;
+            return;
+        }
+
+        _dietaId = _dietas[0].Id;
+        await CargarMenusAsync();
+    }
+
+    /// <summary>
+    /// Las dietas en las que está autorizado el nutricionista de la sesión: la API no le deja listar los menús de las
+    /// demás (RF-07, #410). Sin su identificador en la sesión no hay ninguna.
+    /// </summary>
+    private async Task<IReadOnlyList<Dieta>> SoloLasAutorizadasAsync(ClaimsPrincipal usuario, IReadOnlyList<Dieta> dietas)
+    {
+        if (!Guid.TryParse(usuario.FindFirst(ClaimsDeSesion.EntidadId)?.Value, out var nutricionistaId))
+        {
+            return [];
+        }
+
+        var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
+        return [.. dietas.Where(d => detalle.DietasAutorizadas.Any(a => a.DietaId == d.Id))];
+    }
+
+    private async Task CargarMenusAsync()
+    {
+        if (_dietaId is not { } dietaId)
+        {
+            return;
+        }
+
+        _cargando = true;
+        _error = null;
+        _filas = null;
+        _barras = [];
+        try
+        {
+            _menus = (await Menus.ListarPorDietaAsync(dietaId, 1, 100)).Data;
+            _menuId = _menus.Count == 0 ? null : _menus[0].Id;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _menus = [];
+            _menuId = null;
+            _cargando = false;
+            return;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+            _menus = [];
+            _menuId = null;
+            _cargando = false;
+            return;
+        }
+
+        if (_menuId is null)
+        {
+            _cargando = false;
+            return;
+        }
+
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_menuId is not { } menuId)
+        {
+            return;
+        }
+
+        _cargando = true;
+        _error = null;
+        try
+        {
+            _filas = await Api.DesempenoMenuAsync(menuId, _orden);
+            _barras = [.. _filas.Select(fila => new BarraDeGrafico(
+                fila.Item,
+                (double)(fila.TasaAceptacion ?? 0) * 100))];
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _filas = null;
+            _barras = [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _error = MensajesDeConexion.SinServidor;
+            _filas = null;
+            _barras = [];
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task OrdenarAsync(string columna)
+    {
+        _orden = _orden.AlPulsar(columna);
+        return CargarAsync();
+    }
+
+    private static string EtiquetaDeMenu(MenuResumen menu)
+        => $"Menú del {menu.FechaCreacion:dd/MM/yyyy HH:mm} ({menu.Estado})";
+}

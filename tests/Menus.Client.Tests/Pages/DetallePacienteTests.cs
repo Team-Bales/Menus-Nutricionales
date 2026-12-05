@@ -81,6 +81,32 @@ public sealed class DetallePacienteTests : BunitContext
     }
 
     [Fact]
+    public void El_admin_ve_el_enlace_para_editar()
+    {
+        ComoAdmin();
+        Servicios(new AdministracionApiFalsa());
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Editar", cut.Markup));
+
+        var enlace = cut.FindAll("a").Single(a => a.TextContent.Trim() == "Editar");
+
+        Assert.Equal($"admin/pacientes/{AdministracionApiFalsa.PacienteId}/editar", enlace.GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Un_nutricionista_no_ve_el_enlace_para_editar()
+    {
+        ComoNutricionista();
+        Servicios(new AdministracionApiFalsa());
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+
+        Assert.DoesNotContain(cut.FindAll("a"), a => a.TextContent.Trim() == "Editar");
+    }
+
+    [Fact]
     public void Un_nutricionista_no_ve_el_boton_de_desinscribir()
     {
         ComoNutricionista();

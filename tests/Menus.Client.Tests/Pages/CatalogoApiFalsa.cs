@@ -27,6 +27,9 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public List<Nomenclador> Programas { get; set; } = [new(Programa, "Atención primaria")];
     public List<Nomenclador> Especialidades { get; set; } = [new(Especialidad, "Nutrición clínica")];
     public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())];
+    /// <summary>Si es verdadero, el listado de platos devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarPlatos { get; set; }
+
     public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), 2)];
     public List<Dieta> Dietas { get; set; } = [new(DietaId, "Dieta basal", Programa, 1, 1)];
     public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), [new(AlimentoId, "Avena", 100m)]);
@@ -42,7 +45,7 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public ApiException? ErrorAlEliminar { get; set; }
     public ApiException? ErrorAlAgregarIngrediente { get; set; }
     public ApiException? ErrorAlQuitarIngrediente { get; set; }
-    public ApiException? ErrorAlCargarDieta { get; set; }
+    public Exception? ErrorAlCargarDieta { get; set; }
     public Exception? ErrorDeConexion { get; set; }
     public ApiException? ErrorAlGuardarDieta { get; set; }
     public ApiException? ErrorAlEliminarDieta { get; set; }
@@ -86,6 +89,23 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public Dictionary<Guid, List<Nomenclador>> Exclusiones { get; } = [];
     public (Guid Restriccion, Guid Grupo)? UltimaExclusion { get; private set; }
     public (Guid Restriccion, Guid Grupo)? UltimaExclusionQuitada { get; private set; }
+
+    // Disponibilidad calórica de la dieta (R1, #395).
+    public static readonly Guid NivelBajo = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+    public static readonly Guid NivelMedio = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
+    public static readonly Guid NivelAlto = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003");
+
+    public DisponibilidadCalorica Disponibilidad { get; set; } = new(DietaId,
+    [
+        new(NivelBajo, "Bajo", 20, 6),
+        new(NivelMedio, "Medio", 14, 3),
+        new(NivelAlto, "Alto", 7, 1),
+    ]);
+
+    public Exception? ErrorAlCargarDisponibilidad { get; set; }
+    public TaskCompletionSource? PausaAlCargarDisponibilidad { get; set; }
+    public List<Guid> ConsultasDeDisponibilidad { get; } = [];
+    public int DisponibilidadesEntregadas { get; private set; }
 
     public async Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default)
     {
@@ -196,10 +216,23 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     }
 
     public Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
-        => Resultado<IReadOnlyList<Dieta>>(ErrorAlCargarDieta, [.. Dietas]);
+        => Resultado<IReadOnlyList<Dieta>>(ErrorDeConexion ?? ErrorAlCargarDieta, [.. Dietas]);
 
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => Resultado(ErrorAlCargarDieta, DietaDetalle);
+
+    public async Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default)
+    {
+        ConsultasDeDisponibilidad.Add(dietaId);
+        if (PausaAlCargarDisponibilidad is not null)
+        {
+            await PausaAlCargarDisponibilidad.Task;
+        }
+
+        var disponibilidad = await Resultado(ErrorAlCargarDisponibilidad, Disponibilidad with { DietaId = dietaId });
+        DisponibilidadesEntregadas++;
+        return disponibilidad;
+    }
 
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default)
     {
@@ -260,7 +293,8 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaPlatos = (grupo, tipo, nivel, page, size);
-        return Resultado(ErrorAlCargarPlato, new Pagina<Plato>([.. Platos], Platos.Count, page, size));
+        IReadOnlyList<Plato> pagina = PaginarPlatos ? [.. Platos.Skip((page - 1) * size).Take(size)] : [.. Platos];
+        return Resultado(ErrorAlCargarPlato, new Pagina<Plato>(pagina, Platos.Count, page, size));
     }
 
     public Task<PlatoDetalle> ObtenerPlatoAsync(Guid id, CancellationToken ct = default)

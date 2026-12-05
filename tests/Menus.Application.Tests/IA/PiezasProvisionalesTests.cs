@@ -293,6 +293,32 @@ public sealed class PiezasProvisionalesTests
         Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
     }
 
+    // Issue 3: nombre compuesto "Ana-María" debe separarse por guion (y apóstrofo).
+    [Theory]
+    [InlineData("Ana-María")]
+    [InlineData("Ana María")]  // control: espacio ya funciona
+    [InlineData("O'Brien")]
+    [InlineData("D'Angelo")]
+    public void El_auditor_separa_partes_por_guion_y_apostrofo(string nombre)
+    {
+        var caso = new ContextoDeCaso([Paciente with { Nombre = $"{nombre} López" }], new DateOnly(2026, 11, 22));
+        // La primera parte del nombre compuesto debe bloquear
+        var primeraParte = nombre.Split(['-', '\'']).First();
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], $"{primeraParte} consulta hoy").Prompt;
+
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
+    }
+
+    // Issue 3b: el nombre completo compuesto SÍ debe bloquear en todo el prompt
+    [Fact]
+    public void El_auditor_bloquea_nombre_completo_compuesto_en_todo_el_prompt()
+    {
+        var caso = new ContextoDeCaso([Paciente with { Nombre = "Ana-María López" }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Paciente Ana-María López ingresa")], null).Prompt;
+
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
+    }
+
     // ---- intérprete ----
 
     [Fact]

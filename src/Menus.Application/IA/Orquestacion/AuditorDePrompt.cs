@@ -105,11 +105,15 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
 
     /// <summary>
     /// Obtiene las partes significativas del nombre (nombre y apellidos), quitando partículas.
+    /// Separa por espacios, tabulaciones, saltos de línea, <b>guiones</b> y <b>apóstrofos</b>.
     /// </summary>
     private static List<string> ObtenerPartesNombre(string nombreCompleto)
     {
         var partes = new List<string>();
-        var palabras = nombreCompleto.Trim().Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+
+        // Separadores: espacios en blanco, guiones y apóstrofos
+        var separadores = new[] { ' ', '\t', '\n', '\r', '-', '\'', '’' };
+        var palabras = nombreCompleto.Trim().Split(separadores, StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var palabra in palabras)
         {

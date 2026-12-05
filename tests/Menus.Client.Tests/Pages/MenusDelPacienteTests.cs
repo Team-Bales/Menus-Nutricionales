@@ -508,10 +508,66 @@ public sealed class MenusDelPacienteTests : BunitContext
         Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
     }
 
-    private MenusApiFalsa Servicios()
+    [Fact]
+    public void Con_reloj_fijado_a_23_30_utc_hoy_es_el_dia_d_en_servicios()
+    {
+        // Día D a las 23:30 UTC: "hoy" debe ser D aunque el entorno real sea otro día.
+        var instante = new DateTimeOffset(2026, 6, 15, 23, 30, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = Servicios(new FakeTimeProvider(instante));
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal, aprobadoEl: hoy.AddDays(-1).ToDateTime(TimeOnly.MinValue))];
+        var cut = Render();
+        AbrirServicio(cut);
+
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("max"));
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("value"));
+
+        cut.Find("#fecha-servicio").Change(hoy.ToString("yyyy-MM-dd"));
+        cut.Find("#formulario-servicio").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Servicio registrado.", cut.Markup));
+        Assert.Equal(hoy, api.UltimoServicio!.Value.Servicio.Fecha);
+    }
+
+    [Fact]
+    public void Con_reloj_fijado_a_00_30_utc_del_dia_siguiente_hoy_es_ese_dia_en_servicios()
+    {
+        // Día D+1 a las 00:30 UTC: "hoy" debe ser D+1, no D.
+        var instante = new DateTimeOffset(2026, 6, 16, 0, 30, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = Servicios(new FakeTimeProvider(instante));
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
+        var cut = Render();
+        AbrirServicio(cut);
+
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("max"));
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Menu_aprobado_hoy_en_utc_min_igual_max_nunca_mayor_en_servicios()
+    {
+        // Menú aprobado hoy (D) a las 23:00 UTC; el reloj marca 23:30 UTC del mismo día.
+        // min (aprobación) y max (hoy) deben ser D, nunca min > max.
+        var instante = new DateTimeOffset(2026, 6, 15, 23, 30, 0, TimeSpan.Zero);
+        var aprobado = DateOnly.FromDateTime(instante.DateTime);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = Servicios(new FakeTimeProvider(instante));
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal, aprobadoEl: aprobado.ToDateTime(TimeOnly.MinValue))];
+        var cut = Render();
+        AbrirServicio(cut);
+
+        var max = cut.Find("#fecha-servicio").GetAttribute("max");
+        var min = cut.Find("#fecha-servicio").GetAttribute("min");
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), max);
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), min);
+        Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
+    }
+
+    private MenusApiFalsa Servicios(TimeProvider? tiempo = null)
     {
         var api = new MenusApiFalsa();
         Services.AddSingleton<IMenusApi>(api);
+        Services.AddSingleton(tiempo ?? TimeProvider.System);
         return api;
     }
 

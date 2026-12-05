@@ -32,6 +32,9 @@ builder.Services.AddScoped<ISesionAutenticada>(sp => sp.GetRequiredService<Prove
 // falta de conexión o de respuesta a tiempo (30 s) en un ApiException con el mensaje de conexión, que todas las
 // páginas ya muestran (#388).
 builder.Services.AddScoped<AutorizacionHandler>();
+// Reloj del cliente: usa el del sistema para que el código use siempre UTC (como la API) y pueda
+// reemplazarse por un FakeTimeProvider en las pruebas (ver TimeProviderFalso).
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped(sp => ClienteHttpDeApi.Crear(
     sp.GetRequiredService<AutorizacionHandler>(),
     new HttpClientHandler(),

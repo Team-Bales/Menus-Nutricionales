@@ -1580,7 +1580,7 @@ code { color: var(--brand-700); }
 
 @media (max-width: 480px) {
     .topbar-breadcrumb { display: none; }
-    .stats-grid, .quick-grid { grid-template-columns: 1fr; }
+    .stats-grid, .quick-grid, .reportes-grid { grid-template-columns: 1fr; }
     .page-actions { width: 100%; }
     .page-actions .btn { flex: 1; }
 }

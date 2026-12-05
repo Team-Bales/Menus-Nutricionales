@@ -18,10 +18,18 @@ publish/
 
 # --- Tests / cobertura ---
 TestResults/
+test-results/
 coverage/
 *.trx
 *.coverage
 *.coveragexml
+
+# --- Pruebas E2E (#92): estados de autenticación, traces y capturas ---
+test-results/storage/
+test-results/traces/
+test-results/screenshots/
+playwright-report/
+trace.zip
 
 # --- Docker ---
 docker-compose.override.yml

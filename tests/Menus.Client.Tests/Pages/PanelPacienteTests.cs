@@ -603,6 +603,22 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void El_enlace_de_una_valoracion_sin_resultado_lo_dice_en_vez_de_dejar_un_hueco()
+    {
+        var api = new PanelPacienteApiFalsa();
+        var fecha = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        api.Valoraciones = [api.Valoraciones[0] with { Resultado = null, FechaValoracion = fecha }];
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Single(EnlacesAExplicacion(cut)));
+        Assert.Equal(
+            $"Ver explicación de la valoración sin resultado del {fecha.ToLocalTime():dd/MM/yyyy}",
+            EnlacesAExplicacion(cut)[0].GetAttribute("aria-label"));
+    }
+
+    [Fact]
     public void Sin_valoraciones_no_hay_enlaces_a_la_explicacion()
     {
         var api = new PanelPacienteApiFalsa { Valoraciones = [] };

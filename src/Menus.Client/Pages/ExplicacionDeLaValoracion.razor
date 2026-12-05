@@ -12,7 +12,7 @@
             <h1 id="titulo-explicacion" class="h2">Explicación de la valoración</h1>
         </div>
         @* El personal también llega aquí, desde la pestaña de IA, y para ellos «Mi atención» no existe. *@
-        <AuthorizeView Roles="@RolesDeUsuario.Paciente" Context="permiso">
+        <AuthorizeView Roles="@RolesDeUsuario.Paciente">
             <a class="btn btn-outline-secondary btn-sm no-print" href="mi-atencion">Volver a mi atención</a>
         </AuthorizeView>
     </div>

@@ -305,12 +305,14 @@ public sealed class PacientesTests : BunitContext
     public void Mientras_carga_usa_el_estado_de_carga_compartido()
     {
         ComoAdmin();
-        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        var api = new AdministracionApiFalsa { PausaAlListarPacientes = new TaskCompletionSource() };
+        Services.AddSingleton<IAdministracionApi>(api);
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
         Assert.Contains("loading-state", cut.Markup);
+        api.PausaAlListarPacientes.SetResult();
     }
 
     [Fact]

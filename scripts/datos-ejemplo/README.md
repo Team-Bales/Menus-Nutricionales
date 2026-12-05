@@ -10,6 +10,7 @@ valoraciones, revalorizaciones, usuarios y las fichas nutricionales de MongoDB.
 | `datos-ejemplo.sql` | Datos de PostgreSQL, en una sola transacción. **Generado**: no se edita a mano. |
 | `fichas-nutricionales.js` | Fichas nutricionales de MongoDB (mongosh). **Generado**: no se edita a mano. |
 | `generar.py` | El generador. Es determinista (semilla fija): siempre produce los mismos datos y los mismos identificadores. |
+| `test_generar.py` | Pruebas del generador. |
 | `cargar.sh` | Carga los dos archivos en los contenedores de `docker compose`. |
 
 > **Solo para entornos de demostración.** Todos los usuarios comparten la contraseña `Demo1234!`.
@@ -22,36 +23,59 @@ valoraciones, revalorizaciones, usuarios y las fichas nutricionales de MongoDB.
 | Nutricionistas | 10 | 3 jefes de nutrición; 1 recién incorporado, sin dietas autorizadas |
 | Dietas | 8 | 2 pediátricas, 3 oncológicas, 3 geriátricas; una recién creada, sin menús ni pacientes |
 | Pacientes | 48 | De 2 a 93 años; algunos inscritos en dos dietas y 4 recién ingresados, sin dieta |
-| Alimentos | 66 | De los 5 grupos, los 4 tipos de preparación y los 3 niveles calóricos |
-| Platos | 27 | Cada uno con su composición (de 1 a 3 alimentos, con cantidad) |
-| Menús | 57 | 42 aprobados, 8 rechazados (cada uno con su menú de reemplazo), 7 pendientes de revisión |
-| Asignaciones | 178 | Solo de menús aprobados, a pacientes inscritos en la dieta del menú |
-| Servicios | 365 | De 1 a 3 por asignación, siempre después de la aprobación |
-| Consumos | 1534 | Por ítem servido, con su aceptación |
-| Valoraciones | 188 | Algunas asignaciones valoradas dos veces (seguimiento) |
-| Revalorizaciones | 10 | 7 atendidas (con la valoración que generaron) y 3 pendientes |
+| Alimentos | 69 | De los 5 grupos, los 4 tipos de preparación y los 3 niveles calóricos; 3 son condimentos que solo van dentro de platos |
+| Platos | 27 | Cada uno con su composición (de 1 a 4 alimentos, con cantidad) |
+| Menús | 64 | De abril a noviembre de 2026: 48 aprobados, 9 rechazados (cada uno con su menú de reemplazo) y 7 pendientes de revisión |
+| Asignaciones | 204 | Solo de menús aprobados, a pacientes inscritos en la dieta del menú |
+| Servicios | 405 | De 1 a 3 por asignación, siempre después de la aprobación |
+| Consumos | 1628 | Por ítem servido, con su aceptación |
+| Valoraciones | 205 | Con los cinco resultados; algunas asignaciones valoradas dos veces (seguimiento) |
+| Revalorizaciones | 15 | 10 atendidas (con la valoración que generaron) y 5 pendientes |
 | Usuarios | 59 | 1 administrador, los 10 nutricionistas y los 48 pacientes |
-| Fichas (MongoDB) | 84 | Simples y compuestas; algunos ítems sin ficha, porque la ficha es opcional |
+| Fichas (MongoDB) | 87 | Simples y compuestas; algunos ítems sin ficha, porque la ficha es opcional |
 
 Además, el catálogo de **Excluye** gana una fila: la restricción *Sin lactosa* excluye el grupo *Lácteos*.
 
 ### Casos que se pueden ver a propósito
 
-- **Menús rechazados con reemplazo:** cada dieta tiene uno (la hipoglucídica, dos), con observaciones del jefe y un
-  menú de reemplazo aprobado de la misma dieta. Aparecen en la consulta 3.
-- **Menús manuales que no cumplen sus parámetros:** el menú 3 declara 6 ítems y tiene 5; el 19 incluye una bebida que
-  su distribución no prevé; el 43 incluye arroz blanco en una dieta con los cereales restringidos (y por eso se
+- **Menús rechazados con reemplazo:** todas las dietas con menús tienen al menos uno, salvo la de fácil
+  masticación; la oncológica hiperproteica, la hiposódica y la hipoglucídica, dos. Cada rechazo tiene las
+  observaciones del jefe y un menú de reemplazo aprobado de la misma dieta. Aparecen en la consulta 3.
+- **Menús manuales que no cumplen sus parámetros:** el menú 3 declara 6 ítems y tiene 5; el 22 incluye una bebida que
+  su distribución no prevé; el 51 incluye arroz blanco en una dieta con los cereales restringidos (y por eso se
   rechazó). La consulta 5 los marca.
 - **Restricciones respetadas al elegir ítems:** la dieta sin gluten no tiene ítems con gluten; la sin lactosa, ninguno
   con leche; la hiposódica, ninguno con más de 300 mg de sodio; la hipoglucídica, ningún dulce.
-- **Aceptación con patrón:** algunas verduras y legumbres (brócoli, espinaca, quimbombó, lentejas…) se rechazan más.
-  Se ve en las consultas 4 y 6b.
+- **Aceptación con patrón:** algunas verduras y legumbres (lentejas, berenjena, el pescado con vegetales…) se
+  rechazan más. Se ve en las consultas 4 y 6b.
 - **Correlación nivel calórico–resultado con signo distinto según la dieta:** positiva en la hiperproteica
-  oncológica (≈ 0,63) y en las pediátricas, negativa en la hiposódica (≈ −0,55) y la hipoglucídica (≈ −0,68), y débil
-  en las demás. La dieta de transición, sin menús valorados, da NULL (consulta 6a).
+  oncológica (≈ 0,85) y la normocalórica pediátrica (≈ 0,41), negativa en la hipoglucídica (≈ −0,87) y la hiposódica
+  (≈ −0,61), y débil en las demás. La dieta de transición, sin menús, da NULL (consulta 6a).
 - **Fichas variables:** unos alimentos tienen micronutrientes y otros no; en unos los alérgenos no están registrados
   (campo ausente) y en otros están registrados vacíos (`[]`). Los platos tienen ficha compuesta con modo de
   preparación y desglose por ingrediente, que coincide con su composición en PostgreSQL.
+
+## Qué parámetros usar en cada reporte
+
+En la aplicación, sección **Reportes**. Con `admin@menus.demo` se ven todas las dietas.
+
+- **Reporte 1 (menús automáticos):** elegir *Normocalórica pediátrica* (11 menús), *Pediátrica sin gluten* (3) y
+  *Blanda oncológica sin lactosa* (1). *Oncológica de transición* sale vacía.
+- **Reporte 2 (alimentos más usados):** comparar *Normocalórica pediátrica* (encabezan arroz blanco y zanahoria, en 8
+  menús) con *Geriátrica hiposódica* (papaya, en 8). Cambiar la cantidad recorta o amplía el ranking.
+- **Reporte 3 (dictámenes de un revisor):** *Laura Méndez* (23 dictámenes, 1 rechazo), *Marisol Fuentes* (12, 2) y
+  *Ernesto Valdés* (22, 6).
+- **Reporte 4 (desempeño ante un menú):** dieta *Hipoglucídica geriátrica*, comparar el menú del 18/06/2026
+  (se acepta el 54 %) con el del 24/07/2026 (96 %). El menú con más consumos es el del 24/07/2026 de
+  *Geriátrica de fácil masticación*.
+- **Reporte 5 (comparación entre dietas):** marcar las tres geriátricas para comparar repartos por grupo y nivel;
+  marcar *Normocalórica pediátrica*, *Hiperproteica oncológica* e *Hipoglucídica geriátrica* para ver los menús que
+  incumplen sus parámetros. «Solo menús finales» cambia los totales.
+- **Reporte 6 (correlación nutricional):** sin fechas se ven los signos descritos arriba. Con **Desde** 01/04/2026 y
+  **Hasta** 01/08/2026 la *Normocalórica pediátrica* da negativa (≈ −0,36); con **Desde** 01/08/2026 y **Hasta**
+  30/11/2026, positiva (≈ 0,80). La *Blanda oncológica sin lactosa* y la *Pediátrica sin gluten* también cambian,
+  pero con muy pocos menús en cada período. En los ítems más rechazados, con un mínimo de 10 consumos encabezan las
+  lentejas (70 %).
 
 ## Cómo cargarlos
 
@@ -138,10 +162,10 @@ Los identificadores son fijos y legibles: el prefijo indica la entidad y el fina
 | Entidad | Forma | Ejemplo |
 |---|---|---|
 | Dieta | `d1e7a000-0000-4000-8000-00000000000N` | `…0003` = Hiperproteica oncológica |
-| Menú | `3e700000-0000-4000-8000-0000000000NN` | `…0035` = el menú con más consumos |
+| Menú | `3e700000-0000-4000-8000-0000000000NN` | `…0061` = el menú con más consumos |
 | Nutricionista | `0a7e0000-0000-4000-8000-0000000000NN` | `…0002` = Ernesto Valdés (jefe) |
 | Paciente | `9ac1e000-0000-4000-8000-0000000000NN` | |
-| Ítem | `17e30000-0000-4000-8000-0000000000NN` | Alimentos del 1 al 66, platos del 67 al 93 |
+| Ítem | `17e30000-0000-4000-8000-0000000000NN` | Alimentos del 1 al 69, platos del 70 al 96 |
 
 Dietas: 1 Normocalórica pediátrica · 2 Pediátrica sin gluten · 3 Hiperproteica oncológica · 4 Blanda oncológica sin
 lactosa · 5 Geriátrica hiposódica · 6 Hipoglucídica geriátrica · 7 Geriátrica de fácil masticación · 8 Oncológica de
@@ -160,7 +184,7 @@ SELECT * FROM consulta_2_alimentos_mas_usados('d1e7a000-0000-4000-8000-000000000
 SELECT * FROM consulta_3_dictamenes_de_un_revisor('0a7e0000-0000-4000-8000-000000000002');
 
 -- 4. Desempeño de los pacientes ante el menú con más consumos
-SELECT * FROM consulta_4_desempeno_ante_un_menu('3e700000-0000-4000-8000-000000000035');
+SELECT * FROM consulta_4_desempeno_ante_un_menu('3e700000-0000-4000-8000-000000000061');
 
 -- 5. Comparación de las tres dietas geriátricas
 SELECT * FROM consulta_5_distribucion_por_grupo(ARRAY['d1e7a000-0000-4000-8000-000000000005',
@@ -181,6 +205,13 @@ Se cambia `generar.py` y se vuelve a generar (Python 3.10 o superior, sin depend
 
 ```bash
 python3 scripts/datos-ejemplo/generar.py
+```
+
+Las pruebas del generador comprueban la composición de los platos, la variedad que necesitan los reportes y que los
+archivos generados y las cantidades de este README estén al día:
+
+```bash
+python3 -m unittest discover -s scripts/datos-ejemplo
 ```
 
 El generador comprueba las reglas de la base antes de escribir (por ejemplo: el revisor es jefe, está autorizado y no

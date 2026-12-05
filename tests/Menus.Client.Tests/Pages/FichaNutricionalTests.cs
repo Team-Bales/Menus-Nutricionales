@@ -1185,4 +1185,34 @@ public sealed class FichaNutricionalTests : BunitContext
             Assert.Contains("gluten", api.UltimaFichaAlimentoGuardada.Value.Ficha.Alergenos!);
         });
     }
+
+    [Fact]
+    public void Porcion_con_unidad_sin_cantidad_no_pasa_la_validacion_y_no_se_guarda()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        // Cantidad vacía pero unidad "g": porción incompleta, no se guarda.
+        cut.Find("input[type='number']").Input("");
+        cut.Find("input[type='text']").Change("g");
+
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Especifique una cantidad", cut.Markup);
+            Assert.Null(api.UltimaFichaAlimentoGuardada);
+        });
+    }
 }

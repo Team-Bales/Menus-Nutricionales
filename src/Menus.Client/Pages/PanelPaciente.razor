@@ -58,7 +58,7 @@ else
                     }
                     @if (_abierto == menu.Id)
                     {
-                        <form id="formulario-consumo" class="mt-3" @onsubmit="RegistrarConsumo">
+                        <form id="formulario-consumo" class="mt-3" novalidate @onsubmit="RegistrarConsumo">
                             <div class="mb-2">
                                 <label class="form-label" for="fecha-consumo">Día en que te lo sirvieron</label>
                                 <input id="fecha-consumo" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"

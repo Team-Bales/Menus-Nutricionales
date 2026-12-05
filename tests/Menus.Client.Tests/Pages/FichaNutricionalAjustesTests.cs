@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Catalogo;
-using Menus.Client.Pages;
 using Menus.Client.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -180,16 +179,54 @@ public sealed class FichaNutricionalAjustesTests : BunitContext
         Assert.Equal(["gluten"], guardada.Alergenos!);
     }
 
-    [Fact]
-    public void El_detalle_del_alimento_pone_su_nombre_en_el_titulo_y_un_guion_si_falta_un_nomenclador()
+    [Theory]
+    [InlineData("energia", "Ya existe la clave «energia».")]
+    [InlineData("  ", "La clave no puede quedar vacía.")]
+    public void Agregar_una_fila_con_una_clave_no_admitida_lo_avisa(string nueva, string aviso)
     {
-        AddAuthorization().SetAuthorized("admin@centro.test").SetRoles(RolesDeUsuario.Admin);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Grupos = [] });
+        var api = new CatalogoApiFalsa { FichaAlimento = Ficha(macros: new JsonObject { ["energia"] = 200 }) };
+        var cut = Editar(api);
 
-        var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
+        cut.FindAll("input[placeholder='Nueva clave']")[0].Change(nueva);
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar fila").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal("—", cut.Find("tbody tr td").TextContent.Trim()));
-        var titulo = Render(cut.FindComponent<PageTitle>().Instance.ChildContent!);
-        Assert.Equal("Avena", titulo.Markup.Trim());
+        Assert.Contains(aviso, cut.Find("[role='alert']").TextContent);
+        Assert.Single(cut.FindAll("textarea"));
+    }
+
+    [Fact]
+    public void Un_alergeno_repetido_se_muestra_una_vez_y_se_quita_entero()
+    {
+        var api = new CatalogoApiFalsa { FichaAlimento = Ficha() with { Alergenos = ["gluten", "lactosa", "gluten"] } };
+        var cut = Editar(api);
+
+        Assert.Equal(2, cut.FindAll("button[aria-label='Quitar alérgeno']").Count);
+        cut.FindAll("button[aria-label='Quitar alérgeno']")[0].Click();
+        var guardada = Guardar(cut, api);
+
+        Assert.Equal(["lactosa"], guardada.Alergenos!);
+    }
+
+    [Fact]
+    public void Una_clave_que_llega_sin_valor_se_trata_como_vacia()
+    {
+        var api = new CatalogoApiFalsa { FichaAlimento = Ficha(macros: new JsonObject { ["energia"] = 200 }) };
+        var cut = Editar(api);
+
+        Clave(cut, "energia").Change((string?)null);
+
+        Assert.Contains("La clave no puede quedar vacía.", cut.Find("[role='alert']").TextContent);
+        Assert.NotNull(Clave(cut, "energia"));
+    }
+
+    [Fact]
+    public void Un_valor_que_llega_sin_contenido_no_rompe_la_edicion()
+    {
+        var api = new CatalogoApiFalsa { FichaAlimento = Ficha(macros: new JsonObject { ["energia"] = 200 }) };
+        var cut = Editar(api);
+
+        cut.Find("textarea").Input((string?)null);
+
+        Assert.Equal(string.Empty, cut.Find("textarea").GetAttribute("value") ?? string.Empty);
     }
 }

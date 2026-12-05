@@ -64,7 +64,7 @@ else if (_editando)
                 <div class="d-flex flex-wrap gap-2">
                     @foreach (var alergeno in _alergenos)
                     {
-                        <span class="badge bg-secondary d-flex align-items-center gap-2">
+                        <span @key="alergeno" class="badge bg-secondary d-flex align-items-center gap-2">
                             @alergeno
                             <button type="button" class="btn-close btn-sm" @onclick="() => QuitarAlergeno(alergeno)" aria-label="Quitar alérgeno"></button>
                         </span>
@@ -246,7 +246,8 @@ else
             _macros = APlaniccionario(_ficha.Macronutrientes);
             _micros = APlaniccionario(_ficha.Micronutrientes);
             _preparacion = APlaniccionario(_ficha.ModoPreparacion);
-            _alergenos = [.. (_ficha.Alergenos ?? [])];
+            // Sin repetidos: cada fila se identifica por su alérgeno, y quitarla debe quitarlo del todo.
+            _alergenos = [.. (_ficha.Alergenos ?? []).Distinct()];
             _alergenosModificados = false;
             _porcionCantidad = _ficha.PorcionReferencia?.Cantidad;
             _porcionUnidad = _ficha.PorcionReferencia?.Unidad ?? string.Empty;

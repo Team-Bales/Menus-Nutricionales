@@ -26,12 +26,12 @@ public sealed class LoginTextosPanelTests : BunitContext
 
     private static readonly string[] TextosPR =
     [
-        "Menús nutricionales, dietas y valoración clínica",
-        "Genera menús automáticos o confecciónalos a mano, con la validación del jefe de nutrición, y registra el consumo y las valoraciones de cada paciente.",
-        "Menús automáticos o confeccionados a mano",
-        "Dietas, restricciones y disponibilidad calórica",
-        "Consumo y valoraciones de los pacientes",
-        "Explicaciones de la valoración",
+        "Automatiza menús, <em>valida con rigor</em>",
+        "Un sistema integral para generar, validar y auditar la alimentación clínica de cada paciente.",
+        "Generación automática o manual supervisada",
+        "Dietas con restricciones y control calórico",
+        "Registro de consumo y resultados nutricionales",
+        "Explicaciones de la valoración clínica",
     ];
 
     private IRenderedComponent<Login> RenderLogin(string entorno = "Production")
@@ -54,7 +54,7 @@ public sealed class LoginTextosPanelTests : BunitContext
         var cut = RenderLogin();
 
         var eyebrow = cut.Find(".login-brand-center .eyebrow");
-        Assert.Equal("Gestión de menús nutricionales", eyebrow.TextContent.Trim());
+        Assert.Equal("Plataforma hospitalaria", eyebrow.TextContent.Trim());
     }
 
     [Fact]
@@ -63,7 +63,8 @@ public sealed class LoginTextosPanelTests : BunitContext
         var cut = RenderLogin();
 
         var titulo = cut.Find(".login-brand-title");
-        Assert.Equal("Menús nutricionales, dietas y valoración clínica", titulo.TextContent.Trim());
+        // TextContent incluye el texto del <em> sin la etiqueta
+        Assert.Equal("Automatiza menús, valida con rigor", titulo.TextContent.Trim());
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public sealed class LoginTextosPanelTests : BunitContext
         var cut = RenderLogin();
 
         var parrafos = cut.FindAll(".login-brand-center p");
-        Assert.Contains("Genera menús automáticos o confecciónalos a mano, con la validación del jefe de nutrición, y registra el consumo y las valoraciones de cada paciente.",
+        Assert.Contains("Un sistema integral para generar, validar y auditar la alimentación clínica de cada paciente.",
             parrafos.Select(p => p.TextContent.Trim()));
     }
 

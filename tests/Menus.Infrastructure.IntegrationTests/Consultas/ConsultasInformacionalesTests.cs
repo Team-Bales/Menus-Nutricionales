@@ -475,7 +475,7 @@ public sealed class ConsultasInformacionalesTests : IAsyncLifetime
         await _s.ConsumirAsync(menu, paciente, dia2, item, aceptacion: true); // aceptado
 
         await using var reader = await EjecutarAsync(
-            "SELECT * FROM consulta_6b_items_mas_rechazados(10, 1)",
+            "SELECT * FROM consulta_6b_items_mas_rechazados(NULL, NULL, 10, 1)",
             _ => { });
         Assert.True(await reader.ReadAsync());
         Assert.Equal(item, reader.GetGuid(0));
@@ -519,7 +519,7 @@ public sealed class ConsultasInformacionalesTests : IAsyncLifetime
         await _s.RevalorizarAsync(revisada, revisor, generada);
 
         await using var reader = await EjecutarAsync(
-            "SELECT * FROM consulta_6c_revalorizados_frente_a_su_sala()",
+            "SELECT * FROM consulta_6c_revalorizados_frente_a_su_sala(NULL, NULL)",
             _ => { });
         Assert.True(await reader.ReadAsync());
         Assert.Equal(p1, reader.GetGuid(1));

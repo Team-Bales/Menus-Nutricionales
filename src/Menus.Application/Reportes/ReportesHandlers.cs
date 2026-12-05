@@ -170,8 +170,9 @@ internal sealed class ObtenerCorrelacionNutricionalHandler(
         // Ejecutar las tres consultas de forma secuencial (el lector es Scoped y usa un único DbContext;
         // EF Core no admite operaciones simultáneas sobre el mismo contexto)
         var correlaciones = await consultas.ConsultarCorrelacionPorDietaAsync(solicitud.Desde, solicitud.Hasta, ct);
-        var itemsMasRechazados = await consultas.ConsultarItemsMasRechazadosAsync(10, solicitud.MinimoConsumos, ct); // límite fijo 10
-        var revalorizaciones = await consultas.ConsultarRevalorizadosAsync(ct);
+        var itemsMasRechazados = await consultas.ConsultarItemsMasRechazadosAsync(
+            solicitud.Desde, solicitud.Hasta, 10, solicitud.MinimoConsumos, ct); // límite fijo 10
+        var revalorizaciones = await consultas.ConsultarRevalorizadosAsync(solicitud.Desde, solicitud.Hasta, ct);
 
         // Aplicar ordenamiento independiente a cada sección
         return new CorrelacionNutricionalDto(

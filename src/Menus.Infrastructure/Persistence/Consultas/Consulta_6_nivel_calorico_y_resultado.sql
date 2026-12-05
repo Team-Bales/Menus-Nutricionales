@@ -72,7 +72,11 @@ $$;
 -- - El empate en la tasa se resuelve por más rechazos y después por nombre.
 -- Trayectoria (informe §5.5): Consume → ItemAlimentario → Nutricionista descriptor; Consume → Servicio →
 -- Asignación → Menú → Dieta.
-CREATE OR REPLACE FUNCTION consulta_6b_items_mas_rechazados(p_limite integer DEFAULT 10, p_minimo_consumos integer DEFAULT 1)
+CREATE OR REPLACE FUNCTION consulta_6b_items_mas_rechazados(
+    p_desde timestamptz DEFAULT NULL,
+    p_hasta timestamptz DEFAULT NULL,
+    p_limite integer DEFAULT 10,
+    p_minimo_consumos integer DEFAULT 1)
 RETURNS TABLE (
     item_id uuid,
     item text,
@@ -93,6 +97,8 @@ LANGUAGE sql STABLE AS $$
     JOIN nutricionistas nd ON nd.id = i.nutricionista_id
     JOIN menus m ON m.id = c.menu_id
     JOIN dietas d ON d.id = m.dieta_id
+    WHERE (p_desde IS NULL OR c.fecha_servicio >= p_desde::date)
+      AND (p_hasta IS NULL OR c.fecha_servicio < p_hasta::date)
     GROUP BY i.id, i.nombre, i.clase, nd.nombre
     HAVING count(*) FILTER (WHERE NOT c.aceptacion) > 0 AND count(*) >= p_minimo_consumos
     ORDER BY 7 DESC, 6 DESC, i.nombre
@@ -108,7 +114,9 @@ $$;
 --   promedio y la diferencia son NULL.
 -- Trayectoria (informe §5.5): Revalorización → Genera → Valoración generada → ResultadoNutricional.Valor;
 -- Revalorización → Revalora → Valoración revisada → Asignación → Paciente → Sala, y Asignación → Menú → Dieta.
-CREATE OR REPLACE FUNCTION consulta_6c_revalorizados_frente_a_su_sala()
+CREATE OR REPLACE FUNCTION consulta_6c_revalorizados_frente_a_su_sala(
+    p_desde timestamptz DEFAULT NULL,
+    p_hasta timestamptz DEFAULT NULL)
 RETURNS TABLE (
     revalorizacion_id uuid,
     paciente_id uuid,
@@ -127,6 +135,8 @@ LANGUAGE sql STABLE AS $$
         JOIN resultados_nutricionales rg ON rg.id = vg.resultado_nutricional_id
         JOIN pacientes p ON p.id = vr.paciente_id
         JOIN menus m ON m.id = vr.menu_id
+        WHERE (p_desde IS NULL OR r.fecha_solicitud >= p_desde)
+          AND (p_hasta IS NULL OR r.fecha_solicitud < p_hasta)
     ),
     con_promedio AS (
         SELECT rv.*,

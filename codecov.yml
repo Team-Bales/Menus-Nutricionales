@@ -9,3 +9,6 @@ ignore:
   # del navegador (interop JS); no se puede ejercitar desde xUnit sin un navegador real, a diferencia del
   # Program.cs de Menus.Api, que sí se cubre con WebApplicationFactory en las pruebas de integración.
   - "src/Menus.Client/Program.cs"
+  # Las migraciones solo describen cambios de esquema y se ejecutan por EF Core al actualizar la base; no contienen
+  # lógica de negocio ejercitable desde las suites unitarias. Se validan mediante las pruebas de integración de base.
+  - "src/Menus.Infrastructure/Persistence/Migrations/**"

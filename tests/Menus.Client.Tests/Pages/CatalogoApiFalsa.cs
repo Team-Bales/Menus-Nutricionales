@@ -216,7 +216,19 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     }
 
     public Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
-        => Resultado<IReadOnlyList<Dieta>>(ErrorDeConexion ?? ErrorAlCargarDieta, [.. Dietas]);
+        => ListarTodasLasDietasPausado();
+
+    public TaskCompletionSource? PausaAlListarTodasLasDietas { get; set; }
+
+    private async Task<IReadOnlyList<Dieta>> ListarTodasLasDietasPausado()
+    {
+        if (PausaAlListarTodasLasDietas is not null)
+        {
+            await PausaAlListarTodasLasDietas.Task;
+        }
+
+        return await Resultado<IReadOnlyList<Dieta>>(ErrorDeConexion ?? ErrorAlCargarDieta, [.. Dietas]);
+    }
 
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => Resultado(ErrorAlCargarDieta, DietaDetalle);

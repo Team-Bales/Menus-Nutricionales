@@ -97,6 +97,9 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_guardando">@(_guardando ? "Generando…" : "Generar menú")</button>
         </div>
     </EditForm>
+    <div class="mt-5">
+        <ConfeccionarMenuManual DietaId="@DietaDelEnlace" MenuRechazadoId="@MenuRechazadoDelEnlace" OnConfeccionado="OnConfeccionadoManual" />
+    </div>
 }
 
 <section class="mt-5" aria-labelledby="menus-generados">
@@ -166,6 +169,15 @@ else
 
 @code {
     private readonly GenerarMenuFormulario _formulario = new();
+
+    /// <summary>Dieta que llega desde un enlace (?dietaId=); <see cref="Guid.Empty"/> si no hay.</summary>
+    [SupplyParameterFromQuery(Name = "dietaId")]
+    public Guid DietaDelEnlace { get; set; }
+
+    /// <summary>Menú rechazado que llega desde un enlace (?menuRechazadoId=), al que reemplaza el menú manual; <see cref="Guid.Empty"/> si no hay.</summary>
+    [SupplyParameterFromQuery(Name = "menuRechazadoId")]
+    public Guid MenuRechazadoDelEnlace { get; set; }
+
     private IReadOnlyList<Dieta> _dietas = [];
     private bool _hayDietas;
     private IReadOnlyList<Nomenclador> _tipos = [];
@@ -235,6 +247,7 @@ else
         }
     }
 
+
     private string NombreTipo(Guid id) => _tipos.Single(t => t.Id == id).Nombre;
 
     private void AlternarGrupo(Guid id)
@@ -291,6 +304,12 @@ else
 
     /// <summary>Al cambiar de dieta, el listado sigue a la selección en lugar de quedarse con la anterior.</summary>
     private Task CambiarDieta() => Buscar();
+
+    private async Task OnConfeccionadoManual(ConfeccionMenuManualResultado resultado)
+    {
+        _aviso = $"Menú creado manualmente ({resultado.Id}).";
+        await Buscar();
+    }
 
     private async Task CargarMenus()
     {

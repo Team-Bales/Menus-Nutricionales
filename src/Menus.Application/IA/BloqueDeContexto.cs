@@ -7,7 +7,7 @@ using System.Collections.Frozen;
 /// </summary>
 /// <remarks>
 /// Conserva exactamente cuatro campos: <see cref="Fuente"/>, <see cref="Version"/>, <see cref="Resumen"/> y <see cref="Cifras"/>.
-/// Rechaza fuente vacía, versión < 1 y cifras NaN/Infinity. Copia defensivamente <see cref="Cifras"/>.
+/// Rechaza fuente vacía, versión &lt; 1 y cifras NaN/Infinity. Copia defensivamente <see cref="Cifras"/>.
 /// </remarks>
 public sealed record BloqueDeContexto
 {
@@ -40,7 +40,7 @@ public sealed record BloqueDeContexto
     /// <param name="version">Versión del esquema. Debe ser >= 1.</param>
     /// <param name="resumen">Resumen compacto. No puede ser nulo.</param>
     /// <param name="cifras">Cifras del bloque. <c>null</c> se normaliza a diccionario vacío. Valores deben ser finitos.</param>
-    /// <exception cref="ArgumentException"><paramref name="fuente"/> es nulo o solo espacios; <paramref name="version"/> < 1; o <paramref name="cifras"/> contiene NaN/Infinity.</exception>
+    /// <exception cref="ArgumentException"><paramref name="fuente"/> es nulo o solo espacios; <paramref name="version"/> &lt; 1; o <paramref name="cifras"/> contiene NaN/Infinity.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="resumen"/> es nulo.</exception>
     public BloqueDeContexto(string fuente, int version, string resumen, IReadOnlyDictionary<string, double>? cifras)
     {

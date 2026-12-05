@@ -18,6 +18,13 @@ public interface IMenusApi
     /// <param name="ct">Token de cancelación.</param>
     Task<Guid> GenerarAutomaticamenteAsync(SolicitudDeGeneracion solicitud, CancellationToken ct = default);
 
+    /// <summary>Confecciona manualmente un menú para la dieta (<c>POST api/dietas/{dietaId}/menus</c>) y devuelve su identificador y advertencias.</summary>
+    /// <param name="dietaId">Dieta para la que se confecciona el menú.</param>
+    /// <param name="itemIds">Ítems (alimentos o platos) que incluye el menú.</param>
+    /// <param name="menuRechazadoId">Menú rechazado al que reemplaza este, si lo hay.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    Task<ConfeccionMenuManualResultado> ConfeccionarMenuManualAsync(Guid dietaId, IReadOnlyList<Guid> itemIds, Guid? menuRechazadoId = null, CancellationToken ct = default);
+
     /// <summary>Una página de menús de una dieta (<c>GET api/menus?dietaId=…</c>), del más reciente al más antiguo.</summary>
     /// <param name="dietaId">Dieta de los menús.</param>
     /// <param name="page">Página, desde 1.</param>

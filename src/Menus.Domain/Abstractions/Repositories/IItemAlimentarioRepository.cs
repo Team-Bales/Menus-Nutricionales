@@ -50,4 +50,16 @@ public interface IItemAlimentarioRepository : IRepository<ItemAlimentario, Guid>
     Task<IReadOnlyDictionary<Guid, int>> ContarPorNivelCaloricoAsync(
         IReadOnlyCollection<Guid> gruposProhibidos,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Devuelve, por cada plato con composición, los grupos nutricionales distintos de sus ingredientes (#423).
+    /// </summary>
+    /// <remarks>
+    /// Lo usa la generación automática para no elegir un plato con un ingrediente de un grupo excluido por la dieta
+    /// (informe, «Alcance de la compatibilidad»): el listado del banco no carga la composición de los platos.
+    /// </remarks>
+    /// <param name="cancellationToken">Token de cancelación.</param>
+    /// <returns>Los grupos de los ingredientes de cada plato; un plato sin ingredientes no aparece.</returns>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>>> GetGruposDeIngredientesPorPlatoAsync(
+        CancellationToken cancellationToken = default);
 }

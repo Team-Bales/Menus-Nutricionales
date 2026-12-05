@@ -26,6 +26,14 @@ public sealed class ValidadorDeGenerarMenuAutomaticamenteTests
         => Assert.Equal(["CantidadTotalAlimentos"], Campos(Valido() with { CantidadTotalAlimentos = 0 }));
 
     [Fact]
+    public void Cantidad_mayor_que_el_maximo_falla_en_CantidadTotalAlimentos()
+        => Assert.Equal(["CantidadTotalAlimentos"], Campos(Valido() with { CantidadTotalAlimentos = 51 }));
+
+    [Fact]
+    public void Cantidad_igual_al_maximo_es_valida()
+        => Assert.Empty(Campos(Valido() with { CantidadTotalAlimentos = 50 }));
+
+    [Fact]
     public void Sin_distribucion_falla_en_Distribucion()
         => Assert.Equal(["Distribucion"], Campos(Valido() with { Distribucion = [] }));
 

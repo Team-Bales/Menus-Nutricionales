@@ -111,7 +111,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
-        Boton(cut, "Registrar consumo").Click();
+        AbrirFormulario(cut);
         Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
         cut.Find("#fecha-consumo").Change(Ayer);
         cut.Find($"#acepto-{Arroz}").Change(false);
@@ -150,7 +150,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
-        Boton(cut, "Registrar consumo").Click();
+        AbrirFormulario(cut);
         cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(dias).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
 
@@ -166,7 +166,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
-        Boton(cut, "Registrar consumo").Click();
+        AbrirFormulario(cut);
         cut.Find("#fecha-consumo").Change(Ayer);
         cut.Find($"#acepto-{Arroz}").Change(false);
         cut.Find("#formulario-consumo").Submit();
@@ -184,7 +184,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
-        Boton(cut, "Registrar consumo").Click();
+        AbrirFormulario(cut);
         cut.Find("#formulario-consumo").Submit();
 
         cut.WaitForAssertion(() => Assert.Equal(MensajesDeConexion.SinServidor, cut.Find("[role=alert]").TextContent.Trim()));
@@ -198,7 +198,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
-        Boton(cut, "Registrar consumo").Click();
+        AbrirFormulario(cut);
         Boton(cut, "Cancelar").Click();
 
         Assert.Empty(cut.FindAll("#formulario-consumo"));
@@ -220,6 +220,22 @@ public sealed class PanelPacienteTests : BunitContext
         var select = cut.WaitForElement("#nutricionista-" + Valoracion);
         Assert.Equal(Nutricionista.ToString(), select.QuerySelector("option:checked")?.GetAttribute("value"));
         Assert.Equal("Ana Ruiz", select.QuerySelector("option:checked")?.TextContent);
+    }
+
+    [Fact]
+    public void Valor_invalido_en_el_selector_conserva_el_nutricionista_preseleccionado()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion).Change("no-es-un-guid");
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
+        Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
     }
 
     [Fact]
@@ -451,7 +467,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
-        Boton(cut, "Registrar consumo").Click();
+        AbrirFormulario(cut);
         Assert.Null(cut.Find("#fecha-consumo").GetAttribute("min"));
         cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd"));
         cut.Find("#fecha-consumo").Change("");
@@ -492,6 +508,17 @@ public sealed class PanelPacienteTests : BunitContext
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoFalso(usuario));
         Services.AddSingleton(api);
     }
+
+    /// <summary>
+    /// Abre el formulario de consumo. Si la página se repinta entre buscar el botón y pulsarlo, bUnit ignora el clic
+    /// sobre el manejador obsoleto y el formulario no se abre: se reintenta hasta que aparece.
+    /// </summary>
+    private static void AbrirFormulario(IRenderedComponent<PanelPacientePage> cut)
+        => cut.WaitForAssertion(() =>
+        {
+            Boton(cut, "Registrar consumo").Click();
+            cut.Find("#formulario-consumo");
+        });
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<PanelPacientePage> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);

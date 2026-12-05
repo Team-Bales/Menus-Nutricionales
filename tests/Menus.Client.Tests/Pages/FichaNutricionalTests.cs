@@ -1140,10 +1140,49 @@ public sealed class FichaNutricionalTests : BunitContext
 
         cut.Find("button.btn-primary").Click();
 
+        // Porción vacía es válida: se guarda sin porción.
         cut.WaitForAssertion(() =>
         {
-            Assert.Contains("Especifique una cantidad", cut.Markup);
-            Assert.Null(api.UltimaFichaAlimentoGuardada);
+            Assert.NotNull(api.UltimaFichaAlimentoGuardada);
+            Assert.Null(api.UltimaFichaAlimentoGuardada!.Value.Ficha.PorcionReferencia);
+        });
+    }
+
+    [Fact]
+    public void Guarda_una_ficha_sin_porcion_solo_con_alergenos()
+    {
+        var api = new CatalogoApiFalsa
+        {
+            FichaAlimento = new FichaRecord(
+                CatalogoApiFalsa.AlimentoId,
+                null,
+                new JsonObject { ["energia"] = 200 },
+                new JsonObject(),
+                ["gluten"],
+                new JsonObject(),
+                null)
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+
+        // Sin porción y con alérgeno: se puede guardar (la porción se envía vacía).
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotNull(api.UltimaFichaAlimentoGuardada);
+            Assert.Null(api.UltimaFichaAlimentoGuardada!.Value.Ficha.PorcionReferencia);
+            Assert.Contains("gluten", api.UltimaFichaAlimentoGuardada.Value.Ficha.Alergenos!);
         });
     }
 }

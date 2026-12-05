@@ -321,11 +321,22 @@ else
             }
         }
 
-        if (_porcionCantidad is not { } cantidad || cantidad <= 0 || string.IsNullOrWhiteSpace(_porcionUnidad))
+        if (_porcionCantidad is { } cantidad)
         {
+            // Cantidad indicada: exige unidad y que sea mayor que cero.
+            if (cantidad <= 0 || string.IsNullOrWhiteSpace(_porcionUnidad))
+            {
+                _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
+                valido = false;
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(_porcionUnidad))
+        {
+            // Unidad sin cantidad: porción incompleta.
             _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
             valido = false;
         }
+        // Ambos vacíos: porción vacía, válida (la API la admite; se envía null).
 
         return valido;
     }

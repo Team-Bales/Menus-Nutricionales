@@ -273,7 +273,10 @@ else
 
     private void CambiarNutricionista(ChangeEventArgs e)
     {
-        _nutricionistaSeleccionado = Guid.Parse(Convert.ToString(e.Value));
+        if (Guid.TryParse(Convert.ToString(e.Value), out var nutricionistaId))
+        {
+            _nutricionistaSeleccionado = nutricionistaId;
+        }
     }
 
     private async Task ConfirmarRevalorizacion(ValoracionDePaciente valoracion)

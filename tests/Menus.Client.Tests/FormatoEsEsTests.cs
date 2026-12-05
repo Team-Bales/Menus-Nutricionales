@@ -50,6 +50,29 @@ public sealed class FormatoEsEsTests
     }
 
     [Fact]
+    public void PorcentajeCalculado_75_5_devuelve_75_5_con_espacio()
+    {
+        Assert.Equal("75,5 %", FormatoEsEs.PorcentajeCalculado(75.5));
+        Assert.Equal("75,5 %", FormatoEsEs.PorcentajeCalculado(75.5m));
+    }
+
+    [Fact]
+    public void PorcentajeCalculado_75_devuelve_75_sin_decimal()
+    {
+        Assert.Equal("75 %", FormatoEsEs.PorcentajeCalculado(75.0));
+        Assert.Equal("75 %", FormatoEsEs.PorcentajeCalculado(75m));
+    }
+
+    [Fact]
+    public void Las_sobrecargas_decimal_producen_lo_mismo_que_las_de_double()
+    {
+        Assert.Equal(FormatoEsEs.Porcentaje(0.55), FormatoEsEs.Porcentaje(0.55m));
+        Assert.Equal(FormatoEsEs.Decimal(5.5), FormatoEsEs.Decimal(5.5m));
+        Assert.Equal(FormatoEsEs.DecimalConSigno(-0.25), FormatoEsEs.DecimalConSigno(-0.25m));
+        Assert.Equal(FormatoEsEs.PorcentajeCalculado(75.5), FormatoEsEs.PorcentajeCalculado(75.5m));
+    }
+
+    [Fact]
     public void Helper_no_depende_de_CultureInfo_CurrentCulture()
     {
         // Fuerza cultura del hilo a en-US (punto decimal)

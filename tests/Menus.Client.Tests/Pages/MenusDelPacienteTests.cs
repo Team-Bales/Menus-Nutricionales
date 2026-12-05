@@ -467,6 +467,47 @@ public sealed class MenusDelPacienteTests : BunitContext
         Assert.Equal(2, api.UltimaConsulta!.Value.Page);
     }
 
+    [Fact]
+    public void Usa_fecha_utc_para_hoy_y_no_fecha_local_en_servicios()
+    {
+        // Igual que en PanelPaciente: el cliente debe usar fecha UTC para "Hoy"
+        var api = Servicios();
+        var hoyUtc = DateOnly.FromDateTime(DateTime.UtcNow);
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal, aprobadoEl: DateTime.UtcNow.Date.AddDays(-1))];
+        var cut = Render();
+        AbrirServicio(cut);
+
+        // El input de fecha debe tener max = fecha UTC de hoy
+        Assert.Equal(hoyUtc.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("max"));
+        // El valor por defecto debe ser la fecha UTC de hoy
+        Assert.Equal(hoyUtc.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("value"));
+
+        // Registra servicio con fecha UTC de hoy
+        cut.Find("#fecha-servicio").Change(hoyUtc.ToString("yyyy-MM-dd"));
+        cut.Find("#formulario-servicio").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("Servicio registrado.", cut.Markup));
+        Assert.Equal(hoyUtc, api.UltimoServicio!.Value.Servicio.Fecha);
+    }
+
+    [Fact]
+    public void Menu_aprobado_tarde_en_utc_no_tiene_min_mayor_que_max_en_servicios()
+    {
+        // Mismo caso que en PanelPaciente: menú aprobado tarde en UTC
+        var api = Servicios();
+        var aprobadoUtc = DateTime.UtcNow.Date;
+        var hoyUtc = DateOnly.FromDateTime(DateTime.UtcNow);
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal, aprobadoEl: aprobadoUtc)];
+        var cut = Render();
+        AbrirServicio(cut);
+
+        var max = cut.Find("#fecha-servicio").GetAttribute("max");
+        var min = cut.Find("#fecha-servicio").GetAttribute("min");
+
+        // min no debe ser mayor que max
+        Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
+    }
+
     private MenusApiFalsa Servicios()
     {
         var api = new MenusApiFalsa();

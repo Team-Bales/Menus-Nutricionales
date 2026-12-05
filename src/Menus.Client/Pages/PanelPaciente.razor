@@ -60,7 +60,7 @@ else
                     }
                     @if (_abierto == menu.Id)
                     {
-                        <form id="formulario-consumo" class="mt-3 no-print" @onsubmit="RegistrarConsumo">
+                        <form id="formulario-consumo" class="mt-3 no-print" novalidate @onsubmit="RegistrarConsumo">
                             <div class="mb-2">
                                 <label class="form-label" for="fecha-consumo">Día en que te lo sirvieron</label>
                                 <input id="fecha-consumo" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"
@@ -154,7 +154,10 @@ else
     private bool _cargado;
     private bool _enviando;
 
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>Fecha de "hoy" en UTC, para coincidir con la API. La API trabaja en UTC y las fechas
+    /// del input type="date" se interpretan como fechas de calendario sin zona horaria.
+    /// Usar DateTime.Today (fecha local del navegador) causa desajustes al este/oeste de UTC.</summary>
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.UtcNow);
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Menus.Client;
 using Menus.Client.Services;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -9,6 +10,9 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
+
+// Cultura invariante para la UI: decimales y porcentajes en es-ES (coma decimal) sin depender del idioma del navegador.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("es-ES");
 
 // Dirección de la API: Api:BaseUrl de wwwroot/appsettings.json si es una URL absoluta; si no, el mismo origen
 // desde el que se sirve el cliente.

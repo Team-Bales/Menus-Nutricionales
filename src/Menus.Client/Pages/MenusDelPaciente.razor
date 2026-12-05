@@ -135,7 +135,10 @@
 
     private const int TamanoDePagina = 100;
 
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>Fecha de "hoy" en UTC, para coincidir con la API. La API trabaja en UTC y las fechas
+    /// del input type="date" se interpretan como fechas de calendario sin zona horaria.
+    /// Usar DateTime.Today (fecha local del navegador) causa desajustes al este/oeste de UTC.</summary>
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.UtcNow);
 
     /// <summary>
     /// Carga solo si cambia el paciente o sus dietas (el detalle las vuelve a pedir tras inscribirlo o darlo de baja, y con

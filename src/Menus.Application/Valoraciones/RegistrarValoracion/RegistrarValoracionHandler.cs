@@ -1,4 +1,5 @@
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
@@ -14,10 +15,15 @@ internal sealed class RegistrarValoracionHandler(
     IValoracionRepository valoraciones,
     IUnitOfWork unidadDeTrabajo,
     IActorActual actor,
-    ICache cache) : IHandler<RegistrarValoracionCommand, IdCreadoDto>
+    ICache cache,
+    IIdentidadAutenticada identidad,
+    INutricionistaRepository nutricionistas) : IHandler<RegistrarValoracionCommand, IdCreadoDto>
 {
     /// <exception cref="NoEncontradoException">
     /// Si el menú no existe, o si el paciente no tiene ese menú asignado (no hay nada que evaluar).
+    /// </exception>
+    /// <exception cref="AccesoDenegadoException">
+    /// Si el nutricionista del token no está autorizado para la dieta del menú (RF-07).
     /// </exception>
     public async Task<IdCreadoDto> HandleAsync(RegistrarValoracionCommand solicitud, CancellationToken ct)
     {
@@ -28,6 +34,8 @@ internal sealed class RegistrarValoracionHandler(
         {
             throw new NoEncontradoException("asignación", (solicitud.MenuId, solicitud.PacienteId));
         }
+
+        await AutorizacionPorDieta.ComprobarAsync(identidad, nutricionistas, menu.DietaId, ct);
 
         var valoracion = new ValoracionNutricional(
             Guid.NewGuid(),

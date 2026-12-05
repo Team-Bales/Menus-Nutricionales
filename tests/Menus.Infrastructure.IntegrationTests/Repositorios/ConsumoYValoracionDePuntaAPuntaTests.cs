@@ -109,7 +109,9 @@ public sealed class ConsumoYValoracionDePuntaAPuntaTests : IAsyncLifetime
                 new ValoracionRepository(ctx),
                 new UnitOfWork(ctx),
                 new ActorFijo(creador),
-                new CacheNula());
+                new CacheNula(),
+                new IdentidadDePrueba(RolesUsuario.Nutricionista, creador),
+                new NutricionistaRepository(ctx));
             var creada = await handler.HandleAsync(
                 new RegistrarValoracionCommand(menu, paciente, ResultadoNutricional.Normal.Id), CancellationToken.None);
             valoracionRevisada = creada.Id;
@@ -168,4 +170,12 @@ public sealed class ConsumoYValoracionDePuntaAPuntaTests : IAsyncLifetime
         Assert.Equal(valoracionRevisada, revalorizacionFinal.ValoracionRevisadaId);
         Assert.Equal(valoracionGenerada, revalorizacionFinal.ValoracionGeneradaId);
     }
+}
+
+/// <summary>Identidad de token para las pruebas de integración.</summary>
+internal sealed class IdentidadDePrueba(string rol, Guid? entidadId) : IIdentidadAutenticada
+{
+    public Guid UsuarioId { get; } = Guid.NewGuid();
+    public Guid? EntidadId { get; } = entidadId;
+    public string Rol { get; } = rol;
 }

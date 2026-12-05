@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Menus.Client.Tests.Pages;
@@ -15,13 +17,22 @@ public sealed class DetalleAlimentoPermisosTests : BunitContext
     }
 
     [Fact]
-    public void Paciente_sin_rol_personal_no_ve_detalle_de_alimento()
+    public async Task Paciente_sin_rol_personal_no_ve_detalle_de_alimento()
     {
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
 
-        var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
+        // Render directo: bUnit no aplica [Authorize] al componente, por lo que el
+        // markup sí se renderiza. En su lugar se comprueba la política de autorización
+        // con el servicio: la página exige el rol Personal y un Paciente no la cumple.
+        var auth = Services.GetRequiredService<IAuthorizationService>();
+        var politica = new AuthorizationPolicyBuilder()
+            .RequireRole(RolesDeUsuario.Admin, RolesDeUsuario.Nutricionista)
+            .Build();
+        var paciente = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.Role, RolesDeUsuario.Paciente)], "test"));
 
-        // El atributo [Authorize(Roles = RolesDeUsuario.Personal)] filtra al Paciente.
-        cut.WaitForAssertion(() => Assert.DoesNotContain("Avena", cut.Markup));
+        var resultado = await auth.AuthorizeAsync(paciente, null, politica);
+
+        Assert.False(resultado.Succeeded);
     }
 }

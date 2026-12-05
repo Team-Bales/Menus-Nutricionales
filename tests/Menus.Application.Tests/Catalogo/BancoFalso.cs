@@ -89,6 +89,19 @@ internal sealed class ItemsFalsos(BancoFalso banco) : IItemAlimentarioRepository
         return Task.FromResult(conteo);
     }
 
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>>> GetGruposDeIngredientesPorPlatoAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var grupoDe = banco.Items.ToDictionary(i => i.Id, i => i.GrupoNutricionalId);
+        IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>> grupos = banco.Items
+            .OfType<Plato>()
+            .Where(p => p.Ingredientes.Count > 0)
+            .ToDictionary(
+                p => p.Id,
+                p => (IReadOnlyCollection<Guid>)[.. p.Ingredientes.Select(i => grupoDe[i.AlimentoId]).Distinct()]);
+        return Task.FromResult(grupos);
+    }
+
     public Task<ItemAlimentario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(banco.Items.Find(i => i.Id == id));
 

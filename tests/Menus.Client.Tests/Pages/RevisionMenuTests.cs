@@ -221,14 +221,44 @@ public sealed class RevisionMenuTests : BunitContext
         Boton(cut, "Rechazar menú").Click();
         cut.WaitForElement("#reemplazo");
 
-        Boton(cut, "Registrar reemplazo").Click();
-        Assert.Contains("Elige el menú que lo reemplaza.", cut.Markup);
+        // Un repintado tardío deja obsoleto el manejador del botón o del selector: el clic se ignora sin avisar y el
+        // cambio lanza UnknownEventHandlerId. Por eso cada acción se repite, junto con su comprobación, hasta que surte efecto.
+        cut.WaitForAssertion(() =>
+        {
+            Boton(cut, "Registrar reemplazo").Click();
+            Assert.Contains("Elige el menú que lo reemplaza.", cut.Markup);
+        });
         Assert.Null(api.UltimoReemplazo);
 
-        cut.Find("#reemplazo").Change(OtroPendiente.ToString());
-        Boton(cut, "Registrar reemplazo").Click();
+        cut.WaitForAssertion(() => cut.Find("#reemplazo").Change(OtroPendiente.ToString()));
+        // El envío no es idempotente (cada clic borra el error y vuelve a empezar): solo se pulsa mientras la API no
+        // haya recibido la llamada, y el aviso se espera aparte.
+        cut.WaitForAssertion(() =>
+        {
+            if (api.ReemplazosIntentados == 0)
+            {
+                Boton(cut, "Registrar reemplazo").Click();
+            }
+
+            Assert.Equal(1, api.ReemplazosIntentados);
+        });
         cut.WaitForAssertion(() => Assert.Equal("El rechazo ya originó otro menú.", cut.Find("[role=alert]").TextContent.Trim()));
         Assert.NotEmpty(cut.FindAll("#reemplazo"));
+    }
+
+    [Fact]
+    public void Un_menu_rechazado_sin_reemplazo_ofrece_confeccionar_reemplazo_vinculado()
+    {
+        var api = new MenusApiFalsa();
+        api.Detalle = api.Detalle with { Estado = "Rechazado", Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), DateTime.UtcNow, false, null) };
+        Servicios(esJefe: true, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Confeccionar reemplazo", cut.Markup));
+        var enlace = cut.Find("a[href*='menuRechazadoId']");
+        Assert.Contains($"dietaId={CatalogoApiFalsa.DietaId}", enlace.GetAttribute("href"));
+        Assert.Contains($"menuRechazadoId={MenuEnRevision}", enlace.GetAttribute("href"));
     }
 
     [Fact]

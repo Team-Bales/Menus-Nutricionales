@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentValidation;
 using Menus.Application.Comun;
 using Menus.Application.GeneracionDeMenus;
+using Menus.Application.GestionDeMenus.ConfeccionarMenuManual;
 using Menus.Application.IA;
 using Menus.Application.IA.Orquestacion;
 using Menus.Application.IA.Orquestacion.Provisionales;
@@ -56,6 +57,9 @@ public static class DependencyInjection
         services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
         services.AddScoped<NombresDeValoraciones>();
 
+        // Evaluador de compatibilidad usado solo por ConfeccionarMenuManual (#393).
+        services.AddScoped<ICompatibilidadEvaluador, EvaluadorDeCompatibilidadMenu>();
+
         return services;
     }
 
@@ -94,7 +98,7 @@ public static class DependencyInjection
         services.TryAddScoped<IConstructorDePrompt, ConstructorDePromptProvisional>();
         services.TryAddScoped<IAuditorDePrompt, AuditorDePromptProvisional>();
         services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterminista>();
-        services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIANula>();
+        services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIA>();
 
         return services;
     }

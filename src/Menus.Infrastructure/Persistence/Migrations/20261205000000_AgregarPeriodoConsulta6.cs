@@ -1,3 +1,4 @@
+using Menus.Infrastructure.Persistence.Consultas;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable

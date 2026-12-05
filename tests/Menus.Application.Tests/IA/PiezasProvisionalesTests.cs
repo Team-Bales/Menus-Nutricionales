@@ -17,6 +17,19 @@ public sealed class PiezasProvisionalesTests
 
     private static BloqueDeContexto Bloque(string fuente, string resumen) => new(fuente, 1, resumen, null);
 
+    // ---- caché ----
+
+    [Fact]
+    public async Task La_cache_nula_nunca_encuentra_nada()
+    {
+        var cache = new CacheDeRespuestasIANula();
+        var respuesta = new RespuestaIADto("x", [], [], [], [], true);
+
+        await cache.GuardarAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, "entrada", respuesta, CancellationToken.None);
+
+        Assert.Null(await cache.ObtenerAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, "entrada", CancellationToken.None));
+    }
+
     // ---- constructor ----
 
     [Fact]
@@ -60,9 +73,9 @@ public sealed class PiezasProvisionalesTests
     {
         var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", usuario)], null).Prompt;
 
-        var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePromptProvisional().Auditar(prompt, Caso));
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, Caso));
 
-        Assert.Equal(AuditorDePromptProvisional.Mensaje, error.Message);
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
     }
 
     [Fact]
@@ -70,7 +83,16 @@ public sealed class PiezasProvisionalesTests
     {
         var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("aceptacion", "Aceptó 34 de 50 ítems; 134 años no es una edad.")], null).Prompt;
 
-        new AuditorDePromptProvisional().Auditar(prompt, Caso);
+        new AuditorDePrompt().Auditar(prompt, Caso);
+    }
+
+    [Fact]
+    public void El_auditor_no_busca_un_nombre_vacio()
+    {
+        var sinNombre = new ContextoDeCaso([Paciente with { Nombre = " " }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena (4 de 5).")], null).Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, sinNombre);
     }
 
     // ---- intérprete ----
@@ -109,15 +131,6 @@ public sealed class PiezasProvisionalesTests
     public void Un_resumen_que_no_es_texto_no_es_el_formato_pedido()
         => Assert.False(InterpreteDeRespuesta.Interpretar("""{"resumen": 5}""").FormatoEsperado);
 
-    [Fact]
-    public void El_auditor_no_busca_un_nombre_vacio()
-    {
-        var sinNombre = new ContextoDeCaso([Paciente with { Nombre = " " }], new DateOnly(2026, 11, 22));
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena (4 de 5).")], null).Prompt;
-
-        new AuditorDePromptProvisional().Auditar(prompt, sinNombre);
-    }
-
     [Theory]
     [InlineData("Solo texto, sin JSON.")]
     [InlineData("{ esto no es json }")]
@@ -134,6 +147,6 @@ public sealed class PiezasProvisionalesTests
         Assert.Empty(interpretacion.Recomendaciones);
     }
 
-    private static ConstructorDePromptProvisional Constructor(int maxBloques = 4, int maxCaracteres = 6000)
+    private static ConstructorDePrompt Constructor(int maxBloques = 4, int maxCaracteres = 6000)
         => new(Options.Create(new IAOptions { MaxBloques = maxBloques, MaxCaracteresDeContexto = maxCaracteres }));
 }

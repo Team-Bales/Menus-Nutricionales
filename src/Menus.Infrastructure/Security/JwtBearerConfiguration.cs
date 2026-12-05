@@ -63,8 +63,8 @@ public static class JwtBearerConfiguration
     /// <param name="options">Configuración del token.</param>
     /// <exception cref="ArgumentNullException">Si <paramref name="options"/> es nulo.</exception>
     /// <exception cref="InvalidOperationException">
-    /// Si la clave, el emisor o la audiencia están vacíos, la clave es demasiado corta, la vigencia está fuera de
-    /// rango o el desfase de reloj es negativo o excesivo.
+    /// Si la clave está vacía, usa un marcador de ejemplo o es demasiado corta; si el emisor o la audiencia están
+    /// vacíos; si la vigencia está fuera de rango; o si el desfase de reloj es negativo o excesivo.
     /// </exception>
     public static void Validate(JwtOptions options)
     {
@@ -74,6 +74,12 @@ public static class JwtBearerConfiguration
         {
             throw new InvalidOperationException(
                 "La clave JWT (Jwt:Key) no está configurada. Defínala en una variable de entorno o en user secrets.");
+        }
+
+        if (EsMarcadorDeEjemplo(options.Key))
+        {
+            throw new InvalidOperationException(
+                "La clave JWT (Jwt:Key) todavía usa un marcador de ejemplo. Sustitúyelo por un secreto aleatorio en una variable de entorno o en user secrets.");
         }
 
         if (Encoding.UTF8.GetByteCount(options.Key) < JwtOptions.MinimumKeyLengthBytes)
@@ -104,4 +110,8 @@ public static class JwtBearerConfiguration
                 $"El desfase permitido (Jwt:ClockSkewSeconds) debe estar entre 0 y {JwtOptions.MaxClockSkewSeconds} segundos.");
         }
     }
+
+    private static bool EsMarcadorDeEjemplo(string key) =>
+        key.StartsWith("change_me", StringComparison.OrdinalIgnoreCase) ||
+        key.StartsWith("cambiar_", StringComparison.OrdinalIgnoreCase);
 }

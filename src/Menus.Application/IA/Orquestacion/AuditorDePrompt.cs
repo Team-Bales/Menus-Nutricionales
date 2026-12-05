@@ -74,16 +74,9 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
 
         var textoNormalizado = NormalizarParaComparacion(texto);
 
-        foreach (var parte in partes)
-        {
-            var parteNormalizada = NormalizarParaComparacion(parte);
-            if (EsPalabraCompleta(textoNormalizado, parteNormalizada))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // Un solo patrón con alternancia compila una vez por llamada en lugar de un regex por parte.
+        var patron = $@"\b({string.Join("|", partes.Select(p => Regex.Escape(NormalizarParaComparacion(p))))})\b";
+        return Regex.IsMatch(textoNormalizado, patron, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     /// <summary>
@@ -96,8 +89,9 @@ internal sealed partial class AuditorDePrompt : IAuditorDePrompt
 
         foreach (var palabra in palabras)
         {
+            // Split con RemoveEmptyEntries ya descarta los vacíos; solo importa quitar las partículas.
             var limpia = palabra.Trim();
-            if (!string.IsNullOrEmpty(limpia) && !Particulas.Contains(limpia))
+            if (!Particulas.Contains(limpia))
             {
                 partes.Add(limpia);
             }

@@ -86,13 +86,16 @@ public sealed class PiezasProvisionalesTests
         new AuditorDePrompt().Auditar(prompt, Caso);
     }
 
-    [Fact]
-    public void El_auditor_no_busca_un_nombre_vacio()
+    [Theory]
+    [InlineData(null)]          // nombre nulo
+    [InlineData("")]            // nombre vacío
+    [InlineData(" ")]           // nombre solo en blanco
+    public void El_auditor_no_busca_un_nombre_nulo_vacio_o_en_blanco(string? nombre)
     {
-        var sinNombre = new ContextoDeCaso([Paciente with { Nombre = " " }], new DateOnly(2026, 11, 22));
+        var sinNombre = new ContextoDeCaso([Paciente with { Nombre = nombre ?? string.Empty }], new DateOnly(2026, 11, 22));
         var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena (4 de 5).")], null).Prompt;
 
-        new AuditorDePrompt().Auditar(prompt, sinNombre);
+        new AuditorDePrompt().Auditar(prompt, sinNombre); // no debe lanzar
     }
 
     // ---- auditor: nombre y apellidos sueltos (#470) ----
@@ -182,6 +185,51 @@ public sealed class PiezasProvisionalesTests
         // Debería bloquear por "González"
         var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "González pregunta")], null).Prompt;
         Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptG, casoMulti));
+    }
+
+    [Theory]
+    [InlineData("de la")]
+    [InlineData("DE LA")]
+    [InlineData("los las y von")]
+    public void El_auditor_no_bloquea_cuando_el_nombre_solo_tiene_particulas(string nombre)
+    {
+        // Sin partes significativas no hay nada que buscar.
+        var caso = new ContextoDeCaso([Paciente with { Nombre = nombre }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "de la persona")], null).Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
+    }
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("a")]
+    public void El_auditor_bloquea_un_nombre_de_una_letra_como_palabra_completa(string inicial)
+    {
+        var caso = new ContextoDeCaso([Paciente with { Nombre = $"Juan {inicial} Pérez" }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"la inicial {inicial} va aquí")], null).Prompt;
+
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
+    }
+
+    [Theory]
+    [InlineData("O'Brien")]    // apórafo: metacaracter de regex si no se escapa
+    [InlineData("A.B")]        // punto: sin escapar, coincide con cualquier carácter
+    public void El_auditor_escapa_caracteres_especiales_del_apellido(string apellido)
+    {
+        var caso = new ContextoDeCaso([Paciente with { Nombre = $"Juan {apellido}" }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"El paciente {apellido} consulta")], null).Prompt;
+
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, caso));
+    }
+
+    [Fact]
+    public void El_auditor_no_confunde_el_punto_de_un_apellido_con_cualquier_caracter()
+    {
+        // Sin Regex.Escape, "A.B" caería también con "AxB".
+        var caso = new ContextoDeCaso([Paciente with { Nombre = "Juan A.B" }], new DateOnly(2026, 11, 22));
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "AxB consulta")], null).Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
     }
 
     // ---- intérprete ----

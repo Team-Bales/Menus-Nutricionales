@@ -1588,7 +1588,8 @@ code { color: var(--brand-700); }
 }
 
 /* --------------------------------------------------------------------------
-   Reportes: tablas ordenables, gráficos y exportación a PDF
+   Exportación a PDF: la impresión del navegador (#91, #411)
+   Reportes: tablas ordenables, gráficos y exportación a PDF (#387)
    -------------------------------------------------------------------------- */
 
 .encabezado-ordenable {
@@ -1696,7 +1697,7 @@ code { color: var(--brand-700); }
     .solo-impresion h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
     .solo-impresion p { margin: 0; font-size: .8rem; color: #555; }
 
-    /* La cabecera de impresión ya repite el título y el subtítulo del reporte. */
+    /* La cabecera de impresión ya repite el título y el subtítulo de la pantalla y del reporte. */
     .page-heading { display: none !important; }
 
     .card,

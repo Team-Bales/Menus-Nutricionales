@@ -53,11 +53,39 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         return cut;
     }
 
+    /// <summary>
+    /// Agrega el primer ítem del catálogo. Si la página se repinta entre buscar el botón y pulsarlo, bUnit ignora el
+    /// clic sobre el manejador obsoleto y falla con «Sequence contains no matching element». Dentro de
+    /// <c>WaitForAssertion</c> la búsqueda y el clic corren en el hilo del renderizador, así que ningún repintado se
+    /// cuela entre ambos; solo se pulsa mientras el ítem no aparezca elegido.
+    /// </summary>
     private static void AgregarElPrimero(IRenderedComponent<ConfeccionarMenuManual> cut)
-        => cut.FindAll("button").First(EsAgregar).Click();
+    {
+        var antes = cut.FindAll("button").Count(EsQuitar);
+        cut.WaitForAssertion(() =>
+        {
+            if (cut.FindAll("button").Count(EsQuitar) == antes)
+            {
+                cut.FindAll("button").First(EsAgregar).Click();
+            }
 
+            Assert.True(cut.FindAll("button").Count(EsQuitar) > antes);
+        });
+    }
+
+    /// <summary>
+    /// Confecciona el menú, esperando a que el botón exista en el render actual antes de pulsarlo; así no se clica
+    /// un manejador de una repintada anterior («Sequence contains no matching element»).
+    /// </summary>
     private static void Confeccionar(IRenderedComponent<ConfeccionarMenuManual> cut)
-        => cut.FindAll("button").First(EsConfeccionar).Click();
+    {
+        cut.WaitForAssertion(() =>
+        {
+            var botones = cut.FindAll("button").Where(EsConfeccionar).ToList();
+            Assert.NotEmpty(botones);
+            botones[0].Click();
+        });
+    }
 
     [Fact]
     public void Muestra_las_dietas_autorizadas_y_el_catalogo_de_items()
@@ -207,8 +235,18 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
     {
         var cut = Montar();
         AgregarElPrimero(cut);
+        var antes = cut.FindAll("button").Count(EsQuitar);
 
-        cut.FindAll("button").First(EsQuitar).Click();
+        // El clic y la comprobación corren en el hilo del renderizador, sin repintados entre medio.
+        cut.WaitForAssertion(() =>
+        {
+            if (cut.FindAll("button").Count(EsQuitar) == antes)
+            {
+                cut.FindAll("button").First(EsQuitar).Click();
+            }
+
+            Assert.True(cut.FindAll("button").Count(EsQuitar) < antes);
+        });
 
         Assert.Contains("No hay ítems elegidos", cut.Markup);
     }

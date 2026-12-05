@@ -203,3 +203,23 @@ public sealed class ConsumoFormulario
     /// <summary>Si el paciente lo aceptó; por defecto, sí.</summary>
     public bool Aceptacion { get; set; } = true;
 }
+
+/// <summary>Solicitud de confección manual de un menú: los ítems elegidos y, opcionalmente, el menú rechazado al que reemplaza.</summary>
+/// <param name="ItemIds">Ítems (alimentos o platos) que incluye el menú.</param>
+/// <param name="MenuRechazadoId">Menú rechazado al que reemplaza este, si lo hay.</param>
+public sealed record ConfeccionarMenuManualSolicitud(IReadOnlyList<Guid> ItemIds, Guid? MenuRechazadoId);
+
+/// <summary>Resultado de confeccionar un menú manual: su identificador y las advertencias de compatibilidad.</summary>
+/// <param name="Id">Identificador del menú creado.</param>
+/// <param name="Advertencias">Advertencias de compatibilidad no bloqueantes.</param>
+public sealed record ConfeccionMenuManualResultado(Guid Id, IReadOnlyList<string> Advertencias);
+
+/// <summary>Formulario de confección manual de un menú: la dieta y el menú rechazado que se eligen en pantalla.</summary>
+public sealed class ConfeccionarMenuManualFormulario
+{
+    /// <summary>Dieta elegida; <see cref="Guid.Empty"/> mientras no se elige.</summary>
+    public Guid DietaId { get; set; }
+
+    /// <summary>Menú rechazado al que reemplaza; <see cref="Guid.Empty"/> si no reemplaza a ninguno.</summary>
+    public Guid MenuRechazadoId { get; set; }
+}

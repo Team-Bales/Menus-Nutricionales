@@ -133,6 +133,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/dietas/{dietaId}/menus/generacion-automatica` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+| `POST /api/dietas/{dietaId}/menus` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `GET /api/menus` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 | `GET /api/menus/{id}` | — | ✗ | · | ✗ | SoloNutricionista |
 | `POST /api/menus/{id}/validar` | — | ✗ | ✓ | ✗ | SoloNutricionista |

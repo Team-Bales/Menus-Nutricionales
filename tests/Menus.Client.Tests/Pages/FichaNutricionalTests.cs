@@ -627,6 +627,29 @@ public sealed class FichaNutricionalTests : BunitContext
     }
 
     [Fact]
+    public void Al_clicar_crear_ficha_en_alimento_sin_ficha_aparece_el_formulario_de_edicion()
+    {
+        var api = new CatalogoApiFalsa { FichaAlimento = null };
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Crear ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+
+        // El botón "Crear ficha nutricional" debe abrir el formulario de edición aunque
+        // no haya ficha previa (_ficha sigue siendo null).
+        cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("Porción de referencia", cut.Markup));
+        Assert.DoesNotContain("Crear ficha nutricional", cut.Markup);
+    }
+
+    [Fact]
     public void Editor_renombra_clave_de_un_bloque()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);

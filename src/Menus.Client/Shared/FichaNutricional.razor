@@ -28,19 +28,6 @@ else if (_error is not null)
         </div>
     </div>
 }
-else if (_ficha is null)
-{
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h2 class="h5">Ficha nutricional</h2>
-            <EstadoVacio Texto="Sin ficha nutricional" Detalle="Este ítem aún no tiene ficha nutricional." />
-            @if (_puedeEditar)
-            {
-                <button class="btn btn-outline-primary mt-2" @onclick="IniciarEdicion">Crear ficha nutricional</button>
-            }
-        </div>
-    </div>
-}
 else if (_editando)
 {
     <div class="card shadow-sm mb-4">
@@ -95,6 +82,19 @@ else if (_editando)
                 <button class="btn btn-primary" id="guardar-ficha" @onclick="Guardar">Guardar ficha</button>
                 <button class="btn btn-outline-secondary" @onclick="CancelarEdicion">Cancelar</button>
             </div>
+        </div>
+    </div>
+}
+else if (_ficha is null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5">Ficha nutricional</h2>
+            <EstadoVacio Texto="Sin ficha nutricional" Detalle="Este ítem aún no tiene ficha nutricional." />
+            @if (_puedeEditar)
+            {
+                <button class="btn btn-outline-primary mt-2" @onclick="IniciarEdicion">Crear ficha nutricional</button>
+            }
         </div>
     </div>
 }

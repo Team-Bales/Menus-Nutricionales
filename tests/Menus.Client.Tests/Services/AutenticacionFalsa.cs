@@ -28,6 +28,10 @@ internal sealed class SesionAutenticadaFalsa : ISesionAutenticada
 {
     public string? TokenIniciado { get; private set; }
     public bool SeCerro { get; private set; }
+    public bool SeCerroPorCaducidad { get; private set; }
+
+    /// <summary>Lo que responde <see cref="TomarAvisoDeCaducidad"/> la próxima vez; se apaga al tomarlo.</summary>
+    public bool AvisoDeCaducidad { get; set; }
 
     public Task IniciarSesionAsync(string token)
     {
@@ -39,6 +43,20 @@ internal sealed class SesionAutenticadaFalsa : ISesionAutenticada
     {
         SeCerro = true;
         return Task.CompletedTask;
+    }
+
+    public Task CerrarSesionPorCaducidadAsync()
+    {
+        SeCerro = true;
+        SeCerroPorCaducidad = true;
+        return Task.CompletedTask;
+    }
+
+    public bool TomarAvisoDeCaducidad()
+    {
+        var aviso = AvisoDeCaducidad;
+        AvisoDeCaducidad = false;
+        return aviso;
     }
 }
 

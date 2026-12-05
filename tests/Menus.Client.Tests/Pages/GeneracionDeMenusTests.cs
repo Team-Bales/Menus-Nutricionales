@@ -500,12 +500,14 @@ public sealed class GeneracionDeMenusTests : BunitContext
     [Fact]
     public void Mientras_carga_usa_el_estado_de_carga_compartido()
     {
-        Servicios();
+        var (_, catalogo) = Servicios();
+        catalogo.PausaAlListarTodasLasDietas = new TaskCompletionSource();
 
         var cut = Render<GeneracionDeMenus>();
 
         Assert.Contains("loading-state", cut.Markup);
         Assert.DoesNotContain("<p class=\"text-muted\">Cargando", cut.Markup);
+        catalogo.PausaAlListarTodasLasDietas.SetResult();
     }
 
     private static void CompletarFormulario(IRenderedComponent<GeneracionDeMenus> cut, int cantidad = 12)

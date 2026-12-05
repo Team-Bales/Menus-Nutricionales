@@ -182,6 +182,46 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Contains("no-print", Boton(cut, "Exportar PDF").ClassName);
     }
 
+    [Fact]
+    public void Los_controles_de_accion_del_panel_no_salen_en_el_pdf()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        Assert.Contains("no-print", Boton(cut, "Registrar consumo").ClassName);
+        Assert.Contains("no-print", Boton(cut, "Solicitar revalorización").ClassName);
+
+        AbrirFormulario(cut);
+        Assert.Contains("no-print", cut.Find("#formulario-consumo").ClassName);
+        Boton(cut, "Cancelar").Click();
+
+        Boton(cut, "Solicitar revalorización").Click();
+        var selector = cut.WaitForElement("#nutricionista-" + Valoracion);
+        Assert.Contains("no-print", selector.ParentElement.ClassName);
+    }
+
+    [Fact]
+    public void Los_avisos_de_accion_del_panel_no_salen_en_el_pdf()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+        cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("La fecha del consumo no puede ser futura.", cut.Markup));
+        Assert.NotNull(cut.Find(".alert-danger").Closest(".no-print"));
+
+        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
+        Assert.NotNull(cut.Find(".alert-success").Closest(".no-print"));
+    }
+
     [Theory]
     [InlineData(1, "badge-danger")]
     [InlineData(2, "badge-danger")]

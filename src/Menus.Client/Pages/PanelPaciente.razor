@@ -30,11 +30,13 @@ else
         <div class="page-actions"><BotonExportarPdf /></div>
     </div>
 
-    <AvisoDeError Mensaje="@_error" />
-    @if (!string.IsNullOrWhiteSpace(_aviso))
-    {
-        <div class="alert alert-success" role="status">@_aviso</div>
-    }
+    <div class="no-print">
+        <AvisoDeError Mensaje="@_error" />
+        @if (!string.IsNullOrWhiteSpace(_aviso))
+        {
+            <div class="alert alert-success" role="status">@_aviso</div>
+        }
+    </div>
 
     <div class="row g-3 mb-4" aria-label="Resumen de atención">
         <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body"><span class="eyebrow mb-2"><Icon Name="clipboard" /> Menús</span><div class="display-6 fw-bold">@_menus.Count</div><p class="text-muted mb-0">asignados</p></div></div></div>
@@ -54,11 +56,11 @@ else
                 <div class="row g-3">@foreach (var menu in _menus) { <article class="col-12 col-lg-6"><div class="patient-menu-card"><div class="d-flex justify-content-between gap-2 align-items-start mb-3"><div><h3 class="h6 mb-1">Menú del @menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")</h3><p class="small text-muted mb-0">Preparado por @menu.Creador.Nombre</p></div><span class="badge @ClaseEstado(menu.Estado)">@menu.Estado</span></div><p class="small text-muted mb-2">@menu.CantidadTotalAlimentos ítems · @(menu.EsAutomatico ? "Generado automáticamente" : "Confección manual")</p><div class="d-flex flex-wrap gap-2">@foreach (var item in menu.Items) { <span class="chip">@item.Nombre</span> }</div>
                     @if (menu.Estado == "Final" && _abierto != menu.Id)
                     {
-                        <button type="button" class="btn btn-outline-primary btn-sm mt-3" @onclick="@(() => AbrirConsumo(menu))">Registrar consumo</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-3 no-print" @onclick="@(() => AbrirConsumo(menu))">Registrar consumo</button>
                     }
                     @if (_abierto == menu.Id)
                     {
-                        <form id="formulario-consumo" class="mt-3" @onsubmit="RegistrarConsumo">
+                        <form id="formulario-consumo" class="mt-3 no-print" @onsubmit="RegistrarConsumo">
                             <div class="mb-2">
                                 <label class="form-label" for="fecha-consumo">Día en que te lo sirvieron</label>
                                 <input id="fecha-consumo" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"
@@ -109,7 +111,7 @@ else
                 }
                 else if (_valoracionAbiertaId == valoracion.Id)
                 {
-                    <div class="d-flex flex-column gap-2 w-100">
+                    <div class="d-flex flex-column gap-2 w-100 no-print">
                         <label class="form-label" for="nutricionista-@valoracion.Id">Nutricionista que atiende la revalorización</label>
                         <select id="nutricionista-@valoracion.Id" class="form-select" @onchange="CambiarNutricionista" value="@_nutricionistaSeleccionado" disabled="@_enviando">
                             @for (var i = 0; i < _nutricionistas.Count; i++)
@@ -126,7 +128,7 @@ else
                 }
                 else
                 {
-                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@_enviando" @onclick="@(() => AbrirRevalorizacion(valoracion))">Solicitar revalorización</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm no-print" disabled="@_enviando" @onclick="@(() => AbrirRevalorizacion(valoracion))">Solicitar revalorización</button>
                 }
                 </div></div> }</div></section> }</div> }
         </div></div></section>

@@ -609,7 +609,8 @@ public sealed class AutorizacionEnLaApiTests
                 "Paciente",
                 30,
                 new SalaDelPacienteDto(Guid.NewGuid(), "Sala 101"),
-                []));
+                [],
+                new ConsentimientoIADto(false, null, null, null)));
         }
     }
 

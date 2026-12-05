@@ -175,6 +175,9 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 > La baja de una dieta (`DELETE /api/pacientes/{id}/dietas/{dietaId}`) queda reservada al Admin (#77): el
 > nutricionista puede inscribir, pero no retirar la inscripción.
 >
+> En el detalle del paciente (`GET /api/pacientes/{id}`), quién registró o revocó el consentimiento (usuario y correo)
+> solo lo ve el personal; el paciente recibe el estado y la fecha (#334).
+>
 > El consentimiento para la IA (#334) lo registran y lo revocan el Nutricionista y el Admin; el paciente no lo gestiona
 > por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
 

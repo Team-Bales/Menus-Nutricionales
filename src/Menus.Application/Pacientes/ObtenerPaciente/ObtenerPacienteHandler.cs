@@ -1,4 +1,5 @@
 using Menus.Application.Comun;
+using Menus.Domain;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
@@ -6,11 +7,16 @@ using Menus.Domain.Entidades;
 namespace Menus.Application.Pacientes.ObtenerPaciente;
 
 /// <summary>Busca el paciente con sus inscripciones, y les pone nombre a su sala y a sus dietas.</summary>
+/// <remarks>
+/// Del consentimiento para la IA (#334), quién lo registró o revocó (usuario y correo) solo lo ve el personal: el
+/// paciente consulta su propio detalle y recibe el estado y la fecha.
+/// </remarks>
 internal sealed class ObtenerPacienteHandler(
     IPacienteRepository pacientes,
     IRepository<Sala, Guid> salas,
     IDietaRepository dietas,
-    IUsuarioRepository usuarios) : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
+    IUsuarioRepository usuarios,
+    IIdentidadAutenticada identidad) : IHandler<ObtenerPacienteQuery, PacienteDetalleDto>
 {
     /// <exception cref="NoEncontradoException">Si el paciente no existe.</exception>
     public async Task<PacienteDetalleDto> HandleAsync(ObtenerPacienteQuery solicitud, CancellationToken ct)
@@ -29,10 +35,15 @@ internal sealed class ObtenerPacienteHandler(
                 .OrderBy(d => d.Nombre, StringComparer.CurrentCulture),
         ];
 
+        // Solo el personal ve quién registró o revocó el consentimiento; el paciente recibe el estado y la fecha.
+        var esPersonal = identidad.Rol is RolesUsuario.Admin or RolesUsuario.Nutricionista;
+
         // El usuario que registró el consentimiento existe mientras la fila lo referencia (FK con ON DELETE RESTRICT).
-        var registradoPor = paciente.RegistradoPorUsuarioId is { } usuarioId
+        var registradoPor = esPersonal && paciente.RegistradoPorUsuarioId is { } usuarioId
             ? (await usuarios.GetByIdAsync(usuarioId, ct))?.Email
             : null;
+
+        var consentimiento = ConsentimientoIADto.Desde(paciente, registradoPor);
 
         return new PacienteDetalleDto(
             paciente.Id,
@@ -40,6 +51,6 @@ internal sealed class ObtenerPacienteHandler(
             paciente.Edad,
             new SalaDelPacienteDto(paciente.SalaId, sala!.Nombre),
             dietasInscritas,
-            ConsentimientoIADto.Desde(paciente, registradoPor));
+            esPersonal ? consentimiento : consentimiento with { RegistradoPorUsuarioId = null });
     }
 }

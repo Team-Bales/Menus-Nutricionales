@@ -160,6 +160,7 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <summary>Registra que el menú se confeccionó en lugar de uno rechazado (relación <c>Origina</c>).</summary>
     /// <response code="204">Registrado.</response>
     /// <response code="404">Alguno de los dos menús no existe.</response>
+    /// <response code="403">El nutricionista no está autorizado para la dieta de alguno de los dos menús.</response>
     /// <response code="409">
     /// El otro menú no fue rechazado (RS-17) o es de otra dieta (RS-18), este ya tiene dictamen o ya reemplaza a otro,
     /// o el rechazo ya originó otro menú (RK-15).

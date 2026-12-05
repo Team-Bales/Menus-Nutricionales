@@ -32,6 +32,7 @@ public sealed class ValoracionesController(IDespachador despachador) : Controlle
     /// <summary>Registra la valoración de la asignación de un menú a un paciente.</summary>
     /// <response code="201">Creada; <c>Location</c> apunta a la valoración.</response>
     /// <response code="404">El menú no existe, o el paciente no tiene ese menú asignado.</response>
+    /// <response code="403">El nutricionista no está autorizado para la dieta del menú.</response>
     /// <response code="422">La entrada no es válida (por ejemplo, un resultado nutricional que no existe).</response>
     [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpPost]
@@ -75,6 +76,7 @@ public sealed class ValoracionesController(IDespachador despachador) : Controlle
     /// <summary>Valoraciones de los menús de una dieta, de todos sus pacientes inscritos, de la más reciente a la más antigua.</summary>
     /// <response code="200">Las valoraciones.</response>
     /// <response code="404">La dieta no existe.</response>
+    /// <response code="403">El nutricionista no está autorizado para la dieta.</response>
     [Authorize(Policy = Politicas.NutricionistaOAdmin)]
     [HttpGet("~/api/dietas/{dietaId:guid}/valoraciones")]
     [ProducesResponseType<IReadOnlyList<ValoracionDto>>(StatusCodes.Status200OK)]

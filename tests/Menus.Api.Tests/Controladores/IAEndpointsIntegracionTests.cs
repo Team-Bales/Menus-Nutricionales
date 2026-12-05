@@ -32,6 +32,9 @@ public sealed class IAEndpointsIntegracionTests
     private const string CentinelaIANoDisponible = "IA-CAIDA-PARA-PRUEBA";
     private const string MensajeNoDisponible = "La IA no está disponible ahora. Inténtalo de nuevo más tarde.";
 
+    private static readonly Guid NutricionistaIdIA = Guid.Parse("11111111-1111-1111-1111-111111111001");
+    private static readonly Guid DietaIdIA = Guid.Parse("11111111-1111-1111-1111-111111111002");
+
     private readonly WebApplicationFactory<Program> _factory;
 
     public IAEndpointsIntegracionTests()
@@ -53,6 +56,8 @@ public sealed class IAEndpointsIntegracionTests
 
                         // IAsistenteIA falso que cuenta llamadas y lanza excepción centinela
                         servicios.AddScoped<IAsistenteIA, AsistenteIAFalso>();
+                        // Nutricionista autorizado para la dieta del menú de prueba (RF-07)
+                        servicios.AddScoped<INutricionistaRepository>(_ => new NutricionistaRepositoryFalso());
                     });
             });
     }
@@ -66,7 +71,7 @@ public sealed class IAEndpointsIntegracionTests
     {
         var valoracionId = Guid.NewGuid();
         ConfigurarValoracionYpaciente(valoracionId);
-        var cliente = ClienteConToken(RolesUsuario.Nutricionista);
+        var cliente = ClienteConToken(RolesUsuario.Nutricionista, NutricionistaIdIA);
 
         var respuesta = await cliente.PostAsJsonAsync("/api/ia/consultas", new
         {
@@ -92,7 +97,7 @@ public sealed class IAEndpointsIntegracionTests
     {
         var valoracionId = Guid.NewGuid();
         ConfigurarValoracionYpaciente(valoracionId);
-        var cliente = ClienteConToken(RolesUsuario.Nutricionista);
+        var cliente = ClienteConToken(RolesUsuario.Nutricionista, NutricionistaIdIA);
 
         var respuesta = await cliente.PostAsJsonAsync("/api/ia/consultas", new
         {
@@ -115,7 +120,7 @@ public sealed class IAEndpointsIntegracionTests
     {
         var valoracionId = Guid.NewGuid();
         ConfigurarValoracionYpaciente(valoracionId);
-        var cliente = ClienteConToken(RolesUsuario.Nutricionista);
+        var cliente = ClienteConToken(RolesUsuario.Nutricionista, NutricionistaIdIA);
 
         var respuesta = await cliente.PostAsJsonAsync("/api/ia/consultas", new
         {
@@ -273,8 +278,8 @@ public sealed class IAEndpointsIntegracionTests
         var resultadoId = Guid.Parse("138dec6d-8202-4b54-831c-e6fd21508695");
         var fecha = DateTime.UtcNow;
 
-        // Crear dieta mínima
-        var dietaId = Guid.NewGuid();
+        // Crear dieta mínima (id fijo, autorizada para el nutricionista del token)
+        var dietaId = DietaIdIA;
         var programaAtencionId = Guid.Parse("138dec6d-8202-4b54-831c-e6fd21508695");
         var dieta = new Dieta(dietaId, "Test Dieta", programaAtencionId);
 
@@ -313,6 +318,35 @@ public sealed class IAEndpointsIntegracionTests
     // ==========================================================================
     // Dobles en memoria
     // ==========================================================================
+
+    /// <summary>Nutricionista en memoria autorizado para la dieta de las pruebas de IA caída.</summary>
+    private sealed class NutricionistaRepositoryFalso : INutricionistaRepository
+    {
+        public Task<Nutricionista?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            if (id != NutricionistaIdIA)
+            {
+                return Task.FromResult<Nutricionista?>(null);
+            }
+            var nutricionista = new Nutricionista(NutricionistaIdIA, "Nutricionista IA", Guid.NewGuid());
+            nutricionista.AutorizarDieta(DietaIdIA);
+            return Task.FromResult<Nutricionista?>(nutricionista);
+        }
+
+        public Task<IReadOnlyList<Nutricionista>> ListAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<Nutricionista>>(Array.Empty<Nutricionista>());
+
+        public Task AddAsync(Nutricionista entity, CancellationToken ct = default) => Task.CompletedTask;
+
+        public void Remove(Nutricionista entity) { }
+
+        public Task<IReadOnlyList<Nutricionista>> GetByDietaAsync(Guid dietaId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<Nutricionista>>(Array.Empty<Nutricionista>());
+
+        public Task<(IReadOnlyList<Nutricionista> Nutricionistas, int Total)> BuscarAsync(
+            Guid? especialidadId, int pagina, int tamano, CancellationToken ct = default)
+            => Task.FromResult<(IReadOnlyList<Nutricionista> Nutricionistas, int Total)>((Array.Empty<Nutricionista>(), 0));
+    }
 
     /// <summary>
     /// <see cref="IAsistenteIA"/> falso que cuenta llamadas y siempre lanza <see cref="AsistenteIANoDisponibleException"/>

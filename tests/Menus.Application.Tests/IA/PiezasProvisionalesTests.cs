@@ -95,6 +95,95 @@ public sealed class PiezasProvisionalesTests
         new AuditorDePrompt().Auditar(prompt, sinNombre);
     }
 
+    // ---- auditor: nombre y apellidos sueltos (#470) ----
+
+    [Theory]
+    [InlineData("juan")]           // nombre en minúsculas
+    [InlineData("JUAN")]           // nombre en mayúsculas
+    [InlineData("Juan")]           // nombre capitalizado
+    [InlineData("pÉrez")]          // apellido con tilde y mayúsculas mixtas
+    [InlineData("PÉREZ")]          // apellido en mayúsculas
+    [InlineData("Perez")]          // apellido sin tilde
+    public void El_auditor_detecta_nombre_o_apellido_sueltos_sin_importar_mayusculas_tildes(string parte)
+    {
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"El paciente {parte} consulta")], null).Prompt;
+
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, Caso));
+
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
+    }
+
+    [Theory]
+    [InlineData("banana")]         // "Ana" no debería bloquear "banana"
+    [InlineData("juanes")]         // "Juan" no debería bloquear "juanes"
+    [InlineData("pereza")]         // "Pérez" no debería bloquear "pereza"
+    [InlineData("maría")]          // "María" no debería bloquear "mariano" (con tilde)
+    public void El_auditor_solo_bloquea_palabras_completas_no_subcadenas(string texto)
+    {
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", texto)], null).Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, Caso); // no debe lanzar
+    }
+
+    [Theory]
+    [InlineData("de")]             // partícula "de"
+    [InlineData("la")]             // partícula "la"
+    [InlineData("del")]            // contracción "del"
+    [InlineData("DE")]             // partícula en mayúsculas
+    [InlineData("LA")]             // partícula en mayúsculas
+    public void El_auditor_ignora_particulas_como_de_la(string particula)
+    {
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", $"Apellido {particula} la persona")], null).Prompt;
+
+        new AuditorDePrompt().Auditar(prompt, Caso); // no debe lanzar
+    }
+
+    [Fact]
+    public void El_auditor_bloquea_apellido_con_particula_pero_no_la_particula_sola()
+    {
+        // Paciente con nombre compuesto que incluye partículas
+        var pacienteConParticula = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "García de la Cruz", Edad = 40, SalaId = Guid.NewGuid() };
+        var casoConParticula = new ContextoDeCaso([pacienteConParticula], new DateOnly(2026, 11, 22));
+
+        // "García" y "Cruz" deben bloquear (no son partículas)
+        var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "García consulta")], null).Prompt;
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptG, casoConParticula));
+
+        var promptC = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Cruz pregunta")], null).Prompt;
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptC, casoConParticula));
+
+        // "de" y "la" NO deben bloquear (son partículas)
+        var promptDe = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "de la persona")], null).Prompt;
+        new AuditorDePrompt().Auditar(promptDe, casoConParticula); // no debe lanzar
+    }
+
+    [Fact]
+    public void El_mensaje_de_error_no_repite_el_dato_encontrado()
+    {
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Juan consulta hoy")], null).Prompt;
+
+        var error = Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(prompt, Caso));
+
+        Assert.Equal(AuditorDePrompt.Mensaje, error.Message);
+        Assert.DoesNotContain("Juan", error.Message);
+        Assert.DoesNotContain("Pérez", error.Message);
+    }
+
+    [Fact]
+    public void El_auditor_funciona_con_multiples_pacientes_en_el_caso()
+    {
+        var otro = new PacienteSnapshot { Id = Guid.NewGuid(), Nombre = "María González", Edad = 28, SalaId = Guid.NewGuid() };
+        var casoMulti = new ContextoDeCaso([Paciente, otro], new DateOnly(2026, 11, 22));
+
+        // Debería bloquear por "María"
+        var promptM = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "María pregunta")], null).Prompt;
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptM, casoMulti));
+
+        // Debería bloquear por "González"
+        var promptG = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "González pregunta")], null).Prompt;
+        Assert.Throws<AsistenteIANoDisponibleException>(() => new AuditorDePrompt().Auditar(promptG, casoMulti));
+    }
+
     // ---- intérprete ----
 
     [Fact]

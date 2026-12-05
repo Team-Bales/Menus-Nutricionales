@@ -1,4 +1,5 @@
 using Menus.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Menus.Infrastructure.Tests.Persistence;
 
@@ -12,6 +13,16 @@ public sealed class MenusDbContextFactoryTests
             nombre => nombre == "ConnectionStrings__Postgres" ? "Host=otro;Database=menus" : null);
 
         Assert.Equal("Host=otro;Database=menus", cadena);
+    }
+
+    [Fact]
+    public void El_contexto_de_diseno_se_crea_con_esa_cadena()
+    {
+        using var contexto = new MenusDbContextFactory().CreateDbContext([]);
+
+        Assert.Equal(
+            MenusDbContextFactory.CadenaDeConexion(Environment.GetEnvironmentVariable),
+            contexto.Database.GetConnectionString());
     }
 
     [Theory]

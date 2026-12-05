@@ -275,6 +275,24 @@ public sealed class AutenticacionPagesTests : BunitContext
     }
 
     [Fact]
+    public void App_en_el_login_con_un_token_caducado_cierra_la_sesion_sin_volver_a_navegar()
+    {
+        // Si ya se está en el login (p. ej. F5 tras llegar con el aviso), no se navega otra vez ni se pierde el returnUrl.
+        var almacen = new AlmacenDeSesionFalso(Token(minutos: -1, RolesDeUsuario.Admin));
+        ConElProveedorReal(almacen);
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/login?returnUrl=%2Fmenus&sesion=caducada");
+
+        var cut = Render<App>();
+
+        cut.WaitForElement("#email");
+        Assert.Null(almacen.Token);
+        Assert.EndsWith("/login?returnUrl=%2Fmenus&sesion=caducada", navegacion.Uri);
+        Assert.Single(navegacion.History);
+        Assert.Contains(AutorizacionHandler.MensajeSesionCaducada, cut.Markup);
+    }
+
+    [Fact]
     public void App_al_navegar_con_el_token_caducado_va_al_login_avisando_de_la_caducidad()
     {
         // #483: la pantalla de destino no lee la sesión ni llama a la API al abrirse; lo detecta el router.

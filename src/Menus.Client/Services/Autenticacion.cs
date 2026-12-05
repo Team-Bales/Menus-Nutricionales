@@ -267,7 +267,8 @@ public sealed class AutorizacionHandler(IAlmacenDeSesion almacen, IServiceProvid
     }
 
     /// <summary>
-    /// Cierra la sesión y lleva al login, que avisa de la caducidad y vuelve a la página actual. Si ya se está
+    /// Cierra la sesión y lleva al login, que avisa de la caducidad y vuelve a la página actual. Reemplaza la página
+    /// en el historial, como <c>RedirigirALogin</c>, para que «atrás» no vuelva a ella. Si ya se está
     /// en el login no navega: con varias peticiones en paralelo, la primera ya llevó allí con el <c>returnUrl</c>,
     /// y las siguientes lo pisarían con un login sin él.
     /// </summary>
@@ -278,7 +279,7 @@ public sealed class AutorizacionHandler(IAlmacenDeSesion almacen, IServiceProvid
         var navegacion = servicios.GetRequiredService<NavigationManager>();
         if (!RutasDeSesion.EstaEnElLogin(navegacion))
         {
-            navegacion.NavigateTo(RutasDeSesion.LoginVolviendoAqui(navegacion, sesionCaducada: true));
+            navegacion.NavigateTo(RutasDeSesion.LoginVolviendoAqui(navegacion, sesionCaducada: true), replace: true);
         }
     }
 

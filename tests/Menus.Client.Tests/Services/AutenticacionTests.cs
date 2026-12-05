@@ -203,6 +203,27 @@ public sealed class AutenticacionTests
         Assert.EndsWith("/login?returnUrl=%2Fcatalogo%2Fdietas%3Fpage%3D2&sesion=caducada", navegacion.Uri);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AutorizacionHandler_al_llevar_al_login_reemplaza_la_pagina_en_el_historial(bool caducado)
+    {
+        // Como RedirigirALogin: «atrás» desde el login no vuelve a la página que ya no se puede ver.
+        using var contexto = new BunitContext();
+        var expira = caducado ? DateTimeOffset.UtcNow.AddMinutes(-1) : DateTimeOffset.UtcNow.AddMinutes(5);
+        var almacen = new AlmacenDeSesionFalso(CrearToken(expira, "Admin"));
+        var interno = new HandlerDeMensajesFalso(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        using var cliente = CrearCliente(contexto, almacen, new SesionAutenticadaFalsa(), interno);
+        var navegacion = contexto.Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/catalogo/dietas");
+
+        await cliente.GetAsync("api/alimentos");
+
+        var ultima = navegacion.History.First();
+        Assert.EndsWith("/login?returnUrl=%2Fcatalogo%2Fdietas&sesion=caducada", ultima.Uri);
+        Assert.True(ultima.Options.ReplaceHistoryEntry);
+    }
+
     [Fact]
     public async Task AutorizacionHandler_con_un_token_caducado_responde_un_problema_que_explica_la_caducidad()
     {

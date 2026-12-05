@@ -3,6 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- #295: permite guardar los secretos de desarrollo fuera del repositorio con `dotnet user-secrets`. -->
+    <UserSecretsId>menus-nutricionales-api</UserSecretsId>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
     <!-- #287 (requisito 5 de IS), como Domain y Application desde el #94: todo tipo y miembro público lleva

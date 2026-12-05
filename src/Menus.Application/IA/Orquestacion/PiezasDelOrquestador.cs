@@ -4,7 +4,7 @@ namespace Menus.Application.IA.Orquestacion;
 // y deja versiones provisionales en Provisionales/: cada issue reemplaza la suya sin tocar el orquestador.
 //   IConstructorDePrompt y IAuditorDePrompt → #326 (DP-404)
 //   IGeneradorDeterminista                   → #328 (Heily): ya es el definitivo, GeneradorDeterminista
-//   ICacheDeRespuestasIA                     → #329 (eGovea31)
+//   ICacheDeRespuestasIA                     → #329 (eGovea31): ya es la definitiva, CacheDeRespuestasIA
 
 /// <summary>
 /// Arma el texto que ve el modelo (#326, contrato de IA §3 y §4): el único lugar que crea un <see cref="PromptIA"/>.

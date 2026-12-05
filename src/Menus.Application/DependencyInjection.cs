@@ -98,7 +98,7 @@ public static class DependencyInjection
         services.TryAddScoped<IConstructorDePrompt, ConstructorDePromptProvisional>();
         services.TryAddScoped<IAuditorDePrompt, AuditorDePromptProvisional>();
         services.TryAddScoped<IGeneradorDeterminista, GeneradorDeterminista>();
-        services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIANula>();
+        services.TryAddScoped<ICacheDeRespuestasIA, CacheDeRespuestasIA>();
 
         return services;
     }

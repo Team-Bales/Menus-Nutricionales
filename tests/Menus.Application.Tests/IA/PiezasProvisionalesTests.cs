@@ -73,19 +73,6 @@ public sealed class PiezasProvisionalesTests
         new AuditorDePromptProvisional().Auditar(prompt, Caso);
     }
 
-    // ---- caché ----
-
-    [Fact]
-    public async Task La_cache_nula_nunca_encuentra_nada()
-    {
-        var cache = new CacheDeRespuestasIANula();
-        var respuesta = new RespuestaIADto("x", [], [], [], [], true);
-
-        await cache.GuardarAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, "entrada", respuesta, CancellationToken.None);
-
-        Assert.Null(await cache.ObtenerAsync(TareaIA.ExplicarAnalisis, ModoDeRespuesta.Llm, "entrada", CancellationToken.None));
-    }
-
     // ---- intérprete ----
 
     [Fact]

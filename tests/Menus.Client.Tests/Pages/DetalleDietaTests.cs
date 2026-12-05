@@ -90,8 +90,11 @@ public sealed class DetalleDietaTests : BunitContext
         cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Cereales")).QuerySelector("button")!.Click();
         cut.WaitForAssertion(() => Assert.Contains("El grupo no puede quitarse.", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
-        cut.Find("#nombre-edicion").Change("Dieta basal nueva");
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+            cut.Find("#nombre-edicion").Change("Dieta basal nueva");
+        });
         cut.Find("#formulario-edicion-dieta").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal nueva", cut.Markup));
 

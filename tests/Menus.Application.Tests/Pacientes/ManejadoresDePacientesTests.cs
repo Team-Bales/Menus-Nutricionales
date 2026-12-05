@@ -36,9 +36,19 @@ public sealed class ManejadoresDePacientesTests
 
     private static IdentidadFalsa Personal() => new(RolesUsuario.Nutricionista, Guid.NewGuid());
 
-    private RegistrarConsentimientoIAHandler Registrar() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
+    /// <summary>El manejador, con la identidad del token; por defecto, del Admin.</summary>
+    private RegistrarConsentimientoIAHandler Registrar(IIdentidadAutenticada? identidad = null)
+        => new(_banco.PacientesRepo, _banco.NutricionistasRepo, identidad ?? Admin(), _banco.UnidadDeTrabajo);
 
-    private RevocarConsentimientoIAHandler Revocar() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
+    /// <summary>El manejador, con la identidad del token; por defecto, del Admin.</summary>
+    private RevocarConsentimientoIAHandler Revocar(IIdentidadAutenticada? identidad = null)
+        => new(_banco.PacientesRepo, _banco.NutricionistasRepo, identidad ?? Admin(), _banco.UnidadDeTrabajo);
+
+    private static IdentidadFalsa Admin() => new(RolesUsuario.Admin, null);
+
+    /// <summary>Un nutricionista autorizado en las dietas indicadas, con su identidad del token.</summary>
+    private IdentidadFalsa NutricionistaAutorizadoEn(params Guid[] dietas)
+        => new(RolesUsuario.Nutricionista, _banco.AgregarNutricionista(dietas).Id);
 
     private ActualizarPacienteHandler Actualizar() => new(_banco.PacientesRepo, _salas, _banco.UnidadDeTrabajo);
 
@@ -400,6 +410,105 @@ public sealed class ManejadoresDePacientesTests
         Assert.Equal(usuarioQueRevoca, paciente.RegistradoPorUsuarioId);
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
     }
+
+    // ---- Quién gestiona el consentimiento (#478) ----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task El_nutricionista_que_atiende_al_paciente_gestiona_su_consentimiento(bool registrar)
+    {
+        var dietaA = Guid.NewGuid();
+        var dietaB = Guid.NewGuid();
+        var paciente = NuevoPaciente();
+        paciente.InscribirDieta(dietaA);
+        paciente.InscribirDieta(dietaB);
+        var nutricionista = NutricionistaAutorizadoEn(Guid.NewGuid(), dietaB);
+
+        await Gestionar(registrar, paciente.Id, nutricionista);
+
+        Assert.Equal(registrar, paciente.ConsentimientoIA);
+        Assert.NotNull(paciente.FechaConsentimientoIA);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Un_nutricionista_que_no_atiende_al_paciente_recibe_403_y_no_cambia_nada(bool registrar)
+    {
+        var paciente = NuevoPaciente();
+        paciente.InscribirDieta(Guid.NewGuid());
+        var nutricionista = NutricionistaAutorizadoEn(Guid.NewGuid());
+
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Gestionar(registrar, paciente.Id, nutricionista));
+
+        Assert.Equal("Solo el Admin y los nutricionistas autorizados en alguna dieta del paciente gestionan su consentimiento para la IA.", error.Message);
+        Assert.Null(paciente.FechaConsentimientoIA);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Un_paciente_sin_dietas_no_lo_atiende_ningun_nutricionista_pero_si_el_Admin(bool registrar)
+    {
+        var paciente = NuevoPaciente();
+        var nutricionista = NutricionistaAutorizadoEn(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => Gestionar(registrar, paciente.Id, nutricionista));
+        await Gestionar(registrar, paciente.Id, Admin());
+
+        Assert.Equal(registrar, paciente.ConsentimientoIA);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Un_nutricionista_sin_ficha_o_que_no_existe_recibe_403(bool registrar, bool sinFicha)
+    {
+        var dieta = Guid.NewGuid();
+        var paciente = NuevoPaciente();
+        paciente.InscribirDieta(dieta);
+        var identidad = new IdentidadFalsa(RolesUsuario.Nutricionista, sinFicha ? null : Guid.NewGuid());
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => Gestionar(registrar, paciente.Id, identidad));
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Un_paciente_no_gestiona_el_consentimiento_aunque_llegue_al_caso_de_uso(bool registrar)
+    {
+        // La política de la ruta ya lo deja fuera; el caso de uso tampoco lo deja pasar.
+        var paciente = NuevoPaciente();
+        paciente.InscribirDieta(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(
+            () => Gestionar(registrar, paciente.Id, new IdentidadFalsa(RolesUsuario.Paciente, paciente.Id)));
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Un_paciente_que_no_existe_es_404_antes_que_403(bool registrar)
+    {
+        var nutricionista = NutricionistaAutorizadoEn(Guid.NewGuid());
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => Gestionar(registrar, Guid.NewGuid(), nutricionista));
+
+        Assert.Equal("paciente", error.Recurso);
+    }
+
+    private Task Gestionar(bool registrar, Guid pacienteId, IIdentidadAutenticada identidad)
+        => registrar
+            ? Registrar(identidad).HandleAsync(new RegistrarConsentimientoIACommand(pacienteId, identidad.UsuarioId), CancellationToken.None)
+            : Revocar(identidad).HandleAsync(new RevocarConsentimientoIACommand(pacienteId, identidad.UsuarioId), CancellationToken.None);
 
     [Fact]
     public async Task Registrar_a_un_paciente_que_no_existe_es_404()

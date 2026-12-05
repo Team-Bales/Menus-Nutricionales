@@ -83,16 +83,20 @@ public interface IConsultasInformacionales
     /// <summary>
     /// Consulta 6B: top-N ítems con mayor tasa de rechazo.
     /// </summary>
+    /// <param name="desde">Inicio del período (inclusivo), null para sin límite.</param>
+    /// <param name="hasta">Fin del período (exclusivo), null para sin límite.</param>
     /// <param name="limite">Límite fijo (10).</param>
     /// <param name="minimoConsumos">Mínimo de consumos para entrar en el ranking.</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Filas en orden canónico: tasa_rechazo DESC, rechazos DESC, item.</returns>
-    Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(int limite, int minimoConsumos, CancellationToken ct = default);
+    Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(DateTimeOffset? desde, DateTimeOffset? hasta, int limite, int minimoConsumos, CancellationToken ct = default);
 
     /// <summary>
     /// Consulta 6C: pacientes revalorizados frente al promedio de su sala.
     /// </summary>
+    /// <param name="desde">Inicio del período (inclusivo), null para sin límite.</param>
+    /// <param name="hasta">Fin del período (exclusivo), null para sin límite.</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Filas en orden canónico: sala, dieta, paciente.</returns>
-    Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(DateTimeOffset? desde, DateTimeOffset? hasta, CancellationToken ct = default);
 }

@@ -1,5 +1,5 @@
 @* Página de la explicación de una valoración (#332). La ve el paciente valorado y el personal: la API devuelve 403 a
-   cualquier otro, y el componente muestra ese error. *@
+   cualquier otro, y el componente muestra ese error. El paciente llega desde su panel (#467). *@
 @page "/valoraciones/{Id:guid}/explicacion"
 @attribute [Authorize]
 
@@ -11,6 +11,10 @@
             <p class="eyebrow">Mi valoración</p>
             <h1 id="titulo-explicacion" class="h2">Explicación de la valoración</h1>
         </div>
+        @* El personal también llega aquí, desde la pestaña de IA, y para ellos «Mi atención» no existe. *@
+        <AuthorizeView Roles="@RolesDeUsuario.Paciente">
+            <a class="btn btn-outline-secondary btn-sm no-print" href="mi-atencion">Volver a mi atención</a>
+        </AuthorizeView>
     </div>
     <ExplicacionDeValoracion ValoracionId="Id" />
 </section>

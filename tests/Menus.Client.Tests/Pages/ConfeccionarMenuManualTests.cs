@@ -53,8 +53,25 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         return cut;
     }
 
+    /// <summary>
+    /// Agrega el primer ítem del catálogo. Si la página se repinta entre buscar el botón y pulsarlo, bUnit ignora el
+    /// clic sobre el manejador obsoleto y no se elige nada. Dentro de <c>WaitForAssertion</c> la búsqueda y el clic
+    /// corren en el hilo del renderizador, así que ningún repintado se cuela entre ambos; solo se pulsa mientras el
+    /// ítem no aparezca elegido.
+    /// </summary>
     private static void AgregarElPrimero(IRenderedComponent<ConfeccionarMenuManual> cut)
-        => cut.FindAll("button").First(EsAgregar).Click();
+    {
+        var antes = cut.FindAll("button").Count(EsQuitar);
+        cut.WaitForAssertion(() =>
+        {
+            if (cut.FindAll("button").Count(EsQuitar) == antes)
+            {
+                cut.FindAll("button").First(EsAgregar).Click();
+            }
+
+            Assert.True(cut.FindAll("button").Count(EsQuitar) > antes);
+        });
+    }
 
     private static void Confeccionar(IRenderedComponent<ConfeccionarMenuManual> cut)
         => cut.FindAll("button").First(EsConfeccionar).Click();

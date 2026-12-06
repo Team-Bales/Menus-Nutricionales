@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Menus.Client.Reportes;
 
@@ -65,8 +66,56 @@ public sealed class GraficosTests : BunitContext
         Assert.Equal(2, cut.FindAll("circle").Count);
         Assert.Contains("Aprobados", cut.Markup);
         Assert.Contains("Rechazados", cut.Markup);
-        Assert.Contains("75%", cut.Markup);
-        Assert.Contains("25%", cut.Markup);
+        Assert.Contains("75 %", cut.Markup);
+        Assert.Contains("25 %", cut.Markup);
+    }
+
+    [Fact]
+    public void El_grafico_de_barras_escribe_los_decimales_en_es_ES_con_cualquier_idioma_del_navegador()
+    {
+        var anterior = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+
+            var cut = Render<GraficoDeBarras>(parametros => parametros
+                .Add(grafico => grafico.Titulo, "Aceptación")
+                .Add(grafico => grafico.Sufijo, " %")
+                .Add(grafico => grafico.Datos, new List<BarraDeGrafico> { new("Avena", 55.5) }));
+
+            Assert.Contains("55,5 %", cut.Markup);
+            Assert.DoesNotContain("55.5", cut.Markup);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = anterior;
+        }
+    }
+
+    [Fact]
+    public void La_torta_escribe_los_decimales_en_es_ES_con_cualquier_idioma_del_navegador()
+    {
+        var anterior = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+
+            var cut = Render<GraficoTorta>(parametros => parametros
+                .Add(grafico => grafico.Titulo, "Dictámenes")
+                .Add(grafico => grafico.Datos, new List<PorcionDeGrafico>
+                {
+                    new("Aprobados", 111),
+                    new("Rechazados", 89),
+                }));
+
+            Assert.Contains("55,5 %", cut.Markup);
+            Assert.Contains("44,5 %", cut.Markup);
+            Assert.DoesNotContain("55.5%", cut.Markup);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = anterior;
+        }
     }
 
     [Fact]
@@ -81,7 +130,7 @@ public sealed class GraficosTests : BunitContext
             }));
 
         Assert.Single(cut.FindAll("circle"));
-        Assert.Contains("100%", cut.Markup);
+        Assert.Contains("100 %", cut.Markup);
     }
 
     [Fact]

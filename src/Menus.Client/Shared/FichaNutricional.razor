@@ -105,7 +105,7 @@ else
         <div class="card-body">
             <h2 class="h5">Ficha nutricional</h2>
             <div class="mb-3">
-                <strong>Porción:</strong> @(_ficha.PorcionReferencia is { } p ? $"{p.Cantidad} {p.Unidad}" : "—")
+                <strong>Porción:</strong> @(_ficha.PorcionReferencia is { } p ? $"{FormatoEsEs.Decimal(p.Cantidad)} {p.Unidad}" : "—")
             </div>
             <LecturaJsonBloque Titulo="Macronutrientes" Bloque="_ficha.Macronutrientes" />
             <LecturaJsonBloque Titulo="Micronutrientes" Bloque="_ficha.Micronutrientes" />

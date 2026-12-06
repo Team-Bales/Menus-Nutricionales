@@ -447,7 +447,7 @@ public sealed class ReportesPagesTests : BunitContext
         {
             Assert.Contains("Aprobados", cut.Markup);
             Assert.Contains("Rechazados", cut.Markup);
-            Assert.Contains("50%", cut.Markup);
+            Assert.Contains("50 %", cut.Markup);
             Assert.Contains("Rechazado", cut.Markup);
         });
     }

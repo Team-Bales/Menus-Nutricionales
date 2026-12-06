@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Bunit;
 using Bunit.TestDoubles;
@@ -30,6 +31,31 @@ public sealed class DetallePlatoTests : BunitContext
             Assert.Contains("Avena", cut.Markup);
             Assert.Contains("100", cut.Markup);
         });
+    }
+
+    [Fact]
+    public void La_cantidad_de_un_ingrediente_se_escribe_en_es_ES_con_cualquier_idioma_del_navegador()
+    {
+        var anterior = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            var api = new CatalogoApiFalsa();
+            api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [new(CatalogoApiFalsa.AlimentoId, "Avena", 0.5m)] };
+            Services.AddSingleton<ICatalogoApi>(api);
+
+            var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.Contains("<td>0,5</td>", cut.Markup);
+                Assert.DoesNotContain("<td>0.5</td>", cut.Markup);
+            });
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = anterior;
+        }
     }
 
     [Fact]

@@ -139,7 +139,7 @@ El informe §4 renumeró las reglas de integridad; el código conserva los nombr
 | R7-35 | RS-17 | Solo un rechazo origina un menú de reemplazo | trigger `trg_r7_35_r7_36` (función `fn_r7_35_r7_36`) | `Sql/R7_35_R7_36_menu_de_reemplazo.sql` |
 | R7-36 | RS-18 | El reemplazo es de la misma dieta | trigger `trg_r7_35_r7_36` | `Sql/R7_35_R7_36_menu_de_reemplazo.sql` |
 | R7-37 | RS-19 | Un menú no es reemplazo de sí mismo | CHECK `ck_menus_r7_37_validacion_origen` | IC |
-| — (nueva) | RS-20 | A lo sumo una revalorización pendiente por valoración (#497) | índice único parcial `ux_revalorizaciones_rs_20_pendiente_por_valoracion` (`WHERE valoracion_generada_id IS NULL`); antes, el caso de uso | `Migrations/20261205224243_AgregarRevalorizacionPendienteUnica.cs` |
+| — (nueva) | RS-20 | A lo sumo una revalorización pendiente por valoración (#497) | índice único parcial `ux_revalorizaciones_rs_20_pendiente_por_valoracion` (`WHERE valoracion_generada_id IS NULL`); antes, el caso de uso. La migración borra primero las pendientes repetidas que dejó el fallo y conserva la más antigua de cada valoración | `Migrations/20261205224243_AgregarRevalorizacionPendienteUnica.cs` |
 
 ---
 

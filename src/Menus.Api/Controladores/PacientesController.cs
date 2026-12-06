@@ -64,11 +64,12 @@ public sealed class PacientesController(IDespachador despachador, IIdentidadAute
     public Task<PacienteDetalleDto> Obtener(Guid id, CancellationToken ct)
         => despachador.EnviarAsync(new ObtenerPacienteQuery(id), ct);
 
-    /// <summary>Cambia el nombre, la edad y la sala de un paciente.</summary>
+    /// <summary>Cambia el nombre, la edad y la sala de un paciente. Solo el administrador.</summary>
     /// <response code="204">Actualizado.</response>
+    /// <response code="403">El token no es de un administrador.</response>
     /// <response code="404">El paciente no existe, o la sala nueva no existe.</response>
     /// <response code="422">La entrada no es válida (por ejemplo, una edad negativa).</response>
-    [Authorize(Policy = Politicas.NutricionistaOAdmin)]
+    [Authorize(Policy = Politicas.SoloAdmin)]
     [HttpPut("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

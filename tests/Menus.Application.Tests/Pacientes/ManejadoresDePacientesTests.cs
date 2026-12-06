@@ -1,4 +1,5 @@
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus;
 using Menus.Application.Pacientes;
 using Menus.Application.Pacientes.ActualizarPaciente;
 using Menus.Application.Pacientes.DesinscribirDieta;
@@ -10,7 +11,10 @@ using Menus.Application.Pacientes.RevocarConsentimientoIA;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Domain;
+using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
+using Menus.Domain.Nomenclators;
+using Moq;
 
 namespace Menus.Application.Tests.Pacientes;
 
@@ -21,11 +25,17 @@ public sealed class ManejadoresDePacientesTests
     private readonly SalasFalsas _salas = new();
     private readonly Sala _salaA;
     private readonly Sala _salaB;
+    private readonly Mock<IMenuRepository> _menus = new();
+    private readonly Mock<IValoracionRepository> _valoraciones = new();
 
     public ManejadoresDePacientesTests()
     {
         _salaA = _salas.Agregar("Sala A");
         _salaB = _salas.Agregar("Sala B");
+
+        // Por defecto, el paciente no tiene menús ni valoraciones: solo el administrador puede gestionar su consentimiento.
+        _menus.Setup(m => m.GetByPacienteAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _valoraciones.Setup(v => v.GetByPacienteAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
     }
 
     private ListarPacientesHandler Listar() => new(_banco.PacientesRepo);
@@ -36,9 +46,13 @@ public sealed class ManejadoresDePacientesTests
 
     private static IdentidadFalsa Personal() => new(RolesUsuario.Nutricionista, Guid.NewGuid());
 
-    private RegistrarConsentimientoIAHandler Registrar() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
+    private static IdentidadFalsa Admin() => new(RolesUsuario.Admin, null);
 
-    private RevocarConsentimientoIAHandler Revocar() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
+    private RegistrarConsentimientoIAHandler Registrar(IIdentidadAutenticada? identidad = null) =>
+        new(_banco.PacientesRepo, _menus.Object, _valoraciones.Object, identidad ?? Admin(), _banco.UnidadDeTrabajo);
+
+    private RevocarConsentimientoIAHandler Revocar(IIdentidadAutenticada? identidad = null) =>
+        new(_banco.PacientesRepo, _menus.Object, _valoraciones.Object, identidad ?? Admin(), _banco.UnidadDeTrabajo);
 
     private ActualizarPacienteHandler Actualizar() => new(_banco.PacientesRepo, _salas, _banco.UnidadDeTrabajo);
 
@@ -420,6 +434,72 @@ public sealed class ManejadoresDePacientesTests
             CancellationToken.None));
 
         Assert.Equal("paciente", error.Recurso);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    // ---- Consentimiento para la IA: regla de «atiende al paciente» (#478) ----
+
+    [Fact]
+    public async Task Registrar_el_nutricionista_sin_relacion_con_el_paciente_recibe_403()
+    {
+        var paciente = NuevoPaciente();
+        var nutriSinRelacion = new IdentidadFalsa(RolesUsuario.Nutricionista, Guid.NewGuid());
+
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Registrar(nutriSinRelacion).HandleAsync(
+            new RegistrarConsentimientoIACommand(paciente.Id, Guid.NewGuid()),
+            CancellationToken.None));
+
+        Assert.Equal(AutorizacionPorPaciente.Mensaje, error.Message);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Registrar_el_nutricionista_que_creo_un_menu_asignado_al_paciente_pasa()
+    {
+        var paciente = NuevoPaciente();
+        var nutriId = Guid.NewGuid();
+        var menu = new Menu(
+            Guid.NewGuid(), Guid.NewGuid(), nutriId, DateTime.UtcNow, 5, false,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [Guid.NewGuid()]);
+        _menus.Setup(m => m.GetByPacienteAsync(paciente.Id, It.IsAny<CancellationToken>())).ReturnsAsync([menu]);
+
+        await Registrar(new IdentidadFalsa(RolesUsuario.Nutricionista, nutriId)).HandleAsync(
+            new RegistrarConsentimientoIACommand(paciente.Id, Guid.NewGuid()),
+            CancellationToken.None);
+
+        Assert.True(paciente.ConsentimientoIA);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Registrar_el_nutricionista_que_emitio_una_valoracion_del_paciente_pasa()
+    {
+        var paciente = NuevoPaciente();
+        var nutriId = Guid.NewGuid();
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(), Guid.NewGuid(), paciente.Id, nutriId, ResultadoNutricional.Normal.Id, DateTime.UtcNow);
+        _valoraciones.Setup(v => v.GetByPacienteAsync(paciente.Id, It.IsAny<CancellationToken>())).ReturnsAsync([valoracion]);
+
+        await Registrar(new IdentidadFalsa(RolesUsuario.Nutricionista, nutriId)).HandleAsync(
+            new RegistrarConsentimientoIACommand(paciente.Id, Guid.NewGuid()),
+            CancellationToken.None);
+
+        Assert.True(paciente.ConsentimientoIA);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Revocar_el_nutricionista_sin_relacion_con_el_paciente_recibe_403()
+    {
+        var paciente = NuevoPaciente();
+        paciente.RegistrarConsentimientoIA(DateTime.UtcNow, Guid.NewGuid());
+        var nutriSinRelacion = new IdentidadFalsa(RolesUsuario.Nutricionista, Guid.NewGuid());
+
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Revocar(nutriSinRelacion).HandleAsync(
+            new RevocarConsentimientoIACommand(paciente.Id, Guid.NewGuid()),
+            CancellationToken.None));
+
+        Assert.Equal(AutorizacionPorPaciente.Mensaje, error.Message);
         Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
     }
 

@@ -1,6 +1,7 @@
 @* Panel clínico del propio paciente (/mi-atencion, #88): sus menús asignados, el consumo registrado y sus valoraciones.
    En cada menú final registra su propio consumo de un día (RF-14; la API se lo permite desde el #385), y en cada
-   valoración solicita su revalorización (RF-16) al nutricionista que la hizo, pudiendo elegir otro elegible (#427).
+   valoración solicita su revalorización (RF-16) al nutricionista que la hizo, pudiendo elegir otro elegible (#427),
+   salvo que ya tenga una pendiente (RS-20, #497).
    La API vuelve a comprobar cada regla; sus errores se muestran sin perder lo marcado. *@
 @page "/mi-atencion"
 @attribute [Authorize(Roles = RolesDeUsuario.Paciente)]
@@ -94,9 +95,13 @@ else
         <section class="col-12 col-xl-5" aria-labelledby="valoraciones"><div class="card h-100"><div class="card-header"><h2 id="valoraciones" class="h5 mb-0">Valoraciones nutricionales</h2></div><div class="card-body">
             @if (_valoraciones.Count == 0) { <EstadoVacio Texto="Sin valoraciones todavía" Detalle="Tu equipo nutricional registrará aquí tus resultados clínicos." /> }
             else { var grupos = GrupoDeValoraciones.PorDieta(_valoraciones, _menus, _dietas); <div class="d-grid gap-4">@for (var g = 0; g < grupos.Count; g++) { var grupo = grupos[g]; <section class="patient-assessment-group"><h3 class="h6 mb-2">@grupo.Nombre</h3><div class="d-grid gap-3">@for (var v = 0; v < grupo.Valoraciones.Count; v++) { var valoracion = grupo.Valoraciones[v]; <div class="patient-assessment"><div><strong>@valoracion.Resultado?.Nombre</strong><div class="small text-muted">@valoracion.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy")</div><a class="small no-print" href="valoraciones/@valoracion.Id/explicacion" aria-label="@($"Ver explicación de la valoración {valoracion.Resultado?.Nombre ?? "sin resultado"} del {valoracion.FechaValoracion.ToLocalTime():dd/MM/yyyy}")">Ver explicación</a></div><div class="d-flex flex-column align-items-end gap-2"><span class="badge @ClaseResultado(valoracion.Resultado?.Valor)">@valoracion.Resultado?.Valor / 5</span>
-                @if (_solicitadas.Contains(valoracion.Id))
+                @if (valoracion.RevalorizacionPendiente || _solicitadas.Contains(valoracion.Id))
                 {
                     <span class="small text-muted">Revalorización solicitada</span>
+                    @if (_yaPendientes.TryGetValue(valoracion.Id, out var yaPendiente))
+                    {
+                        <span class="text-danger small text-end" role="alert">@yaPendiente</span>
+                    }
                 }
                 else if (_nutricionistas.Count == 0)
                 {
@@ -142,6 +147,8 @@ else
     private IReadOnlyList<DietaInscrita> _dietas = [];
     private IReadOnlyList<NutricionistaElegible> _nutricionistas = [];
     private readonly HashSet<Guid> _solicitadas = [];
+    // Las que la API rechazó con 409 porque ya tenían una pendiente (RS-20, #497), con su mensaje
+    private readonly Dictionary<Guid, string> _yaPendientes = [];
     private ConsumoDelPacienteFormulario _consumo = new();
     private Guid _pacienteId;
     private Guid? _abierto;
@@ -293,9 +300,19 @@ else
 
         await EnviarAsync(async () =>
         {
-            await Api.SolicitarRevalorizacionAsync(valoracion.Id, _nutricionistaSeleccionado);
+            try
+            {
+                await Api.SolicitarRevalorizacionAsync(valoracion.Id, _nutricionistaSeleccionado);
+                _aviso = "Revalorización solicitada.";
+            }
+            catch (ApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                // Ya tenía una pendiente, por ejemplo pedida desde otra pestaña (RS-20, #497): se da por solicitada y
+                // el mensaje va junto a esa valoración, no arriba de la página.
+                _yaPendientes[valoracion.Id] = ex.Message;
+            }
+
             _solicitadas.Add(valoracion.Id);
-            _aviso = "Revalorización solicitada.";
             CerrarRevalorizacion();
         });
     }

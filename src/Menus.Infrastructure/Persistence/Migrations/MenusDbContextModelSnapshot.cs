@@ -475,7 +475,11 @@ namespace Menus.Infrastructure.Persistence.Migrations
                     b.HasIndex("ValoracionGeneradaId")
                         .IsUnique();
 
-                    b.HasIndex("ValoracionRevisadaId");
+                    b.HasIndex(new[] { "ValoracionRevisadaId" }, "IX_revalorizaciones_valoracion_revisada_id");
+
+                    b.HasIndex(new[] { "ValoracionRevisadaId" }, "ux_revalorizaciones_rs_20_pendiente_por_valoracion")
+                        .IsUnique()
+                        .HasFilter("valoracion_generada_id IS NULL");
 
                     b.ToTable("revalorizaciones", (string)null);
                 });

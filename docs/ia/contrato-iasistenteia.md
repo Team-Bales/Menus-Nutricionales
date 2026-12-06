@@ -187,8 +187,9 @@ clínica, en el soporte de IA.
 - La decisión la toma el `TransformadorDePaciente` (§4), con el mismo código para todos los proveedores.
 - **Implementado en #334:** `Paciente` tiene `ConsentimientoIA` (por defecto `false`), `FechaConsentimientoIA` y
   `RegistradoPorUsuarioId`; un paciente sin fecha cuenta como `NoRegistrado` (equivale a «sin consentimiento»). Se
-  registra y se revoca con `POST`/`DELETE /api/pacientes/{id}/consentimiento-ia` (política `NutricionistaOAdmin`), y
-  se gestiona desde el detalle del paciente en la UI. `ExplicadorIA` arma el `PacienteSnapshot` con el estado real.
+  registra y se revoca con `POST`/`DELETE /api/pacientes/{id}/consentimiento-ia` (política `NutricionistaOAdmin`; el
+  nutricionista, solo si atiende al paciente, es decir, si está autorizado en alguna de sus dietas, #478), y se
+  gestiona desde el detalle del paciente en la UI. `ExplicadorIA` arma el `PacienteSnapshot` con el estado real.
 - Además, el prompt nunca se registra (§3). Con **Ollama local** no sale del servidor.
 
 ### 5.3 Transformador de paciente (`TransformadorDePaciente`)

@@ -7,6 +7,7 @@
 @inject IPanelPacienteApi Api
 @inject AuthenticationStateProvider EstadoDeAutenticacion
 @inject IAdministracionApi Administracion
+@inject TimeProvider Tiempo
 
 <PageTitle>Mi atención nutricional</PageTitle>
 
@@ -154,7 +155,10 @@ else
     private bool _cargado;
     private bool _enviando;
 
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>Fecha de "hoy" en UTC, para coincidir con la API. La API trabaja en UTC y las fechas
+    /// del input type="date" se interpretan como fechas de calendario sin zona horaria.
+    /// Se obtiene del reloj inyectado (TimeProvider) para poder controlarlo en las pruebas.</summary>
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetUtcNow().UtcDateTime);
 
     protected override async Task OnInitializedAsync()
     {

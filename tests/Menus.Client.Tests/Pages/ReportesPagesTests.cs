@@ -1169,6 +1169,21 @@ public sealed class ReportesPagesTests : BunitContext
     }
 
     [Fact]
+    public void La_tasa_por_nivel_va_en_su_tarjeta_con_el_titulo_encima_de_la_tabla()
+    {
+        Configurar();
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#tasa-por-nivel")));
+        var tarjeta = cut.Find("#tasa-por-nivel").Closest("figure.grafico");
+        Assert.NotNull(tarjeta);
+        var titulo = tarjeta!.QuerySelector("figcaption");
+        Assert.Equal("Tasa de aceptación por nivel calórico", titulo?.TextContent.Trim());
+        Assert.Same(titulo, tarjeta.FirstElementChild);
+        Assert.Empty(cut.FindAll("#tasa-por-nivel caption"));
+    }
+
+    [Fact]
     public void Sin_consumos_en_el_menu_no_se_muestra_la_tasa_por_nivel()
     {
         Configurar();

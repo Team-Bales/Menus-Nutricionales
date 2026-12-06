@@ -77,30 +77,32 @@ else if (_filas is not null)
             }
             @if (_filas.Count > 0)
             {
-                <div class="table-responsive data-table mt-3">
-                    <table id="tasa-por-nivel" class="table table-sm align-middle">
-                        <caption>Tasa de aceptación por nivel calórico</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Nivel calórico</th>
-                                <th scope="col">Servicios</th>
-                                <th scope="col">Aceptaciones</th>
-                                <th scope="col">Tasa</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var nivel in _porNivel)
-                            {
+                <figure class="grafico mt-3">
+                    <figcaption>Tasa de aceptación por nivel calórico</figcaption>
+                    <div class="table-responsive">
+                        <table id="tasa-por-nivel" class="table table-sm align-middle mb-0">
+                            <thead>
                                 <tr>
-                                    <td>@nivel.Nivel</td>
-                                    <td>@nivel.Servicios</td>
-                                    <td>@nivel.Aceptaciones</td>
-                                    <td>@(nivel.Tasa is { } tasa ? $"{tasa:P0}" : "—")</td>
+                                    <th scope="col">Nivel calórico</th>
+                                    <th scope="col">Servicios</th>
+                                    <th scope="col">Aceptaciones</th>
+                                    <th scope="col">Tasa</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach (var nivel in _porNivel)
+                                {
+                                    <tr>
+                                        <td>@nivel.Nivel</td>
+                                        <td>@nivel.Servicios</td>
+                                        <td>@nivel.Aceptaciones</td>
+                                        <td>@(nivel.Tasa is { } tasa ? $"{tasa:P0}" : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </figure>
             }
         </div>
         <div class="col-12 col-xl-7">

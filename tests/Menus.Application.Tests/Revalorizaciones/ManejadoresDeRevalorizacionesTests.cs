@@ -3,7 +3,9 @@ using Menus.Application.Revalorizaciones.ListarPendientes;
 using Menus.Application.Revalorizaciones.RegistrarResultadoRevalorizacion;
 using Menus.Application.Revalorizaciones.SolicitarRevalorizacion;
 using Menus.Application.Tests.Catalogo;
+using Menus.Application.Tests.Comun;
 using Menus.Application.Tests.Revalorizaciones;
+using Menus.Application.Valoraciones;
 using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
@@ -15,11 +17,12 @@ namespace Menus.Application.Tests.Revalorizaciones;
 public sealed class ManejadoresDeRevalorizacionesTests
 {
     private readonly RevalorizacionesFalso _banco = new();
+    private readonly CacheFalsa _cache = new();
 
     /// <summary>El manejador de la solicitud, con la identidad de un paciente: por defecto, el de la valoración revisada.</summary>
     private SolicitarRevalorizacionHandler Solicitar(string rol = RolesUsuario.Paciente, Guid? entidadId = null)
         => new(_banco.RevalorizacionesRepo, _banco.ValoracionesRepo, _banco.NutricionistasRepo, _banco.UnidadDeTrabajo,
-            new IdentidadFalsa(rol, entidadId ?? RevalorizacionesFalso.Paciente));
+            new IdentidadFalsa(rol, entidadId ?? RevalorizacionesFalso.Paciente), _cache);
 
     /// <summary>El listado de pendientes, pedido por el nutricionista <paramref name="entidadId"/>.</summary>
     private ListarRevalorizacionesPendientesHandler Pendientes(Guid entidadId)
@@ -54,6 +57,80 @@ public sealed class ManejadoresDeRevalorizacionesTests
         Assert.Equal(RevalorizacionesFalso.ValoracionRevisada, revalorizacion.ValoracionRevisadaId);
         Assert.Equal(DateTimeKind.Utc, revalorizacion.FechaSolicitud.Kind);
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    // ---- Una sola revalorización pendiente por valoración (RS-20, #497) ----
+
+    [Fact]
+    public async Task Solicitar_invalida_la_cache_de_valoraciones_del_paciente()
+    {
+        // Las valoraciones del paciente dicen cuáles tienen una revalorización pendiente (#497)
+        _banco.Sembrar();
+        var clave = CacheDeValoracionesRecientes.Clave(RevalorizacionesFalso.Paciente);
+        await _cache.GuardarAsync(clave, new List<ValoracionDto>(), TimeSpan.FromHours(1));
+        var comando = new SolicitarRevalorizacionCommand(RevalorizacionesFalso.ValoracionRevisada, RevalorizacionesFalso.NutricionistaEjecutor);
+
+        await Solicitar().HandleAsync(comando, CancellationToken.None);
+
+        Assert.Null(await _cache.ObtenerAsync<List<ValoracionDto>>(clave, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Solicitar_con_una_pendiente_de_la_misma_valoracion_lanza_RS_20_sin_guardar()
+    {
+        _banco.Sembrar();
+        var pendiente = NuevaRevalorizacion();
+
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Solicitar().HandleAsync(
+            new SolicitarRevalorizacionCommand(RevalorizacionesFalso.ValoracionRevisada, RevalorizacionesFalso.NutricionistaOtro),
+            CancellationToken.None));
+
+        Assert.Equal("RS-20", error.Regla);
+        Assert.Equal("Ya hay una revalorización pendiente de esta valoración.", error.Message);
+        Assert.Equal([pendiente], _banco.Revalorizaciones);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Solicitar_despues_de_atendida_la_anterior_crea_otra()
+    {
+        // Una valoración puede revisarse varias veces: el límite es una pendiente a la vez.
+        _banco.Sembrar();
+        NuevaRevalorizacion().RegistrarValoracionGenerada(Guid.NewGuid());
+
+        var creado = await Solicitar().HandleAsync(
+            new SolicitarRevalorizacionCommand(RevalorizacionesFalso.ValoracionRevisada, RevalorizacionesFalso.NutricionistaEjecutor),
+            CancellationToken.None);
+
+        Assert.Equal(2, _banco.Revalorizaciones.Count);
+        Assert.Null(_banco.Revalorizaciones.Single(r => r.Id == creado.Id).ValoracionGeneradaId);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Solicitar_con_una_pendiente_de_otra_valoracion_si_entra()
+    {
+        _banco.Sembrar();
+        _banco.Revalorizaciones.Add(new Revalorizacion(
+            Guid.NewGuid(), DateTime.UtcNow, RevalorizacionesFalso.NutricionistaEjecutor, Guid.NewGuid()));
+
+        await Solicitar().HandleAsync(
+            new SolicitarRevalorizacionCommand(RevalorizacionesFalso.ValoracionRevisada, RevalorizacionesFalso.NutricionistaEjecutor),
+            CancellationToken.None);
+
+        Assert.Equal(2, _banco.Revalorizaciones.Count);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Solicitar_la_de_otro_paciente_con_una_pendiente_da_403_y_no_revela_que_esta_pendiente()
+    {
+        _banco.Sembrar();
+        NuevaRevalorizacion();
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => Solicitar(entidadId: Guid.NewGuid()).HandleAsync(
+            new SolicitarRevalorizacionCommand(RevalorizacionesFalso.ValoracionRevisada, RevalorizacionesFalso.NutricionistaEjecutor),
+            CancellationToken.None));
     }
 
     [Fact]
@@ -309,7 +386,7 @@ public sealed class ManejadoresDeRevalorizacionesTests
         var comando = new SolicitarRevalorizacionCommand(RevalorizacionesFalso.ValoracionRevisada, RevalorizacionesFalso.NutricionistaEjecutor);
         var handler = new SolicitarRevalorizacionHandler(
             _banco.RevalorizacionesRepo, _banco.ValoracionesRepo, _banco.NutricionistasRepo, _banco.UnidadDeTrabajo,
-            new IdentidadFalsa(RolesUsuario.Paciente, null));
+            new IdentidadFalsa(RolesUsuario.Paciente, null), _cache);
 
         await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.HandleAsync(comando, CancellationToken.None));
     }

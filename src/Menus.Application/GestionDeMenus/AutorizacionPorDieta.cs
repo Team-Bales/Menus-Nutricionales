@@ -73,7 +73,12 @@ internal static class AutorizacionPorDieta
         }
 
         var nutricionista = identidad.EntidadId is { } id ? await nutricionistas.GetByIdAsync(id, ct) : null;
-        return (nutricionista?.DietasAutorizadas.Select(a => a.DietaId).ToHashSet() ?? []).AsReadOnly();
+        if (nutricionista is null)
+        {
+            return new HashSet<Guid>().AsReadOnly();
+        }
+
+        return nutricionista.DietasAutorizadas.Select(a => a.DietaId).ToHashSet().AsReadOnly();
     }
 
     /// <summary>

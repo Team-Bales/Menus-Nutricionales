@@ -1,6 +1,7 @@
 using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus;
 using Menus.Domain.Abstractions.Repositories;
+using Menus.Domain.Entidades;
 
 namespace Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
 
@@ -60,9 +61,24 @@ internal sealed class ListarValoracionesPorPacienteHandler(
         var dietaDeMenu = (await menus.GetByPacienteAsync(solicitud.PacienteId, ct))
             .ToDictionary(m => m.Id, m => m.DietaId);
         var resultado = await valoraciones.GetByPacienteAsync(solicitud.PacienteId, ct);
-        resultado = [.. resultado.Where(
-            v => dietaDeMenu.TryGetValue(v.MenuId, out var dietaId) && autorizadas.Contains(dietaId))];
+        resultado = [.. resultado.Where(v => EsDeDietaAutorizada(v, dietaDeMenu, autorizadas))];
 
         return await nombres.ConNombresAsync(resultado, ct);
+    }
+
+    /// <summary>
+    /// Indica si la valoración pertenece a una dieta que el nutricionista atiende.
+    /// </summary>
+    private static bool EsDeDietaAutorizada(
+        ValoracionNutricional valoracion,
+        IReadOnlyDictionary<Guid, Guid> dietaDeMenu,
+        IReadOnlySet<Guid> autorizadas)
+    {
+        if (!dietaDeMenu.TryGetValue(valoracion.MenuId, out var dietaId))
+        {
+            return false;
+        }
+
+        return autorizadas.Contains(dietaId);
     }
 }

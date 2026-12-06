@@ -1,6 +1,7 @@
 using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus.ListarConsumosDePaciente;
 using Menus.Application.GestionDeMenus.RegistrarServicio;
+using Menus.Application.Pacientes.DesinscribirDieta;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Domain;
@@ -70,6 +71,8 @@ public sealed class ServiciosYConsumosTests
         _banco.PacientesRepo,
         _banco.UnidadDeTrabajo,
         identidad ?? new IdentidadFalsa(RolesUsuario.Nutricionista, Guid.NewGuid()));
+
+    private DesinscribirDietaHandler Desinscribir() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
 
     private ListarConsumosDePacienteHandler Listar() => new(_banco.MenusRepo, _banco.PacientesRepo, _items.ItemsRepo);
 
@@ -244,6 +247,59 @@ public sealed class ServiciosYConsumosTests
             () => Registrar().HandleAsync(new RegistrarServicioCommand(menu.Id, Guid.NewGuid(), Hoy, []), CancellationToken.None));
 
         Assert.Contains("paciente", error.Message);
+    }
+
+    // ---- RS-04: tras la baja de la dieta, ya no se registran servicios de sus menús ----
+
+    [Fact]
+    public async Task Registrar_servicio_despues_de_la_desinscripcion_lanza_RS04_y_no_confirma()
+    {
+        var menu = NuevoMenu(asignados: _paciente);
+
+        await Desinscribir().HandleAsync(new DesinscribirDietaCommand(_paciente.Id, _dieta.Id), CancellationToken.None);
+        var confirmacionesAntes = _banco.UnidadDeTrabajo.Confirmaciones;
+
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Registrar().HandleAsync(Servicio(menu, _paciente, Hoy, new ConsumoDelServicio(_manzana.Id, true)), CancellationToken.None));
+
+        Assert.Equal("RS-04", error.Regla);
+        Assert.Contains("RS-04", error.Message);
+        Assert.Contains("inscrito", error.Message);
+        Assert.Equal(confirmacionesAntes, _banco.UnidadDeTrabajo.Confirmaciones);
+        Assert.Empty(menu.Asignaciones.Single(a => a.PacienteId == _paciente.Id).Servicios);
+    }
+
+    [Fact]
+    public async Task Registrar_servicio_de_un_dia_anterior_despues_de_la_baja_tambien_lanza_RS04()
+    {
+        var menu = NuevoMenu(asignados: _paciente);
+
+        await Desinscribir().HandleAsync(new DesinscribirDietaCommand(_paciente.Id, _dieta.Id), CancellationToken.None);
+        var confirmacionesAntes = _banco.UnidadDeTrabajo.Confirmaciones;
+
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Registrar().HandleAsync(Servicio(menu, _paciente, Hoy.AddDays(-1), new ConsumoDelServicio(_manzana.Id, true)), CancellationToken.None));
+
+        Assert.Equal("RS-04", error.Regla);
+        Assert.Contains("RS-04", error.Message);
+        Assert.Equal(confirmacionesAntes, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task El_paciente_que_registra_lo_suyo_despues_de_la_baja_tambien_recibe_RS04()
+    {
+        var menu = NuevoMenu(asignados: _paciente);
+
+        await Desinscribir().HandleAsync(new DesinscribirDietaCommand(_paciente.Id, _dieta.Id), CancellationToken.None);
+        var confirmacionesAntes = _banco.UnidadDeTrabajo.Confirmaciones;
+
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Registrar(new IdentidadFalsa(RolesUsuario.Paciente, _paciente.Id)).HandleAsync(
+                Servicio(menu, _paciente, Hoy, new ConsumoDelServicio(_manzana.Id, true)), CancellationToken.None));
+
+        Assert.Equal("RS-04", error.Regla);
+        Assert.Contains("RS-04", error.Message);
+        Assert.Equal(confirmacionesAntes, _banco.UnidadDeTrabajo.Confirmaciones);
     }
 
     // ---- Validador ----

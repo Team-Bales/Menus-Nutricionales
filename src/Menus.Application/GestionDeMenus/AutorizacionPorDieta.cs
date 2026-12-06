@@ -50,4 +50,58 @@ internal static class AutorizacionPorDieta
             throw new AccesoDenegadoException(Mensaje);
         }
     }
+
+    /// <summary>
+    /// Las dietas en las que está autorizado el nutricionista de la sesión, para filtrar lo que devuelve.
+    /// </summary>
+    /// <param name="identidad">Identidad del token.</param>
+    /// <param name="nutricionistas">Repositorio de nutricionistas, para sus dietas autorizadas.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>
+    /// Los identificadores de las dietas autorizadas cuando el rol es <see cref="RolesUsuario.Nutricionista"/>; null
+    /// para cualquier otro rol (el Admin no filtra, y el paciente ya recibe solo lo suyo por la política de la ruta).
+    /// Devuelve vacía si el nutricionista no tiene ficha o no está autorizado en ninguna dieta.
+    /// </returns>
+    public static async Task<IReadOnlySet<Guid>?> DietasAutorizadasAsync(
+        IIdentidadAutenticada identidad,
+        INutricionistaRepository nutricionistas,
+        CancellationToken ct)
+    {
+        if (identidad.Rol != RolesUsuario.Nutricionista)
+        {
+            return null;
+        }
+
+        var nutricionista = identidad.EntidadId is { } id ? await nutricionistas.GetByIdAsync(id, ct) : null;
+        return (nutricionista?.DietasAutorizadas.Select(a => a.DietaId).ToHashSet() ?? []).AsReadOnly();
+    }
+
+    /// <summary>
+    /// Filtra <paramref name="elementos"/> a los de las dietas que atiende el nutricionista de la sesión (RF-07).
+    /// </summary>
+    /// <param name="elementos">Elementos con dieta propia (menús, servicios, valoraciones por menú).</param>
+    /// <param name="dietaDe">Obtiene el identificador de la dieta de cada elemento.</param>
+    /// <param name="identidad">Identidad del token.</param>
+    /// <param name="nutricionistas">Repositorio de nutricionistas, para sus dietas autorizadas.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>
+    /// Los mismos elementos sin filtrar cuando quien consulta no es nutricionista (null = no filtra: el Admin ve todo
+    /// y el paciente ya recibe solo lo suyo por la política de la ruta); vacía, nunca 403, cuando el nutricionista no
+    /// atiende ninguna dieta.
+    /// </returns>
+    public static async Task<IReadOnlyList<T>> FiltrarPorDietasAutorizadasAsync<T>(
+        IReadOnlyList<T> elementos,
+        Func<T, Guid> dietaDe,
+        IIdentidadAutenticada identidad,
+        INutricionistaRepository nutricionistas,
+        CancellationToken ct)
+    {
+        var autorizadas = await DietasAutorizadasAsync(identidad, nutricionistas, ct);
+        if (autorizadas is null)
+        {
+            return elementos;
+        }
+
+        return [.. elementos.Where(e => autorizadas.Contains(dietaDe(e)))];
+    }
 }

@@ -115,8 +115,11 @@ public sealed class Paciente : Entity<Guid>
 
     /// <summary>Retira la inscripción del paciente en la dieta indicada.</summary>
     /// <remarks>
-    /// Las asignaciones ya hechas no cambian: que el paciente esté inscrito en la dieta del menú se comprueba al
-    /// asignarlo (RS-04), no después.
+    /// Las asignaciones ya hechas y los servicios ya registrados no cambian: se conserva el historial.
+    /// Que el paciente esté inscrito en la dieta del menú se comprueba al asignarlo (RS-04) y, tras esta baja,
+    /// también al registrar un servicio (<see cref="Menu.RegistrarServicio"/>), por lo que ya no se registran
+    /// servicios nuevos de los menús de esta dieta, ni siquiera días anteriores con retraso; no se guarda fecha
+    /// de baja (no hay columna ni migración) y esa consecuencia es aceptada a propósito.
     /// </remarks>
     /// <param name="dietaId">Identificador de la dieta.</param>
     /// <exception cref="ReglaDeNegocioException">Si el paciente no está inscrito en esa dieta.</exception>

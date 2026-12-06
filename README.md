@@ -64,8 +64,13 @@ Pasos:
 git clone https://github.com/Team-Bales/Menus-Nutricionales.git
 cd Menus-Nutricionales
 cp .env.example .env   # completar valores locales, nunca versionar .env
+openssl rand -base64 48   # copiar el resultado en Jwt__Key, dentro de .env
 docker compose up --build
 ```
+
+La API no arranca con el marcador de ejemplo (`change_me_to_a_long_random_secret_at_least_32_bytes`): hay que
+sustituir `Jwt__Key` en `.env`. En Docker la API toma esa variable solo de `.env`; una exportada en la terminal no
+llega al contenedor.
 
 Servicios que levanta `docker-compose.yml`: `api` (ASP.NET Core), `client` (Blazor WebAssembly servido por nginx), `postgres`, `mongo`, `redis`.
 

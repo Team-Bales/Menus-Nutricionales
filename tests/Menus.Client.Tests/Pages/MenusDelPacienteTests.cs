@@ -163,24 +163,28 @@ public sealed class MenusDelPacienteTests : BunitContext
     [Fact]
     public void Por_defecto_cada_item_esta_aceptado_y_la_fecha_es_hoy()
     {
-        var api = Servicios();
+        var instante = new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = Servicios(new FakeTimeProvider(instante));
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
         AbrirServicio(cut);
 
-        Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("value"));
-        Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("max"));
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("value"));
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-servicio").GetAttribute("max"));
         Assert.NotNull(cut.Find($"#acepto-{CatalogoApiFalsa.AlimentoId}").GetAttribute("checked"));
     }
 
     [Fact]
     public void Una_fecha_futura_se_avisa_y_no_llama_a_la_api()
     {
-        var api = Servicios();
+        var instante = new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = Servicios(new FakeTimeProvider(instante));
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
         AbrirServicio(cut);
-        cut.Find("#fecha-servicio").Change(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
+        cut.Find("#fecha-servicio").Change(hoy.AddDays(1).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-servicio").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains("La fecha del servicio no puede ser futura.", cut.Markup));
@@ -291,7 +295,9 @@ public sealed class MenusDelPacienteTests : BunitContext
     [Fact]
     public void Una_fecha_vacia_conserva_la_anterior()
     {
-        var api = Servicios();
+        var instante = new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = Servicios(new FakeTimeProvider(instante));
         api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
         var cut = Render();
         AbrirServicio(cut);
@@ -299,7 +305,7 @@ public sealed class MenusDelPacienteTests : BunitContext
         cut.Find("#formulario-servicio").Submit();
 
         cut.WaitForAssertion(() => Assert.NotNull(api.UltimoServicio));
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today), api.UltimoServicio!.Value.Servicio.Fecha);
+        Assert.Equal(hoy, api.UltimoServicio!.Value.Servicio.Fecha);
     }
 
     [Fact]

@@ -205,18 +205,21 @@ public sealed class PanelPacienteTests : BunitContext
     [Fact]
     public void Los_avisos_de_accion_del_panel_no_salen_en_el_pdf()
     {
+        var ahora = DateTimeOffset.UtcNow;
+        var hoy = DateOnly.FromDateTime(ahora.DateTime);
+        var ayer = hoy.AddDays(-1);
         var api = new PanelPacienteApiFalsa();
-        Servicios(api);
+        Servicios(api, tiempo: new FakeTimeProvider(ahora));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
+        cut.Find("#fecha-consumo").Change(hoy.AddDays(1).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
         cut.WaitForAssertion(() => Assert.Contains("La fecha del consumo no puede ser futura.", cut.Markup));
         Assert.NotNull(cut.Find(".alert-danger").Closest(".no-print"));
 
-        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#fecha-consumo").Change(ayer.ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
         Assert.NotNull(cut.Find(".alert-success").Closest(".no-print"));
@@ -242,24 +245,27 @@ public sealed class PanelPacienteTests : BunitContext
     [Fact]
     public void Registra_el_consumo_de_un_menu_final_y_actualiza_el_historial()
     {
+        var ahora = DateTimeOffset.UtcNow;
+        var hoy = DateOnly.FromDateTime(ahora.DateTime);
+        var ayer = hoy.AddDays(-1);
         var api = new PanelPacienteApiFalsa();
-        Servicios(api);
+        Servicios(api, tiempo: new FakeTimeProvider(ahora));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
-        cut.Find("#fecha-consumo").Change(Ayer);
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
+        cut.Find("#fecha-consumo").Change(ayer.ToString("yyyy-MM-dd"));
         cut.Find($"#acepto-{Arroz}").Change(false);
         cut.Find("#formulario-consumo").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
         var (menu, paciente, consumo) = api.UltimoConsumo!.Value;
         Assert.Equal((MenuFinal, Paciente), (menu, paciente));
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), consumo.Fecha);
+        Assert.Equal(ayer, consumo.Fecha);
         Assert.Equal([(Pollo, true), (Arroz, false)], consumo.Items.Select(i => (i.ItemId, i.Aceptacion)).ToList());
         Assert.Empty(cut.FindAll("#formulario-consumo"));
-        Assert.Contains(DateTime.Today.AddDays(-1).ToString("dd/MM/yyyy"), cut.Markup);
+        Assert.Contains(ayer.ToString("dd/MM/yyyy"), cut.Markup);
     }
 
     [Fact]
@@ -299,13 +305,15 @@ public sealed class PanelPacienteTests : BunitContext
     [InlineData(-3, "Ya registraste el consumo del")]
     public void Avisa_antes_de_enviar_una_fecha_no_valida(int dias, string aviso)
     {
+        var ahora = DateTimeOffset.UtcNow;
+        var hoy = DateOnly.FromDateTime(ahora.DateTime);
         var api = new PanelPacienteApiFalsa();
-        Servicios(api);
+        Servicios(api, tiempo: new FakeTimeProvider(ahora));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(dias).ToString("yyyy-MM-dd"));
+        cut.Find("#fecha-consumo").Change(hoy.AddDays(dias).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
 
         Assert.Contains(aviso, cut.Markup);
@@ -915,7 +923,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         public List<ServicioDePaciente> Servicios { get; set; } =
         [
-            new(MenuFinal, Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today.AddDays(-3)), [new(Pollo, "Pollo", true), new(Arroz, "Arroz", false)]),
+            new(MenuFinal, Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(-3)), [new(Pollo, "Pollo", true), new(Arroz, "Arroz", false)]),
         ];
 
         public List<ValoracionDePaciente> Valoraciones { get; set; } =

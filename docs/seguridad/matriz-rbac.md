@@ -180,6 +180,12 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 >
 > El consentimiento para la IA (#334) lo registran y lo revocan el Nutricionista y el Admin; el paciente no lo gestiona
 > por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
+>
+> En `menus`, `consumos` y `valoraciones` de un paciente, el Nutricionista recibe solo los elementos de las dietas que
+> atiende (RF-07, #476): si no está autorizado en ninguna, la lista está vacía (no es 403, porque cualquier
+> nutricionista ve al paciente en `GET /api/pacientes`). El Admin y el propio paciente reciben todo sin filtrar; el
+> paciente inexistente sigue dando 404. Esta regla se cumple en el caso de uso, no con `AutorizacionPorPaciente`
+> (la del «atiende», que solo rige el consentimiento de IA, #478).
 
 ### Salas
 
@@ -284,6 +290,11 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/reportes/correlacion-nutricional` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 
 > Los reportes son de solo lectura y no modifican estado; su acceso se restringe a roles con visión analítica (Nutricionista/Admin).
+>
+> RF-07 (#410) también se aplica a `menus-automaticos`, `alimentos-mas-usados`, `desempeno-menu` y `comparacion-dietas`: un
+> nutricionista solo consulta las dietas que atiende, la existencia del recurso se comprueba primero (404 antes que 403),
+> y el Admin sigue viendo todo. `dictamenes` (C3, por revisor) y `correlacion-nutricional` (C6, transversal) no lo
+> exigen: `dictamenes` se deja a decisión del revisor y `correlacion-nutricional` cruza todas las dietas por diseño.
 
 ## Reglas dependientes de datos
 
@@ -305,9 +316,13 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. |
 | RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. |
 | RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. |
-| RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta.
+| RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta. |
+| RF-07 | `ListarMenusAutomaticosHandler`, `ListarAlimentosMasUsadosHandler` | Un nutricionista solo consulta los reportes C1 y C2 de las dietas en las que está autorizado: 404 de la dieta antes que 403. |
+| RF-07 | `ListarDesempenoMenuHandler` | Un nutricionista solo consulta el desempeño de los menús de las dietas en las que está autorizado: 404 del menú antes que 403. |
+| RF-07 | `CompararDietasHandler` | Un nutricionista solo compara las dietas que atiende: 404 de cada dieta antes que 403. |
+| RF-07 | `ListarMenusDePacienteHandler`, `ListarValoracionesPorPacienteHandler`, `ListarConsumosDePacienteHandler` | Un nutricionista ve solo los menús, valoraciones y consumos del paciente de las dietas que atiende: si no atiende ninguna, lista vacía (nunca 403). El paciente inexistente sigue dando 404. El Admin y el propio paciente ven todo sin filtrar. |
 
-Todas se traducen a 403 en `ManejadorDeExcepciones`.
+Todas se traducen a 403 en `ManejadorDeExcepciones`, salvo el filtrado de las rutas por paciente, que devuelve lista vacía para el nutricionista.
 
 ## Cobertura
 

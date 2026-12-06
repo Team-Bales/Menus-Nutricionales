@@ -193,7 +193,7 @@ A diferencia de las seis anteriores, estas dos no son reportes que se piden de v
 
 > La disponibilidad se expresa en los tres niveles del nomenclador `NivelCalórico` —bajo, medio y alto—, no en kilocalorías. El modelo relacional no almacena ningún valor energético: los macronutrientes pertenecen a la ficha nutricional (§4.3), cuya estructura es variable y no se presta a agregación. La alternativa de que cada dieta declarase los niveles calóricos que admite, mediante una relación `Dieta`–`NivelCalórico`, se descartó: el enunciado habla de lo que está *disponible* para la dieta, no de un límite que la dieta imponga.
 
-**R2 — Valoraciones más recientes de un paciente.** Las N valoraciones del paciente con mayor `FechaValoración`, con su resultado nutricional y el menú evaluado. Ordenarlas es posible porque la valoración tiene fecha propia; el modelo no depende para ello de la fecha de creación del menú.
+**R2 — Valoraciones más recientes de un paciente.** Las N valoraciones del paciente con mayor `FechaValoración`, con su resultado nutricional y el menú evaluado. El proyecto no fijó un valor de N: la implementación devuelve todo el historial del paciente, ordenado de la más a la menos reciente, y recortarlo a N es un cambio local en el caso de uso. Ordenarlas es posible porque la valoración tiene fecha propia; el modelo no depende para ello de la fecha de creación del menú.
 
 **Trayectoria.** R1 recorre `Dieta → Restringe → Excluye → GrupoNutricional` y `Dieta → CubreDieta` para obtener los grupos prohibidos, `ItemAlimentario → PerteneceGrupo → GrupoNutricional` para descartar los ítems de grupos prohibidos, `ItemAlimentario → NivelCalórico` para clasificar el banco, y `Dieta ← Menú` (final) `→ Incluye → ItemAlimentario → NivelCalórico` para la parte de los menús. R2 recorre `Paciente ← Asignación ← Valoración → ResultadoNutricional`, ordenando por `FechaValoración`. Ninguna de las dos almacena su resultado: ambas son derivadas.
 
@@ -201,8 +201,8 @@ A diferencia de las seis anteriores, estas dos no son reportes que se piden de v
 
 | | Disponibilidad calórica | Valoraciones recientes |
 |---|---|---|
-| Clave | `dieta:{DietaId}:disponibilidad-calorica` | `paciente:{PacienteId}:valoraciones-recientes` |
-| Valor | Conteo de ítems por nivel calórico | Las N valoraciones más recientes, ya ordenadas |
+| Clave | `dieta:{DietaId}:disponibilidad-calorica` | `paciente:{PacienteId}:valoraciones-recientes:v{versión}` (la versión cambia con la forma del dato guardado) |
+| Valor | Conteo de ítems por nivel calórico | El historial de valoraciones del paciente, ya ordenado de la más a la menos reciente (N no está fijado) |
 | Se invalida al | Alta o baja de un ítem del banco, o cambio de su nivel calórico o de su grupo; cambio en la cobertura o en las restricciones de la dieta; cambio en los grupos que excluye una restricción, que alcanza a todas las dietas que la declaran; aprobación de un menú suyo | Registrar una valoración de ese paciente, sea la original o la que genera una revalorización |
 
 El patrón es *cache-aside*: la consulta busca primero en el caché y, si no encuentra la clave, la calcula contra PostgreSQL y la guarda. Las claves llevan además un tiempo de vida como respaldo, de modo que un fallo en la invalidación se corrige solo. Si Redis no está disponible, la consulta se resuelve contra PostgreSQL: se pierde la latencia, no la corrección. La elección de Redis y el reparto de responsabilidades entre los tres motores se justifican en el ADR correspondiente del repositorio.
@@ -458,7 +458,7 @@ Ninguna fila de las dos tablas contradice a la otra: protegen claves foráneas d
 | Un alimento puede no formar parte de ningún plato, y un valor de nomenclador puede no estar en uso. |
 | Una dieta puede no declarar ninguna restricción alimentaria. |
 | Un paciente puede no estar inscrito en ninguna dieta y un nutricionista puede no estar autorizado en ninguna. |
-| Los nombres de `Dieta`, `Nutricionista`, `Paciente` y `Sala` no son únicos. Sí lo son el nombre normalizado de los ítems, porque alimentos y platos comparten un mismo espacio de nombres (RC-01, RS-01), y el de cada valor de nomenclador (RD-08). |
+| Los nombres de `Dieta`, `Nutricionista` y `Paciente` no son únicos. El de `Sala` sí lo es desde el #72, pero solo en la capa de aplicación: al crear y al renombrar una sala se rechaza (409) un nombre ya usado, sin distinguir mayúsculas ni espacios en los extremos, y la base no lo respalda con un `UNIQUE`, así que no es una restricción de integridad numerada. Sí lo son el nombre normalizado de los ítems, porque alimentos y platos comparten un mismo espacio de nombres (RC-01, RS-01), y el de cada valor de nomenclador (RD-08). |
 | `Especialidad` no se deriva de `Autoriza`: un nutricionista puede estar autorizado en una dieta ajena a su especialidad. Tampoco determina `EsJefe`, porque especialidad profesional y cargo son datos distintos. |
 | El traslado de un paciente entre salas actualiza la fila del paciente, sin historial. |
 | La composición real de un menú no se contrasta con su parametrización. |

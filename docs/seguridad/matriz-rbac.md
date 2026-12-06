@@ -287,27 +287,29 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 
 ## Reglas dependientes de datos
 
-Algunas reglas de autorización dependen de los datos y viven en los casos de uso, que devuelven 403 con
-`AccesoDenegadoException`:
+Algunas reglas de autorización dependen de los datos y viven en los casos de uso. **No todas responden 403:**
+las que lanzan `AccesoDenegadoException` dan 403, y las que lanzan `ReglaDeNegocioException` dan 409 con el
+código de la regla en el campo `regla` (RS-02, RS-03 y RS-05). En todas, el 404 del recurso va antes.
 
-| Regla | Caso de uso | Descripción |
-|---|---|---|
-| RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. |
-| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. |
-| RS-05 | `ValidarMenuHandler` | Un nutricionista no valida un menú que él mismo creó. |
-| RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. |
-| — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. |
-| — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. |
-| — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
-| RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
-| — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
-| RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. |
-| RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. |
-| RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. |
-| RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. |
-| RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta.
-
-Todas se traducen a 403 en `ManejadorDeExcepciones`.
+| Regla | Caso de uso | Descripción | Respuesta |
+|---|---|---|---|
+| RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. | 409 (`regla: RS-02`) |
+| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. | 409 (`regla: RS-03`) |
+| RS-05 | `ValidarMenuHandler` | Un nutricionista no valida un menú que él mismo creó. | 409 (`regla: RS-05`) |
+| RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. | 403 |
+| — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. | 403 |
+| — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. | 403 |
+| — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. | 403 |
+| RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). | 403 |
+| — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. | 403 |
+| RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. | 403 |
+| RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. | 403 |
+| RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. | 403 |
+| RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. | 403 |
+| RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta. | 403 |
+| RS-03 | `ConfeccionarMenuManualHandler` | El nutricionista debe estar autorizado para la dieta del menú que confecciona. | 409 (`regla: RS-03`) |
+| — | `AsignarMenuHandler` | Un nutricionista solo asigna menús de dietas en las que está autorizado. | 409 (sin código de regla) |
+| — | `RegistrarServicioHandler` | Un paciente solo registra el consumo de sus propios servicios. | 403 |
 
 ## Cobertura
 
@@ -336,6 +338,6 @@ Fuera de este archivo, ya cubierto por otros tests:
 - **Paciente ajeno (403):** `AutorizacionEnLaApiTests.Un_paciente_que_pide_los_menus_de_otro_recibe_403`,
   `..._el_historico_de_consumo_de_otro_recibe_403`, `..._las_valoraciones_de_otro_recibe_403` y
   `..._registra_el_servicio_de_otro_recibe_403` (#385).
-- **403 que dependen de los datos (RS-02, RS-03, RS-05, RS-09):** necesitan base de datos y viven en
+- **Respuestas que dependen de los datos (403 en RS-09; 409 en RS-02, RS-03 y RS-05):** necesitan base de datos y viven en
   `Menus.Application.Tests` — por ejemplo `ManejadoresDeRevalorizacionesTests`,
   `ManejadoresDeNutricionistasTests` y `ManejadoresDeValoracionesTests`.

@@ -30,10 +30,23 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
 
    | Pantalla | Rol en el cliente | Política de la API que refleja |
    |---|---|---|
-   | Alimentos, platos y dietas (listado y detalle) | `Admin` o `Nutricionista` | Lectura: cualquier usuario autenticado |
-   | Botones para crear, editar o borrar alimentos y platos, y formularios | `Nutricionista` | `SoloNutricionista` |
-   | Botones para editar grupos y restricciones de una dieta | `Admin` | `SoloAdmin` |
+   | `/login` y `/not-found` | Sin sesión (sin atributo) | `[AllowAnonymous]` solo en el login |
+   | `/` (inicio), `/perfil` y `/valoraciones/{id}/explicacion` | Cualquier usuario autenticado | Autenticado (la explicación, solo para el paciente valorado y el personal: lo comprueba el caso de uso) |
+   | Alimentos, platos y dietas (listado y detalle, en `/catalogo/...`) | `Admin` o `Nutricionista` | Lectura: cualquier usuario autenticado |
+   | `/catalogo/alimentos/nuevo` y `/catalogo/platos/nuevo`; botones para crear, editar o borrar alimentos y platos, y formularios | `Nutricionista` | `SoloNutricionista` |
+   | `/catalogo/dietas/nueva`; botones para editar grupos y restricciones de una dieta | `Admin` | `SoloAdmin` |
    | `/admin/nomencladores` | `Admin` | `SoloAdmin` |
+   | `/admin/nutricionistas` (listado, alta, detalle y edición) | `Admin` | `SoloAdmin` |
+   | `/admin/pacientes` y `/admin/pacientes/{id}` | `Admin` o `Nutricionista` | `NutricionistaOAdmin` (listado) y `PacientePropioOPersonal` (detalle) |
+   | `/admin/pacientes/nuevo` y `/admin/pacientes/{id}/editar` | `Admin` | `SoloAdmin` |
+   | `/admin/salas` | `Admin` | `SoloAdmin` (la lectura de salas es `NutricionistaOAdmin`, pero la pantalla es de gestión) |
+   | `/menus` y `/menus/{id}/revision` | `Nutricionista` | `SoloNutricionista` (generar, confeccionar, validar y asignar) |
+   | `/revalorizaciones` | `Nutricionista` | `SoloNutricionista` |
+   | `/asistente-ia` | `Nutricionista` | `SoloNutricionista` |
+   | `/reportes` y `/reportes/...` | `Admin` o `Nutricionista` | `NutricionistaOAdmin` |
+   | `/mi-atencion` y `/mi-perfil` | `Paciente` | `PacientePropioOPersonal` (lo suyo) y `SoloPaciente` (solicitar revalorizaciones) |
+
+   La tabla recoge todas las rutas con `@page` del cliente. Al agregar una pantalla, o cambiar su rol, hay que actualizarla (#475).
 
    Los botones de escritura se ocultan con `AuthorizeView Roles=…`. La API sigue siendo la que protege: esto solo evita botones que siempre darían 403.
 

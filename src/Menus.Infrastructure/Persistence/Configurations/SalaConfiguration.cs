@@ -24,6 +24,7 @@ internal sealed class SalaConfiguration : IEntityTypeConfiguration<Sala>
             .HasMaxLength(100)
             .IsRequired();
 
-        // Sin UNIQUE: el nombre único solo se exige en los nomencladores (RD-08; #12, §6.1)
+        // Sin UNIQUE en la base: el nombre único de la sala (#72) lo comprueban los casos de uso al crear y al renombrar;
+        // en la base solo se exige en los nomencladores (RD-08; #12, §6.1)
     }
 }

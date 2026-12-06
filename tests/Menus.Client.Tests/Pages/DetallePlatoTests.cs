@@ -48,7 +48,7 @@ public sealed class DetallePlatoTests : BunitContext
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
-        Assert.Empty(cut.FindAll("tbody tr").Where(fila => fila.TextContent.Contains("Quitar")));
+        Assert.DoesNotContain("Quitar", cut.Markup);
     }
 
     [Fact]

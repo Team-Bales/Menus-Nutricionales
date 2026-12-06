@@ -15,7 +15,40 @@ public sealed class DetallePlatoTests : BunitContext
     /// <summary>Las páginas del catálogo exigen un rol; las pruebas entran como Nutricionista.</summary>
     public DetallePlatoTests()
     {
-        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+        _autorizacion = AddAuthorization();
+        _autorizacion.SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+    }
+
+    private readonly BunitAuthorizationContext _autorizacion;
+
+    [Fact]
+    public void El_admin_ve_los_ingredientes_con_la_cantidad_en_es_ES_pero_no_puede_quitarlos()
+    {
+        _autorizacion.SetRoles(RolesDeUsuario.Admin);
+        var api = new CatalogoApiFalsa();
+        api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [new(CatalogoApiFalsa.AlimentoId, "Avena", 1.5m)] };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("<td>1,5</td>", cut.Markup);
+            Assert.DoesNotContain("Quitar", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Un_plato_sin_ingredientes_muestra_la_tabla_vacia()
+    {
+        var api = new CatalogoApiFalsa();
+        api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [] };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+        Assert.Empty(cut.FindAll("tbody tr").Where(fila => fila.TextContent.Contains("Quitar")));
     }
 
     [Fact]

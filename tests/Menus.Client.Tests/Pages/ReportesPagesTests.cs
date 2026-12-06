@@ -848,6 +848,56 @@ public sealed class ReportesPagesTests : BunitContext
         Assert.Null(_administracion.NutricionistaConsultado);
     }
 
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_el_reporte_de_menus_automaticos_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaMenus);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_el_reporte_de_alimentos_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaAlimentos);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_la_comparacion_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Se necesitan al menos dos dietas en las que estás autorizado para comparar.",
+            cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaComparacion);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void La_comparacion_sin_dietas_registradas_lo_dice()
+    {
+        Configurar();
+        _catalogo.Dietas.Clear();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Se necesitan al menos dos dietas registradas para comparar.", cut.Markup));
+        Assert.Null(_reportes.UltimaComparacion);
+    }
+
     // ------------------------------------------------------------
     // Reporte 5: comparación entre dietas
     // ------------------------------------------------------------

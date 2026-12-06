@@ -35,6 +35,15 @@ public sealed class ListarMenusDePacienteTests
         _items.ItemsRepo,
         new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
 
+    /// <summary>El manejador con un token que no trae entidad asociada (<c>entidad_id</c> ausente).</summary>
+    private ListarMenusDePacienteHandler HandlerSinEntidadEnElToken(string rol) => new(
+        _banco.MenusRepo,
+        _banco.PacientesRepo,
+        _banco.NutricionistasRepo,
+        _grupos,
+        _items.ItemsRepo,
+        new IdentidadFalsa(rol, null));
+
     /// <summary>
     /// Paciente inscrito en dos dietas, un nutricionista autorizado solo en la dieta A, y un menú asignado de cada
     /// dieta (creados por ese nutricionista, que está registrado).
@@ -121,7 +130,7 @@ public sealed class ListarMenusDePacienteTests
     {
         var (paciente, _, _, _) = EscenarioConDosDietas();
 
-        var resultado = await Handler(RolesUsuario.Nutricionista, null)
+        var resultado = await HandlerSinEntidadEnElToken(RolesUsuario.Nutricionista)
             .HandleAsync(new ListarMenusDePacienteQuery(paciente.Id), CancellationToken.None);
 
         Assert.Empty(resultado);

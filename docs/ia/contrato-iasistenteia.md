@@ -232,8 +232,17 @@ Fechas se expresan respecto a `FechaReferencia` como «hoy», «hace N días» o
 
 Después de construir el texto y antes de enviarlo, un auditor determinista comprueba que **no contiene**:
 - ningún `Guid`;
-- el **nombre real, la sala y la edad exacta del paciente del caso** (el servidor conoce esos valores y busca la
-  cadena literal; es la comprobación más fuerte porque usa los datos reales);
+- el **nombre completo del paciente del caso en todo el prompt** (sistema, bloques y pregunta). La comparación no
+  distingue mayúsculas ni tildes, pero **la eñe conserva su identidad**: «Peña» no equivale a «pena»;
+- el **nombre o los apellidos sueltos del paciente, solo en la pregunta libre del nutricionista**. Se separan las
+  partes por espacios, guiones y apóstrofos; se ignoran las partículas «de», «la», «del», «los», «las», «y», «von»,
+  «van», «der» y «den», y cada parte restante debe aparecer como palabra completa, no como subcadena. Esta detección
+  **no se aplica a los bloques de datos del sistema** (ítems, dietas, etc.), porque sus nombres clínicos pueden
+  coincidir legítimamente con una parte de un nombre («Arroz blanco» con una paciente «Ana Blanco»). La excepción no
+  reduce la protección del nombre completo, que sigue prohibido en todo el prompt;
+- la **sala del paciente en todo el prompt**, sin distinguir mayúsculas ni tildes y como palabra completa. Los
+  límites admiten separadores no alfanuméricos dentro o al final de su nombre, como paréntesis, corchetes o guiones;
+- la **edad exacta solo en forma «N años»**, para no confundir el número suelto con cifras legítimas de los bloques;
 - ninguna cadena con forma de clave o token (`sk-…`, cabeceras `Authorization`).
 
 Si encuentra algo, **aborta la llamada** con `AsistenteIANoDisponibleException` y deja una advertencia: no envía.

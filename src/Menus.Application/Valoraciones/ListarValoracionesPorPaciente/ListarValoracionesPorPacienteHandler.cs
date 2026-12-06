@@ -1,5 +1,7 @@
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus;
 using Menus.Domain.Abstractions.Repositories;
+using Menus.Domain.Entidades;
 
 namespace Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
 
@@ -15,29 +17,68 @@ namespace Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
 /// </remarks>
 internal sealed class ListarValoracionesPorPacienteHandler(
     IPacienteRepository pacientes,
+    IMenuRepository menus,
     IValoracionRepository valoraciones,
     NombresDeValoraciones nombres,
-    ICache cache) : IHandler<ListarValoracionesPorPacienteQuery, IReadOnlyList<ValoracionDto>>
+    ICache cache,
+    INutricionistaRepository nutricionistas,
+    IIdentidadAutenticada identidad) : IHandler<ListarValoracionesPorPacienteQuery, IReadOnlyList<ValoracionDto>>
 {
     /// <exception cref="NoEncontradoException">Si el paciente no existe.</exception>
     public async Task<IReadOnlyList<ValoracionDto>> HandleAsync(ListarValoracionesPorPacienteQuery solicitud, CancellationToken ct)
     {
         var clave = CacheDeValoracionesRecientes.Clave(solicitud.PacienteId);
 
-        var cacheado = await cache.ObtenerAsync<List<ValoracionDto>>(clave, ct);
-        if (cacheado is not null)
+        // Un nutricionista recibe solo las valoraciones de las dietas que atiende (RF-07): ese filtrado depende de
+        // quién consulta, así que la caché compartida por paciente no se usa ni se escribe para él.
+        var autorizadas = await AutorizacionPorDieta.DietasAutorizadasAsync(identidad, nutricionistas, ct);
+        if (autorizadas is null)
         {
-            return cacheado;
+            return await SinFiltroDeDieta(clave, ct);
+
+            async Task<IReadOnlyList<ValoracionDto>> SinFiltroDeDieta(string claveCache, CancellationToken token)
+            {
+                var cacheado = await cache.ObtenerAsync<List<ValoracionDto>>(claveCache, token);
+                if (cacheado is not null)
+                {
+                    return cacheado;
+                }
+
+                _ = await pacientes.GetByIdAsync(solicitud.PacienteId, token)
+                    ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
+
+                var resultado = await valoraciones.GetByPacienteAsync(solicitud.PacienteId, token);
+                var dtos = await nombres.ConNombresAsync(resultado, token);
+
+                await cache.GuardarAsync(claveCache, dtos, CacheDeValoracionesRecientes.TiempoDeVida, token);
+                return dtos;
+            }
         }
 
         _ = await pacientes.GetByIdAsync(solicitud.PacienteId, ct)
             ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
 
+        var dietaDeMenu = (await menus.GetByPacienteAsync(solicitud.PacienteId, ct))
+            .ToDictionary(m => m.Id, m => m.DietaId);
         var resultado = await valoraciones.GetByPacienteAsync(solicitud.PacienteId, ct);
-        var dtos = await nombres.ConNombresAsync(resultado, ct);
+        resultado = [.. resultado.Where(v => EsDeDietaAutorizada(v, dietaDeMenu, autorizadas))];
 
-        await cache.GuardarAsync(clave, dtos, CacheDeValoracionesRecientes.TiempoDeVida, ct);
+        return await nombres.ConNombresAsync(resultado, ct);
+    }
 
-        return dtos;
+    /// <summary>
+    /// Indica si la valoración pertenece a una dieta que el nutricionista atiende.
+    /// </summary>
+    private static bool EsDeDietaAutorizada(
+        ValoracionNutricional valoracion,
+        IReadOnlyDictionary<Guid, Guid> dietaDeMenu,
+        IReadOnlySet<Guid> autorizadas)
+    {
+        if (!dietaDeMenu.TryGetValue(valoracion.MenuId, out var dietaId))
+        {
+            return false;
+        }
+
+        return autorizadas.Contains(dietaId);
     }
 }

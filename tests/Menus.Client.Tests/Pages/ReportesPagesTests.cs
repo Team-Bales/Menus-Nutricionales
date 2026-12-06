@@ -5,6 +5,7 @@ using Bunit.TestDoubles;
 using Menus.Client.Pages;
 using Menus.Client.Reportes;
 using Menus.Client.Services;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Menus.Client.Tests.Pages;
@@ -735,6 +736,166 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("No hay dietas registradas.", cut.Markup));
+    }
+
+    // ------------------------------------------------------------
+    // RF-07: el nutricionista solo ve los reportes de las dietas que atiende (#476)
+    // ------------------------------------------------------------
+
+    private static IEnumerable<string> OpcionesDeDieta<TComponent>(IRenderedComponent<TComponent> cut, string idSelect)
+        where TComponent : IComponent
+        => cut.FindAll($"{idSelect} option").Select(o => o.TextContent.Trim());
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_el_reporte_de_menus_automaticos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.Equal(["Dieta basal"], OpcionesDeDieta(cut, "#dieta"));
+        Assert.Equal(CatalogoApiFalsa.DietaId, _reportes.UltimaConsultaMenus!.Value.DietaId);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_el_reporte_de_menus_automaticos()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta ajena", "Dieta basal"], OpcionesDeDieta(cut, "#dieta")));
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_dietas_autorizadas_no_consulta_el_reporte_de_menus_automaticos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        _administracion.Detalle = _administracion.Detalle with { DietasAutorizadas = [] };
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaMenus);
+    }
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_el_reporte_de_alimentos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        Assert.Equal(["Dieta basal"], OpcionesDeDieta(cut, "#dieta"));
+        Assert.Equal(CatalogoApiFalsa.DietaId, _reportes.UltimaConsultaAlimentos!.Value.DietaId);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_el_reporte_de_alimentos()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta ajena", "Dieta basal"], OpcionesDeDieta(cut, "#dieta")));
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_dietas_autorizadas_no_consulta_el_reporte_de_alimentos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        _administracion.Detalle = _administracion.Detalle with { DietasAutorizadas = [] };
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaAlimentos);
+    }
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_la_comparacion_de_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Equal("Se necesitan al menos dos dietas en las que estás autorizado para comparar.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaComparacion);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_la_comparacion_de_dietas()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Criterios de equilibrio", cut.Markup));
+        Assert.Equal(2, _reportes.UltimaComparacion!.Value.Dietas.Count);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_el_reporte_de_menus_automaticos_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaMenus);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_el_reporte_de_alimentos_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaAlimentos);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_la_comparacion_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Se necesitan al menos dos dietas en las que estás autorizado para comparar.",
+            cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaComparacion);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void La_comparacion_sin_dietas_registradas_lo_dice()
+    {
+        Configurar();
+        _catalogo.Dietas.Clear();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Se necesitan al menos dos dietas registradas para comparar.", cut.Markup));
+        Assert.Null(_reportes.UltimaComparacion);
     }
 
     // ------------------------------------------------------------

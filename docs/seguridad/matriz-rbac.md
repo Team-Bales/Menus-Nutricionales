@@ -161,13 +161,13 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 |---|---|---|---|---|---|
 | `GET /api/pacientes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/pacientes/{id}` | — | · | ✓ | ✓ | PacientePropioOPersonal |
-| `PUT /api/pacientes/{id}` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `PUT /api/pacientes/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/pacientes/{id}/dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `DELETE /api/pacientes/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/pacientes/{id}/menus` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 | `GET /api/pacientes/{id}/consumos` | — | · | ✓ | ✓ | PacientePropioOPersonal |
-| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
-| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | · | ✓ | NutricionistaOAdmin |
+| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 
 > En el detalle (`GET /api/pacientes/{id}`), `menus` y `consumos`, el Paciente solo pasa si el `entidad_id`
 > del token coincide con el `id` de la ruta; si no, 403 (#77, #285).
@@ -178,8 +178,12 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 > En el detalle del paciente (`GET /api/pacientes/{id}`), quién registró o revocó el consentimiento (usuario y correo)
 > solo lo ve el personal; el paciente recibe el estado y la fecha (#334).
 >
-> El consentimiento para la IA (#334) lo registran y lo revocan el Nutricionista y el Admin; el paciente no lo gestiona
-> por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
+> El consentimiento para la IA (#334) lo registran y lo revocan el Admin y, solo cuando atiende al paciente, el
+> Nutricionista; el paciente no lo gestiona por API. «Atiende al paciente» significa que creó algún menú asignado a
+> ese paciente (`Menu.NutricionistaCreadorId`, vía `IMenuRepository.GetByPacienteAsync`) o emitió alguna valoración
+> nutricional suya (`ValoracionNutricional.NutricionistaId`, vía `IValoracionRepository.GetByPacienteAsync`).
+> Un paciente sin menús ni valoraciones solo lo gestiona el Administrador. Queda registrado con fecha y el usuario
+> del token, y la revocación surte efecto desde la siguiente petición. Un paciente que no existe da 404 antes que 403.
 
 ### Salas
 
@@ -306,6 +310,7 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. |
 | RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. |
 | RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta.
+| — | `RegistrarConsentimientoIAHandler`, `RevocarConsentimientoIAHandler` (vía `AutorizacionPorPaciente.ComprobarAsync`) | Solo el Admin, o un nutricionista que atiende al paciente: creó un menú asignado a ese paciente (`Menu.NutricionistaCreadorId`, `IMenuRepository.GetByPacienteAsync`) o emitió una valoración nutricional suya (`ValoracionNutricional.NutricionistaId`, `IValoracionRepository.GetByPacienteAsync`). Un paciente sin menús ni valoraciones solo lo gestiona el Admin. 404 del paciente antes que 403.
 
 Todas se traducen a 403 en `ManejadorDeExcepciones`.
 

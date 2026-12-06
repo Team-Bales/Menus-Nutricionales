@@ -39,6 +39,17 @@ public sealed class DetallePlatoTests : BunitContext
     }
 
     [Fact]
+    public void Si_la_api_no_devuelve_el_plato_ni_un_error_muestra_el_aviso_por_defecto()
+    {
+        var api = new CatalogoApiFalsa { PlatoDetalle = null! };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains("No se pudo cargar el plato.", cut.Markup));
+    }
+
+    [Fact]
     public void Un_plato_sin_ingredientes_muestra_la_tabla_vacia()
     {
         var api = new CatalogoApiFalsa();

@@ -50,7 +50,8 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Menú | Listar | ✗ | ✓ | ✓ |
 | Menú | Generar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
 | Servicio y consumo | Registrar | · | ✓ | ✗ |
-| Paciente | Listar o inscribir en una dieta | ✗ | ✓ | ✓ |
+| Paciente | Listar | ✗ | ✓ | ✓ |
+| Paciente | Inscribir en una dieta | ✗ | · | ✓ |
 | Paciente | Editar sus datos o retirarlo de una dieta | ✗ | ✗ | ✓ |
 | Paciente | Registrar o revocar su consentimiento para la IA | ✗ | · | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
@@ -164,7 +165,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/pacientes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/pacientes/{id}` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 | `PUT /api/pacientes/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
-| `POST /api/pacientes/{id}/dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `POST /api/pacientes/{id}/dietas` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 | `DELETE /api/pacientes/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/pacientes/{id}/menus` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 | `GET /api/pacientes/{id}/consumos` | — | · | ✓ | ✓ | PacientePropioOPersonal |
@@ -176,6 +177,12 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 >
 > La baja de una dieta (`DELETE /api/pacientes/{id}/dietas/{dietaId}`) queda reservada al Admin (#77): el
 > nutricionista puede inscribir, pero no retirar la inscripción.
+>
+> La inscripción (`POST /api/pacientes/{id}/dietas`) la hace el Admin con cualquier paciente y dieta. Un nutricionista
+> solo inscribe a los pacientes que ya atiende (autorizado en alguna de sus dietas) y solo en dietas en las que está
+> autorizado; si no, 403. Un paciente sin dietas no lo atiende nadie, así que la primera inscripción la hace el Admin.
+> Sin esta regla, inscribir a un paciente en una dieta propia bastaba para pasar a atenderlo y gestionar su
+> consentimiento (#478).
 >
 > La edición de los datos del paciente (`PUT /api/pacientes/{id}`: nombre, edad y sala) queda reservada al Admin,
 > como el alta (#478).
@@ -308,6 +315,7 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
 | — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
 | — | `RegistrarConsentimientoIAHandler`, `RevocarConsentimientoIAHandler` | Solo el Admin o un nutricionista autorizado en alguna dieta del paciente (#478): 404 del paciente antes que 403; un paciente sin dietas, solo el Admin. |
+| — | `InscribirDietaHandler` | El Admin inscribe a cualquier paciente; un nutricionista, solo a los que ya atiende y en dietas en las que está autorizado (#478): 404 del paciente y de la dieta antes que 403, y la regla va antes de la idempotencia. |
 | RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. |
 | RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. |
 | RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. |

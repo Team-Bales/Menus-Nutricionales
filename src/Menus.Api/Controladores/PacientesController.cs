@@ -82,13 +82,18 @@ public sealed class PacientesController(IDespachador despachador, IIdentidadAute
         return NoContent();
     }
 
-    /// <summary>Inscribe al paciente en una dieta. Si ya está inscrito, no hace nada.</summary>
+    /// <summary>
+    /// Inscribe al paciente en una dieta. Si ya está inscrito, no hace nada. El Admin inscribe a cualquier paciente; un
+    /// nutricionista, solo a los que ya atiende y en dietas en las que está autorizado (#478).
+    /// </summary>
     /// <response code="204">Inscrito, o ya lo estaba.</response>
+    /// <response code="403">Es un nutricionista que no atiende al paciente o no está autorizado en la dieta.</response>
     /// <response code="404">El paciente no existe, o la dieta no existe.</response>
     /// <response code="422">La entrada no es válida (sin dieta).</response>
     [Authorize(Policy = Politicas.NutricionistaOAdmin)]
     [HttpPost("{id:guid}/dietas")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> InscribirDieta(Guid id, InscripcionEnDieta cuerpo, CancellationToken ct)

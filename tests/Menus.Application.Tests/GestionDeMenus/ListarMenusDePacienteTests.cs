@@ -128,6 +128,17 @@ public sealed class ListarMenusDePacienteTests
     }
 
     [Fact]
+    public async Task El_nutricionista_con_entidad_no_registrada_obtiene_lista_vacia()
+    {
+        var (paciente, _, _, _) = EscenarioConDosDietas();
+
+        var resultado = await Handler(RolesUsuario.Nutricionista, Guid.NewGuid())
+            .HandleAsync(new ListarMenusDePacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.Empty(resultado);
+    }
+
+    [Fact]
     public async Task Paciente_inexistente_da_404()
     {
         var ex = await Assert.ThrowsAsync<NoEncontradoException>(() => Handler()

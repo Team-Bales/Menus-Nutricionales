@@ -93,7 +93,7 @@ public sealed class PiezasProvisionalesTests
     public void El_auditor_no_busca_un_nombre_nulo_vacio_o_en_blanco(string? nombre)
     {
         var sinNombre = new ContextoDeCaso([Paciente with { Nombre = nombre ?? string.Empty }], new DateOnly(2026, 11, 22));
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena (4 de 5).")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena (4 de 5).")], "de la persona").Prompt;
 
         new AuditorDePrompt().Auditar(prompt, sinNombre); // no debe lanzar
     }
@@ -195,7 +195,7 @@ public sealed class PiezasProvisionalesTests
     {
         // Sin partes significativas no hay nada que buscar.
         var caso = new ContextoDeCaso([Paciente with { Nombre = nombre }], new DateOnly(2026, 11, 22));
-        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "de la persona")], null).Prompt;
+        var prompt = Constructor().Construir(TareaIA.ExplicarAnalisis, [Bloque("valoracion", "Buena")], "de la persona").Prompt;
 
         new AuditorDePrompt().Auditar(prompt, caso); // no debe lanzar
     }

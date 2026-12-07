@@ -77,9 +77,9 @@
     {\LARGE \bfseries Informe Técnico de Software}\\[2cm]
     
     \begin{tabular}{ll}
-        \textbf{Proyecto:} & [Nombre del Sistema] vX.Y \\
-        \textbf{Organización:} & [Nombre de la organización] \\
-        \textbf{Fecha:} & [DD de mes de AAAA] \\
+        \textbf{Proyecto:} & Menús Nutricionales v1.0 \\
+        \textbf{Organización:} & Team-Bales \\
+        \textbf{Fecha:} & 5 de diciembre de 2026 \\
         \textbf{Clasificación:} & [Interno / Confidencial / Público] \\
     \end{tabular}
     
@@ -558,41 +558,152 @@ Snapshot & Semanal & 12 semanas & Región alterna & 8 horas \\
 
 \subsection{Diseño de API}
 
-Estilos: REST, GraphQL, gRPC, WebSocket. Especificación: OpenAPI (Swagger), AsyncAPI.
+La API del sistema es REST y trabaja con JSON sobre HTTP. Los controladores de \texttt{src/Menus.Api/Controladores/} no concentran la lógica de negocio: reciben la petición, la convierten en un comando o consulta y la pasan a la capa de aplicación con \texttt{IDespachador} (CQRS, ADR-010).
+
+\begin{itemize}
+    \item \textbf{Autenticación y autorización.} El acceso usa JWT Bearer (ADR-011, ADR-016). El inicio de sesión se hace en \texttt{POST /api/auth/login}; si las credenciales son válidas, la API devuelve el token, su fecha de expiración y el rol. Después el cliente envía el token en \texttt{Authorization: Bearer <token>}. Dentro del token van el rol (\texttt{Admin}, \texttt{Nutricionista} o \texttt{Paciente}) y el identificador de la entidad asociada. Los permisos se controlan con políticas RBAC (\texttt{SoloAdmin}, \texttt{SoloNutricionista}, \texttt{SoloPaciente}, \texttt{NutricionistaOAdmin}, \texttt{NutricionistaOPaciente} y \texttt{PacientePropioOPersonal}). Además, algunos casos de uso revisan reglas sobre los datos (por ejemplo RS-02, RS-03, RS-05, RF-07 y RF-16) y responden 403 cuando el usuario no tiene relación válida con el recurso. La matriz completa está en \texttt{docs/seguridad/matriz-rbac.md}.
+    \item \textbf{Errores.} Los errores salen en formato \texttt{ProblemDetails} (RFC 9457), con \texttt{application/problem+json}, desde \texttt{ManejadorDeExcepciones}. En la práctica: 400 si la solicitud viene mal formada (JSON inválido o cuerpo no interpretable), 401 si falta autenticación o las credenciales no son válidas, 403 si no hay permiso, 404 si el recurso no existe, 409 si hay conflicto de negocio o de base de datos, 422 si falla una validación, 429 si se pasa el límite de intentos del login y 503 cuando un servicio requerido no está disponible (por ejemplo, la IA en tareas que no tienen respaldo determinista). Las respuestas 500 no muestran mensajes internos de excepción. Cuando aplica, el cuerpo también incluye \texttt{regla} y \texttt{errores} por campo.
+    \item \textbf{Paginación.} Los listados paginados reciben \texttt{page} y \texttt{size} (por defecto 1 y 20, con un máximo definido en la aplicación). La respuesta usa \texttt{ResultadoPaginado<T>} con estos campos: \texttt{data}, \texttt{total}, \texttt{page} y \texttt{size}. Se usa en listados como alimentos, platos, dietas, menús, pacientes, nutricionistas y salas.
+    \item \textbf{Protección de la entrada.} El login tiene límite de peticiones por ventana fija (\textit{rate limiting}, política \texttt{autenticacion}). El CORS solo permite el origen configurado del cliente. La API confía en cabeceras reenviadas (\texttt{X-Forwarded-For}/\texttt{X-Forwarded-Proto}) únicamente cuando vienen de redes de proxy configuradas en \texttt{Seguridad:RedesDeProxy}; en despliegue Nginx queda como \textit{reverse proxy} (ADR-013).
+\end{itemize}
 
 \subsection{Documentación de endpoints}
 
-\subsubsection*{Ejemplo: POST /api/v1/auth/login}
+La Tabla~\ref{tab:endpoints-resumen} resume los endpoints principales. El detalle por método, política y regla de acceso está en \texttt{docs/seguridad/matriz-rbac.md} y también en los atributos \texttt{Authorize}/\texttt{ProducesResponseType} de los controladores.
 
+\begin{table}[H]
+\centering
+\caption{Resumen de endpoints principales de la API}
+\label{tab:endpoints-resumen}
+\small
+\begin{tabular}{@{}p{2.8cm}p{5.2cm}p{3.0cm}p{3.5cm}@{}}
+\toprule
+\textbf{Recurso} & \textbf{Endpoints representativos} & \textbf{Acceso} & \textbf{Respuesta típica} \\
+\midrule
+Auth & \texttt{POST /api/auth/login}; \texttt{GET /api/auth/perfil}; registros de usuario & Anónimo / autenticado / Admin & 200 token-perfil, 201 creado, 401/409/422 \\
+Alimentos y platos & \texttt{GET/POST/PUT/DELETE /api/alimentos}; \texttt{/api/platos}; ingredientes y ficha nutricional & Lectura autenticada; escritura nutricionista & 200/201/204, 403/404/422 \\
+Dietas y nomencladores & \texttt{GET/POST/PUT/DELETE /api/dietas}; \texttt{/api/nomencladores/*} & Lectura autenticada; gestión Admin & 200/201/204, 403/404/409 \\
+Menús & \texttt{POST /api/dietas/\{dietaId\}/menus/generacion-automatica}; \texttt{POST /api/dietas/\{dietaId\}/menus}; \texttt{GET /api/menus}; validar/reemplazar/asignar/servicios & Nutricionista/Admin según acción & 200/201, 403/404/422 \\
+Pacientes y salas & \texttt{GET/PUT /api/pacientes}; dietas del paciente; consentimiento IA; \texttt{/api/salas} & Nutricionista/Admin; paciente solo lo propio & 200/201/204, 403/404 \\
+Valoraciones e IA & \texttt{POST/GET /api/valoraciones}; explicación determinista; \texttt{POST /api/ia/consultas} & Nutricionista/personal; IA solo nutricionista autorizado & 200, 403/404/422/503 \\
+Revalorizaciones y reportes & \texttt{/api/revalorizaciones}; \texttt{/api/reportes/*} & Según rol y relación con el recurso & 200/201, 401/403/404 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection*{Ejemplo: POST /api/auth/login (exitoso)}
+
+Solicitud:
 \begin{lstlisting}
-Descripción: Autentica usuario y retorna token JWT
-Headers: Content-Type: application/json
-Body: {
-  "email": "usuario@ejemplo.com",
-  "password": "contrasenaSegura123"
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@menus.local",
+  "password": "<contrasena>"
 }
-Respuesta 200 OK: {
-  "token": "eyJhbGciOiJIUzI1NiIs...",
-  "user": { "id": "uid", "email": "usuario@ejemplo.com", "role": "admin" }
+\end{lstlisting}
+
+Respuesta \texttt{200 OK} (estructura de \texttt{LoginResult}, verificada contra el código; los valores se capturaron de la API en ejecución y deben confirmarse en el entorno de demostración antes de entregar):
+\begin{lstlisting}
+{
+  "token": "<jwt>",
+  "expira": "2026-12-07T01:41:02Z",
+  "rol": "Admin"
 }
-Respuesta 401 Unauthorized: Credenciales invalidas
+\end{lstlisting}
+
+\subsubsection*{Ejemplo: POST /api/auth/login (credenciales inválidas)}
+
+Solicitud con contraseña incorrecta. La API no indica si falló el correo o la contraseña.
+
+Respuesta \texttt{401 Unauthorized} (\texttt{application/problem+json}):
+\begin{lstlisting}
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "Credenciales invalidas.",
+  "traceId": "00-<trace>-<span>-00"
+}
+\end{lstlisting}
+
+\subsubsection*{Ejemplo: GET /api/alimentos paginado}
+
+Solicitud autenticada:
+\begin{lstlisting}
+GET /api/alimentos?page=1&size=2
+Authorization: Bearer <jwt>
+\end{lstlisting}
+
+Respuesta \texttt{200 OK} (estructura real de \texttt{ResultadoPaginado<T>}):
+\begin{lstlisting}
+{
+  "data": [
+    {
+      "id": "b8f0b4d8-4f8f-4f2e-9d8f-2e0d6f7a1001",
+      "nombre": "Arroz blanco cocido",
+      "grupoNutricionalId": "f4b6d0d2-9d0d-4f28-8f9e-1b7f9d7c2001",
+      "tipoPreparacionId": "a2d6a6e1-3c8a-4d2a-9f1a-0c4d6b8e3001",
+      "nivelCaloricoId": "c1a2b3c4-d5e6-4f70-8123-456789ab4001",
+      "nutricionistaId": "d2b3c4d5-e6f7-4812-9234-56789abc5001"
+    }
+  ],
+  "total": 25,
+  "page": 1,
+  "size": 2
+}
+\end{lstlisting}
+
+\subsubsection*{Ejemplo: POST /api/ia/consultas con IA no disponible}
+
+Cuando la IA está deshabilitada o el proveedor no está disponible, las tareas que no tienen respaldo determinista responden 503. En \texttt{ExplicarAnalisis} puede devolverse una respuesta determinista.
+
+Solicitud:
+\begin{lstlisting}
+POST /api/ia/consultas
+Authorization: Bearer <jwt-nutricionista>
+Content-Type: application/json
+
+{
+  "tarea": "SugerirAcciones",
+  "valoracionId": "7c2d6e5f-1a2b-4c3d-8e9f-001122334455"
+}
+\end{lstlisting}
+
+Respuesta \texttt{503 Service Unavailable}:
+\begin{lstlisting}
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "El asistente de IA no esta disponible.",
+  "traceId": "00-<trace>-<span>-00"
+}
 \end{lstlisting}
 
 \subsection{Integraciones externas}
 
+La única integración externa posible es el proveedor de IA, y es opcional. PostgreSQL, MongoDB y Redis son servicios internos: se levantan junto con la API dentro de la red de Docker (ADR-005, ADR-012, ADR-013).
+
 \begin{table}[H]
 \centering
-\caption{Integraciones externas}
+\caption{Integraciones y servicios externos/internos}
 \label{tab:integraciones}
-\begin{tabular}{@{}lllll@{}}
+\small
+\begin{tabular}{@{}p{2.4cm}p{1.8cm}p{2.3cm}p{4.2cm}p{3.5cm}@{}}
 \toprule
-\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{SLA} \\
+\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{Configuración / observación} \\
 \midrule
-Auth0 & Autenticación & OAuth 2.0 / OIDC & Tokens, perfiles de usuario & 99.9\% \\
-Stripe & Pagos & REST API & Transacciones, webhooks & 99.99\% \\
+Proveedor LLM (Ollama local u OpenAI/NVIDIA NIM) & Externa opcional & HTTP/JSON & Prompt ya transformado (sin datos personales) y respuesta JSON/texto de la IA & Deshabilitada por defecto; al habilitar proveedor externo se exige aceptación explícita de términos (ADR-015). \\
+PostgreSQL & Interno & TCP/SQL (EF Core) & Datos transaccionales del dominio & Red interna Docker; no publicado al host. \\
+MongoDB & Interno & MongoDB Wire & Fichas nutricionales de alimentos/platos & Red interna Docker; servicio de apoyo (ADR-012). \\
+Redis & Interno & RESP & Caché de respuestas IA (clave por hash del prompt) & Red interna Docker; requiere contraseña; no se guarda prompt ni respuesta. \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+La integración de IA sigue el contrato \texttt{IAsistenteIA} (\texttt{docs/ia/contrato-iasistenteia.md}, ADR-015). El orquestador arma el contexto por bloques, transforma los datos sensibles antes de construir el prompt y registra la auditoría de entrada. Al modelo solo se le envía el texto final. No se envían nombres, identificadores personales, sala ni fechas exactas; la edad se maneja por categorías y las combinaciones clínicas poco frecuentes se generalizan cuando no hay consentimiento. La API key del proveedor, cuando se usa, va solo en la cabecera HTTP del adaptador y no se incluye en el prompt ni en los logs.
 
 \newpage
 

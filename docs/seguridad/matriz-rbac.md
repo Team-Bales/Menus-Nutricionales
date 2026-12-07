@@ -86,6 +86,16 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `POST /api/auth/registro/paciente` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/auth/perfil` | — | ✓ | ✓ | ✓ | Autenticado |
 
+### Inicio
+
+| Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
+|---|---|---|---|---|---|
+| `GET /api/inicio/resumen` | — | ✓ | ✓ | ✓ | Autenticado |
+
+Cualquier usuario con sesión lo pide, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
+El Nutricionista, las de las dietas en las que está autorizado (RF-07); el jefe de nutrición suma los menús por
+dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 403.
+
 ### Alimentos
 
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |

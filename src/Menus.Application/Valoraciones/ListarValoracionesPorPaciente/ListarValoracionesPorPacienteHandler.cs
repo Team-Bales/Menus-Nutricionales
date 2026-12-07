@@ -1,7 +1,6 @@
 using Menus.Application.Comun;
 using Menus.Application.GestionDeMenus;
 using Menus.Domain.Abstractions.Repositories;
-using Menus.Domain.Entidades;
 
 namespace Menus.Application.Valoraciones.ListarValoracionesPorPaciente;
 
@@ -27,58 +26,46 @@ internal sealed class ListarValoracionesPorPacienteHandler(
     /// <exception cref="NoEncontradoException">Si el paciente no existe.</exception>
     public async Task<IReadOnlyList<ValoracionDto>> HandleAsync(ListarValoracionesPorPacienteQuery solicitud, CancellationToken ct)
     {
-        var clave = CacheDeValoracionesRecientes.Clave(solicitud.PacienteId);
+        // La caché guarda la lista completa del paciente, igual para todos; el filtro por dieta (RF-07) se aplica
+        // después, así el nutricionista, que es quien más la consulta, también la aprovecha (RNF-01).
+        var todas = await ListaCompletaAsync(solicitud.PacienteId, ct);
 
-        // Un nutricionista recibe solo las valoraciones de las dietas que atiende (RF-07): ese filtrado depende de
-        // quién consulta, así que la caché compartida por paciente no se usa ni se escribe para él.
         var autorizadas = await AutorizacionPorDieta.DietasAutorizadasAsync(identidad, nutricionistas, ct);
         if (autorizadas is null)
         {
-            return await SinFiltroDeDieta(clave, ct);
-
-            async Task<IReadOnlyList<ValoracionDto>> SinFiltroDeDieta(string claveCache, CancellationToken token)
-            {
-                var cacheado = await cache.ObtenerAsync<List<ValoracionDto>>(claveCache, token);
-                if (cacheado is not null)
-                {
-                    return cacheado;
-                }
-
-                _ = await pacientes.GetByIdAsync(solicitud.PacienteId, token)
-                    ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
-
-                var resultado = await valoraciones.GetByPacienteAsync(solicitud.PacienteId, token);
-                var dtos = await nombres.ConNombresAsync(resultado, token);
-
-                await cache.GuardarAsync(claveCache, dtos, CacheDeValoracionesRecientes.TiempoDeVida, token);
-                return dtos;
-            }
+            return todas;
         }
-
-        _ = await pacientes.GetByIdAsync(solicitud.PacienteId, ct)
-            ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
 
         var dietaDeMenu = (await menus.GetByPacienteAsync(solicitud.PacienteId, ct))
             .ToDictionary(m => m.Id, m => m.DietaId);
-        var resultado = await valoraciones.GetByPacienteAsync(solicitud.PacienteId, ct);
-        resultado = [.. resultado.Where(v => EsDeDietaAutorizada(v, dietaDeMenu, autorizadas))];
+        return [.. todas.Where(v => EsDeDietaAutorizada(v.MenuId, dietaDeMenu, autorizadas))];
+    }
 
-        return await nombres.ConNombresAsync(resultado, ct);
+    private async Task<IReadOnlyList<ValoracionDto>> ListaCompletaAsync(Guid pacienteId, CancellationToken ct)
+    {
+        var clave = CacheDeValoracionesRecientes.Clave(pacienteId);
+        var cacheado = await cache.ObtenerAsync<List<ValoracionDto>>(clave, ct);
+        if (cacheado is not null)
+        {
+            return cacheado;
+        }
+
+        _ = await pacientes.GetByIdAsync(pacienteId, ct)
+            ?? throw new NoEncontradoException("paciente", pacienteId);
+
+        var resultado = await valoraciones.GetByPacienteAsync(pacienteId, ct);
+        var dtos = await nombres.ConNombresAsync(resultado, ct);
+
+        await cache.GuardarAsync(clave, dtos, CacheDeValoracionesRecientes.TiempoDeVida, ct);
+        return dtos;
     }
 
     /// <summary>
     /// Indica si la valoración pertenece a una dieta que el nutricionista atiende.
     /// </summary>
     private static bool EsDeDietaAutorizada(
-        ValoracionNutricional valoracion,
+        Guid menuId,
         IReadOnlyDictionary<Guid, Guid> dietaDeMenu,
         IReadOnlySet<Guid> autorizadas)
-    {
-        if (!dietaDeMenu.TryGetValue(valoracion.MenuId, out var dietaId))
-        {
-            return false;
-        }
-
-        return autorizadas.Contains(dietaId);
-    }
+        => dietaDeMenu.TryGetValue(menuId, out var dietaId) && autorizadas.Contains(dietaId);
 }

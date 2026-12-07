@@ -379,7 +379,33 @@ public sealed class ManejadoresDeValoracionesTests
 
         Assert.Single(resultado);
         Assert.Equal(vRenal.Id, resultado[0].Id);
-        Assert.Equal(0, _cache.Escrituras); // el filtrado depende de quién consulta: no se cachea
+        // Se cachea la lista completa del paciente (igual para todos) y el filtro se aplica después (RNF-01).
+        Assert.Equal(1, _cache.Escrituras);
+        var cacheada = await _cache.ObtenerAsync<List<ValoracionDto>>(
+            CacheDeValoracionesRecientes.Clave(ana.Id), CancellationToken.None);
+        Assert.Equal(2, cacheada!.Count);
+    }
+
+    [Fact]
+    public async Task ListarPorPaciente_el_nutricionista_filtra_la_lista_cacheada_sin_leer_valoraciones()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var blanda = _banco.Agregar("Dieta blanda");
+        var ana = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(ana);
+        var menuRenal = NuevoMenuAsignado(renal.Id, ana.Id, DateTime.UtcNow.AddDays(-10));
+        var menuBlanda = NuevoMenuAsignado(blanda.Id, ana.Id, DateTime.UtcNow.AddDays(-9));
+        var nutricionista = _banco.AgregarNutricionista(renal.Id);
+        var deRenal = new ValoracionDto(Guid.NewGuid(), menuRenal.Id, ana.Id, Guid.NewGuid(),
+            ResultadoNutricionalDto.Desde(ResultadoNutricional.Normal), DateTime.UtcNow, "N", "Ana");
+        var deBlanda = deRenal with { Id = Guid.NewGuid(), MenuId = menuBlanda.Id };
+        await _cache.GuardarAsync(
+            CacheDeValoracionesRecientes.Clave(ana.Id), new List<ValoracionDto> { deBlanda, deRenal }, TimeSpan.FromHours(1));
+
+        var resultado = await ListarPorPaciente(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarValoracionesPorPacienteQuery(ana.Id), CancellationToken.None);
+
+        Assert.Equal([deRenal.Id], resultado.Select(v => v.Id));
     }
 
     [Fact]

@@ -89,7 +89,7 @@ else if (_datos is not null)
                             <td>@fila.Dieta</td>
                             <td>@fila.GrupoNutricional</td>
                             <td>@fila.Items</td>
-                            <td>@fila.Porcentaje.ToString("0.#") %</td>
+                            <td>@FormatoEsEs.PorcentajeCalculado(fila.Porcentaje)</td>
                         </tr>
                     }
                 </tbody>
@@ -128,7 +128,7 @@ else if (_datos is not null)
                             <td>@fila.Dieta</td>
                             <td>@fila.NivelCalorico</td>
                             <td>@fila.Items</td>
-                            <td>@fila.Porcentaje.ToString("0.#") %</td>
+                            <td>@FormatoEsEs.PorcentajeCalculado(fila.Porcentaje)</td>
                         </tr>
                     }
                 </tbody>

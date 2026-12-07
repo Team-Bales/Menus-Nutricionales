@@ -149,10 +149,11 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     [Fact]
     public async Task RegistrarConsumoDePacienteEnServicioDelMenu()
     {
-        // Fecha libre: hoy. Cada ejecución parte de volúmenes nuevos y la siembra solo trae servicios de octubre de 2026,
-        // así que hoy no tiene ningún servicio registrado, está dentro de [aprobación, hoy] y no es futura. La fecha de
-        // octubre que había antes ya tenía un servicio sembrado («Ya registraste el consumo del …»).
-        var hoy = DateTime.Today;
+        // Fecha libre: hoy en UTC, el mismo criterio que usa el cliente (Hoy = DateTime.UtcNow). Cada ejecución parte
+        // de volúmenes nuevos y la siembra solo trae servicios de octubre de 2026, así que hoy no tiene ningún servicio
+        // registrado, está dentro de [aprobación, hoy] y no es futura. La fecha de octubre que había antes ya tenía un
+        // servicio sembrado («Ya registraste el consumo del …»).
+        var hoy = DateTime.UtcNow;
         var iso = hoy.ToString("yyyy-MM-dd");
         var display = hoy.ToString("dd/MM/yyyy");
 

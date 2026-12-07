@@ -3,6 +3,7 @@
    no tiene (RF-13), y registra cada servicio con si aceptó o rechazó cada ítem (RF-14). La API vuelve a comprobar
    cada regla (autorización, inscripción, menú final, un servicio por día); sus errores se muestran tal cual. *@
 @inject IMenusApi Api
+@inject TimeProvider Tiempo
 
 <section class="card shadow-sm mt-4" aria-labelledby="titulo-menus-asignados">
     <div class="card-body">
@@ -135,7 +136,10 @@
 
     private const int TamanoDePagina = 100;
 
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>Fecha de "hoy" en UTC, para coincidir con la API. La API trabaja en UTC y las fechas
+    /// del input type="date" se interpretan como fechas de calendario sin zona horaria.
+    /// Se obtiene del reloj inyectado (TimeProvider) para poder controlarlo en las pruebas.</summary>
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetUtcNow().UtcDateTime);
 
     /// <summary>
     /// Carga solo si cambia el paciente o sus dietas (el detalle las vuelve a pedir tras inscribirlo o darlo de baja, y con

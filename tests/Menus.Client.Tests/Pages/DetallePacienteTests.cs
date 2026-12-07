@@ -13,6 +13,12 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas del detalle de paciente del issue #77.</summary>
 public sealed class DetallePacienteTests : BunitContext
 {
+    public DetallePacienteTests()
+    {
+        // MenusDelPaciente (renderizado por DetallePaciente) depende de TimeProvider desde el #473.
+        Services.AddSingleton(TimeProvider.System);
+    }
+
     [Fact]
     public void Muestra_los_datos_las_dietas_y_permite_inscribir()
     {
@@ -274,6 +280,8 @@ public sealed class DetallePacienteTests : BunitContext
         Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
         Services.AddSingleton<IMenusApi>(menus ?? new MenusApiFalsa());
         Services.AddSingleton<IValoracionesApi>(valoraciones ?? new ValoracionesApiFalsa());
+        // MenusDelPaciente (renderizado por DetallePaciente) depende de TimeProvider desde el #473.
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Fact]

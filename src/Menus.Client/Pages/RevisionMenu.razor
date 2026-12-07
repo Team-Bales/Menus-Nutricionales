@@ -57,7 +57,7 @@ else
                     <div class="table-responsive mb-4"><table class="table align-middle mb-0"><thead><tr><th>Tipo</th><th class="text-end">Proporción</th></tr></thead><tbody>
                         @foreach (var proporcion in _menu.Distribucion)
                         {
-                            <tr><td>@proporcion.Nombre</td><td class="text-end">@proporcion.Proporcion.ToString("P0")</td></tr>
+                            <tr><td>@proporcion.Nombre</td><td class="text-end">@FormatoEsEs.Porcentaje(proporcion.Proporcion)</td></tr>
                         }
                     </tbody></table></div>
 

@@ -1,5 +1,6 @@
 @* Reporte 6 (/reportes/correlacion-nutricional): correlación de Spearman por dieta, top-10 de ítems con más
-   rechazos y pacientes revalorizados frente al promedio de su sala. Se filtra por período y mínimo de consumos.
+   rechazos y pacientes revalorizados frente al promedio de su sala. El período («Hasta» incluido) solo filtra la
+   correlación por dieta; el mínimo de consumos, solo los ítems más rechazados (#471).
    Tablas ordenables, gráficos y exportación a PDF. *@
 @page "/reportes/correlacion-nutricional"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
@@ -33,7 +34,7 @@
                 <input id="desde" class="form-control" type="date" @bind="_desde" />
             </div>
             <div class="col-6 col-md-3">
-                <label class="form-label" for="hasta">Hasta</label>
+                <label class="form-label" for="hasta">Hasta (incluido)</label>
                 <input id="hasta" class="form-control" type="date" @bind="_hasta" />
             </div>
             <div class="col-6 col-md-2">
@@ -43,6 +44,7 @@
             <div class="col-12 col-md-2">
                 <button type="button" class="btn btn-outline-primary" @onclick="CargarAsync">Generar</button>
             </div>
+            <p class="form-text mb-0">El período solo filtra la correlación por dieta; los ítems más rechazados y las revalorizaciones usan todos los datos. El mínimo de consumos solo afecta a los ítems más rechazados.</p>
         </div>
     </div>
 </div>
@@ -79,7 +81,7 @@ else if (_datos is not null)
                                 <tr>
                                     <td>@fila.Dieta</td>
                                     <td>@fila.MenusValorados</td>
-                                    <td>@(fila.CoeficienteSpearman is { } coeficiente ? coeficiente.ToString("0.##") : "—")</td>
+                                    <td>@(fila.CoeficienteSpearman is { } coeficiente ? FormatoEsEs.Decimal(coeficiente) : "—")</td>
                                 </tr>
                             }
                         </tbody>
@@ -112,7 +114,7 @@ else if (_datos is not null)
                         <tbody>
                             @if (_datos.ItemsMasRechazados.Count == 0)
                             {
-                                <tr><td colspan="7"><EstadoVacio Texto="No hay ítems con rechazos en el período." /></td></tr>
+                                <tr><td colspan="7"><EstadoVacio Texto="No hay ítems con rechazos." /></td></tr>
                             }
                             @foreach (var fila in _datos.ItemsMasRechazados)
                             {
@@ -122,7 +124,7 @@ else if (_datos is not null)
                                     <td>@fila.Descriptor</td>
                                     <td>@fila.Consumos</td>
                                     <td>@fila.Rechazos</td>
-                                    <td>@fila.TasaRechazo.ToString("P0")</td>
+                                    <td>@FormatoEsEs.Porcentaje(fila.TasaRechazo)</td>
                                     <td>@fila.Dietas</td>
                                 </tr>
                             }
@@ -150,7 +152,7 @@ else if (_datos is not null)
                 <tbody>
                     @if (_datos.Revalorizaciones.Count == 0)
                     {
-                        <tr><td colspan="6"><EstadoVacio Texto="No hay revalorizaciones en el período." /></td></tr>
+                        <tr><td colspan="6"><EstadoVacio Texto="No hay revalorizaciones." /></td></tr>
                     }
                     @foreach (var fila in _datos.Revalorizaciones)
                     {
@@ -159,8 +161,8 @@ else if (_datos is not null)
                             <td>@fila.Sala</td>
                             <td>@fila.Dieta</td>
                             <td>@fila.ValorRevalorizacion</td>
-                            <td>@(fila.PromedioSala is { } promedio ? promedio.ToString("0.##") : "—")</td>
-                            <td>@(fila.Diferencia is { } diferencia ? diferencia.ToString("+0.##;-0.##;0") : "—")</td>
+                            <td>@(fila.PromedioSala is { } promedio ? FormatoEsEs.Decimal(promedio) : "—")</td>
+                            <td>@(fila.Diferencia is { } diferencia ? FormatoEsEs.DecimalConSigno(diferencia) : "—")</td>
                         </tr>
                     }
                 </tbody>
@@ -193,7 +195,7 @@ else if (_datos is not null)
         {
             _datos = await Api.CorrelacionNutricionalAsync(
                 AOffset(_desde),
-                AOffset(_hasta),
+                LimiteExclusivo(_hasta),
                 Math.Max(1, _minimo),
                 _ordenCorrelacion,
                 _ordenRechazos,
@@ -241,4 +243,12 @@ else if (_datos is not null)
 
     private static DateTimeOffset? AOffset(DateTime? fecha)
         => fecha is { } valor ? new DateTimeOffset(DateTime.SpecifyKind(valor, DateTimeKind.Utc)) : null;
+
+    /// <summary>
+    /// «Hasta» es un día incluido, pero la API recibe el fin del período como límite exclusivo: el día siguiente a
+    /// medianoche, para que lo registrado ese día entre y «Desde» igual a «Hasta» consulte ese día. Sin límite si el día
+    /// es el último representable.
+    /// </summary>
+    private static DateTimeOffset? LimiteExclusivo(DateTime? hasta)
+        => hasta is { } dia && dia.Date < DateTime.MaxValue.Date ? AOffset(dia.Date.AddDays(1)) : null;
 }

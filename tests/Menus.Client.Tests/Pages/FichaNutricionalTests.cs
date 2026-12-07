@@ -711,6 +711,36 @@ public sealed class FichaNutricionalTests : BunitContext
     }
 
     [Fact]
+    public void La_porcion_de_referencia_se_lee_en_es_ES_con_cualquier_idioma_del_navegador()
+    {
+        var culturaOriginal = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+            api.FichaAlimento = api.FichaAlimento! with { PorcionReferencia = new PorcionReferencia(2.5, "g") };
+            Services.AddSingleton<ICatalogoApi>(api);
+            EntrarComoNutricionistaDescriptor();
+
+            var cut = Render<FichaComponent>(
+                ps => ps
+                    .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                    .Add(p => p.Clase, ClaseDeItem.Alimento)
+                    .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.Contains("2,5 g", cut.Markup);
+                Assert.DoesNotContain("2.5 g", cut.Markup);
+            });
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culturaOriginal;
+        }
+    }
+
+    [Fact]
     public void Editor_renombra_clave_de_un_bloque()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
@@ -905,28 +935,8 @@ public sealed class FichaNutricionalTests : BunitContext
                 .Add(p => p.Clase, ClaseDeItem.Alimento)
                 .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
 
-        var instance = rendered.Instance;
-        rendered.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", rendered.Markup));
-        var iniciarEdicion = instance.GetType()
-            .GetMethod("IniciarEdicion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        var stateHasChanged = instance.GetType()
-            .GetMethod("StateHasChanged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        rendered.InvokeAsync(() =>
-        {
-            iniciarEdicion.Invoke(instance, null);
-            stateHasChanged.Invoke(instance, null);
-        });
-
-        rendered.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", rendered.Markup));
-
-        // Quitar el alérgeno "gluten" invocando el manejador privado.
-        var quitarAlergeno = instance.GetType()
-            .GetMethod("QuitarAlergeno", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        rendered.InvokeAsync(() =>
-        {
-            quitarAlergeno.Invoke(instance, new object[] { 0 });
-            stateHasChanged.Invoke(instance, null);
-        });
+        rendered.WaitForElement("button.btn-outline-primary").Click();
+        rendered.WaitForElement("button[aria-label='Quitar alérgeno']").Click();
 
         rendered.WaitForAssertion(() => Assert.DoesNotContain("gluten", rendered.Markup));
     }
@@ -995,28 +1005,8 @@ public sealed class FichaNutricionalTests : BunitContext
                 .Add(p => p.Clase, ClaseDeItem.Alimento)
                 .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
 
-        var instance = rendered.Instance;
-        rendered.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", rendered.Markup));
-        var iniciarEdicion = instance.GetType()
-            .GetMethod("IniciarEdicion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        var stateHasChanged = instance.GetType()
-            .GetMethod("StateHasChanged", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        rendered.InvokeAsync(() =>
-        {
-            iniciarEdicion.Invoke(instance, null);
-            stateHasChanged.Invoke(instance, null);
-        });
-
-        rendered.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", rendered.Markup));
-
-        // Quitar el único alérgeno ("gluten") invocando el manejador privado.
-        var quitarAlergeno = instance.GetType()
-            .GetMethod("QuitarAlergeno", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        rendered.InvokeAsync(() =>
-        {
-            quitarAlergeno.Invoke(instance, new object[] { 0 });
-            stateHasChanged.Invoke(instance, null);
-        });
+        rendered.WaitForElement("button.btn-outline-primary").Click();
+        rendered.WaitForElement("button[aria-label='Quitar alérgeno']").Click();
 
         rendered.WaitForAssertion(() => Assert.DoesNotContain("gluten", rendered.Markup));
 

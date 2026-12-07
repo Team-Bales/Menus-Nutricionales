@@ -288,6 +288,22 @@ public sealed class RevisionMenuTests : BunitContext
     }
 
     [Fact]
+    public void Las_proporciones_usan_formato_es_ES_con_espacio_antes_del_porcentaje()
+    {
+        // Proporcion = 1m (100%) en el fake. En en-US renderizaría "100%"; en es-ES "100 %".
+        var api = new MenusApiFalsa();
+        Servicios(esJefe: true, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("100 %", cut.Markup); // es-ES con espacio
+            Assert.DoesNotContain("100%", cut.Markup); // en-US sin espacio
+        });
+    }
+
+    [Fact]
     public void Busca_el_reemplazo_en_todas_las_paginas_de_la_dieta()
     {
         var api = new MenusApiFalsa { PaginarComoLaApi = true };

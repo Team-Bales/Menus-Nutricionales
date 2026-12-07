@@ -5,6 +5,9 @@
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
 @inject ICatalogoApi Catalogo
+@inject IAdministracionApi Administracion
+@inject AuthenticationStateProvider Estado
+@using System.Security.Claims
 
 <PageTitle>Menús automáticos por dieta</PageTitle>
 
@@ -101,9 +104,13 @@ else if (_filas is not null)
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        var hayDietas = false;
         try
         {
-            _dietas = await Catalogo.ListarTodasLasDietasAsync();
+            var todas = await Catalogo.ListarTodasLasDietasAsync();
+            hayDietas = todas.Count > 0;
+            _dietas = usuario.IsInRole(RolesDeUsuario.Admin) ? todas : await SoloLasAutorizadasAsync(usuario, todas);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -114,13 +121,28 @@ else if (_filas is not null)
 
         if (_dietas.Count == 0)
         {
-            _error = "No hay dietas registradas.";
+            _error = hayDietas ? "No estás autorizado en ninguna dieta." : "No hay dietas registradas.";
             _cargando = false;
             return;
         }
 
         _dietaId = _dietas[0].Id;
         await CargarAsync();
+    }
+
+    /// <summary>
+    /// Las dietas en las que está autorizado el nutricionista de la sesión: la API no le deja ver los reportes de las
+    /// demás (RF-07). Sin su identificador en la sesión no hay ninguna.
+    /// </summary>
+    private async Task<IReadOnlyList<Dieta>> SoloLasAutorizadasAsync(ClaimsPrincipal usuario, IReadOnlyList<Dieta> dietas)
+    {
+        if (!Guid.TryParse(usuario.FindFirst(ClaimsDeSesion.EntidadId)?.Value, out var nutricionistaId))
+        {
+            return [];
+        }
+
+        var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
+        return [.. dietas.Where(d => detalle.DietasAutorizadas.Any(a => a.DietaId == d.Id))];
     }
 
     private async Task CargarAsync()

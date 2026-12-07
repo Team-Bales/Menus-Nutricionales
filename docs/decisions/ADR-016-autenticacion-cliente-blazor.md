@@ -21,6 +21,11 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
    - si ya está en el login, cierra la sesión pero no vuelve a navegar: con varias peticiones en paralelo, la primera ya llevó allí con el `returnUrl`, y las siguientes lo pisarían;
    - resuelve `ISesionAutenticada` y `NavigationManager` en el momento de usarlos, no en el constructor, para no crear una dependencia circular `HttpClient` → handler → proveedor de estado.
 
+   **La caducidad también se detecta sin llamar a la API (#483).** Algunas pantallas leen la sesión (`GetAuthenticationStateAsync`) antes de su primera llamada, por ejemplo para sacar el paciente o el nutricionista del token. El enrutador solo cambia el usuario que tiene guardado cuando alguien publica un estado nuevo. Por eso:
+   - el proveedor de estado, si encuentra el token **caducado o mal formado**, cierra la sesión **por caducidad**: lo borra, publica el estado anónimo y recuerda el aviso. El handler cierra igual, por caducidad, tanto ante un token caducado como ante un 401 con token;
+   - `App.razor` lee la sesión antes de cada navegación (`Router.OnNavigateAsync`). Si caducó, va al login sin llegar a mostrar la página pedida, aunque esta no lea la sesión ni llame a la API;
+   - `RedirigirALogin` añade `sesion=caducada` si el proveedor recuerda el aviso (`TomarAvisoDeCaducidad`). El aviso se olvida al usarlo, al iniciar sesión y al cerrarla a mano, así que un cierre normal no lo muestra. Como lo recuerda el proveedor, el login también avisa al recargar o al volver a abrir la app con un token caducado guardado.
+
 3. **Las páginas exigen los mismos roles que la API** (`RolesDeUsuario`):
 
    | Pantalla | Rol en el cliente | Política de la API que refleja |
@@ -45,8 +50,8 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
 
 ## Consecuencias
 
-- ✅ La sesión caducada se detecta en la primera llamada después de que caduque el token, o en la primera que la API rechaza. El usuario vuelve al login con un aviso que explica por qué, y sin perder la página en la que estaba (#424).
-- ⚠️ Sin peticiones no se detecta: una página abierta sin hacer nada sigue mostrando la sesión hasta la siguiente acción. Cerrarla justo al vencer exigiría un temporizador en el proveedor de estado, y quedó fuera de alcance (#424).
+- ✅ La sesión caducada se detecta en la primera llamada después de que caduque el token, en la primera que la API rechaza, en la primera navegación o cuando una pantalla lee la sesión (#424, #483). El usuario vuelve al login con un aviso que explica por qué, y sin perder la página en la que estaba. También se avisa al recargar con un token caducado.
+- ⚠️ Sin peticiones ni navegación no se detecta: una página abierta sin hacer nada sigue mostrando la sesión hasta la siguiente acción. Cerrarla justo al vencer exigiría un temporizador en el proveedor de estado, y quedó fuera de alcance (#424).
 - ✅ Los roles de la UI se cambian en un solo sitio (`RolesDeUsuario`), cuyo comentario remite a `Politicas` de la API.
 - ⚠️ `RolesDeUsuario` duplica los valores de `Menus.Domain.RolesUsuario`, porque el cliente no referencia el dominio. Si se agrega un rol o cambia una política, hay que tocar los dos.
 - ⚠️ El token en `localStorage` sigue siendo legible ante un XSS (decisión 1).

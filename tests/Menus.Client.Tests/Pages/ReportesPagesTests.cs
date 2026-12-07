@@ -1094,7 +1094,8 @@ public sealed class ReportesPagesTests : BunitContext
         {
             Assert.Equal(2, _reportes.UltimaCorrelacion!.Value.Minimo);
             Assert.Equal(new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Desde!.Value);
-            Assert.Equal(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
+            // «Hasta» es un día incluido; la API recibe el límite exclusivo: el día siguiente a medianoche (#471).
+            Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
         });
     }
 
@@ -1149,6 +1150,49 @@ public sealed class ReportesPagesTests : BunitContext
     }
 
     [Fact]
+    public void Con_desde_igual_a_hasta_la_correlacion_consulta_ese_dia()
+    {
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+
+        cut.Find("#desde").Change("2026-11-15");
+        cut.Find("#hasta").Change("2026-11-15");
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Desde!.Value);
+            Assert.Equal(new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
+        });
+    }
+
+    [Fact]
+    public void Si_hasta_es_el_ultimo_dia_representable_no_se_envia_limite()
+    {
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+
+        cut.Find("#hasta").Change("9999-12-31");
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() => Assert.Null(_reportes.UltimaCorrelacion!.Value.Hasta));
+    }
+
+    [Fact]
+    public void La_pagina_aclara_que_el_periodo_solo_afecta_a_la_correlacion_por_dieta()
+    {
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        Assert.Contains("Hasta (incluido)", cut.Markup);
+        Assert.Contains("El período solo filtra la correlación por dieta", cut.Markup);
+        Assert.Contains("los ítems más rechazados y las revalorizaciones usan todos los datos", cut.Markup);
+    }
+
+    [Fact]
     public void La_correlacion_muestra_el_estado_vacio_de_las_tres_secciones()
     {
         Configurar();
@@ -1158,8 +1202,10 @@ public sealed class ReportesPagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("No hay menús valorados en el período.", cut.Markup);
-            Assert.Contains("No hay ítems con rechazos en el período.", cut.Markup);
-            Assert.Contains("No hay revalorizaciones en el período.", cut.Markup);
+            Assert.Contains("No hay ítems con rechazos.", cut.Markup);
+            Assert.DoesNotContain("rechazos en el período", cut.Markup);
+            Assert.Contains("No hay revalorizaciones.", cut.Markup);
+            Assert.DoesNotContain("revalorizaciones en el período", cut.Markup);
             Assert.Contains("No hay datos para graficar.", cut.Markup);
         });
     }

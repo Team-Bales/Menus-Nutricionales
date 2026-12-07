@@ -139,6 +139,28 @@ public sealed class DetallePacienteTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Este paciente no pertenece a las dietas que atiendes.", cut.Markup));
         Assert.DoesNotContain("Yudivián Almeida", cut.Markup);
+
+        // Tampoco gestiona su consentimiento para la IA, como en la API (#478).
+        Assert.Empty(cut.FindAll("#consentimiento-ia"));
+        Assert.DoesNotContain("Consentimiento para el soporte de IA", cut.Markup);
+    }
+
+    [Fact]
+    public void El_nutricionista_que_atiende_al_paciente_gestiona_su_consentimiento()
+    {
+        // #478: lo atiende porque está autorizado en una de sus dietas; la API le deja registrarlo y revocarlo.
+        ComoNutricionista();
+        var api = new AdministracionApiFalsa();
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Sin registrar", cut.Markup));
+        EsperarMenus(cut);
+
+        cut.Find("#consentimiento-ia").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Consentimiento para la IA registrado.", cut.Markup));
+        Assert.Equal(1, api.RegistrosDeConsentimiento);
     }
 
     [Fact]

@@ -73,16 +73,40 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     {
         UltimaConsultaPacientes = (salaId, dietaId, page, size);
         var filtrados = Pacientes.Where(p => salaId is null || p.SalaId == salaId).ToList();
-        return Resultado(ErrorAlListarPacientes, new Pagina<Paciente>(filtrados, filtrados.Count, page, size));
+        return ListarPacientesPausado(salaId, dietaId, page, size, filtrados);
+    }
+
+    public TaskCompletionSource? PausaAlListarPacientes { get; set; }
+
+    private async Task<Pagina<Paciente>> ListarPacientesPausado(Guid? salaId, Guid? dietaId, int page, int size, List<Paciente> filtrados)
+    {
+        if (PausaAlListarPacientes is not null)
+        {
+            await PausaAlListarPacientes.Task;
+        }
+
+        return await Resultado(ErrorAlListarPacientes, new Pagina<Paciente>(filtrados, filtrados.Count, page, size));
     }
 
     public Task<PacienteDetalle> ObtenerPacienteAsync(Guid id, CancellationToken ct = default)
     {
         PacienteConsultado = id;
         var paciente = Pacientes.FirstOrDefault(p => p.Id == id);
-        return Resultado(paciente is null || PacientesSinDetalle.Contains(id)
+        return ObtenerPacientePausado(paciente, paciente is null || PacientesSinDetalle.Contains(id)
             ? DetalleDelPaciente
             : DetalleDelPaciente with { Id = paciente.Id, Nombre = paciente.Nombre, Edad = paciente.Edad });
+    }
+
+    public TaskCompletionSource? PausaAlObtenerPaciente { get; set; }
+
+    private async Task<PacienteDetalle> ObtenerPacientePausado(Paciente? paciente, PacienteDetalle detalle)
+    {
+        if (PausaAlObtenerPaciente is not null)
+        {
+            await PausaAlObtenerPaciente.Task;
+        }
+
+        return await Resultado(paciente is null || PacientesSinDetalle.Contains(paciente.Id) ? DetalleDelPaciente : detalle);
     }
 
     public Task InscribirPacienteEnDietaAsync(Guid pacienteId, Guid dietaId, CancellationToken ct = default)

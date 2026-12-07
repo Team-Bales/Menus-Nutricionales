@@ -182,6 +182,46 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Contains("no-print", Boton(cut, "Exportar PDF").ClassName);
     }
 
+    [Fact]
+    public void Los_controles_de_accion_del_panel_no_salen_en_el_pdf()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        Assert.Contains("no-print", Boton(cut, "Registrar consumo").ClassName);
+        Assert.Contains("no-print", Boton(cut, "Solicitar revalorización").ClassName);
+
+        AbrirFormulario(cut);
+        Assert.Contains("no-print", cut.Find("#formulario-consumo").ClassName);
+        Boton(cut, "Cancelar").Click();
+
+        Boton(cut, "Solicitar revalorización").Click();
+        var selector = cut.WaitForElement("#nutricionista-" + Valoracion);
+        Assert.Contains("no-print", selector.ParentElement.ClassName);
+    }
+
+    [Fact]
+    public void Los_avisos_de_accion_del_panel_no_salen_en_el_pdf()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+        cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("La fecha del consumo no puede ser futura.", cut.Markup));
+        Assert.NotNull(cut.Find(".alert-danger").Closest(".no-print"));
+
+        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
+        Assert.NotNull(cut.Find(".alert-success").Closest(".no-print"));
+    }
+
     [Theory]
     [InlineData(1, "badge-danger")]
     [InlineData(2, "badge-danger")]
@@ -233,6 +273,24 @@ public sealed class PanelPacienteTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Pollo", cut.Markup));
         Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Registrar consumo");
+    }
+
+    [Fact]
+    public void El_formulario_de_consumo_usa_los_mensajes_de_la_app_y_no_la_validacion_del_navegador()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+
+        // Sin `novalidate` el navegador bloquea el envío con su propio globo y la app nunca muestra su aviso.
+        Assert.True(cut.Find("#formulario-consumo").HasAttribute("novalidate"));
+        // El selector sigue sin ofrecer días fuera de rango.
+        var fecha = cut.Find("#fecha-consumo");
+        Assert.NotNull(fecha.GetAttribute("min"));
+        Assert.NotNull(fecha.GetAttribute("max"));
     }
 
     [Theory]
@@ -525,6 +583,89 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Cada_valoracion_enlaza_a_su_explicacion_y_el_enlace_no_sale_en_el_pdf()
+    {
+        var api = new PanelPacienteApiFalsa();
+        api.Valoraciones =
+        [
+            api.Valoraciones[0],
+            api.Valoraciones[0] with { Id = ValoracionOtra, Resultado = new(Guid.NewGuid(), "Regular", 3) },
+        ];
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, EnlacesAExplicacion(cut).Count));
+        var enlaces = EnlacesAExplicacion(cut);
+        Assert.Equal(
+            [$"valoraciones/{Valoracion}/explicacion", $"valoraciones/{ValoracionOtra}/explicacion"],
+            enlaces.Select(e => e.GetAttribute("href")));
+        Assert.All(enlaces, e => Assert.Contains("no-print", e.ClassList));
+        Assert.All(enlaces, e => Assert.Equal("Ver explicación", e.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void El_enlace_a_la_explicacion_dice_de_que_valoracion_es()
+    {
+        var api = new PanelPacienteApiFalsa();
+        var fecha = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        api.Valoraciones = [api.Valoraciones[0] with { FechaValoracion = fecha }];
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Single(EnlacesAExplicacion(cut)));
+        Assert.Equal(
+            $"Ver explicación de la valoración Buena del {fecha.ToLocalTime():dd/MM/yyyy}",
+            EnlacesAExplicacion(cut)[0].GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void El_enlace_de_una_valoracion_sin_resultado_lo_dice_en_vez_de_dejar_un_hueco()
+    {
+        var api = new PanelPacienteApiFalsa();
+        var fecha = new DateTime(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+        api.Valoraciones = [api.Valoraciones[0] with { Resultado = null, FechaValoracion = fecha }];
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Single(EnlacesAExplicacion(cut)));
+        Assert.Equal(
+            $"Ver explicación de la valoración sin resultado del {fecha.ToLocalTime():dd/MM/yyyy}",
+            EnlacesAExplicacion(cut)[0].GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void Sin_valoraciones_no_hay_enlaces_a_la_explicacion()
+    {
+        var api = new PanelPacienteApiFalsa { Valoraciones = [] };
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Sin valoraciones todavía", cut.Markup));
+        Assert.Empty(EnlacesAExplicacion(cut));
+    }
+
+    [Fact]
+    public void El_enlace_a_la_explicacion_sigue_con_la_revalorizacion_abierta_o_solicitada()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+        Assert.Single(EnlacesAExplicacion(cut));
+
+        Boton(cut, "Confirmar").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada", cut.Markup));
+        Assert.Single(EnlacesAExplicacion(cut));
+    }
+
+    [Fact]
     public void Con_varios_menus_y_servicios_muestra_cada_caso()
     {
         var otroMenu = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000002");
@@ -625,6 +766,9 @@ public sealed class PanelPacienteTests : BunitContext
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<PanelPacientePage> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);
+
+    private static IReadOnlyList<AngleSharp.Dom.IElement> EnlacesAExplicacion(IRenderedComponent<PanelPacientePage> cut)
+        => cut.FindAll(".patient-assessment a[href$='/explicacion']");
 
     private sealed class EstadoFalso(ClaimsPrincipal usuario) : AuthenticationStateProvider
     {

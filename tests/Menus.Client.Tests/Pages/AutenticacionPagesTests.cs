@@ -6,6 +6,7 @@ using Menus.Client.Layout;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Tests.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -101,6 +102,8 @@ public sealed class AutenticacionPagesTests : BunitContext
     [Fact]
     public void RedirigirALogin_navega_a_la_pantalla_de_inicio_de_sesion()
     {
+        Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
+
         Render<RedirigirALogin>();
 
         Assert.EndsWith("/login", Services.GetRequiredService<BunitNavigationManager>().Uri);
@@ -109,11 +112,24 @@ public sealed class AutenticacionPagesTests : BunitContext
     [Fact]
     public void RedirigirALogin_recuerda_la_pagina_pedida_en_returnUrl()
     {
+        Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/catalogo/platos");
 
         Render<RedirigirALogin>();
 
         Assert.EndsWith("/login?returnUrl=%2Fcatalogo%2Fplatos", Services.GetRequiredService<BunitNavigationManager>().Uri);
+    }
+
+    [Fact]
+    public void RedirigirALogin_si_la_sesion_caduco_lo_avisa_en_el_login()
+    {
+        // #483: el proveedor de estado encontró el token caducado al leer la sesión.
+        Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa { AvisoDeCaducidad = true });
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/mi-atencion");
+
+        Render<RedirigirALogin>();
+
+        Assert.EndsWith("/login?returnUrl=%2Fmi-atencion&sesion=caducada", Services.GetRequiredService<BunitNavigationManager>().Uri);
     }
 
     [Fact]
@@ -246,6 +262,72 @@ public sealed class AutenticacionPagesTests : BunitContext
     }
 
     [Fact]
+    public void App_al_abrir_con_un_token_caducado_va_al_login_avisando_de_la_caducidad()
+    {
+        // #483: al recargar (F5) o volver a abrir la app con un token vencido guardado.
+        ConElProveedorReal(new AlmacenDeSesionFalso(Token(minutos: -1, RolesDeUsuario.Admin)));
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/perfil");
+
+        Render<App>();
+
+        Assert.EndsWith("/login?returnUrl=%2Fperfil&sesion=caducada", navegacion.Uri);
+    }
+
+    [Fact]
+    public void App_en_el_login_con_un_token_caducado_cierra_la_sesion_sin_volver_a_navegar()
+    {
+        // Si ya se está en el login (p. ej. F5 tras llegar con el aviso), no se navega otra vez ni se pierde el returnUrl.
+        var almacen = new AlmacenDeSesionFalso(Token(minutos: -1, RolesDeUsuario.Admin));
+        ConElProveedorReal(almacen);
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/login?returnUrl=%2Fmenus&sesion=caducada");
+
+        var cut = Render<App>();
+
+        cut.WaitForElement("#email");
+        Assert.Null(almacen.Token);
+        Assert.EndsWith("/login?returnUrl=%2Fmenus&sesion=caducada", navegacion.Uri);
+        Assert.Single(navegacion.History);
+        Assert.Contains(AutorizacionHandler.MensajeSesionCaducada, cut.Markup);
+    }
+
+    [Fact]
+    public void App_al_navegar_con_el_token_caducado_va_al_login_avisando_de_la_caducidad()
+    {
+        // #483: la pantalla de destino no lee la sesión ni llama a la API al abrirse; lo detecta el router.
+        var almacen = new AlmacenDeSesionFalso(Token(minutos: 5, RolesDeUsuario.Admin));
+        ConElProveedorReal(almacen);
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/perfil");
+        var cut = Render<App>();
+        cut.WaitForAssertion(() => Assert.Contains("Datos de la sesión actual.", cut.Markup));
+
+        // Pasa el tiempo: el token guardado ya venció.
+        cut.InvokeAsync(() => almacen.GuardarTokenAsync(Token(minutos: -1, RolesDeUsuario.Admin)).AsTask());
+        cut.InvokeAsync(() => navegacion.NavigateTo("/admin/nomencladores"));
+
+        cut.WaitForAssertion(() => Assert.EndsWith("/login?returnUrl=%2Fadmin%2Fnomencladores&sesion=caducada", navegacion.Uri));
+    }
+
+    [Fact]
+    public void App_si_una_pagina_lee_la_sesion_con_el_token_caducado_va_al_login_avisando_de_la_caducidad()
+    {
+        // #483 (COM-09): el panel del paciente lee la sesión antes de llamar a la API y se quedaba en su error.
+        var almacen = new AlmacenDeSesionFalso(Token(minutos: 5, RolesDeUsuario.Admin));
+        var proveedor = ConElProveedorReal(almacen);
+        var navegacion = Services.GetRequiredService<BunitNavigationManager>();
+        navegacion.NavigateTo("/perfil");
+        var cut = Render<App>();
+        cut.WaitForAssertion(() => Assert.Contains("Datos de la sesión actual.", cut.Markup));
+
+        cut.InvokeAsync(() => almacen.GuardarTokenAsync(Token(minutos: -1, RolesDeUsuario.Admin)).AsTask());
+        cut.InvokeAsync(proveedor.GetAuthenticationStateAsync);
+
+        cut.WaitForAssertion(() => Assert.EndsWith("/login?returnUrl=%2Fperfil&sesion=caducada", navegacion.Uri));
+    }
+
+    [Fact]
     public void LayoutVacio_muestra_el_contenido_de_la_pagina()
     {
         RenderFragment contenido = builder => builder.AddMarkupContent(0, "<p>Inicio de sesión</p>");
@@ -313,6 +395,29 @@ public sealed class AutenticacionPagesTests : BunitContext
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync()
             => Task.FromResult(new AuthenticationState(usuario));
+    }
+
+    private ProveedorDeEstadoDeAutenticacion ConElProveedorReal(IAlmacenDeSesion almacen)
+    {
+        // La autorización real de ASP.NET Core: la de bUnit decide por su propio estado, no por el usuario del token.
+        // AddAuthorizationCore usa TryAdd y no reemplaza los de relleno de bUnit, así que se registran a mano.
+        Services.AddAuthorizationCore();
+        Services.AddSingleton<IAuthorizationService, DefaultAuthorizationService>();
+        Services.AddSingleton<IAuthorizationPolicyProvider, DefaultAuthorizationPolicyProvider>();
+        var proveedor = new ProveedorDeEstadoDeAutenticacion(almacen);
+        Services.AddSingleton<AuthenticationStateProvider>(proveedor);
+        Servicios(new AutenticacionApiFalsa { Perfil = new PerfilUsuario("admin@centro.test", RolesDeUsuario.Admin, null) }, proveedor);
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        return proveedor;
+    }
+
+    private static string Token(int minutos, string rol)
+    {
+        static string Base64Url(string texto) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(texto))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var exp = DateTimeOffset.UtcNow.AddMinutes(minutos).ToUnixTimeSeconds();
+        var payload = $$"""{"exp":{{exp}},"role":"{{rol}}"}""";
+        return $"{Base64Url("{}")}.{Base64Url(payload)}.firma";
     }
 
     private static void Enviar(IRenderedComponent<Login> cut)

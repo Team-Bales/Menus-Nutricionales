@@ -5,6 +5,7 @@ using Bunit.TestDoubles;
 using Menus.Client.Inicio;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Inicio;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,8 @@ namespace Menus.Client.Tests.Pages;
 /// </summary>
 public sealed class HomeTests : BunitContext
 {
+    public HomeTests() => ServiciosDePendientes.Registrar(Services);
+
     private static readonly string[] EnlacesDelCatalogo = ["catalogo/alimentos", "catalogo/platos", "catalogo/dietas"];
 
     private static readonly string[] EnlacesDeAdministracion = ["admin/nomencladores", "admin/nutricionistas", "admin/salas"];

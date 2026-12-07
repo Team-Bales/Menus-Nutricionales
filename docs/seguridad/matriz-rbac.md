@@ -91,10 +91,16 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `GET /api/inicio/resumen` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/inicio/pendientes` | — | ✓ | ✓ | ✓ | Autenticado |
 
-Cualquier usuario con sesión lo pide, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
+El **resumen** lo pide cualquier usuario con sesión, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
 El Nutricionista, las de las dietas en las que está autorizado (RF-07); el jefe de nutrición suma los menús por
 dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 403.
+
+Los **pendientes** también los pide cualquier usuario con sesión, y cada rol recibe solo los suyos (#512). El Nutricionista, las
+revalorizaciones que le pidieron y las valoraciones nuevas de las dietas en las que está autorizado (RF-07); el jefe de
+nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin no tiene cola. Un
+rol desconocido recibe 403.
 
 ### Alimentos
 

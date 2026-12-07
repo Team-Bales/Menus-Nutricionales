@@ -1144,6 +1144,9 @@ hr { border-color: var(--border); opacity: 1; }
     grid-auto-rows: 1fr;
 }
 
+/* La descripción va en su propia línea: pegada al título forma una palabra larga que no se parte (#465). */
+.reportes-grid .quick-card small { display: block; margin-top: .15rem; }
+
 .quick-card {
     display: flex;
     align-items: center;
@@ -1560,10 +1563,15 @@ code { color: var(--brand-700); }
     .sidebar-body.collapse { display: flex; }
 }
 
+/* Con el menú lateral (desde 992 px) cada tarjeta de tres columnas medía unos 210 px y el texto se salía: tres columnas
+   solo cuando el contenido tiene sitio de sobra (#465). */
+@media (max-width: 1199.98px) {
+    .reportes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 991.98px) {
     .topbar-user-meta { display: none; }
     .dashboard-grid { grid-template-columns: 1fr; }
-    .reportes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 767.98px) {

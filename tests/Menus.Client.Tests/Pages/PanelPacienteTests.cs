@@ -429,6 +429,26 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void El_error_de_un_consumo_no_aparece_en_la_revalorizacion_abierta()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlRegistrar = new ApiException(HttpStatusCode.Conflict, "Ya se le sirvió ese día.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+        AbrirFormulario(cut);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("Ya se le sirvió ese día.", cut.Find(".patient-menu-card .alert-danger").TextContent.Trim());
+            Assert.Null(cut.Find(".patient-assessment").QuerySelector(".alert"));
+        });
+    }
+
+    [Fact]
     public void La_revalorizacion_solicitada_se_anuncia_junto_a_la_valoracion()
     {
         var api = new PanelPacienteApiFalsa();

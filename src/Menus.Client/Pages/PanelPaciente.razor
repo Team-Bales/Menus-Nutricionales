@@ -124,9 +124,9 @@ else
                             <button type="button" class="btn btn-primary" disabled="@_enviando" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
                             <button type="button" class="btn btn-outline-secondary" @onclick="CerrarRevalorizacion">Cancelar</button>
                         </div>
-                        @if (_avisoDeAccion is { } aviso)
+                        @if (ResultadoDe(valoracion.Id, AccionDelPanel.Revalorizacion) is { } aviso)
                         {
-                            <div class="alert alert-danger py-1 px-2 small mb-0" role="alert">@aviso.Mensaje</div>
+                            <div class="alert alert-danger py-1 px-2 small mb-0 no-print" role="alert">@aviso.Mensaje</div>
                         }
                     </div>
                 }

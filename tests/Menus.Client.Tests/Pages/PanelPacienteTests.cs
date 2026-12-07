@@ -353,6 +353,129 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void El_error_al_registrar_consumo_se_ve_junto_al_formulario()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlRegistrar = new ApiException(HttpStatusCode.Conflict, "Ya se le sirvió ese día.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            var alerta = cut.Find(".patient-menu-card").QuerySelector(".alert-danger");
+            Assert.NotNull(alerta);
+            Assert.Equal("Ya se le sirvió ese día.", alerta.TextContent.Trim());
+            Assert.Equal("alert", alerta.GetAttribute("role"));
+        });
+    }
+
+    [Fact]
+    public void El_exito_al_registrar_consumo_se_ve_junto_al_menu()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            var alerta = cut.Find(".patient-menu-card").QuerySelector(".alert-success");
+            Assert.NotNull(alerta);
+            Assert.Equal("Consumo registrado.", alerta.TextContent.Trim());
+            Assert.Equal("status", alerta.GetAttribute("role"));
+        });
+    }
+
+    [Fact]
+    public void El_aviso_de_consumo_solo_aparece_en_el_menu_afectado()
+    {
+        var segundo = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000003");
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [.. api.Menus, api.Menus[0] with { Id = segundo }];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Registrar consumo")));
+
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Registrar consumo").ElementAt(1).Click();
+        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            var tarjetas = cut.FindAll(".patient-menu-card");
+            Assert.Null(tarjetas[0].QuerySelector(".alert"));
+            Assert.NotNull(tarjetas[1].QuerySelector(".alert-success"));
+        });
+    }
+
+    [Fact]
+    public void El_error_al_solicitar_revalorizacion_se_ve_junto_a_la_valoracion()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlSolicitar = new ApiException(HttpStatusCode.NotFound, "El nutricionista no existe.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            var alerta = cut.Find(".patient-assessment").QuerySelector(".alert-danger");
+            Assert.NotNull(alerta);
+            Assert.Equal("El nutricionista no existe.", alerta.TextContent.Trim());
+            Assert.Equal("alert", alerta.GetAttribute("role"));
+        });
+    }
+
+    [Fact]
+    public void El_error_de_un_consumo_no_aparece_en_la_revalorizacion_abierta()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlRegistrar = new ApiException(HttpStatusCode.Conflict, "Ya se le sirvió ese día.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+        AbrirFormulario(cut);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("Ya se le sirvió ese día.", cut.Find(".patient-menu-card .alert-danger").TextContent.Trim());
+            Assert.Null(cut.Find(".patient-assessment").QuerySelector(".alert"));
+        });
+    }
+
+    [Fact]
+    public void La_revalorizacion_solicitada_se_anuncia_junto_a_la_valoracion()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            var estado = cut.Find(".patient-assessment").QuerySelector("[role=status]");
+            Assert.NotNull(estado);
+            Assert.Contains("Revalorización solicitada.", estado.TextContent);
+        });
+    }
+
+    [Fact]
     public void Cancelar_cierra_el_formulario_sin_registrar()
     {
         var api = new PanelPacienteApiFalsa();

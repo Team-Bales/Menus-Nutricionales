@@ -49,6 +49,8 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/auth/registro/paciente"] = SoloAdmin,
         ["GET api/auth/perfil"] = Autenticado,
 
+        ["GET api/inicio/resumen"] = Autenticado,
+
         ["GET api/alimentos"] = Autenticado,
         ["GET api/alimentos/{id:guid}"] = Autenticado,
         ["POST api/alimentos"] = SoloNutricionista,

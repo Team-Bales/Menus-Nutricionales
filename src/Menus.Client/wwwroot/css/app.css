@@ -1594,7 +1594,10 @@ code { color: var(--brand-700); }
 
 @media (max-width: 480px) {
     .topbar-breadcrumb { display: none; }
-    .stats-grid, .quick-grid, .reportes-grid { grid-template-columns: 1fr; }
+    .quick-grid, .reportes-grid { grid-template-columns: 1fr; }
+    /* Las métricas del inicio (#511) siguen de dos en dos en móvil: con el icono sobre el valor caben a 320 px. */
+    .stats-grid { gap: .75rem; }
+    .stat-card { flex-direction: column; gap: .5rem; padding: .9rem; }
     .page-actions { width: 100%; }
     .page-actions .btn { flex: 1; }
 }

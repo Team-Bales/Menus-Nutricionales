@@ -1,14 +1,16 @@
 ﻿@* Portada (/), para cualquier usuario con sesión (#337). Explica qué es la aplicación y ofrece accesos a las
    secciones que ya existen, con los mismos criterios de rol que NavMenu: el catálogo, los pacientes y los reportes
    al personal (Admin y nutricionista), la administración al Admin y el perfil a todos. Ocultar un acceso no
-   protege la página: cada una declara su propio [Authorize]. El #349 añade las métricas del catálogo, presenta
-   esos accesos como tarjetas del sistema de diseño (#346) y lista las primeras dietas; el panel del paciente con
-   menús, consumo y valoraciones llegará con el #88. *@
+   protege la página: cada una declara su propio [Authorize]. El #349 presenta esos accesos como tarjetas del
+   sistema de diseño (#346) y lista las primeras dietas. Las tarjetas de métricas llegan en un único resumen de la
+   API (#511), que decide cuáles corresponden al rol: totales del sistema al Admin, las de sus dietas al nutricionista
+   y las propias al paciente. El panel del paciente con menús, consumo y valoraciones es el #88. *@
 @page "/"
 @attribute [Authorize]
 @inject ICatalogoApi Catalogo
-@inject IAdministracionApi Administracion
+@inject IInicioApi Inicio
 @inject AuthenticationStateProvider Estado
+@using Menus.Client.Inicio
 
 <PageTitle>Menús nutricionales</PageTitle>
 
@@ -25,44 +27,20 @@
 
 <AvisoDeError Mensaje="@_error" />
 
-@if (_esPersonal)
+@if (_cargandoResumen)
 {
-    <section class="stats-grid" aria-label="Resumen del catálogo">
-        <div class="stat-card">
-            <span class="stat-icon"><Icon Name="basket" /></span>
-            <div class="stat-body">
-                <div class="stat-value">@(_alimentos?.ToString() ?? "—")</div>
-                <div class="stat-label">Alimentos</div>
-            </div>
-        </div>
-        <div class="stat-card">
-            <span class="stat-icon stat-icon-amber"><Icon Name="utensils" /></span>
-            <div class="stat-body">
-                <div class="stat-value">@(_platos?.ToString() ?? "—")</div>
-                <div class="stat-label">Platos</div>
-            </div>
-        </div>
-        <div class="stat-card">
-            <span class="stat-icon stat-icon-blue"><Icon Name="clipboard" /></span>
-            <div class="stat-body">
-                <div class="stat-value">@(_totalDietas?.ToString() ?? "—")</div>
-                <div class="stat-label">Dietas</div>
-            </div>
-        </div>
-        @if (_esAdmin)
+    <EstadoDeCarga Texto="Cargando resumen…" />
+}
+else if (_metricas.Count > 0)
+{
+    <section class="stats-grid" aria-label="Resumen">
+        @foreach (var metrica in _metricas)
         {
             <div class="stat-card">
-                <span class="stat-icon stat-icon-violet"><Icon Name="users" /></span>
+                <span class="@ClaseDeIcono(metrica.Clave)"><Icon Name="@IconoDe(metrica.Clave)" /></span>
                 <div class="stat-body">
-                    <div class="stat-value">@(_nutricionistas?.ToString() ?? "—")</div>
-                    <div class="stat-label">Nutricionistas</div>
-                </div>
-            </div>
-            <div class="stat-card">
-                <span class="stat-icon"><Icon Name="hospital" /></span>
-                <div class="stat-body">
-                    <div class="stat-value">@(_salas?.ToString() ?? "—")</div>
-                    <div class="stat-label">Salas</div>
+                    <div class="stat-value">@ValorDe(metrica)</div>
+                    <div class="stat-label">@metrica.Etiqueta</div>
                 </div>
             </div>
         }
@@ -163,77 +141,36 @@
 }
 
 @code {
-    private int? _alimentos;
-    private int? _platos;
-    private int? _totalDietas;
-    private int? _nutricionistas;
-    private int? _salas;
+    private IReadOnlyList<MetricaDeInicio> _metricas = [];
     private IReadOnlyList<Dieta> _dietas = [];
     private bool _esPersonal;
-    private bool _esAdmin;
     private string? _error;
     private bool _cargando = true;
+    private bool _cargandoResumen = true;
 
-    /// <summary>Carga los totales que permite el rol de la sesión, sin añadir endpoints nuevos.</summary>
+    /// <summary>
+    /// Pide el resumen del rol y, al personal, las primeras dietas. Cada parte se pide por separado: si falla una, la
+    /// otra y los accesos siguen visibles.
+    /// </summary>
     protected override async Task OnInitializedAsync()
     {
         var usuario = (await Estado.GetAuthenticationStateAsync()).User;
         _esPersonal = RolesDeUsuario.EsPersonal(usuario);
-        _esAdmin = usuario.IsInRole(RolesDeUsuario.Admin);
+
+        _metricas = (await ConsultarAsync(() => Inicio.ResumenAsync()))?.Metricas ?? [];
+        _cargandoResumen = false;
 
         if (_esPersonal)
         {
-            await CargarCatalogo();
-        }
-
-        if (_esAdmin)
-        {
-            await CargarAdministracion();
+            _dietas = (await ConsultarAsync(() => Catalogo.ListarDietasAsync(null, 1, 5)))?.Data ?? [];
         }
 
         _cargando = false;
     }
 
-    /// <summary>
-    /// Cada cifra se pide y se asigna por separado: si falla una, las demás tarjetas conservan su número. Los
-    /// totales se piden de a una fila; la lista de dietas, de a cinco.
-    /// </summary>
-    private async Task CargarCatalogo()
-    {
-        _alimentos = (await ConsultarPaginaAsync(() => Catalogo.ListarAlimentosAsync(null, null, null, 1, 1)))?.Total;
-        _platos = (await ConsultarPaginaAsync(() => Catalogo.ListarPlatosAsync(null, null, null, 1, 1)))?.Total;
-        _totalDietas = (await ConsultarPaginaAsync(() => Catalogo.ListarDietasAsync(null, 1, 1)))?.Total;
-        _dietas = (await ConsultarPaginaAsync(() => Catalogo.ListarDietasAsync(null, 1, 5)))?.Data ?? [];
-    }
-
-    /// <summary>Totales de nutricionistas y salas, solo para el Admin.</summary>
-    private async Task CargarAdministracion()
-    {
-        _nutricionistas = (await ConsultarPaginaAsync(() => Administracion.ListarNutricionistasAsync(null, 1, 1)))?.Total;
-        _salas = (await ConsultarListaAsync(() => Administracion.ListarSalasAsync()))?.Count;
-    }
-
-    /// <summary>Una página, o nulo si falló esa consulta; el aviso se guarda sin borrar el primero.</summary>
-    private async Task<Pagina<T>?> ConsultarPaginaAsync<T>(Func<Task<Pagina<T>>> consulta)
-    {
-        try
-        {
-            return await consulta();
-        }
-        catch (ApiException ex)
-        {
-            MostrarPrimerError(ex.Message);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            MostrarPrimerError(MensajesDeConexion.SinServidor);
-        }
-
-        return null;
-    }
-
-    /// <summary>Una lista, o nula si falló esa consulta; el aviso se guarda sin borrar el primero.</summary>
-    private async Task<IReadOnlyList<T>?> ConsultarListaAsync<T>(Func<Task<IReadOnlyList<T>>> consulta)
+    /// <summary>El resultado de una consulta, o nulo si falló; el aviso se guarda sin borrar el primero.</summary>
+    private async Task<T?> ConsultarAsync<T>(Func<Task<T>> consulta)
+        where T : class
     {
         try
         {
@@ -259,6 +196,34 @@
             _error = mensaje;
         }
     }
+
+    /// <summary>Lo que muestra la tarjeta: el texto si lo hay, el valor (el promedio con su escala) o un guion.</summary>
+    private static string ValorDe(MetricaDeInicio metrica) => metrica switch
+    {
+        { Texto: { } texto } => texto,
+        { Valor: null } => "—",
+        { Clave: "valoracion-promedio", Valor: { } promedio } => $"{FormatoEsEs.Decimal(promedio)} / 5",
+        { Valor: { } valor } => FormatoEsEs.Decimal(valor),
+    };
+
+    private static string IconoDe(string clave) => clave switch
+    {
+        "alimentos" => "basket",
+        "platos" or "menus-asignados" => "utensils",
+        "dietas" or "revalorizaciones-pendientes" => "clipboard",
+        "nutricionistas" or "pacientes" or "pacientes-atendidos" => "users",
+        "salas" => "hospital",
+        "menus-por-dictaminar" or "ultima-valoracion" => "check",
+        _ => "chart",
+    };
+
+    private static string ClaseDeIcono(string clave) => clave switch
+    {
+        "platos" or "menus-asignados" => "stat-icon stat-icon-amber",
+        "dietas" or "revalorizaciones-pendientes" => "stat-icon stat-icon-blue",
+        "nutricionistas" or "pacientes" or "pacientes-atendidos" => "stat-icon stat-icon-violet",
+        _ => "stat-icon",
+    };
 
     /// <summary>Tarjeta de acceso rápido con el icono del sistema de diseño.</summary>
     private static RenderFragment AccesoRapido(string href, string icono, string titulo, string detalle) => __builder =>

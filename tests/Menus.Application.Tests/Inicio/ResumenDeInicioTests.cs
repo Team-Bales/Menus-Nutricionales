@@ -255,6 +255,29 @@ public sealed class ResumenDeInicioTests
         Assert.Equal(0m, Valor(resumen, "consumos-semana"));
     }
 
+    // ---- Token sin ficha ----
+
+    [Fact]
+    public async Task Un_nutricionista_cuyo_token_no_trae_ficha_recibe_las_metricas_en_cero()
+    {
+        var resumen = await Pedir(RolesUsuario.Nutricionista);
+
+        Assert.Equal(0m, Valor(resumen, "revalorizaciones-pendientes"));
+        Assert.Equal(0m, Valor(resumen, "pacientes-atendidos"));
+        Assert.Null(Valor(resumen, "valoracion-promedio"));
+        Assert.DoesNotContain(resumen.Metricas, m => m.Clave == "menus-por-dictaminar");
+    }
+
+    [Fact]
+    public async Task Un_paciente_cuyo_token_no_trae_ficha_recibe_ceros_y_la_valoracion_vacia()
+    {
+        var resumen = await Pedir(RolesUsuario.Paciente);
+
+        Assert.Null(Valor(resumen, "ultima-valoracion"));
+        Assert.Equal(0m, Valor(resumen, "menus-asignados"));
+        Assert.Equal(0m, Valor(resumen, "consumos-semana"));
+    }
+
     // ---- Despacho por rol ----
 
     [Fact]

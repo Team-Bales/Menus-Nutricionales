@@ -203,7 +203,7 @@ else if (_metricas.Count > 0)
         { Texto: { } texto } => texto,
         { Valor: null } => "—",
         { Clave: "valoracion-promedio", Valor: { } promedio } => $"{FormatoEsEs.Decimal(promedio)} / 5",
-        { Valor: { } valor } => FormatoEsEs.Decimal(valor),
+        _ => FormatoEsEs.Decimal(metrica.Valor.GetValueOrDefault()),
     };
 
     private static string IconoDe(string clave) => clave switch

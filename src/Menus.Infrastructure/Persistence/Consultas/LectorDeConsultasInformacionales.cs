@@ -214,7 +214,7 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
     // ------------------------------------------------------------
     // Consulta 6B: Top-N ítems más rechazados
     // ------------------------------------------------------------
-    public async Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(DateTimeOffset? desde, DateTimeOffset? hasta, int limite, int minimoConsumos, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(int limite, int minimoConsumos, CancellationToken ct = default)
     {
         const string sql = """
             SELECT
@@ -226,13 +226,11 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
                 rechazos AS "Rechazos",
                 tasa_rechazo AS "TasaRechazo",
                 dietas AS "Dietas"
-            FROM consulta_6b_items_mas_rechazados(@desde, @hasta, @limite, @minimoConsumos)
+            FROM consulta_6b_items_mas_rechazados(@limite, @minimoConsumos)
             """;
 
         var parametros = new[]
         {
-            new NpgsqlParameter("desde", (object?)desde?.UtcDateTime ?? DBNull.Value),
-            new NpgsqlParameter("hasta", (object?)hasta?.UtcDateTime ?? DBNull.Value),
             new NpgsqlParameter("limite", limite),
             new NpgsqlParameter("minimoConsumos", minimoConsumos)
         };
@@ -244,7 +242,7 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
     // ------------------------------------------------------------
     // Consulta 6C: Revalorizados frente al promedio de su sala
     // ------------------------------------------------------------
-    public async Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(DateTimeOffset? desde, DateTimeOffset? hasta, CancellationToken ct = default)
+    public async Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default)
     {
         const string sql = """
             SELECT
@@ -256,16 +254,10 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
                 valor_revalorizacion AS "ValorRevalorizacion",
                 promedio_sala AS "PromedioSala",
                 diferencia AS "Diferencia"
-            FROM consulta_6c_revalorizados_frente_a_su_sala(@desde, @hasta)
+            FROM consulta_6c_revalorizados_frente_a_su_sala()
             """;
 
-        var parametros = new[]
-        {
-            new NpgsqlParameter("desde", (object?)desde?.UtcDateTime ?? DBNull.Value),
-            new NpgsqlParameter("hasta", (object?)hasta?.UtcDateTime ?? DBNull.Value)
-        };
-
-        return await _dbContext.Database.SqlQueryRaw<RevalorizadoDto>(sql, parametros)
+        return await _dbContext.Database.SqlQueryRaw<RevalorizadoDto>(sql)
             .ToListAsync(ct);
     }
 }

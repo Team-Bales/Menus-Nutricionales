@@ -238,9 +238,9 @@ internal sealed class ConsultasFalsas : IConsultasInformacionales
     public Task<IReadOnlyList<CorrelacionPorDietaDto>> ConsultarCorrelacionPorDietaAsync(DateTimeOffset? desde, DateTimeOffset? hasta, CancellationToken ct = default)
         => Task.FromResult(Correlaciones);
 
-    public Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(DateTimeOffset? desde, DateTimeOffset? hasta, int limite, int minimoConsumos, CancellationToken ct = default)
+    public Task<IReadOnlyList<ItemMasRechazadoDto>> ConsultarItemsMasRechazadosAsync(int limite, int minimoConsumos, CancellationToken ct = default)
         => Task.FromResult(ItemsRechazados);
 
-    public Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(DateTimeOffset? desde, DateTimeOffset? hasta, CancellationToken ct = default)
+    public Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default)
         => Task.FromResult(Revalorizaciones);
 }

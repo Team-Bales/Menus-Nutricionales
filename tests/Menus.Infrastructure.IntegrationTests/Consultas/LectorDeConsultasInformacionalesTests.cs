@@ -587,7 +587,7 @@ public sealed class LectorDeConsultasInformacionalesTests : IAsyncLifetime
         await _s.ConsumirAsync(menu, paciente, dia1, item, aceptacion: false);
         await _s.ConsumirAsync(menu, paciente, dia2, item, aceptacion: true);
 
-        var resultado = await _lector.ConsultarItemsMasRechazadosAsync(null, null, limite: 10, minimoConsumos: 1);
+        var resultado = await _lector.ConsultarItemsMasRechazadosAsync(limite: 10, minimoConsumos: 1);
 
         Assert.Single(resultado);
         var dto = resultado[0];
@@ -616,7 +616,7 @@ public sealed class LectorDeConsultasInformacionalesTests : IAsyncLifetime
         await _s.ServirAsync(menu, paciente, dia1);
         await _s.ConsumirAsync(menu, paciente, dia1, item, aceptacion: false); // 1 consumo, 1 rechazo
 
-        var resultado = await _lector.ConsultarItemsMasRechazadosAsync(null, null, limite: 5, minimoConsumos: 2);
+        var resultado = await _lector.ConsultarItemsMasRechazadosAsync(limite: 5, minimoConsumos: 2);
 
         Assert.Empty(resultado); // minimoConsumos=2 excluye este item
     }
@@ -624,7 +624,7 @@ public sealed class LectorDeConsultasInformacionalesTests : IAsyncLifetime
     [Fact]
     public async Task ConsultarItemsMasRechazadosAsync_SinFilas_DevuelveListaVacia()
     {
-        var resultado = await _lector.ConsultarItemsMasRechazadosAsync(null, null, limite: 10, minimoConsumos: 1);
+        var resultado = await _lector.ConsultarItemsMasRechazadosAsync(limite: 10, minimoConsumos: 1);
 
         Assert.Empty(resultado);
     }
@@ -663,7 +663,7 @@ public sealed class LectorDeConsultasInformacionalesTests : IAsyncLifetime
         var generada = await _s.ValorarAsync(menu1, p1, revisor, resultadoId: excelenteId);
         await _s.RevalorizarAsync(revisada, revisor, generada);
 
-        var resultado = await _lector.ConsultarRevalorizadosAsync(null, null);
+        var resultado = await _lector.ConsultarRevalorizadosAsync();
 
         Assert.Single(resultado);
         var dto = resultado[0];
@@ -699,7 +699,7 @@ public sealed class LectorDeConsultasInformacionalesTests : IAsyncLifetime
         await _s.RevalorizarAsync(r1, revisor, g1);
         await _s.RevalorizarAsync(r2, revisor, g2);
 
-        var resultado = await _lector.ConsultarRevalorizadosAsync(null, null);
+        var resultado = await _lector.ConsultarRevalorizadosAsync();
 
         Assert.Equal(2, resultado.Count);
         // Orden canónico: sala, dieta, paciente
@@ -710,7 +710,7 @@ public sealed class LectorDeConsultasInformacionalesTests : IAsyncLifetime
     [Fact]
     public async Task ConsultarRevalorizadosAsync_SinFilas_DevuelveListaVacia()
     {
-        var resultado = await _lector.ConsultarRevalorizadosAsync(null, null);
+        var resultado = await _lector.ConsultarRevalorizadosAsync();
 
         Assert.Empty(resultado);
     }

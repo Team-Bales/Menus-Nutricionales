@@ -60,7 +60,7 @@ internal sealed class ProveedorDeCorrelacion(
             partes.Add(Correlacion(correlacion, cifras));
         }
 
-        var rechazados = (await consultas.ConsultarItemsMasRechazadosAsync(null, null, TopDeRechazos, 1, ct))
+        var rechazados = (await consultas.ConsultarItemsMasRechazadosAsync(TopDeRechazos, 1, ct))
             .Where(r => r.Dietas.Split(", ").Contains(dieta.Nombre, StringComparer.Ordinal))
             .ToList();
         if (rechazados.Count > 0)
@@ -68,7 +68,7 @@ internal sealed class ProveedorDeCorrelacion(
             partes.Add(Rechazados(rechazados, cifras));
         }
 
-        var revalorizaciones = (await consultas.ConsultarRevalorizadosAsync(null, null, ct))
+        var revalorizaciones = (await consultas.ConsultarRevalorizadosAsync(ct))
             .Where(r => r.PacienteId == reporte.Valoracion.PacienteId && r.Dieta == dieta.Nombre)
             .Take(MaximoDeRevalorizaciones)
             .ToList();

@@ -1,5 +1,7 @@
 @* Reporte 4 (/reportes/desempeno-menu): aceptaciones y rechazos de los pacientes ante los ítems de un menú.
-   Se elige la dieta y después el menú. Tabla ordenable, gráfico de tasa de aceptación y exportación a PDF.
+   Se elige la dieta y después el menú (todas las páginas, #472). Tabla ordenable, gráfico de tasa de aceptación (sin
+   los ítems que no tienen consumos, que no son un 0 %), tasa agregada por nivel calórico y del menú completo
+   (consulta 4, calculada con las filas del reporte) y exportación a PDF.
    El Admin elige entre todas las dietas; un nutricionista, solo entre las suyas, que son las únicas cuyos menús puede
    listar (RF-07). *@
 @page "/reportes/desempeno-menu"
@@ -62,13 +64,46 @@
 }
 else if (_error is null && _menus.Count == 0)
 {
-    <EstadoVacio Texto="La dieta no tiene menús." Detalle="Generá un menú para la dieta antes de consultar su desempeño." />
+    <EstadoVacio Texto="La dieta no tiene menús." Detalle="Genera un menú para la dieta antes de consultar su desempeño." />
 }
 else if (_filas is not null)
 {
     <div class="row g-4">
         <div class="col-12 col-xl-5">
             <GraficoDeBarras Titulo="Tasa de aceptación por ítem" Datos="_barras" Sufijo=" %" />
+            @if (_sinConsumos > 0)
+            {
+                <p class="grafico-nota">@_sinConsumos ítem(s) sin consumos no se grafican.</p>
+            }
+            @if (_filas.Count > 0)
+            {
+                <figure class="grafico mt-3">
+                    <figcaption>Tasa de aceptación por nivel calórico</figcaption>
+                    <div class="table-responsive">
+                        <table id="tasa-por-nivel" class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Nivel calórico</th>
+                                    <th scope="col">Servicios</th>
+                                    <th scope="col">Aceptaciones</th>
+                                    <th scope="col">Tasa</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var nivel in _porNivel)
+                                {
+                                    <tr>
+                                        <td>@nivel.Nivel</td>
+                                        <td>@nivel.Servicios</td>
+                                        <td>@nivel.Aceptaciones</td>
+                                        <td>@(nivel.Tasa is { } tasa ? $"{tasa:P0}" : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </figure>
+            }
         </div>
         <div class="col-12 col-xl-7">
             <div class="table-responsive data-table">
@@ -98,7 +133,7 @@ else if (_filas is not null)
                                 <td>@fila.ServiciosConConsumo</td>
                                 <td>@fila.Aceptaciones</td>
                                 <td>@fila.Rechazos</td>
-                                <td>@(fila.TasaAceptacion is { } tasa ? $"{tasa:P0}" : "—")</td>
+                                <td>@(fila.TasaAceptacion is { } tasa ? FormatoEsEs.Porcentaje(tasa) : "—")</td>
                             </tr>
                         }
                     </tbody>
@@ -114,6 +149,8 @@ else if (_filas is not null)
     private IReadOnlyList<MenuResumen> _menus = [];
     private IReadOnlyList<DesempenoItem>? _filas;
     private IReadOnlyList<BarraDeGrafico> _barras = [];
+    private IReadOnlyList<TasaDeNivel> _porNivel = [];
+    private int _sinConsumos;
     private Guid? _dietaId;
     private Guid? _menuId;
     private OrdenDeReporte _orden = new("tasaAceptacion", "desc");
@@ -175,9 +212,11 @@ else if (_filas is not null)
         _error = null;
         _filas = null;
         _barras = [];
+        _porNivel = [];
+        _sinConsumos = 0;
         try
         {
-            _menus = (await Menus.ListarPorDietaAsync(dietaId, 1, 100)).Data;
+            _menus = await TodasLasPaginas.JuntarAsync((pagina, tamano) => Menus.ListarPorDietaAsync(dietaId, pagina, tamano));
             _menuId = _menus.Count == 0 ? null : _menus[0].Id;
         }
         catch (ApiException ex)
@@ -218,21 +257,27 @@ else if (_filas is not null)
         try
         {
             _filas = await Api.DesempenoMenuAsync(menuId, _orden);
-            _barras = [.. _filas.Select(fila => new BarraDeGrafico(
-                fila.Item,
-                (double)(fila.TasaAceptacion ?? 0) * 100))];
+            _barras = [.. _filas
+                .Where(fila => fila.TasaAceptacion is not null)
+                .Select(fila => new BarraDeGrafico(fila.Item, (double)fila.TasaAceptacion!.Value * 100))];
+            _sinConsumos = _filas.Count(fila => fila.TasaAceptacion is null);
+            _porNivel = AgregadoPorNivel.Calcular(_filas);
         }
         catch (ApiException ex)
         {
             _error = ex.Message;
             _filas = null;
             _barras = [];
+            _porNivel = [];
+            _sinConsumos = 0;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             _error = MensajesDeConexion.SinServidor;
             _filas = null;
             _barras = [];
+            _porNivel = [];
+            _sinConsumos = 0;
         }
         finally
         {

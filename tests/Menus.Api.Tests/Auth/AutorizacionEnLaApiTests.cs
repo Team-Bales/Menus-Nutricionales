@@ -49,6 +49,8 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/auth/registro/paciente"] = SoloAdmin,
         ["GET api/auth/perfil"] = Autenticado,
 
+        ["GET api/inicio/resumen"] = Autenticado,
+
         ["GET api/alimentos"] = Autenticado,
         ["GET api/alimentos/{id:guid}"] = Autenticado,
         ["POST api/alimentos"] = SoloNutricionista,
@@ -99,7 +101,7 @@ public sealed class AutorizacionEnLaApiTests
 
         ["GET api/pacientes"] = NutricionistaOAdmin,
         ["GET api/pacientes/{id:guid}"] = PacientePropioOPersonal,
-        ["PUT api/pacientes/{id:guid}"] = NutricionistaOAdmin,
+        ["PUT api/pacientes/{id:guid}"] = SoloAdmin,
         ["POST api/pacientes/{id:guid}/dietas"] = NutricionistaOAdmin,
         ["DELETE api/pacientes/{id:guid}/dietas/{dietaId:guid}"] = SoloAdmin,
         ["GET api/pacientes/{id:guid}/menus"] = PacientePropioOPersonal,

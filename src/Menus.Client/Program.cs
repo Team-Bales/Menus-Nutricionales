@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
-// Punto de entrada del cliente Blazor WebAssembly: registra los componentes raíz y los servicios.
-// Son sentencias de nivel superior, así que no llevan comentarios de documentación (///).
+// Punto de entrada del cliente Blazor WebAssembly: registra los componentes raíz, los servicios y el reloj
+// del sistema (TimeProvider.System, usado por Hoy en los paneles del paciente), y apunta el HttpClient a la API.
+// Los porcentajes y decimales en es-ES (#473) se forman con FormatoEsEs (NumberFormatInfo manual), sin
+// depender de datos ICU ni del arranque del navegador (ver FormatoEsEs.cs).
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
@@ -29,6 +31,9 @@ builder.Services.AddScoped<ISesionAutenticada>(sp => sp.GetRequiredService<Prove
 // falta de conexión o de respuesta a tiempo (30 s) en un ApiException con el mensaje de conexión, que todas las
 // páginas ya muestran (#388).
 builder.Services.AddScoped<AutorizacionHandler>();
+// Reloj del cliente: usa el del sistema para que el código use siempre UTC (como la API) y pueda
+// reemplazarse por un FakeTimeProvider en las pruebas (ver TimeProviderFalso).
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped(sp => ClienteHttpDeApi.Crear(
     sp.GetRequiredService<AutorizacionHandler>(),
     new HttpClientHandler(),
@@ -39,6 +44,7 @@ builder.Services.AddScoped<IAdministracionApi, AdministracionApi>();
 builder.Services.AddScoped<IAutenticacionApi, AutenticacionApi>();
 builder.Services.AddScoped<IReportesApi, ReportesApi>();
 builder.Services.AddScoped<IPanelPacienteApi, PanelPacienteApi>();
+builder.Services.AddScoped<IInicioApi, InicioApi>();
 builder.Services.AddScoped<IMenusApi, MenusApi>();
 builder.Services.AddScoped<IAsistenteIAApi, AsistenteIAApi>();
 builder.Services.AddScoped<IValoracionesApi, ValoracionesApi>();

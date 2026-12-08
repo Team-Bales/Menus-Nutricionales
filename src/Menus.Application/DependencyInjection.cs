@@ -57,6 +57,11 @@ public static class DependencyInjection
         services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
         services.AddScoped<NombresDeValoraciones>();
 
+        // Métricas del inicio por rol (#511): las recibe inyectadas ObtenerResumenDeInicioHandler.
+        services.AddScoped<Inicio.MetricasDeAdmin>();
+        services.AddScoped<Inicio.MetricasDeNutricionista>();
+        services.AddScoped<Inicio.MetricasDePaciente>();
+
         // Evaluador de compatibilidad usado solo por ConfeccionarMenuManual (#393).
         services.AddScoped<ICompatibilidadEvaluador, EvaluadorDeCompatibilidadMenu>();
 

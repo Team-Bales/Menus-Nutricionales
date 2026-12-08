@@ -10,11 +10,7 @@
 
 <PageTitle>Revisión de menú</PageTitle>
 
-@if (!_esJefe)
-{
-    <AccesoDenegado />
-}
-else if (_menu is null)
+@if (_menu is null)
 {
     @* Sin menú: o se está cargando o no se pudo cargar. *@
     <AvisoDeError Mensaje="@_error" />
@@ -57,7 +53,7 @@ else
                     <div class="table-responsive mb-4"><table class="table align-middle mb-0"><thead><tr><th>Tipo</th><th class="text-end">Proporción</th></tr></thead><tbody>
                         @foreach (var proporcion in _menu.Distribucion)
                         {
-                            <tr><td>@proporcion.Nombre</td><td class="text-end">@proporcion.Proporcion.ToString("P0")</td></tr>
+                            <tr><td>@proporcion.Nombre</td><td class="text-end">@FormatoEsEs.Porcentaje(proporcion.Proporcion)</td></tr>
                         }
                     </tbody></table></div>
 
@@ -118,7 +114,7 @@ else
                         }
                     </div>
                 }
-                else
+                else if (_esJefe)
                 {
                     <div class="card-header"><h2 id="dictamen-menu" class="h5 mb-0">Registrar dictamen</h2></div>
                     <div class="card-body">
@@ -156,10 +152,7 @@ else
     {
         var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
         _esJefe = RolesDeUsuario.EsJefeNutricion(estado.User);
-        if (_esJefe)
-        {
-            await EjecutarAsync(CargarAsync);
-        }
+        await EjecutarAsync(CargarAsync);
     }
 
     /// <summary>

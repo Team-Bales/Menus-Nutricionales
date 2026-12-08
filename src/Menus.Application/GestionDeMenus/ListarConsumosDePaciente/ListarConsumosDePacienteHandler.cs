@@ -1,4 +1,5 @@
 using Menus.Application.Comun;
+using Menus.Application.GestionDeMenus;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
 
@@ -14,7 +15,9 @@ namespace Menus.Application.GestionDeMenus.ListarConsumosDePaciente;
 internal sealed class ListarConsumosDePacienteHandler(
     IMenuRepository menus,
     IPacienteRepository pacientes,
-    IItemAlimentarioRepository items) : IHandler<ListarConsumosDePacienteQuery, IReadOnlyList<ServicioDto>>
+    IItemAlimentarioRepository items,
+    INutricionistaRepository nutricionistas,
+    IIdentidadAutenticada identidad) : IHandler<ListarConsumosDePacienteQuery, IReadOnlyList<ServicioDto>>
 {
     /// <exception cref="NoEncontradoException">Si el paciente no existe.</exception>
     public async Task<IReadOnlyList<ServicioDto>> HandleAsync(ListarConsumosDePacienteQuery solicitud, CancellationToken ct)
@@ -23,12 +26,15 @@ internal sealed class ListarConsumosDePacienteHandler(
         _ = await pacientes.GetByIdAsync(solicitud.PacienteId, ct)
             ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
 
-        var servicios = (await menus.GetByPacienteAsync(solicitud.PacienteId, ct))
+        IReadOnlyList<(Menu Menu, Servicio Servicio)> servicios = (await menus.GetByPacienteAsync(solicitud.PacienteId, ct))
             .SelectMany(m => m.Asignaciones
                 .Where(a => a.PacienteId == solicitud.PacienteId)
                 .SelectMany(a => a.Servicios)
                 .Select(s => (Menu: m, Servicio: s)))
             .ToList();
+
+        servicios = await AutorizacionPorDieta.FiltrarPorDietasAutorizadasAsync(
+            servicios, s => s.Menu.DietaId, identidad, nutricionistas, ct);
 
         var nombres = (await items.GetByIdsAsync(
                 [.. servicios.SelectMany(x => x.Servicio.Consumos).Select(c => c.ItemId).Distinct()], ct))

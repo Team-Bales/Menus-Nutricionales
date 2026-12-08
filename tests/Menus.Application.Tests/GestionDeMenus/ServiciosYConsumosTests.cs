@@ -74,7 +74,13 @@ public sealed class ServiciosYConsumosTests
 
     private DesinscribirDietaHandler Desinscribir() => new(_banco.PacientesRepo, _banco.UnidadDeTrabajo);
 
-    private ListarConsumosDePacienteHandler Listar() => new(_banco.MenusRepo, _banco.PacientesRepo, _items.ItemsRepo);
+    /// <summary>El manejador, sin filtro de dieta salvo que se pida rol de nutricionista (Admin/paciente ven todo).</summary>
+    private ListarConsumosDePacienteHandler Listar(string rol = RolesUsuario.Admin, Guid? entidadId = null) => new(
+        _banco.MenusRepo,
+        _banco.PacientesRepo,
+        _items.ItemsRepo,
+        _banco.NutricionistasRepo,
+        new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
 
     private static RegistrarServicioCommand Servicio(Menu menu, Paciente paciente, DateOnly fecha, params ConsumoDelServicio[] consumos)
         => new(menu.Id, paciente.Id, fecha, consumos);
@@ -410,4 +416,92 @@ public sealed class ServiciosYConsumosTests
     public async Task El_historico_de_un_paciente_que_no_existe_da_404()
         => await Assert.ThrowsAsync<NoEncontradoException>(
             () => Listar().HandleAsync(new ListarConsumosDePacienteQuery(Guid.NewGuid()), CancellationToken.None));
+
+    /// <summary>Un menú de otra dieta, en la que se inscribe a quien se le asigna, para probar el filtro de dietas.</summary>
+    private Menu NuevoMenuDeOtraDieta(Guid otraDieta, bool aprobado = true, params Paciente[] asignados)
+    {
+        var menu = new Menu(
+            Guid.NewGuid(), otraDieta, Guid.NewGuid(), DateTime.UtcNow.AddDays(-3), 2, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        menu.AgregarItem(_manzana.Id);
+        menu.AgregarItem(_sopa.Id);
+        if (aprobado)
+        {
+            menu.Aprobar(_jefa.Id, DateTime.UtcNow.AddDays(-2));
+            foreach (var paciente in asignados)
+            {
+                // Como en la aplicación: solo se asigna a quien está inscrito en la dieta del menú (RS-04).
+                paciente.InscribirDieta(otraDieta);
+                menu.AsignarPaciente(paciente.Id);
+            }
+        }
+
+        _banco.Menus.Add(menu);
+        return menu;
+    }
+
+    // ---- RF-07: el nutricionista solo ve los consumos de las dietas que atiende ----
+
+    [Fact]
+    public async Task El_historico_para_un_nutricionista_solo_trae_las_dietas_que_atiende()
+    {
+        var dietaB = _banco.Agregar("Dieta blanda");
+        var menuA = NuevoMenu(asignados: _paciente); // en _dieta
+        var menuB = NuevoMenuDeOtraDieta(dietaB.Id, asignados: _paciente);
+        await Registrar().HandleAsync(Servicio(menuA, _paciente, Hoy, new ConsumoDelServicio(_manzana.Id, true)), CancellationToken.None);
+        await Registrar().HandleAsync(Servicio(menuB, _paciente, Hoy.AddDays(-1), new ConsumoDelServicio(_sopa.Id, false)), CancellationToken.None);
+
+        var nutricionista = _banco.AgregarNutricionista(_dieta.Id); // solo autorizado en la dieta del paciente
+
+        var historico = await Listar(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarConsumosDePacienteQuery(_paciente.Id), CancellationToken.None);
+
+        var servicio = Assert.Single(historico);
+        Assert.Equal(menuA.Id, servicio.MenuId);
+        Assert.Equal(_dieta.Id, servicio.DietaId);
+    }
+
+    [Fact]
+    public async Task El_historico_para_un_nutricionista_sin_dietas_esta_vacio()
+    {
+        var dietaB = _banco.Agregar("Dieta blanda");
+        var menuA = NuevoMenu(asignados: _paciente);
+        var menuB = NuevoMenuDeOtraDieta(dietaB.Id, asignados: _paciente);
+        await Registrar().HandleAsync(Servicio(menuA, _paciente, Hoy), CancellationToken.None);
+        await Registrar().HandleAsync(Servicio(menuB, _paciente, Hoy.AddDays(-1)), CancellationToken.None);
+
+        var nutricionista = _banco.AgregarNutricionista(); // sin dietas autorizadas
+
+        Assert.Empty(await Listar(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarConsumosDePacienteQuery(_paciente.Id), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task El_historico_para_el_admin_trae_todas_las_dietas()
+    {
+        var dietaB = _banco.Agregar("Dieta blanda");
+        var menuA = NuevoMenu(asignados: _paciente);
+        var menuB = NuevoMenuDeOtraDieta(dietaB.Id, asignados: _paciente);
+        await Registrar().HandleAsync(Servicio(menuA, _paciente, Hoy), CancellationToken.None);
+        await Registrar().HandleAsync(Servicio(menuB, _paciente, Hoy.AddDays(-1)), CancellationToken.None);
+
+        var historico = await Listar().HandleAsync(new ListarConsumosDePacienteQuery(_paciente.Id), CancellationToken.None);
+
+        Assert.Equal(2, historico.Count);
+    }
+
+    [Fact]
+    public async Task El_historico_para_el_paciente_trae_todas_sus_dietas()
+    {
+        var dietaB = _banco.Agregar("Dieta blanda");
+        var menuA = NuevoMenu(asignados: _paciente);
+        var menuB = NuevoMenuDeOtraDieta(dietaB.Id, asignados: _paciente);
+        await Registrar().HandleAsync(Servicio(menuA, _paciente, Hoy), CancellationToken.None);
+        await Registrar().HandleAsync(Servicio(menuB, _paciente, Hoy.AddDays(-1)), CancellationToken.None);
+
+        var historico = await Listar(RolesUsuario.Paciente, _paciente.Id)
+            .HandleAsync(new ListarConsumosDePacienteQuery(_paciente.Id), CancellationToken.None);
+
+        Assert.Equal(2, historico.Count);
+    }
 }

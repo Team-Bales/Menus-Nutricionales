@@ -1,12 +1,15 @@
 @* Alta (/catalogo/platos/nuevo) y reclasificación (/catalogo/platos/{id}/editar) de
    un plato, solo nutricionistas. El alta lleva los ingredientes iniciales: al menos
    uno, sin repetir y con cantidad mayor que cero. Al editar solo cambia la
-   clasificación; la composición se administra desde el detalle. *@
+   clasificación; la composición se administra desde el detalle. Editar es solo de quien
+   describió el plato (RS-02): a otro nutricionista que llega por la URL se le avisa en
+   vez de mostrarle el formulario. *@
 @page "/catalogo/platos/nuevo"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/platos/{Id:guid}/editar"
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>@(_esEdicion ? "Editar plato" : "Nuevo plato")</PageTitle>
 
@@ -17,10 +20,15 @@
 </div>
 
 @if (_cargando) { <EstadoDeCarga Texto="Cargando formulario…" /> }
+else if (_descriptor is Guid descriptor && !DescriptorDelItem.EsDescriptor(_nutricionista, descriptor))
+{
+    <div id="sin-permiso" class="alert alert-warning">Solo el nutricionista que describió «@_formulario.Nombre» puede editarlo.</div>
+    <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Volver al listado</button>
+}
 else
 {
     <AvisoDeError Mensaje="@_error" />
-    <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm formulario-catalogo">
+    <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm formulario-catalogo" novalidate>
         <DataAnnotationsValidator />
         <ValidationSummary />
         <div class="card-body">
@@ -40,10 +48,10 @@ else
                 @for (var index = 0; index < _ingredientes.Count; index++)
                 {
                     var ingrediente = _ingredientes[index];
-                    <div class="row g-2 align-items-end mb-2" @key="ingrediente">
+                    <div class="row g-2 align-items-start mb-2 fila-ingrediente" @key="ingrediente">
                         <div class="col-12 col-md-7"><label class="form-label" for="@($"alimento-{index}")">Alimento</label><select id="@($"alimento-{index}")" class="form-select" @bind="ingrediente.AlimentoId"><option value="@Guid.Empty">Selecciona un alimento</option>@foreach (var alimento in _alimentos) { <option value="@alimento.Id">@alimento.Nombre</option> }</select></div>
-                        <div class="col-8 col-md-3"><label class="form-label" for="@($"cantidad-{index}")">Cantidad</label><InputNumber id="@($"cantidad-{index}")" class="form-control" @bind-Value="ingrediente.Cantidad" /></div>
-                        <div class="col-4 col-md-2"><button type="button" class="btn btn-outline-danger w-100" disabled="@(_ingredientes.Count == 1)" @onclick="(() => QuitarFila(ingrediente))">Quitar</button></div>
+                        <div class="col-8 col-md-3"><label class="form-label" for="@($"cantidad-{index}")">Cantidad</label><InputNumber id="@($"cantidad-{index}")" class="form-control" @bind-Value="ingrediente.Cantidad" ParsingErrorMessage="La cantidad tiene que ser un número." /><ValidationMessage For="@(() => ingrediente.Cantidad)" /></div>
+                        <div class="col-4 col-md-2"><div class="form-label" aria-hidden="true">&nbsp;</div><button type="button" class="btn btn-outline-danger w-100" disabled="@(_ingredientes.Count == 1)" @onclick="(() => QuitarFila(ingrediente))">Quitar</button></div>
                     </div>
                 }
             }
@@ -66,11 +74,15 @@ else
     private bool _guardando;
     private string? _error;
     private bool _esEdicion => Id is not null;
+    private Guid? _nutricionista;
+    private Guid? _descriptor;
 
     protected override async Task OnParametersSetAsync()
     {
         _cargando = true;
         _error = null;
+        _descriptor = null;
+        _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
             _grupos = await Api.ListarGruposAsync();
@@ -83,6 +95,7 @@ else
                 _formulario.GrupoNutricionalId = plato.GrupoNutricionalId;
                 _formulario.TipoPreparacionId = plato.TipoPreparacionId;
                 _formulario.NivelCaloricoId = plato.NivelCaloricoId;
+                _descriptor = plato.NutricionistaId;
             }
             else
             {

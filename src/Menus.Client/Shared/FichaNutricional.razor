@@ -22,10 +22,7 @@ else if (_error is not null)
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <AvisoDeError Mensaje="@_error" />
-            @if (_sePuedeReintentar)
-            {
-                <button class="btn btn-outline-secondary" @onclick="Cargar">Reintentar</button>
-            }
+            <button class="btn btn-outline-secondary" @onclick="Cargar">Reintentar</button>
         </div>
     </div>
 }
@@ -46,8 +43,9 @@ else if (_editando)
                 <div class="row g-3">
                     <div class="col-6 col-md-3">
                         <label class="form-label">Cantidad</label>
-                        <input type="number" class="form-control" step="any" min="0"
-                               value="@(_porcionCantidad?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @oninput="OnCantidadCambiada" />
+                        @* De texto a propósito: un input numérico entrega vacío ante un texto inválido (#516). *@
+                        <input id="porcion-cantidad" class="form-control" inputmode="decimal"
+                               @bind="_porcionCantidad" @bind:event="oninput" />
                         @if (_erroresDeValor.ContainsKey("porcion"))
                         {
                             <div class="text-danger small">@_erroresDeValor["porcion"]</div>
@@ -65,23 +63,23 @@ else if (_editando)
             <div class="mb-4">
                 <h3 class="h6">Alérgenos</h3>
                 <div class="d-flex flex-wrap gap-2">
-                    @for (var i = 0; i < _alergenos.Count; i++)
+                    @foreach (var alergeno in _alergenos)
                     {
-                        <span class="badge bg-secondary d-flex align-items-center gap-2">
-                            @_alergenos[i]
-                            <button type="button" class="btn-close btn-sm" @onclick="() => QuitarAlergeno(i)" aria-label="Quitar alérgeno"></button>
+                        <span @key="alergeno" class="badge bg-secondary d-flex align-items-center gap-2">
+                            @alergeno
+                            <button type="button" class="btn-close btn-sm" @onclick="() => QuitarAlergeno(alergeno)" aria-label="Quitar alérgeno"></button>
                         </span>
                     }
                 </div>
                 <div class="input-group mt-2">
                     <input type="text" class="form-control" placeholder="Nuevo alérgeno"
-                           @bind="_nuevoAlergeno" @onkeypress="AgregarAlergenoAlEnter" />
+                           @bind="_nuevoAlergeno" @bind:event="oninput" @onkeypress="AgregarAlergenoAlEnter" />
                     <button class="btn btn-outline-secondary" type="button" @onclick="AgregarAlergeno">Agregar</button>
                 </div>
             </div>
             <div class="d-flex gap-2 mt-4">
-                <button class="btn btn-primary" id="guardar-ficha" @onclick="Guardar">Guardar ficha</button>
-                <button class="btn btn-outline-secondary" @onclick="CancelarEdicion">Cancelar</button>
+                <button class="btn btn-primary" id="guardar-ficha" disabled="@_guardando" @onclick="Guardar">Guardar ficha</button>
+                <button class="btn btn-outline-secondary" id="cancelar-ficha" disabled="@_guardando" @onclick="CancelarEdicion">Cancelar</button>
             </div>
         </div>
     </div>
@@ -105,7 +103,7 @@ else
         <div class="card-body">
             <h2 class="h5">Ficha nutricional</h2>
             <div class="mb-3">
-                <strong>Porción:</strong> @(_ficha.PorcionReferencia is { } p ? $"{p.Cantidad} {p.Unidad}" : "—")
+                <strong>Porción:</strong> @(_ficha.PorcionReferencia is { } p ? $"{FormatoEsEs.Decimal(p.Cantidad)} {p.Unidad}" : "—")
             </div>
             <LecturaJsonBloque Titulo="Macronutrientes" Bloque="_ficha.Macronutrientes" />
             <LecturaJsonBloque Titulo="Micronutrientes" Bloque="_ficha.Micronutrientes" />
@@ -154,7 +152,7 @@ else
     private bool _editando;
     private bool _ocultarSeccion;
     private bool _puedeEditar;
-    private bool _sePuedeReintentar;
+    private bool _guardando;
     private bool _alergenosModificados;
 
     // Estado de edición: valores crudos (JSON como texto) por clave, para bloques libres.
@@ -163,7 +161,7 @@ else
     private Dictionary<string, string> _preparacion = [];
     private List<string> _alergenos = [];
     private string _nuevoAlergeno = string.Empty;
-    private double? _porcionCantidad;
+    private string _porcionCantidad = string.Empty;
     private string _porcionUnidad = string.Empty;
     private Dictionary<string, string> _erroresDeValor = [];
 
@@ -205,7 +203,6 @@ else
         catch (ApiException ex)
         {
             _error = ex.Message;
-            _sePuedeReintentar = true;
         }
         finally
         {
@@ -242,7 +239,7 @@ else
             _micros = [];
             _preparacion = [];
             _alergenos = [];
-            _porcionCantidad = null;
+            _porcionCantidad = string.Empty;
             _porcionUnidad = string.Empty;
         }
         else
@@ -250,9 +247,10 @@ else
             _macros = APlaniccionario(_ficha.Macronutrientes);
             _micros = APlaniccionario(_ficha.Micronutrientes);
             _preparacion = APlaniccionario(_ficha.ModoPreparacion);
-            _alergenos = [.. (_ficha.Alergenos ?? [])];
+            // Sin repetidos: cada fila se identifica por su alérgeno, y quitarla debe quitarlo del todo.
+            _alergenos = [.. (_ficha.Alergenos ?? []).Distinct()];
             _alergenosModificados = false;
-            _porcionCantidad = _ficha.PorcionReferencia?.Cantidad;
+            _porcionCantidad = _ficha.PorcionReferencia?.Cantidad.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             _porcionUnidad = _ficha.PorcionReferencia?.Unidad ?? string.Empty;
         }
 
@@ -268,25 +266,32 @@ else
 
     private async Task Guardar()
     {
+        // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
+        if (_guardando)
+        {
+            return;
+        }
+
         _errorDeGuardado = null;
         _erroresDeValor = [];
 
-        if (!ValidarValoresJson())
+        var jsonValido = ValidarValoresJson();
+        if (!ValidarPorcion(out var cantidad) || !jsonValido)
         {
             return;
         }
 
         var ficha = new FichaNutricionalRecord(
             Id,
-            _porcionCantidad is { } cantidad && !string.IsNullOrWhiteSpace(_porcionUnidad)
-                ? new PorcionReferenciaRecord(cantidad, _porcionUnidad)
+            cantidad is { } porcion ? new PorcionReferenciaRecord(porcion, _porcionUnidad)
                 : null,
-            AJsonObject(_macros),
-            AJsonObject(_micros),
-            _alergenosModificados ? _alergenos : (_ficha?.Alergenos ?? null),
-            AJsonObject(_preparacion),
+            AJsonObject(_macros, _ficha?.Macronutrientes),
+            AJsonObject(_micros, _ficha?.Micronutrientes),
+            _alergenosModificados ? _alergenos : _ficha?.Alergenos,
+            AJsonObject(_preparacion, _ficha?.ModoPreparacion),
             _ficha?.Ingredientes);
 
+        _guardando = true;
         try
         {
             var guardada = Clase == ClaseDeItem.Alimento
@@ -298,6 +303,10 @@ else
         catch (ApiException ex)
         {
             _errorDeGuardado = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
         }
     }
 
@@ -321,24 +330,37 @@ else
             }
         }
 
-        if (_porcionCantidad is { } cantidad)
-        {
-            // Cantidad indicada: exige unidad y que sea mayor que cero.
-            if (cantidad <= 0 || string.IsNullOrWhiteSpace(_porcionUnidad))
-            {
-                _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
-                valido = false;
-            }
-        }
-        else if (!string.IsNullOrWhiteSpace(_porcionUnidad))
-        {
-            // Unidad sin cantidad: porción incompleta.
-            _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
-            valido = false;
-        }
-        // Ambos vacíos: porción vacía, válida (la API la admite; se envía null).
-
         return valido;
+    }
+
+    /// <summary>
+    /// Lee la porción escrita. Cantidad y unidad van juntas; con las dos vacías la ficha no lleva porción
+    /// (<paramref name="cantidad"/> nula).
+    /// </summary>
+    private bool ValidarPorcion(out double? cantidad)
+    {
+        cantidad = null;
+        var hayUnidad = !string.IsNullOrWhiteSpace(_porcionUnidad);
+        if (!string.IsNullOrWhiteSpace(_porcionCantidad))
+        {
+            // Se admite coma o punto decimal.
+            if (!double.TryParse(_porcionCantidad.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var leida)
+                || !double.IsFinite(leida))
+            {
+                _erroresDeValor["porcion"] = "La cantidad de la porción tiene que ser un número.";
+                return false;
+            }
+
+            cantidad = leida;
+        }
+
+        if (cantidad is null ? hayUnidad : cantidad <= 0 || !hayUnidad)
+        {
+            _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
+            return false;
+        }
+
+        return true;
     }
 
     private static Dictionary<string, string> APlaniccionario(JsonObject? bloque)
@@ -357,9 +379,10 @@ else
         return resultado;
     }
 
-    private static JsonObject? AJsonObject(Dictionary<string, string> valores)
+    // Nulo y vacío no son lo mismo: un bloque que la ficha ya tenía se envía vacío, no nulo.
+    private static JsonObject? AJsonObject(Dictionary<string, string> valores, JsonObject? original)
     {
-        if (valores.Count == 0)
+        if (valores.Count == 0 && original is null)
         {
             return null;
         }
@@ -394,18 +417,9 @@ else
         }
     }
 
-    private void QuitarAlergeno(int indice)
+    private void QuitarAlergeno(string alergeno)
     {
-        if (indice >= 0 && indice < _alergenos.Count)
-        {
-            _alergenos.RemoveAt(indice);
-            _alergenosModificados = true;
-        }
-    }
-
-    private void OnCantidadCambiada(ChangeEventArgs e)
-    {
-        var s = e.Value as string;
-        _porcionCantidad = string.IsNullOrWhiteSpace(s) ? null : double.Parse(s!, CultureInfo.InvariantCulture);
+        _alergenos.Remove(alergeno);
+        _alergenosModificados = true;
     }
 }

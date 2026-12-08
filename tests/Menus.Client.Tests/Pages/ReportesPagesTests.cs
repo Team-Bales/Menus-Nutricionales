@@ -2,9 +2,12 @@ using System.Net;
 using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
+using Menus.Client.Administracion;
+using Menus.Client.GestionDeMenus;
 using Menus.Client.Pages;
 using Menus.Client.Reportes;
 using Menus.Client.Services;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Menus.Client.Tests.Pages;
@@ -29,6 +32,9 @@ public sealed class ReportesPagesTests : BunitContext
 
         _catalogo = new CatalogoApiFalsa();
         _administracion = new AdministracionApiFalsa();
+
+        // El selector de revisores de C3 solo ofrece jefes de nutrición (#472).
+        _administracion.Nutricionistas = [new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true)];
         _menus = new MenusApiFalsa();
         _reportes = new ReportesApiFalsa();
         Services.AddSingleton<ICatalogoApi>(_catalogo);
@@ -217,6 +223,28 @@ public sealed class ReportesPagesTests : BunitContext
         Assert.Contains("Menús finales que lo contienen", cut.Markup);
     }
 
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void Un_top_que_no_es_un_numero_avisa_y_no_consulta(string top)
+    {
+        // #516: antes se volvía a consultar con el valor anterior sin avisar.
+        Configurar();
+        var cut = Render<ReportesAlimentosMasUsados>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        var consultas = _reportes.ConsultasDeAlimentos;
+
+        cut.Find("#top").Change(top);
+
+        cut.WaitForAssertion(() => Assert.Contains("La cantidad tiene que ser un número entero.", cut.Markup));
+        Assert.Equal(consultas, _reportes.ConsultasDeAlimentos);
+
+        cut.Find("#top").Change("5");
+
+        cut.WaitForAssertion(() => Assert.Equal(5, _reportes.UltimaConsultaAlimentos!.Value.Top));
+        Assert.DoesNotContain("La cantidad tiene que ser un número entero.", cut.Markup);
+    }
+
     [Fact]
     public void El_top_se_limita_al_rango_permitido()
     {
@@ -367,7 +395,7 @@ public sealed class ReportesPagesTests : BunitContext
         _administracion.Nutricionistas.Clear();
         var cut = Render<ReportesDictamenes>();
 
-        cut.WaitForAssertion(() => Assert.Contains("No hay nutricionistas registrados.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("No hay jefes de nutrición registrados.", cut.Markup));
     }
 
     [Fact]
@@ -395,7 +423,7 @@ public sealed class ReportesPagesTests : BunitContext
     {
         Configurar();
         var otro = Guid.Parse("abababab-abab-abab-abab-abababababab");
-        _administracion.Nutricionistas.Add(new(otro, "Luis García", CatalogoApiFalsa.Especialidad, false));
+        _administracion.Nutricionistas.Add(new(otro, "Luis García", CatalogoApiFalsa.Especialidad, true));
         var cut = Render<ReportesDictamenes>();
 
         // La carga inicial repinta la página: se espera a que termine y, si aun así el manejador del selector quedó
@@ -447,7 +475,7 @@ public sealed class ReportesPagesTests : BunitContext
         {
             Assert.Contains("Aprobados", cut.Markup);
             Assert.Contains("Rechazados", cut.Markup);
-            Assert.Contains("50%", cut.Markup);
+            Assert.Contains("50 %", cut.Markup);
             Assert.Contains("Rechazado", cut.Markup);
         });
     }
@@ -647,6 +675,7 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("La dieta no tiene menús.", cut.Markup));
+        Assert.Contains("Genera un menú para la dieta antes de consultar su desempeño.", cut.Markup);
     }
 
     [Fact]
@@ -738,6 +767,166 @@ public sealed class ReportesPagesTests : BunitContext
     }
 
     // ------------------------------------------------------------
+    // RF-07: el nutricionista solo ve los reportes de las dietas que atiende (#476)
+    // ------------------------------------------------------------
+
+    private static IEnumerable<string> OpcionesDeDieta<TComponent>(IRenderedComponent<TComponent> cut, string idSelect)
+        where TComponent : IComponent
+        => cut.FindAll($"{idSelect} option").Select(o => o.TextContent.Trim());
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_el_reporte_de_menus_automaticos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.Equal(["Dieta basal"], OpcionesDeDieta(cut, "#dieta"));
+        Assert.Equal(CatalogoApiFalsa.DietaId, _reportes.UltimaConsultaMenus!.Value.DietaId);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_el_reporte_de_menus_automaticos()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta ajena", "Dieta basal"], OpcionesDeDieta(cut, "#dieta")));
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_dietas_autorizadas_no_consulta_el_reporte_de_menus_automaticos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        _administracion.Detalle = _administracion.Detalle with { DietasAutorizadas = [] };
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaMenus);
+    }
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_el_reporte_de_alimentos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        Assert.Equal(["Dieta basal"], OpcionesDeDieta(cut, "#dieta"));
+        Assert.Equal(CatalogoApiFalsa.DietaId, _reportes.UltimaConsultaAlimentos!.Value.DietaId);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_el_reporte_de_alimentos()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Dieta ajena", "Dieta basal"], OpcionesDeDieta(cut, "#dieta")));
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_dietas_autorizadas_no_consulta_el_reporte_de_alimentos()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        _administracion.Detalle = _administracion.Detalle with { DietasAutorizadas = [] };
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaAlimentos);
+    }
+
+    [Fact]
+    public void El_nutricionista_solo_elige_entre_sus_dietas_autorizadas_en_la_comparacion_de_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista, AdministracionApiFalsa.NutricionistaId.ToString());
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Equal("Se necesitan al menos dos dietas en las que estás autorizado para comparar.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaComparacion);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void El_admin_elige_entre_todas_las_dietas_en_la_comparacion_de_dietas()
+    {
+        Configurar();
+        AnteponerUnaDietaAjena();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Criterios de equilibrio", cut.Markup));
+        Assert.Equal(2, _reportes.UltimaComparacion!.Value.Dietas.Count);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_el_reporte_de_menus_automaticos_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesMenusAutomaticos>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaMenus);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_el_reporte_de_alimentos_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesAlimentosMasUsados>();
+
+        cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaConsultaAlimentos);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void Sin_el_identificador_del_nutricionista_la_comparacion_no_ofrece_dietas()
+    {
+        Configurar(RolesDeUsuario.Nutricionista);
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Se necesitan al menos dos dietas en las que estás autorizado para comparar.",
+            cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Null(_reportes.UltimaComparacion);
+        Assert.Null(_administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public void La_comparacion_sin_dietas_registradas_lo_dice()
+    {
+        Configurar();
+        _catalogo.Dietas.Clear();
+
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Se necesitan al menos dos dietas registradas para comparar.", cut.Markup));
+        Assert.Null(_reportes.UltimaComparacion);
+    }
+
+    // ------------------------------------------------------------
     // Reporte 5: comparación entre dietas
     // ------------------------------------------------------------
 
@@ -762,6 +951,7 @@ public sealed class ReportesPagesTests : BunitContext
         {
             Assert.Contains("Grupos: Dieta basal", cut.Markup);
             Assert.Contains("Niveles: Dieta basal", cut.Markup);
+            Assert.DoesNotContain("Dieta basal (", cut.Markup);
             Assert.Contains("Distribución por grupo nutricional", cut.Markup);
             Assert.Contains("Distribución por nivel calórico", cut.Markup);
             Assert.Contains("Criterios de equilibrio", cut.Markup);
@@ -821,7 +1011,7 @@ public sealed class ReportesPagesTests : BunitContext
         cut.Find($"#dieta-{_catalogo.Dietas[1].Id}").Change(false);
         cut.FindAll("button").Single(boton => boton.TextContent == "Comparar").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Elegí al menos dos dietas para comparar.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("Elige al menos dos dietas para comparar.", cut.Markup));
         Assert.DoesNotContain("Distribución por grupo nutricional", cut.Markup);
 
         cut.Find($"#dieta-{_catalogo.Dietas[1].Id}").Change(true);
@@ -933,8 +1123,33 @@ public sealed class ReportesPagesTests : BunitContext
         {
             Assert.Equal(2, _reportes.UltimaCorrelacion!.Value.Minimo);
             Assert.Equal(new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Desde!.Value);
-            Assert.Equal(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
+            // «Hasta» es un día incluido; la API recibe el límite exclusivo: el día siguiente a medianoche (#471).
+            Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
         });
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void Un_minimo_de_consumos_que_no_es_un_numero_avisa_y_no_consulta(string minimo)
+    {
+        // #516: antes «Generar» consultaba con el mínimo anterior sin avisar.
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        var consultas = _reportes.ConsultasDeCorrelacion;
+
+        cut.Find("#minimo").Change(minimo);
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("El mínimo de consumos tiene que ser un número entero.", cut.Markup));
+        Assert.Equal(consultas, _reportes.ConsultasDeCorrelacion);
+
+        cut.Find("#minimo").Change("2");
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, _reportes.UltimaCorrelacion!.Value.Minimo));
+        Assert.DoesNotContain("El mínimo de consumos tiene que ser un número entero.", cut.Markup);
     }
 
     [Fact]
@@ -988,6 +1203,49 @@ public sealed class ReportesPagesTests : BunitContext
     }
 
     [Fact]
+    public void Con_desde_igual_a_hasta_la_correlacion_consulta_ese_dia()
+    {
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+
+        cut.Find("#desde").Change("2026-11-15");
+        cut.Find("#hasta").Change("2026-11-15");
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(new DateTimeOffset(2026, 11, 15, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Desde!.Value);
+            Assert.Equal(new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
+        });
+    }
+
+    [Fact]
+    public void Si_hasta_es_el_ultimo_dia_representable_no_se_envia_limite()
+    {
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+
+        cut.Find("#hasta").Change("9999-12-31");
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() => Assert.Null(_reportes.UltimaCorrelacion!.Value.Hasta));
+    }
+
+    [Fact]
+    public void La_pagina_aclara_que_el_periodo_solo_afecta_a_la_correlacion_por_dieta()
+    {
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        Assert.Contains("Hasta (incluido)", cut.Markup);
+        Assert.Contains("El período solo filtra la correlación por dieta", cut.Markup);
+        Assert.Contains("los ítems más rechazados y las revalorizaciones usan todos los datos", cut.Markup);
+    }
+
+    [Fact]
     public void La_correlacion_muestra_el_estado_vacio_de_las_tres_secciones()
     {
         Configurar();
@@ -997,8 +1255,10 @@ public sealed class ReportesPagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("No hay menús valorados en el período.", cut.Markup);
-            Assert.Contains("No hay ítems con rechazos en el período.", cut.Markup);
-            Assert.Contains("No hay revalorizaciones en el período.", cut.Markup);
+            Assert.Contains("No hay ítems con rechazos.", cut.Markup);
+            Assert.DoesNotContain("rechazos en el período", cut.Markup);
+            Assert.Contains("No hay revalorizaciones.", cut.Markup);
+            Assert.DoesNotContain("revalorizaciones en el período", cut.Markup);
             Assert.Contains("No hay datos para graficar.", cut.Markup);
         });
     }
@@ -1021,5 +1281,202 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesCorrelacionNutricional>();
 
         cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
+    }
+
+    // ------------------------------------------------------------
+    // Correcciones menores (#472)
+    // ------------------------------------------------------------
+
+    [Fact]
+    public void El_admin_solo_puede_elegir_entre_los_jefes_de_nutricion()
+    {
+        Configurar();
+        _administracion.Nutricionistas.Add(new(Guid.NewGuid(), "Luis García", CatalogoApiFalsa.Especialidad, false));
+        var cut = Render<ReportesDictamenes>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["Ana Pérez"], cut.FindAll("#revisor option").Select(o => o.TextContent)));
+    }
+
+    [Fact]
+    public void Sin_jefes_de_nutricion_el_admin_no_puede_elegir_revisor()
+    {
+        Configurar();
+        _administracion.Nutricionistas = [new(Guid.NewGuid(), "Luis García", CatalogoApiFalsa.Especialidad, false)];
+        var cut = Render<ReportesDictamenes>();
+
+        cut.WaitForAssertion(() => Assert.Contains("No hay jefes de nutrición registrados.", cut.Markup));
+        Assert.Null(_reportes.UltimaConsultaDictamenes);
+    }
+
+    [Fact]
+    public void El_selector_de_revisores_no_se_corta_en_cien()
+    {
+        Configurar();
+        _administracion.PaginarNutricionistasComoLaApi = true;
+        _administracion.Nutricionistas.AddRange(Enumerable.Range(1, 149).Select(i =>
+            new Nutricionista(Guid.NewGuid(), $"Nutricionista {i:000}", CatalogoApiFalsa.Especialidad, i == 140)));
+        var cut = Render<ReportesDictamenes>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            ["Ana Pérez", "Nutricionista 140"],
+            cut.FindAll("#revisor option").Select(o => o.TextContent)));
+    }
+
+    [Fact]
+    public void La_tabla_de_dictamenes_muestra_el_menu_de_reemplazo()
+    {
+        Configurar();
+        var reemplazo = Guid.Parse("1234abcd-0000-0000-0000-000000000000");
+        _reportes.Dictamenes =
+        [
+            new(ReportesApiFalsa.MenuId, "Dieta basal", "Ana Pérez", new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 11, 21, 9, 0, 0, TimeSpan.Zero), false, "Falta fruta", reemplazo),
+            new(Guid.NewGuid(), "Dieta basal", "Ana Pérez", new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 11, 23, 9, 0, 0, TimeSpan.Zero), true, "Cumple", null),
+        ];
+        var cut = Render<ReportesDictamenes>();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tbody tr").Count));
+        Assert.Contains("Reemplazo", cut.Find("thead").TextContent);
+        var celdaConReemplazo = cut.FindAll("tbody tr")[0].QuerySelectorAll("td")[6];
+        var celdaSinReemplazo = cut.FindAll("tbody tr")[1].QuerySelectorAll("td")[6];
+        Assert.Equal("1234abcd", celdaConReemplazo.TextContent.Trim());
+        Assert.Equal(reemplazo.ToString(), celdaConReemplazo.QuerySelector("span")!.GetAttribute("title"));
+        Assert.Equal("—", celdaSinReemplazo.TextContent.Trim());
+    }
+
+    [Fact]
+    public void La_columna_de_reemplazo_se_ordena_por_menuReemplazoId()
+    {
+        Configurar();
+        var cut = Render<ReportesDictamenes>();
+        cut.WaitForAssertion(() => Assert.Contains("Cumple", cut.Markup));
+
+        cut.WaitForAssertion(() => cut.FindAll("thead button").Single(b => b.TextContent.Contains("Reemplazo")).Click());
+
+        cut.WaitForAssertion(() => Assert.Equal("menuReemplazoId", _reportes.UltimaConsultaDictamenes!.Value.Orden.Columna));
+    }
+
+    [Fact]
+    public void El_selector_de_menus_del_desempeno_no_se_corta_en_cien()
+    {
+        Configurar();
+        _menus.PaginarComoLaApi = true;
+        _menus.Menus = [.. Enumerable.Range(0, 150).Select(i => new MenuResumen(
+            Guid.NewGuid(), CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(i),
+            new(Guid.NewGuid(), "Ana Pérez"), true, 12, "Final", null, null))];
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal(150, cut.FindAll("#menu option").Count));
+    }
+
+    [Fact]
+    public void Un_item_sin_consumos_no_se_dibuja_como_cero_en_el_grafico()
+    {
+        Configurar();
+        _reportes.Desempeno =
+        [
+            new(ReportesApiFalsa.AlimentoId, "Avena", "Alimento", "Medio", 4, 3, 1, 0.75m),
+            new(Guid.NewGuid(), "Leche", "Alimento", "Bajo", 0, 0, 0, null),
+            new(Guid.NewGuid(), "Pan", "Alimento", "Alto", 2, 0, 2, 0m),
+        ];
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Leche", cut.FindAll("tbody tr td:first-child").Select(celda => celda.TextContent)));
+        var grafico = cut.Find("figure").TextContent;
+        Assert.Contains("Avena", grafico);
+        Assert.Contains("Pan", grafico);
+        Assert.DoesNotContain("Leche", grafico);
+        Assert.Contains("1 ítem(s) sin consumos no se grafican.", cut.Markup);
+    }
+
+    [Fact]
+    public void Con_todos_los_items_con_consumos_no_hay_nota_de_items_sin_graficar()
+    {
+        Configurar();
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        Assert.DoesNotContain("sin consumos no se grafican", cut.Markup);
+    }
+
+    [Fact]
+    public void El_desempeno_muestra_la_tasa_agregada_por_nivel_calorico_y_del_menu()
+    {
+        Configurar();
+        _reportes.Desempeno =
+        [
+            new(ReportesApiFalsa.AlimentoId, "Avena", "Alimento", "Bajo", 4, 3, 1, 0.75m),
+            new(Guid.NewGuid(), "Pan", "Alimento", "Bajo", 2, 0, 2, 0m),
+            new(Guid.NewGuid(), "Arroz", "Alimento", "Medio", 5, 5, 0, 1m),
+        ];
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll("#tasa-por-nivel tbody tr").Count));
+        var filas = cut.FindAll("#tasa-por-nivel tbody tr")
+            .Select(fila => fila.QuerySelectorAll("td").Select(celda => celda.TextContent.Trim()).ToArray())
+            .ToArray();
+        Assert.Equal(["Bajo", "6", "3", $"{0.5m:P0}"], filas[0]);
+        Assert.Equal(["Medio", "5", "5", $"{1m:P0}"], filas[1]);
+        Assert.Equal(["Alto", "0", "0", "—"], filas[2]);
+        Assert.Equal(["Menú completo", "11", "8", $"{8m / 11:P0}"], filas[3]);
+    }
+
+    [Fact]
+    public void La_tasa_por_nivel_va_en_su_tarjeta_con_el_titulo_encima_de_la_tabla()
+    {
+        Configurar();
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#tasa-por-nivel")));
+        var tarjeta = cut.Find("#tasa-por-nivel").Closest("figure.grafico");
+        Assert.NotNull(tarjeta);
+        var titulo = tarjeta!.QuerySelector("figcaption");
+        Assert.Equal("Tasa de aceptación por nivel calórico", titulo?.TextContent.Trim());
+        Assert.Same(titulo, tarjeta.FirstElementChild);
+        Assert.Empty(cut.FindAll("#tasa-por-nivel caption"));
+    }
+
+    [Fact]
+    public void Sin_consumos_en_el_menu_no_se_muestra_la_tasa_por_nivel()
+    {
+        Configurar();
+        _reportes.Desempeno.Clear();
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Contains("El menú no tiene consumos registrados.", cut.Markup));
+        Assert.Empty(cut.FindAll("#tasa-por-nivel"));
+    }
+
+    [Fact]
+    public void Dos_dietas_con_el_mismo_nombre_no_se_mezclan_en_la_comparacion()
+    {
+        Configurar();
+        var gemela = Guid.Parse("12121212-1212-1212-1212-121212121212");
+        _catalogo.Dietas.Add(new(gemela, "Dieta basal", CatalogoApiFalsa.Programa, 2, 0));
+        _reportes.Comparacion = new(
+            [
+                new(CatalogoApiFalsa.DietaId, "Dieta basal", "Cereales", 3, 75m),
+                new(gemela, "Dieta basal", "Frutas", 1, 100m),
+            ],
+            [
+                new(CatalogoApiFalsa.DietaId, "Dieta basal", "Medio", 3, 75m),
+                new(gemela, "Dieta basal", "Alto", 1, 100m),
+            ],
+            [new(gemela, "Dieta basal", ReportesApiFalsa.MenuId, "Final", 3, 3, true, true, null, true, null, true, null)]);
+        var cut = Render<ReportesComparacionDietas>();
+
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll("figure").Count));
+        var titulos = cut.FindAll("figcaption").Select(t => t.TextContent).ToArray();
+        Assert.Equal(
+            ["Grupos: Dieta basal (66666666)", "Grupos: Dieta basal (12121212)", "Niveles: Dieta basal (66666666)", "Niveles: Dieta basal (12121212)"],
+            titulos);
+        var graficoDeLaGemela = cut.FindAll("figure")[1].TextContent;
+        Assert.Contains("Frutas", graficoDeLaGemela);
+        Assert.DoesNotContain("Cereales", graficoDeLaGemela);
+        var dietasEnLasTablas = cut.FindAll("tbody tr").Select(fila => fila.QuerySelector("td")!.TextContent.Trim()).ToArray();
+        Assert.Equal(
+            ["Dieta basal (66666666)", "Dieta basal (12121212)", "Dieta basal (66666666)", "Dieta basal (12121212)", "Dieta basal (12121212)"],
+            dietasEnLasTablas);
     }
 }

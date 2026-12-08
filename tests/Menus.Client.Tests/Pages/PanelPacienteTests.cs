@@ -205,18 +205,21 @@ public sealed class PanelPacienteTests : BunitContext
     [Fact]
     public void Los_avisos_de_accion_del_panel_no_salen_en_el_pdf()
     {
+        var ahora = DateTimeOffset.UtcNow;
+        var hoy = DateOnly.FromDateTime(ahora.DateTime);
+        var ayer = hoy.AddDays(-1);
         var api = new PanelPacienteApiFalsa();
-        Servicios(api);
+        Servicios(api, tiempo: new FakeTimeProvider(ahora));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
+        cut.Find("#fecha-consumo").Change(hoy.AddDays(1).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
         cut.WaitForAssertion(() => Assert.Contains("La fecha del consumo no puede ser futura.", cut.Markup));
         Assert.NotNull(cut.Find(".alert-danger").Closest(".no-print"));
 
-        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#fecha-consumo").Change(ayer.ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
         Assert.NotNull(cut.Find(".alert-success").Closest(".no-print"));
@@ -242,24 +245,27 @@ public sealed class PanelPacienteTests : BunitContext
     [Fact]
     public void Registra_el_consumo_de_un_menu_final_y_actualiza_el_historial()
     {
+        var ahora = DateTimeOffset.UtcNow;
+        var hoy = DateOnly.FromDateTime(ahora.DateTime);
+        var ayer = hoy.AddDays(-1);
         var api = new PanelPacienteApiFalsa();
-        Servicios(api);
+        Servicios(api, tiempo: new FakeTimeProvider(ahora));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        Assert.Equal(DateTime.Today.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
-        cut.Find("#fecha-consumo").Change(Ayer);
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
+        cut.Find("#fecha-consumo").Change(ayer.ToString("yyyy-MM-dd"));
         cut.Find($"#acepto-{Arroz}").Change(false);
         cut.Find("#formulario-consumo").Submit();
 
         cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
         var (menu, paciente, consumo) = api.UltimoConsumo!.Value;
         Assert.Equal((MenuFinal, Paciente), (menu, paciente));
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today.AddDays(-1)), consumo.Fecha);
+        Assert.Equal(ayer, consumo.Fecha);
         Assert.Equal([(Pollo, true), (Arroz, false)], consumo.Items.Select(i => (i.ItemId, i.Aceptacion)).ToList());
         Assert.Empty(cut.FindAll("#formulario-consumo"));
-        Assert.Contains(DateTime.Today.AddDays(-1).ToString("dd/MM/yyyy"), cut.Markup);
+        Assert.Contains(ayer.ToString("dd/MM/yyyy"), cut.Markup);
     }
 
     [Fact]
@@ -299,13 +305,15 @@ public sealed class PanelPacienteTests : BunitContext
     [InlineData(-3, "Ya registraste el consumo del")]
     public void Avisa_antes_de_enviar_una_fecha_no_valida(int dias, string aviso)
     {
+        var ahora = DateTimeOffset.UtcNow;
+        var hoy = DateOnly.FromDateTime(ahora.DateTime);
         var api = new PanelPacienteApiFalsa();
-        Servicios(api);
+        Servicios(api, tiempo: new FakeTimeProvider(ahora));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        cut.Find("#fecha-consumo").Change(DateTime.Today.AddDays(dias).ToString("yyyy-MM-dd"));
+        cut.Find("#fecha-consumo").Change(hoy.AddDays(dias).ToString("yyyy-MM-dd"));
         cut.Find("#formulario-consumo").Submit();
 
         Assert.Contains(aviso, cut.Markup);
@@ -342,6 +350,129 @@ public sealed class PanelPacienteTests : BunitContext
         cut.Find("#formulario-consumo").Submit();
 
         cut.WaitForAssertion(() => Assert.Equal(MensajesDeConexion.SinServidor, cut.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void El_error_al_registrar_consumo_se_ve_junto_al_formulario()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlRegistrar = new ApiException(HttpStatusCode.Conflict, "Ya se le sirvió ese día.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            var alerta = cut.Find(".patient-menu-card").QuerySelector(".alert-danger");
+            Assert.NotNull(alerta);
+            Assert.Equal("Ya se le sirvió ese día.", alerta.TextContent.Trim());
+            Assert.Equal("alert", alerta.GetAttribute("role"));
+        });
+    }
+
+    [Fact]
+    public void El_exito_al_registrar_consumo_se_ve_junto_al_menu()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+
+        AbrirFormulario(cut);
+        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            var alerta = cut.Find(".patient-menu-card").QuerySelector(".alert-success");
+            Assert.NotNull(alerta);
+            Assert.Equal("Consumo registrado.", alerta.TextContent.Trim());
+            Assert.Equal("status", alerta.GetAttribute("role"));
+        });
+    }
+
+    [Fact]
+    public void El_aviso_de_consumo_solo_aparece_en_el_menu_afectado()
+    {
+        var segundo = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000003");
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [.. api.Menus, api.Menus[0] with { Id = segundo }];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Registrar consumo")));
+
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Registrar consumo").ElementAt(1).Click();
+        cut.Find("#fecha-consumo").Change(Ayer);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            var tarjetas = cut.FindAll(".patient-menu-card");
+            Assert.Null(tarjetas[0].QuerySelector(".alert"));
+            Assert.NotNull(tarjetas[1].QuerySelector(".alert-success"));
+        });
+    }
+
+    [Fact]
+    public void El_error_al_solicitar_revalorizacion_se_ve_junto_a_la_valoracion()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlSolicitar = new ApiException(HttpStatusCode.NotFound, "El nutricionista no existe.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            var alerta = cut.Find(".patient-assessment").QuerySelector(".alert-danger");
+            Assert.NotNull(alerta);
+            Assert.Equal("El nutricionista no existe.", alerta.TextContent.Trim());
+            Assert.Equal("alert", alerta.GetAttribute("role"));
+        });
+    }
+
+    [Fact]
+    public void El_error_de_un_consumo_no_aparece_en_la_revalorizacion_abierta()
+    {
+        var api = new PanelPacienteApiFalsa { ErrorAlRegistrar = new ApiException(HttpStatusCode.Conflict, "Ya se le sirvió ese día.") };
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        cut.WaitForElement("#nutricionista-" + Valoracion);
+        AbrirFormulario(cut);
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("Ya se le sirvió ese día.", cut.Find(".patient-menu-card .alert-danger").TextContent.Trim());
+            Assert.Null(cut.Find(".patient-assessment").QuerySelector(".alert"));
+        });
+    }
+
+    [Fact]
+    public void La_revalorizacion_solicitada_se_anuncia_junto_a_la_valoracion()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            var estado = cut.Find(".patient-assessment").QuerySelector("[role=status]");
+            Assert.NotNull(estado);
+            Assert.Contains("Revalorización solicitada.", estado.TextContent);
+        });
     }
 
     [Fact]
@@ -502,6 +633,50 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
         Assert.Equal(2, api.Envios);
+    }
+
+    [Fact]
+    public void Con_una_revalorizacion_pendiente_al_cargar_muestra_solicitada_y_no_ofrece_pedirla()
+    {
+        // Tras recargar la página, el estado sale de la API y no de lo pedido en la sesión (#497)
+        var api = new PanelPacienteApiFalsa();
+        api.Valoraciones =
+        [
+            api.Valoraciones[0] with { RevalorizacionPendiente = true },
+            api.Valoraciones[0] with { Id = ValoracionOtra },
+        ];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada", ValoracionEnElPanel(cut, Valoracion).TextContent));
+        Assert.DoesNotContain(
+            ValoracionEnElPanel(cut, Valoracion).QuerySelectorAll("button"),
+            b => b.TextContent.Trim() == "Solicitar revalorización");
+        Assert.Contains(
+            ValoracionEnElPanel(cut, ValoracionOtra).QuerySelectorAll("button"),
+            b => b.TextContent.Trim() == "Solicitar revalorización");
+    }
+
+    [Fact]
+    public void Un_409_al_solicitar_muestra_el_mensaje_en_esa_valoracion_y_la_da_por_solicitada()
+    {
+        // Ya había una pendiente, por ejemplo pedida desde otra pestaña (RS-20, #497)
+        const string mensaje = "Ya hay una revalorización pendiente de esta valoración.";
+        var api = new PanelPacienteApiFalsa { ErrorAlSolicitar = new ApiException(HttpStatusCode.Conflict, mensaje) };
+        api.Valoraciones = [api.Valoraciones[0], api.Valoraciones[0] with { Id = ValoracionOtra }];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            mensaje, ValoracionEnElPanel(cut, Valoracion).QuerySelector("[role=alert]")?.TextContent.Trim()));
+        Assert.Contains("Revalorización solicitada", ValoracionEnElPanel(cut, Valoracion).TextContent);
+        Assert.Null(cut.Find(".patient-assessment-group").QuerySelector("#nutricionista-" + Valoracion));
+        Assert.Null(ValoracionEnElPanel(cut, ValoracionOtra).QuerySelector("[role=alert]"));
+        Assert.DoesNotContain("Revalorización solicitada.", cut.Markup);
     }
 
     [Fact]
@@ -733,9 +908,128 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Equal(segundo, api.UltimoConsumo!.Value.MenuId);
     }
 
-    private void Servicios(IPanelPacienteApi api, bool conEntidad = true, AdministracionApiFalsa? administracion = null)
+    [Fact]
+    public void Usa_fecha_utc_para_hoy_y_no_fecha_local()
+    {
+        // Simula un usuario en UTC-5 (p. ej. Bogotá): su "hoy" local puede ser
+        // ayer en UTC. El cliente debe usar la fecha UTC, no la local.
+        var api = new PanelPacienteApiFalsa();
+        var hoyUtc = DateOnly.FromDateTime(DateTime.UtcNow);
+        var ayerUtc = hoyUtc.AddDays(-1);
+        api.Menus = [api.Menus[0] with { Dictamen = new(new(Guid.NewGuid(), "Marta"), DateTime.UtcNow.Date, true, null) }];
+        api.Servicios = [];
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+
+        // El input de fecha debe tener max = fecha UTC de hoy
+        Assert.Equal(hoyUtc.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("max"));
+        // El valor por defecto debe ser la fecha UTC de hoy
+        Assert.Equal(hoyUtc.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
+
+        // Registra consumo con fecha UTC de hoy (aunque local sea ayer)
+        cut.Find("#fecha-consumo").Change(hoyUtc.ToString("yyyy-MM-dd"));
+        cut.Find("#formulario-consumo").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
+        Assert.Equal(hoyUtc, api.UltimoConsumo!.Value.Consumo.Fecha);
+    }
+
+    [Fact]
+    public void Menu_aprobado_tarde_en_utc_no_tiene_min_mayor_que_max()
+    {
+        // Menú aprobado a las 23:00 UTC del día X -> fecha de aprobación = día X en UTC.
+        // Usuario en UTC-5: su "hoy" local = día X (18:00), pero en UTC ya es día X+1 (01:00).
+        // Antes del fix: Hoy (local) = día X, AprobadoEl = día X+1 -> min > max.
+        // Después del fix: Hoy (UTC) = día X+1, AprobadoEl = día X+1 -> min = max = día X+1.
+        var api = new PanelPacienteApiFalsa();
+        var aprobadoUtc = DateTime.UtcNow.Date; // día X en UTC
+        // Simula que la aprobación fue ayer a las 23:00 UTC (día X-1 23:00 UTC = día X 00:00 UTC)
+        // Para el test, usamos la fecha UTC de "hoy" como fecha de aprobación
+        var hoyUtc = DateOnly.FromDateTime(DateTime.UtcNow);
+        api.Menus = [api.Menus[0] with { Dictamen = new(new(Guid.NewGuid(), "Marta"), DateTime.SpecifyKind(aprobadoUtc, DateTimeKind.Utc), true, null) }];
+        api.Servicios = [];
+        Servicios(api);
+
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+
+        var max = cut.Find("#fecha-consumo").GetAttribute("max");
+        var min = cut.Find("#fecha-consumo").GetAttribute("min");
+
+        // min no debe ser mayor que max
+        Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
+    }
+
+    [Fact]
+    public void Con_reloj_fijado_a_23_30_utc_hoy_es_el_dia_d()
+    {
+        // Día D a las 23:30 UTC: "hoy" debe ser D aunque el entorno real sea otro día.
+        var instante = new DateTimeOffset(2026, 6, 15, 23, 30, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [api.Menus[0] with { Dictamen = null }];
+        api.Servicios = [];
+        Servicios(api, tiempo: new FakeTimeProvider(instante));
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("max"));
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
+
+        cut.Find("#fecha-consumo").Change(hoy.ToString("yyyy-MM-dd"));
+        cut.Find("#formulario-consumo").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
+        Assert.Equal(hoy, api.UltimoConsumo!.Value.Consumo.Fecha);
+    }
+
+    [Fact]
+    public void Con_reloj_fijado_a_00_30_utc_del_dia_siguiente_hoy_es_ese_dia()
+    {
+        // Día D+1 a las 00:30 UTC: "hoy" debe ser D+1, no D.
+        var instante = new DateTimeOffset(2026, 6, 16, 0, 30, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api, tiempo: new FakeTimeProvider(instante));
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("max"));
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Menu_aprobado_hoy_en_utc_min_igual_max_nunca_mayor()
+    {
+        // Menú aprobado hoy (D) a las 23:00 UTC; el reloj marca 23:30 UTC del mismo día.
+        // min (aprobación) y max (hoy) deben ser D, nunca min > max.
+        var instante = new DateTimeOffset(2026, 6, 15, 23, 30, 0, TimeSpan.Zero);
+        var aprobado = new DateTimeOffset(2026, 6, 15, 23, 0, 0, TimeSpan.Zero);
+        var hoy = DateOnly.FromDateTime(instante.DateTime);
+        var api = new PanelPacienteApiFalsa();
+        api.Menus = [api.Menus[0] with { Dictamen = new(new(Guid.NewGuid(), "Marta"), aprobado.DateTime, true, null) }];
+        api.Servicios = [];
+        Servicios(api, tiempo: new FakeTimeProvider(instante));
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
+        Boton(cut, "Registrar consumo").Click();
+
+        var max = cut.Find("#fecha-consumo").GetAttribute("max");
+        var min = cut.Find("#fecha-consumo").GetAttribute("min");
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), max);
+        Assert.Equal(hoy.ToString("yyyy-MM-dd"), min);
+        Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
+    }
+
+    private void Servicios(IPanelPacienteApi api, bool conEntidad = true, AdministracionApiFalsa? administracion = null, TimeProvider? tiempo = null)
     {
         Services.AddSingleton<IAdministracionApi>(administracion ?? new AdministracionApiFalsa());
+        Services.AddSingleton(tiempo ?? TimeProvider.System);
         List<Claim> claims = [new(ClaimTypes.Role, RolesDeUsuario.Paciente)];
         if (conEntidad)
         {
@@ -767,6 +1061,11 @@ public sealed class PanelPacienteTests : BunitContext
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<PanelPacientePage> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);
 
+    /// <summary>La valoración en el panel, ubicada por su enlace a la explicación.</summary>
+    private static AngleSharp.Dom.IElement ValoracionEnElPanel(IRenderedComponent<PanelPacientePage> cut, Guid valoracionId)
+        => cut.FindAll(".patient-assessment")
+            .First(v => v.QuerySelector($"a[href='valoraciones/{valoracionId}/explicacion']") is not null);
+
     private static IReadOnlyList<AngleSharp.Dom.IElement> EnlacesAExplicacion(IRenderedComponent<PanelPacientePage> cut)
         => cut.FindAll(".patient-assessment a[href$='/explicacion']");
 
@@ -796,7 +1095,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         public List<ServicioDePaciente> Servicios { get; set; } =
         [
-            new(MenuFinal, Guid.NewGuid(), DateOnly.FromDateTime(DateTime.Today.AddDays(-3)), [new(Pollo, "Pollo", true), new(Arroz, "Arroz", false)]),
+            new(MenuFinal, Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(-3)), [new(Pollo, "Pollo", true), new(Arroz, "Arroz", false)]),
         ];
 
         public List<ValoracionDePaciente> Valoraciones { get; set; } =

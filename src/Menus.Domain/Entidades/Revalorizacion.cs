@@ -63,8 +63,7 @@ public sealed class Revalorizacion : Entity<Guid>
 
     /// <summary>Registra la valoración nutricional generada al completar la revalorización.</summary>
     /// <param name="valoracionGeneradaId">Identificador de la valoración generada.</param>
-    /// <exception cref="ReglaDeNegocioException">Si la revalorización ya generó una valoración.</exception>
-    /// <exception cref="ReglaDeNegocioException">Si la valoración generada es la misma que la revisada.</exception>
+    /// <exception cref="ReglaDeNegocioException">Si la revalorización ya generó una valoración o si la valoración generada es la misma que la revisada.</exception>
     public void RegistrarValoracionGenerada(Guid valoracionGeneradaId)
     {
         if (ValoracionGeneradaId is not null)

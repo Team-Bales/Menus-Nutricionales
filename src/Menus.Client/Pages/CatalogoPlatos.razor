@@ -44,7 +44,7 @@ else if (_pagina is not null)
             <tr><td>@plato.Nombre</td><td>@Nombre(_grupos, plato.GrupoNutricionalId)</td><td>@Nombre(_tipos, plato.TipoPreparacionId)</td><td>@Nombre(_niveles, plato.NivelCaloricoId)</td><td>@plato.CantidadDeIngredientes</td><td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary me-1" @onclick="(() => VerDetalle(plato.Id))">Detalle</button>@if (DescriptorDelItem.EsDescriptor(_nutricionista, plato.NutricionistaId)) { <button class="btn btn-sm btn-outline-primary me-1" @onclick="(() => Editar(plato.Id))">Editar</button><button class="btn btn-sm btn-outline-danger" @onclick="(() => PedirConfirmacion(plato))">Eliminar</button> }</td></tr>
             @if (_porEliminar?.Id == plato.Id)
             {
-                <tr><td colspan="6"><div id="confirmar-eliminar" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="status"><span>¿Eliminar el plato «@plato.Nombre»? No se puede deshacer.</span><span class="d-flex gap-2"><button class="btn btn-sm btn-danger" disabled="@_eliminando" @onclick="ConfirmarEliminar">Sí, eliminar</button><button class="btn btn-sm btn-outline-secondary" @onclick="CancelarEliminar">No, conservarlo</button></span></div></td></tr>
+                <tr><td colspan="6"><div id="confirmar-eliminar" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="status"><span>¿Eliminar el plato «@plato.Nombre»? No se puede deshacer.</span><span class="d-flex gap-2"><button class="btn btn-sm btn-danger" disabled="@_eliminando" @onclick="(() => ConfirmarEliminar(plato))">Sí, eliminar</button><button class="btn btn-sm btn-outline-secondary" @onclick="CancelarEliminar">No, conservarlo</button></span></div></td></tr>
             }
         }
     </tbody></table></div>
@@ -98,9 +98,10 @@ else if (_pagina is not null)
     private void PedirConfirmacion(Plato plato) => _porEliminar = plato;
     private void CancelarEliminar() => _porEliminar = null;
 
-    private async Task ConfirmarEliminar()
+    private async Task ConfirmarEliminar(Plato plato)
     {
-        if (_porEliminar is not { } plato || _eliminando) { return; }
+        // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
+        if (_eliminando) { return; }
         _eliminando = true;
         _error = null;
         try { await Api.EliminarPlatoAsync(plato.Id); await CargarPagina(_pagina?.Page ?? 1); }

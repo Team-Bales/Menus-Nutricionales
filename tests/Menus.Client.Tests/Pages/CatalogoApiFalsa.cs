@@ -56,6 +56,8 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public ClasificacionFormulario? UltimaClasificacionCreada { get; private set; }
     public (Guid Id, ClasificacionFormulario Formulario)? UltimaActualizacion { get; private set; }
     public Guid? UltimoEliminado { get; private set; }
+    public int Eliminaciones { get; private set; }
+    public TaskCompletionSource? PausaAlEliminar { get; set; }
     public IReadOnlyList<IngredienteFormulario>? UltimosIngredientesCreados { get; private set; }
 
     // Ficha nutricional (#394).
@@ -314,10 +316,16 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlGuardar);
     }
 
-    public Task EliminarAlimentoAsync(Guid id, CancellationToken ct = default)
+    public async Task EliminarAlimentoAsync(Guid id, CancellationToken ct = default)
     {
         UltimoEliminado = id;
-        return Resultado(ErrorAlEliminar);
+        Eliminaciones++;
+        if (PausaAlEliminar is not null)
+        {
+            await PausaAlEliminar.Task;
+        }
+
+        await Resultado(ErrorAlEliminar);
     }
 
     public Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
@@ -343,10 +351,16 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlGuardar);
     }
 
-    public Task EliminarPlatoAsync(Guid id, CancellationToken ct = default)
+    public async Task EliminarPlatoAsync(Guid id, CancellationToken ct = default)
     {
         UltimoEliminado = id;
-        return Resultado(ErrorAlEliminar);
+        Eliminaciones++;
+        if (PausaAlEliminar is not null)
+        {
+            await PausaAlEliminar.Task;
+        }
+
+        await Resultado(ErrorAlEliminar);
     }
 
     public Task AgregarIngredienteAsync(Guid platoId, IngredienteFormulario ingrediente, CancellationToken ct = default)

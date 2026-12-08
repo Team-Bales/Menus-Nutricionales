@@ -137,6 +137,26 @@ public sealed class CatalogoPlatosTests : BunitContext
     }
 
     [Fact]
+    public void Un_doble_clic_en_si_eliminar_lo_elimina_una_vez()
+    {
+        // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
+        var api = new CatalogoApiFalsa { PausaAlEliminar = new TaskCompletionSource() };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoPlatos>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+        cut.Find("button.btn-outline-danger").Click();
+
+        Boton(cut, "Sí, eliminar").Click();
+        cut.WaitForAssertion(() => Assert.True(Boton(cut, "Sí, eliminar").HasAttribute("disabled")));
+        Boton(cut, "Sí, eliminar").Click();
+        api.PausaAlEliminar.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#confirmar-eliminar")));
+        Assert.Equal(1, api.Eliminaciones);
+    }
+
+    [Fact]
     public void Eliminar_pide_confirmacion_y_solo_borra_al_confirmar()
     {
         var api = new CatalogoApiFalsa();

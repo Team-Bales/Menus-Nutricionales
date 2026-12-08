@@ -98,9 +98,15 @@ public sealed class Comunicado : Entity<Guid>
     /// <summary>Deja de mostrar el comunicado.</summary>
     /// <param name="fecha">Momento del retiro (UTC).</param>
     /// <exception cref="ReglaDeNegocioException">Si ya está retirado.</exception>
+    /// <exception cref="DatoInvalidoException">Si la fecha no es UTC.</exception>
     public void Retirar(DateTime fecha)
     {
         ExigirVigente();
+        if (fecha.Kind != DateTimeKind.Utc)
+        {
+            throw new DatoInvalidoException(nameof(fecha), "La fecha de retiro tiene que ser UTC.");
+        }
+
         FechaRetiro = fecha;
     }
 

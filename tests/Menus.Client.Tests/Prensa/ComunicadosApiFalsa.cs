@@ -12,6 +12,9 @@ internal sealed class ComunicadosApiFalsa : IComunicadosApi
     /// <summary>Si se indica, se lanza en las llamadas siguientes.</summary>
     public ApiException? Error { get; set; }
 
+    /// <summary>Si se indica, solo fallan las lecturas siguientes.</summary>
+    public ApiException? ErrorAlListar { get; set; }
+
     /// <summary>Si se indica, las escrituras esperan a que se complete.</summary>
     public TaskCompletionSource? Pausa { get; set; }
 
@@ -45,7 +48,7 @@ internal sealed class ComunicadosApiFalsa : IComunicadosApi
         }
 
         await Task.Yield();
-        return Error is null ? Comunicados : throw Error;
+        return (ErrorAlListar ?? Error) is { } error ? throw error : Comunicados;
     }
 
     private async Task EscribirAsync(string llamada, ComunicadoFormulario? formulario)

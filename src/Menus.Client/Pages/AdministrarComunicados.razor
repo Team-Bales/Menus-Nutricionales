@@ -173,9 +173,10 @@ else
         try
         {
             await accion();
-            _exito = exito;
             _porRetirar = null;
             await Cargar();
+            // El cambio ya está guardado aunque la recarga falle: se dice, para que no se repita.
+            _exito = _errorAlListar is null ? exito : $"{exito} Falta actualizar la lista: recarga la página.";
         }
         catch (ApiException ex)
         {

@@ -2,6 +2,7 @@ using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Infrastructure.IntegrationTests.Fixtures;
 using Menus.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
 
@@ -104,6 +105,8 @@ public sealed class ComunicadoRepositoryTests : IAsyncLifetime
         await using var ctx = _fixture.CrearContexto();
         await new ComunicadoRepository(ctx).AddAsync(huerfano);
 
-        await Assert.ThrowsAnyAsync<Exception>(() => new UnitOfWork(ctx).CommitAsync());
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => new UnitOfWork(ctx).CommitAsync());
+        var postgres = Assert.IsType<PostgresException>(error.InnerException);
+        Assert.Equal("FK_comunicados_usuarios_publicado_por", postgres.ConstraintName);
     }
 }

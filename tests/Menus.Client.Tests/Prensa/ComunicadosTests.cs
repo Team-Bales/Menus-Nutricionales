@@ -300,6 +300,21 @@ public sealed class ComunicadosTests : BunitContext
     }
 
     [Fact]
+    public void Si_falla_la_recarga_tras_publicar_el_exito_lo_explica()
+    {
+        var cut = Administracion();
+        _api.ErrorAlListar = Fallo("No se pudieron cargar.");
+
+        cut.Find("#titulo").Change("T");
+        cut.Find("#texto").Change("X");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal("No se pudieron cargar.", cut.Find("[role=alert]").TextContent.Trim()));
+        Assert.Equal(
+            "Comunicado publicado. Falta actualizar la lista: recarga la página.", cut.Find("[role=status]").TextContent.Trim());
+    }
+
+    [Fact]
     public void Un_error_al_retirar_se_muestra()
     {
         var cut = Administracion(ComunicadosApiFalsa.Nuevo("Aviso"));

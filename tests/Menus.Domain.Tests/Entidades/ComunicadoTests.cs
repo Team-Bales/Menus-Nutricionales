@@ -93,6 +93,19 @@ public sealed class ComunicadoTests
         Assert.Equal(Ahora.AddDays(1), comunicado.FechaRetiro);
     }
 
+    [Theory]
+    [InlineData(DateTimeKind.Local)]
+    [InlineData(DateTimeKind.Unspecified)]
+    public void La_fecha_de_retiro_tiene_que_ser_utc(DateTimeKind clase)
+    {
+        var comunicado = Nuevo();
+
+        var error = Assert.Throws<DatoInvalidoException>(() => comunicado.Retirar(DateTime.SpecifyKind(Ahora, clase)));
+
+        Assert.Equal("fecha", error.Campo);
+        Assert.True(comunicado.EstaVigente);
+    }
+
     [Fact]
     public void Un_comunicado_retirado_no_se_edita_ni_se_retira_otra_vez()
     {

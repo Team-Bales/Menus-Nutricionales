@@ -43,6 +43,25 @@ public sealed class EditarPacienteTests : BunitContext
         Assert.Equal(otraSala, formulario.SalaId);
     }
 
+    [Theory]
+    [InlineData("setenta")]
+    [InlineData("")]
+    public void Una_edad_que_no_es_un_numero_no_se_guarda_y_avisa_en_espanol(string edad)
+    {
+        // #516: el campo conserva el valor anterior (45), pero el formulario no se envía con él.
+        var cut = Render<EditarPaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForElement("#sala");
+
+        cut.Find("#edad").Change(edad);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
+        Assert.Null(_api.PacienteActualizado);
+        Assert.DoesNotContain("must be a number", cut.Markup);
+        // Sin la validación del navegador, que avisaría en su idioma («Please enter a number.») antes que Blazor.
+        Assert.True(cut.Find("#edad").Closest("form")!.HasAttribute("novalidate"));
+    }
+
     [Fact]
     public void Valida_la_edad_y_la_sala_antes_de_enviar()
     {
@@ -59,6 +78,20 @@ public sealed class EditarPacienteTests : BunitContext
             Assert.Contains("Elige una sala.", cut.Markup);
         });
         Assert.Null(_api.PacienteActualizado);
+    }
+
+    [Fact]
+    public void Edad_no_numerica_no_actualiza_al_paciente_y_muestra_el_aviso_en_espanol()
+    {
+        var cut = Render<EditarPaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForElement("#sala");
+
+        cut.Find("#edad").Change("abc");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
+        Assert.Null(_api.PacienteActualizado);
+        Assert.Equal(0, _api.Actualizaciones);
     }
 
     [Fact]

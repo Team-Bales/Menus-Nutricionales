@@ -7,8 +7,11 @@ namespace Menus.Client.PanelPaciente;
 // API: el panel usa esos. Tenerlos repetidos aquí hacía ambigua cada referencia, porque _Imports.razor importa los tres
 // espacios de nombres.
 
-/// <summary>Valoración de un menú asignado al paciente.</summary>
-public sealed record ValoracionDePaciente(Guid Id, Guid MenuId, Guid PacienteId, Guid NutricionistaId, ResultadoNutricional Resultado, DateTime FechaValoracion);
+/// <summary>
+/// Valoración de un menú asignado al paciente. <c>RevalorizacionPendiente</c> dice si ya tiene una revalorización
+/// pendiente (#497): el panel no ofrece pedir otra.
+/// </summary>
+public sealed record ValoracionDePaciente(Guid Id, Guid MenuId, Guid PacienteId, Guid NutricionistaId, ResultadoNutricional Resultado, DateTime FechaValoracion, bool RevalorizacionPendiente = false);
 
 /// <summary>Nutricionista al que el paciente puede pedir una revalorización (id y nombre, contrato mínimo de GET api/revalorizaciones/nutricionistas, #386).</summary>
 public sealed record NutricionistaElegible(Guid Id, string Nombre);

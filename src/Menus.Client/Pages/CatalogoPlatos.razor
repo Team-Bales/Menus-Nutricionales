@@ -1,10 +1,13 @@
 @* Banco de platos (/catalogo/platos), paginado y filtrable por grupo, tipo de
    preparación y nivel calórico, con la cantidad de ingredientes de cada uno. Lo ven el
-   Admin y los nutricionistas; crear, editar y eliminar, solo los nutricionistas. *@
+   Admin y los nutricionistas; crear, solo los nutricionistas, y editar y eliminar, solo
+   quien describió el plato (RS-02, ADR-012). Eliminar pide confirmación en la fila siguiente
+   a la del plato. *@
 @page "/catalogo/platos"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>Platos</PageTitle>
 
@@ -38,7 +41,11 @@ else if (_pagina is not null)
         @if (_pagina.Data.Count == 0) { <tr><td colspan="6"><EstadoVacio Texto="No hay platos con esos filtros." /></td></tr> }
         @foreach (var plato in _pagina.Data)
         {
-            <tr><td>@plato.Nombre</td><td>@Nombre(_grupos, plato.GrupoNutricionalId)</td><td>@Nombre(_tipos, plato.TipoPreparacionId)</td><td>@Nombre(_niveles, plato.NivelCaloricoId)</td><td>@plato.CantidadDeIngredientes</td><td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary me-1" @onclick="(() => VerDetalle(plato.Id))">Detalle</button><AuthorizeView Roles="@RolesDeUsuario.Nutricionista" Context="permiso"><button class="btn btn-sm btn-outline-primary me-1" @onclick="(() => Editar(plato.Id))">Editar</button><button class="btn btn-sm btn-outline-danger" @onclick="(() => Eliminar(plato))">Eliminar</button></AuthorizeView></td></tr>
+            <tr><td>@plato.Nombre</td><td>@Nombre(_grupos, plato.GrupoNutricionalId)</td><td>@Nombre(_tipos, plato.TipoPreparacionId)</td><td>@Nombre(_niveles, plato.NivelCaloricoId)</td><td>@plato.CantidadDeIngredientes</td><td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary me-1" @onclick="(() => VerDetalle(plato.Id))">Detalle</button>@if (DescriptorDelItem.EsDescriptor(_nutricionista, plato.NutricionistaId)) { <button class="btn btn-sm btn-outline-primary me-1" @onclick="(() => Editar(plato.Id))">Editar</button><button class="btn btn-sm btn-outline-danger" @onclick="(() => PedirConfirmacion(plato))">Eliminar</button> }</td></tr>
+            @if (_porEliminar?.Id == plato.Id)
+            {
+                <tr><td colspan="6"><div id="confirmar-eliminar" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="status"><span>¿Eliminar el plato «@plato.Nombre»? No se puede deshacer.</span><span class="d-flex gap-2"><button class="btn btn-sm btn-danger" disabled="@_eliminando" @onclick="(() => ConfirmarEliminar(plato))">Sí, eliminar</button><button class="btn btn-sm btn-outline-secondary" @onclick="CancelarEliminar">No, conservarlo</button></span></div></td></tr>
+            }
         }
     </tbody></table></div>
     <PaginacionDeLista Total="_pagina.Total" PaginaActual="_pagina.Page" Tamano="_pagina.Size"
@@ -56,9 +63,13 @@ else if (_pagina is not null)
     private Guid? _nivel;
     private bool _cargando = true;
     private string? _error;
+    private Guid? _nutricionista;
+    private Plato? _porEliminar;
+    private bool _eliminando;
 
     protected override async Task OnInitializedAsync()
     {
+        _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
             _grupos = await Api.ListarGruposAsync();
@@ -95,10 +106,18 @@ else if (_pagina is not null)
     private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1), conservarFilas: true);
     private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1, conservarFilas: true);
 
-    private async Task Eliminar(Plato plato)
+    private void PedirConfirmacion(Plato plato) => _porEliminar = plato;
+    private void CancelarEliminar() => _porEliminar = null;
+
+    private async Task ConfirmarEliminar(Plato plato)
     {
+        // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
+        if (_eliminando) { return; }
+        _eliminando = true;
+        _error = null;
         try { await Api.EliminarPlatoAsync(plato.Id); await CargarPagina(_pagina?.Page ?? 1); }
         catch (ApiException ex) { _error = ex.Message; }
+        finally { _porEliminar = null; _eliminando = false; }
     }
 
     private void Nuevo() => Navegacion.NavigateTo("/catalogo/platos/nuevo");

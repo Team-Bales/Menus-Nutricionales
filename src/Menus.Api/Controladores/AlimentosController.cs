@@ -86,10 +86,12 @@ public sealed class AlimentosController(IDespachador despachador) : ControllerBa
         return NoContent();
     }
 
-    /// <summary>Elimina un alimento que no está en uso.</summary>
+    /// <summary>Elimina un alimento que no está en uso. Solo puede hacerlo quien lo describió (RS-02).</summary>
     /// <response code="204">Eliminado.</response>
     /// <response code="404">No existe.</response>
-    /// <response code="409">Es ingrediente de un plato (RR-04) o figura en un menú (RR-22).</response>
+    /// <response code="409">
+    /// El actor no es quien lo describió (RS-02), es ingrediente de un plato (RR-04) o figura en un menú (RR-22).
+    /// </response>
     [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -7,6 +7,7 @@ using Menus.Client.Administracion;
 using Menus.Client.Catalogo;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Prensa;
 using Menus.Client.Tests.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,9 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de la gestión de pacientes del issue #77.</summary>
 public sealed class PacientesTests : BunitContext
 {
+    /// <summary>El inicio muestra las novedades (#513): hace falta su API.</summary>
+    public PacientesTests() => Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+
     [Fact]
     public void Listado_muestra_nombre_edad_sala_y_cantidad_de_dietas()
     {

@@ -5,6 +5,7 @@ using Bunit.TestDoubles;
 using Menus.Client.Layout;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Prensa;
 using Menus.Client.Tests.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -17,6 +18,9 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de las pantallas de inicio y cierre de sesión (issue #75).</summary>
 public sealed class AutenticacionPagesTests : BunitContext
 {
+    /// <summary>El inicio muestra las novedades (#513): hace falta su API.</summary>
+    public AutenticacionPagesTests() => Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+
     [Fact]
     public void Login_con_credenciales_validas_guarda_el_token_y_vuelve_al_inicio()
     {

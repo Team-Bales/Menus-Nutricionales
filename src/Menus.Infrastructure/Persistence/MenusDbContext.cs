@@ -103,6 +103,9 @@ public sealed class MenusDbContext(DbContextOptions<MenusDbContext> options)
     /// <summary>Revalorizaciones solicitadas.</summary>
     public DbSet<Revalorizacion> Revalorizaciones => Set<Revalorizacion>();
 
+    /// <summary>Comunicados de la prensa interna (#513).</summary>
+    public DbSet<Comunicado> Comunicados => Set<Comunicado>();
+
     /// <summary>Usuarios para autenticación y autorización.</summary>
     public DbSet<Usuario> Usuarios => Set<Usuario>();
 

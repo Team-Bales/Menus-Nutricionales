@@ -41,6 +41,8 @@ public sealed class MainLayoutTests : BunitContext
     [InlineData("admin/nomencladores", "Nomencladores")]
     [InlineData("admin/nutricionistas", "Nutricionistas")]
     [InlineData("admin/salas", "Salas")]
+    [InlineData("admin/comunicados", "Comunicados")]
+    [InlineData("comunicados", "Comunicados")]
     [InlineData("perfil", "Mi perfil")]
     [InlineData("login", "Iniciar sesión")]
     [InlineData("admin/pacientes", "Pacientes")]

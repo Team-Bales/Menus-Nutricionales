@@ -221,6 +221,19 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 | `PUT /api/salas/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/salas/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 
+### Comunicados
+
+| Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
+|---|---|---|---|---|---|
+| `GET /api/comunicados` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/comunicados/todos` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `POST /api/comunicados` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `PUT /api/comunicados/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/comunicados/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+
+`GET /api/comunicados` devuelve solo los vigentes dirigidos al rol (#513): los de «Todos» y, además, los de «Personal»
+al Nutricionista y al Admin, o los de «Pacientes» al Paciente. `DELETE` retira el comunicado sin borrarlo.
+
 ### Nomencladores
 
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |

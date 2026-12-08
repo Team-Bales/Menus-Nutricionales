@@ -20,15 +20,15 @@ namespace Menus.Infrastructure.Mongo;
 /// </list>
 /// <para>Solo se registra si <see cref="ConciliacionOptions.Habilitada"/> es <see langword="true"/> y hay MongoDB configurado.</para>
 /// </remarks>
-/// <param name="proveedorServicios">Proveedor de servicios para crear scopes.</param>
+/// <param name="fabricaDeAmbitos">Fábrica con la que se crea un ámbito por ejecución.</param>
 /// <param name="opciones">Opciones de conciliación.</param>
 /// <param name="logger">Logger.</param>
 public sealed class ConciliacionHostedService(
-    IServiceProvider proveedorServicios,
+    IServiceScopeFactory fabricaDeAmbitos,
     IOptions<ConciliacionOptions> opciones,
     ILogger<ConciliacionHostedService> logger) : BackgroundService
 {
-    private readonly IServiceProvider _proveedorServicios = proveedorServicios;
+    private readonly IServiceScopeFactory _fabricaDeAmbitos = fabricaDeAmbitos;
     private readonly ConciliacionOptions _opciones = opciones.Value;
     private readonly ILogger<ConciliacionHostedService> _logger = logger;
 
@@ -80,7 +80,7 @@ public sealed class ConciliacionHostedService(
 
     private async Task EjecutarConciliacionAsync(CancellationToken cancellationToken)
     {
-        using var scope = _proveedorServicios.CreateScope();
+        using var scope = _fabricaDeAmbitos.CreateScope();
         var conciliador = scope.ServiceProvider.GetRequiredService<IFichasConciliador>();
 
         try

@@ -323,9 +323,13 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 ## Reglas dependientes de datos
 
 Algunas reglas de autorización dependen de los datos y viven en los casos de uso. **No todas responden 403:**
-las que lanzan `AccesoDenegadoException` dan 403, y las que lanzan `ReglaDeNegocioException` dan 409 con el
-código de la regla en el campo `regla` (RS-02, RS-03 y RS-05). Las rutas por paciente no rechazan al nutricionista:
-filtran la lista. En todas, el 404 del recurso va antes.
+las que lanzan `AccesoDenegadoException` dan 403, y las que lanzan `ReglaDeNegocioException` dan 409. Cuando la
+regla tiene código, va en el campo `regla` (RS-02, RS-03 y RS-05); `AsignarMenuHandler` rechaza la dieta sin código.
+Las rutas por paciente no rechazan al nutricionista: filtran la lista.
+
+Por lo general el 404 del recurso va antes que el rechazo. Las excepciones son `RegistrarServicioHandler` y
+`ObtenerNutricionistaHandler`, que rechazan al actor antes de leer nada, y `AsignarMenuHandler`, que rechaza la
+dieta antes de comprobar que el paciente exista.
 
 | Regla | Caso de uso | Descripción | Respuesta |
 |---|---|---|---|

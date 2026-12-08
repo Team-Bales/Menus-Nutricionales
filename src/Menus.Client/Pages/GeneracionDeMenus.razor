@@ -149,7 +149,7 @@ else
                             </td>
                             <td>
                                 <div>Cantidad total: @fila.Menu.CantidadTotalAlimentos</div>
-                                <div>Proporciones: @string.Join(", ", fila.Detalle.Distribucion.Select(d => $"{d.Nombre}: {d.Proporcion:P0}"))</div>
+                                <div>Proporciones: @string.Join(", ", fila.Detalle.Distribucion.Select(d => $"{d.Nombre}: {FormatoEsEs.Porcentaje(d.Proporcion)}"))</div>
                                 <div>Grupos: @string.Join(", ", fila.Detalle.GruposNutricionales.Select(g => g.Nombre))</div>
                             </td>
                         </tr>

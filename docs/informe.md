@@ -94,6 +94,8 @@ Cada día en que un menú asignado se sirve a un paciente queda registrado como 
 | RF-08 | El sistema registra la inscripción de pacientes en dietas. |
 
 > **RF-07 no requiere estructura nueva.** «Atender la misma dieta» es estar autorizado en ella, de modo que los menús visibles para un nutricionista se obtienen recorriendo `Nutricionista` → `Autoriza` → `Dieta` ← `PerteneceDieta` ← `Menú`. Esa autorización delimita lo que puede consultar o crear; para validar se necesita, además, `Nutricionista.EsJefe = verdadero` (RF-06).
+>
+> Desde el #476, RF-07 se cumple también en la API: los reportes C1 (`menus-automaticos`), C2 (`alimentos-mas-usados`), C4 (`desempeno-menu`) y C5 (`comparacion-dietas`) exigen `AutorizacionPorDieta` después del 404 del recurso, y `GET /api/pacientes/{id}/menus`, `/valoraciones` y `/consumos` filtran al nutricionista a las dietas que atiende (lista vacía si ninguna, nunca 403). Solo se restringe al nutricionista: el Admin sigue viendo todo y el paciente conserva su política (solo lo suyo). `C3` (dictámenes, por revisor) y `C6` (correlación, transversal por diseño) no lo exigen.
 
 **Dietas y menús**
 

@@ -8,6 +8,7 @@
 @inject IPanelPacienteApi Api
 @inject AuthenticationStateProvider EstadoDeAutenticacion
 @inject IAdministracionApi Administracion
+@inject TimeProvider Tiempo
 
 <PageTitle>Mi atención nutricional</PageTitle>
 
@@ -33,10 +34,6 @@ else
 
     <div class="no-print">
         <AvisoDeError Mensaje="@_error" />
-        @if (!string.IsNullOrWhiteSpace(_aviso))
-        {
-            <div class="alert alert-success" role="status">@_aviso</div>
-        }
     </div>
 
     <div class="row g-3 mb-4" aria-label="Resumen de atención">
@@ -61,7 +58,7 @@ else
                     }
                     @if (_abierto == menu.Id)
                     {
-                        <form id="formulario-consumo" class="mt-3 no-print" @onsubmit="RegistrarConsumo">
+                        <form id="formulario-consumo" class="mt-3 no-print" novalidate @onsubmit="RegistrarConsumo">
                             <div class="mb-2">
                                 <label class="form-label" for="fecha-consumo">Día en que te lo sirvieron</label>
                                 <input id="fecha-consumo" type="date" class="form-control" max="@Hoy.ToString("yyyy-MM-dd")"
@@ -82,6 +79,10 @@ else
                             </div>
                         </form>
                     }
+                    @if (ResultadoDe(menu.Id, AccionDelPanel.Consumo) is { } aviso)
+                    {
+                        <div class="alert @(aviso.EsError ? "alert-danger" : "alert-success") mt-3 mb-0 no-print" role="@(aviso.EsError ? "alert" : "status")">@aviso.Mensaje</div>
+                    }
                     </div></article> }</div>
             }
         </div>
@@ -97,10 +98,14 @@ else
             else { var grupos = GrupoDeValoraciones.PorDieta(_valoraciones, _menus, _dietas); <div class="d-grid gap-4">@for (var g = 0; g < grupos.Count; g++) { var grupo = grupos[g]; <section class="patient-assessment-group"><h3 class="h6 mb-2">@grupo.Nombre</h3><div class="d-grid gap-3">@for (var v = 0; v < grupo.Valoraciones.Count; v++) { var valoracion = grupo.Valoraciones[v]; <div class="patient-assessment"><div><strong>@valoracion.Resultado?.Nombre</strong><div class="small text-muted">@valoracion.FechaValoracion.ToLocalTime().ToString("dd/MM/yyyy")</div><a class="small no-print" href="valoraciones/@valoracion.Id/explicacion" aria-label="@($"Ver explicación de la valoración {valoracion.Resultado?.Nombre ?? "sin resultado"} del {valoracion.FechaValoracion.ToLocalTime():dd/MM/yyyy}")">Ver explicación</a></div><div class="d-flex flex-column align-items-end gap-2"><span class="badge @ClaseResultado(valoracion.Resultado?.Valor)">@valoracion.Resultado?.Valor / 5</span>
                 @if (valoracion.RevalorizacionPendiente || _solicitadas.Contains(valoracion.Id))
                 {
-                    <span class="small text-muted">Revalorización solicitada</span>
                     @if (_yaPendientes.TryGetValue(valoracion.Id, out var yaPendiente))
                     {
+                        <span class="small text-muted">Revalorización solicitada</span>
                         <span class="text-danger small text-end" role="alert">@yaPendiente</span>
+                    }
+                    else
+                    {
+                        <span class="small text-success" role="status">Revalorización solicitada.</span>
                     }
                 }
                 else if (_nutricionistas.Count == 0)
@@ -129,6 +134,10 @@ else
                             <button type="button" class="btn btn-primary" disabled="@_enviando" @onclick="() => ConfirmarRevalorizacion(valoracion)">Confirmar</button>
                             <button type="button" class="btn btn-outline-secondary" @onclick="CerrarRevalorizacion">Cancelar</button>
                         </div>
+                        @if (ResultadoDe(valoracion.Id, AccionDelPanel.Revalorizacion) is { } aviso)
+                        {
+                            <div class="alert alert-danger py-1 px-2 small mb-0 no-print" role="alert">@aviso.Mensaje</div>
+                        }
                     </div>
                 }
                 else
@@ -156,12 +165,15 @@ else
     private Guid _nutricionistaSeleccionado;
     private string? _error;
     private string? _errorNutricionistas;
-    private string? _aviso;
+    private ResultadoDeAccion? _avisoDeAccion;
     private bool _cargando = true;
     private bool _cargado;
     private bool _enviando;
 
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    /// <summary>Fecha de "hoy" en UTC, para coincidir con la API. La API trabaja en UTC y las fechas
+    /// del input type="date" se interpretan como fechas de calendario sin zona horaria.
+    /// Se obtiene del reloj inyectado (TimeProvider) para poder controlarlo en las pruebas.</summary>
+    private DateOnly Hoy => DateOnly.FromDateTime(Tiempo.GetUtcNow().UtcDateTime);
 
     protected override async Task OnInitializedAsync()
     {
@@ -214,8 +226,7 @@ else
 
     private void AbrirConsumo(MenuDetalle menu)
     {
-        _error = null;
-        _aviso = null;
+        LimpiarAvisoDeAccion();
         _abierto = menu.Id;
         _consumo = new ConsumoDelPacienteFormulario
         {
@@ -224,7 +235,11 @@ else
         };
     }
 
-    private void CerrarConsumo() => _abierto = null;
+    private void CerrarConsumo()
+    {
+        LimpiarAvisoDeAccion();
+        _abierto = null;
+    }
 
     private void CambiarFecha(ChangeEventArgs e)
     {
@@ -237,7 +252,7 @@ else
 
     private async Task RegistrarConsumo()
     {
-        _aviso = null;
+        LimpiarAvisoDeAccion();
         // Solo se envía con el formulario abierto.
         var abierto = _abierto!.Value;
         var menu = _menus.First(m => m.Id == abierto);
@@ -245,35 +260,34 @@ else
         // Las mismas reglas que comprueba la API (RS-14 y un servicio por día), para avisar antes de enviar.
         if (_consumo.Fecha > Hoy)
         {
-            _error = "La fecha del consumo no puede ser futura.";
+            MostrarAvisoDeAccion(AccionDelPanel.Consumo, menu.Id, "La fecha del consumo no puede ser futura.", true);
             return;
         }
 
         if (AprobadoEl(menu) is { } aprobado && _consumo.Fecha < aprobado)
         {
-            _error = $"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.";
+            MostrarAvisoDeAccion(AccionDelPanel.Consumo, menu.Id, $"El menú se aprobó el {aprobado:dd/MM/yyyy}: no puede servirse antes.", true);
             return;
         }
 
         if (_servicios.Any(s => s.MenuId == menu.Id && s.Fecha == _consumo.Fecha))
         {
-            _error = $"Ya registraste el consumo del {_consumo.Fecha:dd/MM/yyyy}.";
+            MostrarAvisoDeAccion(AccionDelPanel.Consumo, menu.Id, $"Ya registraste el consumo del {_consumo.Fecha:dd/MM/yyyy}.", true);
             return;
         }
 
-        await EnviarAsync(async () =>
+        await EnviarAsync(AccionDelPanel.Consumo, menu.Id, async () =>
         {
             await Api.RegistrarConsumoAsync(menu.Id, _pacienteId, _consumo);
             _abierto = null;
             await Cargar();
-            _aviso = "Consumo registrado.";
+            MostrarAvisoDeAccion(AccionDelPanel.Consumo, menu.Id, "Consumo registrado.", false);
         });
     }
 
     private void AbrirRevalorizacion(ValoracionDePaciente valoracion)
     {
-        _error = null;
-        _aviso = null;
+        LimpiarAvisoDeAccion();
         _valoracionAbiertaId = valoracion.Id;
         // Por defecto queda elegido el nutricionista que emitió la valoración.
         _nutricionistaSeleccionado = valoracion.NutricionistaId;
@@ -281,9 +295,9 @@ else
 
     private void CerrarRevalorizacion()
     {
+        LimpiarAvisoDeAccion();
         _valoracionAbiertaId = Guid.Empty;
         _nutricionistaSeleccionado = Guid.Empty;
-        _error = null;
     }
 
     private void CambiarNutricionista(ChangeEventArgs e)
@@ -296,14 +310,13 @@ else
 
     private async Task ConfirmarRevalorizacion(ValoracionDePaciente valoracion)
     {
-        _aviso = null;
+        LimpiarAvisoDeAccion();
 
-        await EnviarAsync(async () =>
+        await EnviarAsync(AccionDelPanel.Revalorizacion, valoracion.Id, async () =>
         {
             try
             {
                 await Api.SolicitarRevalorizacionAsync(valoracion.Id, _nutricionistaSeleccionado);
-                _aviso = "Revalorización solicitada.";
             }
             catch (ApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
             {
@@ -317,8 +330,8 @@ else
         });
     }
 
-    /// <summary>Envía una sola vez aunque se pulse dos veces.</summary>
-    private async Task EnviarAsync(Func<Task> accion)
+    /// <summary>Envía una sola vez aunque se pulse dos veces y deja el resultado junto al control que lo originó.</summary>
+    private async Task EnviarAsync(AccionDelPanel accion, Guid id, Func<Task> enviar)
     {
         if (_enviando)
         {
@@ -326,8 +339,22 @@ else
         }
 
         _enviando = true;
-        await EjecutarAsync(accion);
-        _enviando = false;
+        try
+        {
+            await enviar();
+        }
+        catch (ApiException ex)
+        {
+            MostrarAvisoDeAccion(accion, id, ex.Message, true);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            MostrarAvisoDeAccion(accion, id, MensajesDeConexion.SinServidor, true);
+        }
+        finally
+        {
+            _enviando = false;
+        }
     }
 
     /// <summary>Ejecuta una llamada a la API y muestra su error, o el de conexión si no hubo respuesta.</summary>
@@ -358,4 +385,23 @@ else
 
     /// <summary>El color sigue al resultado (1 a 5): malo en rojo, normal en amarillo y bueno en verde.</summary>
     private static string ClaseResultado(int? valor) => valor switch { >= 4 => "badge-success", 3 => "badge-warning", _ => "badge-danger" };
+
+    /// <summary>Resultado de una acción del panel, solo si corresponde al control indicado.</summary>
+    private ResultadoDeAccion? ResultadoDe(Guid id, AccionDelPanel accion)
+        => _avisoDeAccion is { } aviso && aviso.Accion == accion && aviso.Id == id ? aviso : null;
+
+    private void MostrarAvisoDeAccion(AccionDelPanel accion, Guid id, string mensaje, bool esError)
+        => _avisoDeAccion = new(accion, id, mensaje, esError);
+
+    private void LimpiarAvisoDeAccion() => _avisoDeAccion = null;
+
+    /// <summary>Acción del panel a la que pertenece un aviso.</summary>
+    private enum AccionDelPanel
+    {
+        Consumo,
+        Revalorizacion,
+    }
+
+    /// <summary>Resultado de una acción, para mostrarlo junto al control que la originó.</summary>
+    private sealed record ResultadoDeAccion(AccionDelPanel Accion, Guid Id, string Mensaje, bool EsError);
 }

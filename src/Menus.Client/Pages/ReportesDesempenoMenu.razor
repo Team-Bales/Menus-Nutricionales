@@ -98,7 +98,7 @@ else if (_filas is not null)
                                 <td>@fila.ServiciosConConsumo</td>
                                 <td>@fila.Aceptaciones</td>
                                 <td>@fila.Rechazos</td>
-                                <td>@(fila.TasaAceptacion is { } tasa ? $"{tasa:P0}" : "—")</td>
+                                <td>@(fila.TasaAceptacion is { } tasa ? FormatoEsEs.Porcentaje(tasa) : "—")</td>
                             </tr>
                         }
                     </tbody>

@@ -711,6 +711,36 @@ public sealed class FichaNutricionalTests : BunitContext
     }
 
     [Fact]
+    public void La_porcion_de_referencia_se_lee_en_es_ES_con_cualquier_idioma_del_navegador()
+    {
+        var culturaOriginal = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+            api.FichaAlimento = api.FichaAlimento! with { PorcionReferencia = new PorcionReferencia(2.5, "g") };
+            Services.AddSingleton<ICatalogoApi>(api);
+            EntrarComoNutricionistaDescriptor();
+
+            var cut = Render<FichaComponent>(
+                ps => ps
+                    .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                    .Add(p => p.Clase, ClaseDeItem.Alimento)
+                    .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.Contains("2,5 g", cut.Markup);
+                Assert.DoesNotContain("2.5 g", cut.Markup);
+            });
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culturaOriginal;
+        }
+    }
+
+    [Fact]
     public void Editor_renombra_clave_de_un_bloque()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);

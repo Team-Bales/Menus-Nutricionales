@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Bunit;
 using Bunit.TestDoubles;
@@ -14,7 +15,51 @@ public sealed class DetallePlatoTests : BunitContext
     /// <summary>Las páginas del catálogo exigen un rol; las pruebas entran como Nutricionista.</summary>
     public DetallePlatoTests()
     {
-        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+        _autorizacion = AddAuthorization();
+        _autorizacion.SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+    }
+
+    private readonly BunitAuthorizationContext _autorizacion;
+
+    [Fact]
+    public void El_admin_ve_los_ingredientes_con_la_cantidad_en_es_ES_pero_no_puede_quitarlos()
+    {
+        _autorizacion.SetRoles(RolesDeUsuario.Admin);
+        var api = new CatalogoApiFalsa();
+        api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [new(CatalogoApiFalsa.AlimentoId, "Avena", 1.5m)] };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("<td>1,5</td>", cut.Markup);
+            Assert.DoesNotContain("Quitar", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Si_la_api_no_devuelve_el_plato_ni_un_error_muestra_el_aviso_por_defecto()
+    {
+        var api = new CatalogoApiFalsa { PlatoDetalle = null! };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains("No se pudo cargar el plato.", cut.Markup));
+    }
+
+    [Fact]
+    public void Un_plato_sin_ingredientes_muestra_la_tabla_vacia()
+    {
+        var api = new CatalogoApiFalsa();
+        api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [] };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+        Assert.DoesNotContain("Quitar", cut.Markup);
     }
 
     [Fact]
@@ -30,6 +75,31 @@ public sealed class DetallePlatoTests : BunitContext
             Assert.Contains("Avena", cut.Markup);
             Assert.Contains("100", cut.Markup);
         });
+    }
+
+    [Fact]
+    public void La_cantidad_de_un_ingrediente_se_escribe_en_es_ES_con_cualquier_idioma_del_navegador()
+    {
+        var anterior = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            var api = new CatalogoApiFalsa();
+            api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [new(CatalogoApiFalsa.AlimentoId, "Avena", 0.5m)] };
+            Services.AddSingleton<ICatalogoApi>(api);
+
+            var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.Contains("<td>0,5</td>", cut.Markup);
+                Assert.DoesNotContain("<td>0.5</td>", cut.Markup);
+            });
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = anterior;
+        }
     }
 
     [Fact]

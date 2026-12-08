@@ -1,7 +1,8 @@
 @* Detalle de un paciente (/admin/pacientes/{id}), para Admin y nutricionistas: sus datos, sus dietas
    inscritas, la inscripción en otra dieta y, solo para el Admin, la baja de una dieta. El nutricionista
    solo entra si el paciente está en alguna de sus dietas, y solo puede inscribirlo en ellas. Después de
-   cada cambio vuelve a cargar el detalle desde la API. Debajo, sus menús asignados: el nutricionista asigna menús
+   cada cambio vuelve a cargar el detalle desde la API. El consentimiento para la IA lo gestionan el Admin y el
+   nutricionista que atiende al paciente, como la API (#478): el que no lo atiende ni siquiera ve el detalle. Debajo, sus menús asignados: el nutricionista asigna menús
    y registra servicios solo de las dietas del paciente que atiende (#390). *@
 @page "/admin/pacientes/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]

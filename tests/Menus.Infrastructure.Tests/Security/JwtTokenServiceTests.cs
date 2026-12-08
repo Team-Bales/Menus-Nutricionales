@@ -147,6 +147,18 @@ public sealed class JwtTokenServiceTests
         Assert.Throws<InvalidOperationException>(() => new JwtTokenService(Options.Create(options)));
     }
 
+    [Theory]
+    [InlineData("change_me_to_a_long_random_secret_at_least_32_bytes")]
+    [InlineData("cambiar_por_un_secreto_aleatorio_largo_y_seguro")]
+    public void Constructor_ClaveDeEjemplo_ThrowsInvalidOperationException(string key)
+    {
+        var options = new JwtOptions { Key = key, Issuer = Issuer, Audience = Audience, ExpiresMinutes = 60 };
+
+        var error = Assert.Throws<InvalidOperationException>(() => new JwtTokenService(Options.Create(options)));
+
+        Assert.Contains("marcador de ejemplo", error.Message);
+    }
+
     [Fact]
     public void Emitir_IncluyeLaAudienciaConfigurada()
     {

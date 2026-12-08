@@ -799,7 +799,7 @@ hr { border-color: var(--border); opacity: 1; }
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow-xs);
-    overflow: hidden;
+    overflow-x: auto;
 }
 
 .table {

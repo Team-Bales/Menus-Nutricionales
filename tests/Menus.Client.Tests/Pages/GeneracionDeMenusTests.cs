@@ -99,6 +99,44 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
+    public void Generar_con_cantidad_total_no_numerica_no_envia_la_solicitud_y_muestra_el_aviso_en_espanol()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        cut.Find("#cantidad").Change("abc");
+        cut.Find("#porcentaje-0").Change("100");
+        cut.Find("#grupo-0").Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("La cantidad total tiene que ser un número entero.", cut.Markup);
+            Assert.Null(api.UltimaSolicitud);
+        });
+    }
+
+    [Fact]
+    public void Generar_con_porcentaje_no_numerico_no_envia_la_solicitud_y_muestra_el_aviso_en_espanol()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        cut.Find("#cantidad").Change("12");
+        cut.Find("#porcentaje-0").Change("abc");
+        cut.Find("#grupo-0").Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("El porcentaje tiene que ser un número entero.", cut.Markup);
+            Assert.Null(api.UltimaSolicitud);
+        });
+    }
+
+    [Fact]
     public void Marcar_y_desmarcar_un_grupo_lo_agrega_y_lo_quita()
     {
         var (api, _) = Servicios();

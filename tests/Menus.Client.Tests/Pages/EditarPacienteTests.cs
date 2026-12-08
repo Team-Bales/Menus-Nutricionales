@@ -62,6 +62,20 @@ public sealed class EditarPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Edad_no_numerica_no_actualiza_al_paciente_y_muestra_el_aviso_en_espanol()
+    {
+        var cut = Render<EditarPaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForElement("#sala");
+
+        cut.Find("#edad").Change("abc");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
+        Assert.Null(_api.PacienteActualizado);
+        Assert.Equal(0, _api.Actualizaciones);
+    }
+
+    [Fact]
     public void Los_errores_422_de_la_api_se_muestran_junto_al_campo()
     {
         _api.ErrorAlActualizar = new ApiException(

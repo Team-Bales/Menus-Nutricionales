@@ -356,9 +356,9 @@ else
         }
     }
 
-    private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1));
+    private Task PaginaAnterior() => CargarPagina(Math.Max(1, _pagina!.Page - 1));
 
-    private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1);
+    private Task PaginaSiguiente() => CargarPagina(_pagina!.Page + 1);
 
     private Task CargarPagina(int page)
     {

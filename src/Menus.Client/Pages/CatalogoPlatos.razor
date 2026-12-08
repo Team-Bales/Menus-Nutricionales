@@ -103,8 +103,8 @@ else if (_pagina is not null)
 
     private Task AplicarFiltros() => CargarPagina(1);
     private async Task LimpiarFiltros() { _grupo = _tipo = _nivel = null; await CargarPagina(1); }
-    private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1), conservarFilas: true);
-    private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1, conservarFilas: true);
+    private Task PaginaAnterior() => CargarPagina(Math.Max(1, _pagina!.Page - 1), conservarFilas: true);
+    private Task PaginaSiguiente() => CargarPagina(_pagina!.Page + 1, conservarFilas: true);
 
     private void PedirConfirmacion(Plato plato) => _porEliminar = plato;
     private void CancelarEliminar() => _porEliminar = null;

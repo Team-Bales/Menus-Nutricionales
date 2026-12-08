@@ -31,6 +31,17 @@ public sealed class PaginacionDeListaTests : BunitContext
     }
 
     [Fact]
+    public void Con_tamano_invalido_no_divide_por_cero_y_muestra_una_sola_pagina()
+    {
+        var cut = Render<PaginacionDeLista>(p => p
+            .Add(c => c.Total, 25)
+            .Add(c => c.PaginaActual, 1)
+            .Add(c => c.Tamano, 0));
+
+        Assert.Contains("Página 1 de 1", cut.Markup);
+    }
+
+    [Fact]
     public void Deshabilita_anterior_en_la_primera_pagina_y_siguiente_en_la_ultima()
     {
         var primera = Render<PaginacionDeLista>(p => p

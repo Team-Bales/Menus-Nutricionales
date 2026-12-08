@@ -77,6 +77,31 @@ public sealed class AlmacenDeFichasEnMongoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Guardar_y_leer_un_decimal_lo_devuelve_con_su_representacion_mas_corta()
+    {
+        var plato = Guid.NewGuid();
+        var original = FichaDePlato(plato, Guid.NewGuid(), 486) with
+        {
+            Macronutrientes = new JsonObject
+            {
+                ["energiaKcal"] = 486,
+                ["proteinasG"] = 2.7,
+                ["carbohidratosG"] = 28.2,
+                ["grasasG"] = 0.3,
+                ["fibraG"] = 0.4,
+            },
+        };
+
+        await Almacen().GuardarAsync(original, CancellationToken.None);
+        var leida = await Almacen().ObtenerAsync(ClaseDeItem.Plato, plato, CancellationToken.None);
+
+        Assert.NotNull(leida);
+        Assert.Equal(
+            """{"energiaKcal":486,"proteinasG":2.7,"carbohidratosG":28.2,"grasasG":0.3,"fibraG":0.4}""",
+            leida!.Macronutrientes!.ToJsonString());
+    }
+
+    [Fact]
     public async Task Guardar_dos_veces_reemplaza_la_ficha_sin_crear_otra_y_conserva_el_id()
     {
         var plato = Guid.NewGuid();

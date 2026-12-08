@@ -96,4 +96,54 @@ public sealed class AlmacenDeFichasTests
         Assert.Equal(original.ActualizadoEn, leida.ActualizadoEn);
         Assert.Equal(DateTimeKind.Utc, leida.ActualizadoEn.Kind);
     }
+
+    [Fact]
+    public void Al_leer_un_bloque_los_decimales_salen_con_su_representacion_mas_corta()
+    {
+        var documento = new FichaNutricionalDocumento
+        {
+            Origen = new OrigenFicha { Tabla = "Plato", Id = PlatoId.ToString("D") },
+            Tipo = "compuesto",
+            Macronutrientes = new BsonDocument
+            {
+                ["energiaKcal"] = 130,
+                ["proteinasG"] = 2.7,
+                ["carbohidratosG"] = 28.2,
+                ["grasasG"] = 0.3,
+                ["fibraG"] = 0.4,
+            },
+            ActualizadoEn = DateTime.UtcNow,
+        };
+
+        var ficha = AlmacenDeFichasEnMongo.ADto(PlatoId, documento);
+
+        Assert.Equal(
+            """{"energiaKcal":130,"proteinasG":2.7,"carbohidratosG":28.2,"grasasG":0.3,"fibraG":0.4}""",
+            ficha.Macronutrientes!.ToJsonString());
+    }
+
+    [Fact]
+    public void Al_leer_un_bloque_no_cambia_textos_booleanos_listas_ni_objetos_anidados()
+    {
+        var documento = new FichaNutricionalDocumento
+        {
+            Origen = new OrigenFicha { Tabla = "Plato", Id = PlatoId.ToString("D") },
+            Tipo = "compuesto",
+            Macronutrientes = new BsonDocument
+            {
+                ["texto"] = "sin cambios",
+                ["flag"] = true,
+                ["nulo"] = BsonNull.Value,
+                ["lista"] = new BsonArray { 1, 2.5 },
+                ["anidado"] = new BsonDocument { ["x"] = 0.1, ["entero"] = 7 },
+            },
+            ActualizadoEn = DateTime.UtcNow,
+        };
+
+        var ficha = AlmacenDeFichasEnMongo.ADto(PlatoId, documento);
+
+        Assert.Equal(
+            """{"texto":"sin cambios","flag":true,"nulo":null,"lista":[1,2.5],"anidado":{"x":0.1,"entero":7}}""",
+            ficha.Macronutrientes!.ToJsonString());
+    }
 }

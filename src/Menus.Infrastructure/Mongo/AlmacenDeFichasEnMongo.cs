@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Menus.Application.Catalogo.Fichas;
 using Menus.Application.Comun;
@@ -100,8 +101,36 @@ public sealed class AlmacenDeFichasEnMongo(MenusMongoContext contexto) : IAlmace
     private static BsonDocument? ABson(JsonObject? bloque)
         => bloque is null ? null : BsonDocument.Parse(bloque.ToJsonString());
 
+    /// <summary>
+    /// Convierte el subdocumento a JSON y reescribe cada número con su representación más corta. El escritor de
+    /// MongoDB usa 17 cifras para los <c>double</c> (ida y vuelta exacta), así que sin esto la API devuelve
+    /// <c>2.7000000000000002</c> en lugar de <c>2.7</c> (#505). Los enteros se conservan como enteros.
+    /// </summary>
     private static JsonObject? AJson(BsonDocument? bloque)
-        => bloque is null ? null : JsonNode.Parse(bloque.ToJson(JsonRelajado))!.AsObject();
+        => bloque is null ? null : ACorto(JsonNode.Parse(bloque.ToJson(JsonRelajado)))!.AsObject();
+
+    private static JsonNode? ACorto(JsonNode? nodo) => nodo switch
+    {
+        JsonObject objeto => new JsonObject(objeto.Select(p => KeyValuePair.Create(p.Key, ACorto(p.Value)))),
+        JsonArray arreglo => new JsonArray(arreglo.Select(ACorto).ToArray()),
+        JsonValue valor => ACorto(valor),
+        _ => nodo,
+    };
+
+    private static JsonNode? ACorto(JsonValue valor)
+    {
+        if (valor.GetValueKind() == JsonValueKind.Number)
+        {
+            if (valor.TryGetValue<long>(out var entero))
+            {
+                return JsonValue.Create(entero);
+            }
+
+            return JsonValue.Create(valor.GetValue<double>());
+        }
+
+        return valor.DeepClone();
+    }
 
     private static FilterDefinition<FichaNutricionalDocumento> PorOrigen(ClaseDeItem clase, Guid itemId)
     {

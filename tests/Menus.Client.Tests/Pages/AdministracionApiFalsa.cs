@@ -33,6 +33,9 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public ApiException? ErrorAlGuardarSala { get; set; }
     public ApiException? ErrorAlEliminarSala { get; set; }
     public (Guid? Especialidad, int Page, int Size)? UltimaConsultaNutricionistas { get; private set; }
+
+    /// <summary>Si es verdadero, el listado de nutricionistas devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarNutricionistasComoLaApi { get; set; }
     public (Guid? Sala, Guid? Dieta, int Page, int Size)? UltimaConsultaPacientes { get; private set; }
     public Guid? NutricionistaConsultado { get; private set; }
     public Guid? PacienteConsultado { get; private set; }
@@ -64,9 +67,12 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public Task<Pagina<Nutricionista>> ListarNutricionistasAsync(Guid? especialidadId, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaNutricionistas = (especialidadId, page, size);
+        IReadOnlyList<Nutricionista> datos = PaginarNutricionistasComoLaApi
+            ? [.. Nutricionistas.Skip((page - 1) * size).Take(size)]
+            : [.. Nutricionistas];
         return ErrorDeConexionAlListarNutricionistas is not null
             ? Task.FromException<Pagina<Nutricionista>>(ErrorDeConexionAlListarNutricionistas)
-            : Resultado(ErrorAlListarNutricionistas ?? Error, new Pagina<Nutricionista>([.. Nutricionistas], Nutricionistas.Count, page, size));
+            : Resultado(ErrorAlListarNutricionistas ?? Error, new Pagina<Nutricionista>(datos, Nutricionistas.Count, page, size));
     }
 
     public Task<Pagina<Paciente>> ListarPacientesAsync(Guid? salaId, Guid? dietaId, int page, int size, CancellationToken ct = default)

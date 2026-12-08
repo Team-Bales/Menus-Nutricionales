@@ -67,7 +67,10 @@ public sealed class MongoSinRespuestaTests
             _ =>
             {
                 intentos++;
-                if (intentos < 3) throw new TimeoutException("sin mongo");
+                if (intentos < 3)
+                {
+                    throw new TimeoutException("sin mongo");
+                }
                 return Task.CompletedTask;
             },
             registro,

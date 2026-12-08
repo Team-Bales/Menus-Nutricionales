@@ -148,7 +148,7 @@ public sealed class DependencyInjectionTests
     }
 
     [Fact]
-    public void AddInfrastructure_ConMongo_RegistraElBorradoCoordinadoYElAlmacenDeFichas()
+    public void AddInfrastructure_ConMongo_RegistraElAlmacenDeFichas()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -159,7 +159,6 @@ public sealed class DependencyInjectionTests
         using var scope = provider.CreateScope();
 
         Assert.IsType<FichaNutricionalStore>(scope.ServiceProvider.GetRequiredService<IFichaNutricionalStore>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IFichaNutricionalStore>());
     }
 
     [Fact]

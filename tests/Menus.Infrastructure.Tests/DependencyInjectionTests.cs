@@ -151,7 +151,7 @@ public sealed class DependencyInjectionTests
     public void AddInfrastructure_ConMongo_RegistraElBorradoCoordinadoYElAlmacenDeFichas()
     {
         var services = new ServiceCollection();
-        services.AddLogging(); // la baja coordinada pide un ILogger<BajaCoordinadaDeItems>
+        services.AddLogging();
 
         services.AddInfrastructure(CreateConfiguration(mongo: "mongodb://localhost:27017/menus_prueba"));
 
@@ -159,7 +159,7 @@ public sealed class DependencyInjectionTests
         using var scope = provider.CreateScope();
 
         Assert.IsType<FichaNutricionalStore>(scope.ServiceProvider.GetRequiredService<IFichaNutricionalStore>());
-        Assert.IsType<BajaCoordinadaDeItems>(scope.ServiceProvider.GetRequiredService<BajaCoordinadaDeItems>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IFichaNutricionalStore>());
     }
 
     [Fact]

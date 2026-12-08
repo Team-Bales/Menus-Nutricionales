@@ -6,7 +6,7 @@ namespace Menus.Infrastructure.Mongo;
 /// </summary>
 /// <remarks>
 /// Va aparte de <see cref="IFichaNutricionalStore"/> para no obligar a cambiar las implementaciones de esa interfaz que
-/// solo necesitan el borrado (por ejemplo, los almacenes de prueba de <see cref="BajaCoordinadaDeItems"/>).
+/// solo necesitan el borrado en pruebas.
 /// </remarks>
 public interface IDesgloseDeIngredientes
 {

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Catalogo;
@@ -10,11 +11,18 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de <see cref="CatalogoAlimentos"/>: filtros, paginación y navegación (issue #65).</summary>
 public sealed class CatalogoAlimentosTests : BunitContext
 {
-    /// <summary>Las páginas del catálogo exigen un rol; las pruebas entran como Nutricionista.</summary>
+    /// <summary>
+    /// Las páginas del catálogo exigen un rol; las pruebas entran como el nutricionista que describió los ítems del
+    /// falso (RS-02).
+    /// </summary>
     public CatalogoAlimentosTests()
     {
-        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims([new Claim(ClaimsDeSesion.EntidadId, CatalogoApiFalsa.Descriptor.ToString())]);
     }
+
+    private static AngleSharp.Dom.IElement Boton(IRenderedComponent<CatalogoAlimentos> cut, string texto)
+        => cut.FindAll("button").Single(b => b.TextContent.Trim() == texto);
 
     [Fact]
     public void Filtrar_pide_la_pagina_con_los_filtros_elegidos()
@@ -82,7 +90,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     }
 
     [Fact]
-    public void Eliminar_quita_el_alimento_y_recarga_la_pagina_actual()
+    public void Eliminar_pide_confirmacion_y_solo_borra_al_confirmar()
     {
         var api = new CatalogoApiFalsa();
         Services.AddSingleton<ICatalogoApi>(api);
@@ -92,7 +100,63 @@ public sealed class CatalogoAlimentosTests : BunitContext
 
         cut.Find("button.btn-outline-danger").Click();
 
+        Assert.Contains("¿Eliminar el alimento «Avena»?", cut.Find("#confirmar-eliminar").TextContent);
+        Assert.Null(api.UltimoEliminado);
+
+        Boton(cut, "Sí, eliminar").Click();
+
         cut.WaitForAssertion(() => Assert.Equal(CatalogoApiFalsa.AlimentoId, api.UltimoEliminado));
+        Assert.Empty(cut.FindAll("#confirmar-eliminar"));
+    }
+
+    [Fact]
+    public void Conservarlo_cierra_la_confirmacion_sin_borrar()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoAlimentos>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+
+        cut.Find("button.btn-outline-danger").Click();
+        Boton(cut, "No, conservarlo").Click();
+
+        Assert.Empty(cut.FindAll("#confirmar-eliminar"));
+        Assert.Null(api.UltimoEliminado);
+    }
+
+    [Fact]
+    public void Un_error_al_eliminar_se_muestra_y_cierra_la_confirmacion()
+    {
+        var api = new CatalogoApiFalsa { ErrorAlEliminar = ErrorDePrueba.Conflicto("El alimento es ingrediente de algún plato.") };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoAlimentos>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+
+        cut.Find("button.btn-outline-danger").Click();
+        Boton(cut, "Sí, eliminar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("El alimento es ingrediente de algún plato.", cut.Markup));
+        Assert.Empty(cut.FindAll("#confirmar-eliminar"));
+    }
+
+    [Fact]
+    public void Editar_y_eliminar_solo_aparecen_en_los_alimentos_que_describio_el_nutricionista()
+    {
+        // RS-02 (ADR-012): la API rechaza editar o eliminar un alimento ajeno, así que no se ofrece.
+        var api = new CatalogoApiFalsa();
+        api.Alimentos.Add(new(Guid.NewGuid(), "Arroz", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid()));
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoAlimentos>();
+        cut.WaitForAssertion(() => Assert.Contains("Arroz", cut.Markup));
+
+        var botones = cut.FindAll("tbody tr").ToDictionary(
+            fila => fila.QuerySelector("td")!.TextContent.Trim(),
+            fila => fila.QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ToArray());
+        Assert.Equal(["Ver", "Editar", "Eliminar"], botones["Avena"]);
+        Assert.Equal(["Ver"], botones["Arroz"]);
     }
 
     [Fact]

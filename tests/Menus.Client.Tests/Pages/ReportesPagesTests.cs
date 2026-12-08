@@ -648,6 +648,7 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("La dieta no tiene menús.", cut.Markup));
+        Assert.Contains("Genera un menú para la dieta antes de consultar su desempeño.", cut.Markup);
     }
 
     [Fact]
@@ -982,7 +983,7 @@ public sealed class ReportesPagesTests : BunitContext
         cut.Find($"#dieta-{_catalogo.Dietas[1].Id}").Change(false);
         cut.FindAll("button").Single(boton => boton.TextContent == "Comparar").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Elegí al menos dos dietas para comparar.", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("Elige al menos dos dietas para comparar.", cut.Markup));
         Assert.DoesNotContain("Distribución por grupo nutricional", cut.Markup);
 
         cut.Find($"#dieta-{_catalogo.Dietas[1].Id}").Change(true);

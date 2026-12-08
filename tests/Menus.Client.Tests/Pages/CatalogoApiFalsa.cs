@@ -20,20 +20,23 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public static readonly Guid Programa = Guid.Parse("88888888-8888-8888-8888-888888888888");
     public static readonly Guid Especialidad = Guid.Parse("99999999-9999-9999-9999-999999999999");
 
+    /// <summary>Nutricionista que describió los ítems de este falso (RS-02).</summary>
+    public static readonly Guid Descriptor = Guid.Parse("dddddddd-0000-0000-0000-000000000001");
+
     public List<Nomenclador> Grupos { get; set; } = [new(Grupo, "Cereales")];
     public List<Nomenclador> Tipos { get; set; } = [new(Tipo, "Plato fuerte")];
     public List<Nomenclador> Niveles { get; set; } = [new(Nivel, "Medio")];
     public List<Nomenclador> Restricciones { get; set; } = [new(Restriccion, "Sin gluten")];
     public List<Nomenclador> Programas { get; set; } = [new(Programa, "Atención primaria")];
     public List<Nomenclador> Especialidades { get; set; } = [new(Especialidad, "Nutrición clínica")];
-    public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())];
+    public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Descriptor)];
     /// <summary>Si es verdadero, el listado de platos devuelve solo la página pedida, como la API.</summary>
     public bool PaginarPlatos { get; set; }
 
-    public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), 2)];
+    public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Descriptor, 2)];
     public List<Dieta> Dietas { get; set; } = [new(DietaId, "Dieta basal", Programa, 1, 1)];
-    public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), [new(AlimentoId, "Avena", 100m)]);
-    public Alimento Alimento { get; set; } = new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid());
+    public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Descriptor, [new(AlimentoId, "Avena", 100m)]);
+    public Alimento Alimento { get; set; } = new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Descriptor);
     public DietaDetalle DietaDetalle { get; set; } = new(DietaId, "Dieta basal", Programa, [new(Grupo, TipoCobertura.Requerido)], [Restriccion]);
     public Guid IdCreado { get; set; } = Guid.NewGuid();
 

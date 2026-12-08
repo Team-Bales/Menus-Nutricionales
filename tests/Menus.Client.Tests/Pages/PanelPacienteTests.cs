@@ -909,6 +909,19 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Un_menu_de_una_dieta_de_baja_no_ofrece_registrar_consumo_y_lo_explica()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api, administracion: AdministracionConDietas((DietaHipo, "Dieta hipocalórica")));
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "Ya no estás inscrito en esta dieta: no se pueden registrar consumos.", cut.Markup));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Registrar consumo");
+    }
+
+    [Fact]
     public void Usa_fecha_utc_para_hoy_y_no_fecha_local()
     {
         // Simula un usuario en UTC-5 (p. ej. Bogotá): su "hoy" local puede ser
@@ -1088,7 +1101,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         public List<MenuDetalle> Menus { get; set; } =
         [
-            new(MenuFinal, Guid.NewGuid(), DateTime.UtcNow.AddDays(-20), new(Guid.NewGuid(), "Ana"), true, 2, "Final",
+            new(MenuFinal, CatalogoApiFalsa.DietaId, DateTime.UtcNow.AddDays(-20), new(Guid.NewGuid(), "Ana"), true, 2, "Final",
                 new(new(Guid.NewGuid(), "Marta"), DateTime.UtcNow.Date.AddDays(-5), true, null), null, [], [],
                 [new(Pollo, "Pollo"), new(Arroz, "Arroz")]),
         ];

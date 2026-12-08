@@ -54,7 +54,15 @@ else
                 <div class="row g-3">@foreach (var menu in _menus) { <article class="col-12 col-lg-6"><div class="patient-menu-card"><div class="d-flex justify-content-between gap-2 align-items-start mb-3"><div><h3 class="h6 mb-1">Menú del @menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")</h3><p class="small text-muted mb-0">Preparado por @menu.Creador.Nombre</p></div><span class="badge @ClaseEstado(menu.Estado)">@menu.Estado</span></div><p class="small text-muted mb-2">@menu.CantidadTotalAlimentos ítems · @(menu.EsAutomatico ? "Generado automáticamente" : "Confección manual")</p><div class="d-flex flex-wrap gap-2">@foreach (var item in menu.Items) { <span class="chip">@item.Nombre</span> }</div>
                     @if (menu.Estado == "Final" && _abierto != menu.Id)
                     {
-                        <button type="button" class="btn btn-outline-primary btn-sm mt-3 no-print" @onclick="@(() => AbrirConsumo(menu))">Registrar consumo</button>
+                        @* Tras darse de baja de una dieta ya no se registran consumos de sus menús (RS-04). *@
+                        @if (_dietas.Any(d => d.Id == menu.DietaId))
+                        {
+                            <button type="button" class="btn btn-outline-primary btn-sm mt-3 no-print" @onclick="@(() => AbrirConsumo(menu))">Registrar consumo</button>
+                        }
+                        else
+                        {
+                            <p class="small text-muted mt-3 mb-0 no-print">Ya no estás inscrito en esta dieta: no se pueden registrar consumos.</p>
+                        }
                     }
                     @if (_abierto == menu.Id)
                     {

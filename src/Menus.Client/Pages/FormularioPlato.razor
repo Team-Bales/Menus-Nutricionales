@@ -1,12 +1,15 @@
 @* Alta (/catalogo/platos/nuevo) y reclasificación (/catalogo/platos/{id}/editar) de
    un plato, solo nutricionistas. El alta lleva los ingredientes iniciales: al menos
    uno, sin repetir y con cantidad mayor que cero. Al editar solo cambia la
-   clasificación; la composición se administra desde el detalle. *@
+   clasificación; la composición se administra desde el detalle. Editar es solo de quien
+   describió el plato (RS-02): a otro nutricionista que llega por la URL se le avisa en
+   vez de mostrarle el formulario. *@
 @page "/catalogo/platos/nuevo"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/platos/{Id:guid}/editar"
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>@(_esEdicion ? "Editar plato" : "Nuevo plato")</PageTitle>
 
@@ -17,6 +20,11 @@
 </div>
 
 @if (_cargando) { <EstadoDeCarga Texto="Cargando formulario…" /> }
+else if (_descriptor is Guid descriptor && !DescriptorDelItem.EsDescriptor(_nutricionista, descriptor))
+{
+    <div id="sin-permiso" class="alert alert-warning">Solo el nutricionista que describió «@_formulario.Nombre» puede editarlo.</div>
+    <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Volver al listado</button>
+}
 else
 {
     <AvisoDeError Mensaje="@_error" />
@@ -66,11 +74,15 @@ else
     private bool _guardando;
     private string? _error;
     private bool _esEdicion => Id is not null;
+    private Guid? _nutricionista;
+    private Guid? _descriptor;
 
     protected override async Task OnParametersSetAsync()
     {
         _cargando = true;
         _error = null;
+        _descriptor = null;
+        _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
             _grupos = await Api.ListarGruposAsync();
@@ -83,6 +95,7 @@ else
                 _formulario.GrupoNutricionalId = plato.GrupoNutricionalId;
                 _formulario.TipoPreparacionId = plato.TipoPreparacionId;
                 _formulario.NivelCaloricoId = plato.NivelCaloricoId;
+                _descriptor = plato.NutricionistaId;
             }
             else
             {

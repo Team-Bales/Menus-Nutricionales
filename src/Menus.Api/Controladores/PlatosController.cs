@@ -90,10 +90,13 @@ public sealed class PlatosController(IDespachador despachador) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Elimina un plato que no figura en ningún menú; su composición se borra con él.</summary>
+    /// <summary>
+    /// Elimina un plato que no figura en ningún menú; su composición se borra con él. Solo puede hacerlo quien lo
+    /// describió (RS-02).
+    /// </summary>
     /// <response code="204">Eliminado.</response>
     /// <response code="404">No existe.</response>
-    /// <response code="409">Figura en algún menú (RR-22).</response>
+    /// <response code="409">El actor no es quien lo describió (RS-02) o figura en algún menú (RR-22).</response>
     [Authorize(Policy = Politicas.SoloNutricionista)]
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

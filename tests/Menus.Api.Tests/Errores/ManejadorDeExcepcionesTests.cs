@@ -3,7 +3,9 @@ using FluentValidation;
 using FluentValidation.Results;
 using Menus.Api.Errores;
 using Menus.Application.Comun;
+using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
+using Menus.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -126,6 +128,35 @@ public sealed class ManejadorDeExcepcionesTests
 
         Assert.Equal(status, problema.Status);
         Assert.DoesNotContain("detalle interno", problema.Detail);
+    }
+
+    [Fact]
+    public void El_indice_de_una_sola_revalorizacion_pendiente_es_409_con_el_mensaje_de_la_regla()
+    {
+        // #497: dos solicitudes simultáneas pasan la comprobación del caso de uso y la segunda choca con el índice.
+        var error = new PostgresException(
+            "duplicate key value violates unique constraint", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation,
+            constraintName: RevalorizacionRepository.IndicePendienteUnica);
+
+        var problema = ManejadorDeExcepciones.Traducir(new DbUpdateException("fallo al guardar", error));
+
+        Assert.Equal(StatusCodes.Status409Conflict, problema.Status);
+        Assert.Equal(Revalorizacion.MensajePendienteDuplicada, problema.Detail);
+        Assert.Equal(Revalorizacion.ReglaPendienteUnica, problema.Extensions["regla"]);
+    }
+
+    [Fact]
+    public void Otro_indice_unico_sigue_con_el_mensaje_generico()
+    {
+        var error = new PostgresException(
+            "duplicate key value violates unique constraint", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation,
+            constraintName: "ux_usuarios_email");
+
+        var problema = ManejadorDeExcepciones.Traducir(new DbUpdateException("fallo al guardar", error));
+
+        Assert.Equal(StatusCodes.Status409Conflict, problema.Status);
+        Assert.Equal("Ya existe un registro con esos datos.", problema.Detail);
+        Assert.False(problema.Extensions.ContainsKey("regla"));
     }
 
     [Fact]

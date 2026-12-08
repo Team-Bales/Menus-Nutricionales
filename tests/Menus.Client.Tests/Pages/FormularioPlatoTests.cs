@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Pages;
@@ -9,6 +10,31 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de <see cref="FormularioPlato"/> (alta y edición, issue #65).</summary>
 public sealed class FormularioPlatoTests : BunitContext
 {
+    /// <summary>Las pruebas entran como el nutricionista que describió el plato del falso (RS-02).</summary>
+    public FormularioPlatoTests()
+    {
+        _autorizacion = AddAuthorization();
+        _autorizacion.SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims([new Claim(ClaimsDeSesion.EntidadId, CatalogoApiFalsa.Descriptor.ToString())]);
+    }
+
+    private readonly BunitAuthorizationContext _autorizacion;
+
+    [Fact]
+    public void Otro_nutricionista_que_abre_la_edicion_por_url_ve_un_aviso_y_no_el_formulario()
+    {
+        // RS-02: la API rechazaría el guardado; se avisa antes de que lo intente.
+        _autorizacion.SetClaims([new Claim(ClaimsDeSesion.EntidadId, Guid.NewGuid().ToString())]);
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "Solo el nutricionista que describió «Avena con leche» puede editarlo.", cut.Find("#sin-permiso").TextContent));
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Volver al listado");
+    }
+
     [Fact]
     public void Nuevo_crea_el_plato_con_la_clasificacion_y_el_ingrediente_elegidos()
     {
@@ -108,6 +134,31 @@ public sealed class FormularioPlatoTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("sin repetir", cut.Markup));
         Assert.Null(api.UltimaClasificacionCreada);
+    }
+
+    [Fact]
+    public void Nuevo_con_cantidad_no_numerica_no_crea_el_plato_y_muestra_el_aviso_en_espanol()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
+        cut.WaitForElement("#nombre");
+
+        cut.Find("#nombre").Change("Avena con leche");
+        cut.Find("#grupo").Change(CatalogoApiFalsa.Grupo.ToString());
+        cut.Find("#tipo").Change(CatalogoApiFalsa.Tipo.ToString());
+        cut.Find("#nivel").Change(CatalogoApiFalsa.Nivel.ToString());
+        cut.Find("#alimento-0").Change(CatalogoApiFalsa.AlimentoId.ToString());
+        cut.Find("#cantidad-0").Change("abc");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("La cantidad tiene que ser un número.", cut.Markup);
+            Assert.Null(api.UltimaClasificacionCreada);
+            Assert.Null(api.UltimosIngredientesCreados);
+        });
     }
 
     [Fact]

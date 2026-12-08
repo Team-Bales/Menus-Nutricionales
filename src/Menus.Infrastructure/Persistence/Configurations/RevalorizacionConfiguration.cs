@@ -1,4 +1,5 @@
 using Menus.Domain.Entidades;
+using Menus.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -39,6 +40,17 @@ internal sealed class RevalorizacionConfiguration : IEntityTypeConfiguration<Rev
             .WithMany()
             .HasForeignKey(r => r.ValoracionRevisadaId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // El índice de la FK, explícito: el parcial de abajo es de la misma columna y EF lo daría por cubierto, pero no
+        // incluye las atendidas.
+        builder.HasIndex(r => r.ValoracionRevisadaId, "IX_revalorizaciones_valoracion_revisada_id");
+
+        // ...pero de a una: a lo sumo una pendiente por valoración (RS-20, #497). El índice es parcial, solo para las
+        // pendientes, así que una vez atendida se puede pedir otra. Cubre dos solicitudes simultáneas, que pasan la
+        // comprobación del caso de uso antes de guardar; el manejador de errores reconoce su nombre.
+        builder.HasIndex(r => r.ValoracionRevisadaId, RevalorizacionRepository.IndicePendienteUnica)
+            .IsUnique()
+            .HasFilter("valoracion_generada_id IS NULL");
 
         // Genera: (0,1) en los dos lados, así que la FK es única y admite nulos (RK-11)
         builder.HasOne<ValoracionNutricional>()

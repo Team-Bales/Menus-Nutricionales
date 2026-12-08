@@ -226,6 +226,21 @@ public sealed class FormularioPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Edad_no_numerica_no_registra_al_paciente_y_muestra_el_aviso_en_espanol()
+    {
+        var api = Servicios();
+        var cut = Render<FormularioPaciente>();
+        cut.WaitForElement("#sala");
+
+        Completar(cut, edad: "abc");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
+        Assert.Equal(0, api.Registros);
+        Assert.Null(api.PacienteRegistrado);
+    }
+
+    [Fact]
     public void Muestra_a_la_vez_todos_los_errores_del_formulario_vacio()
     {
         var api = Servicios();

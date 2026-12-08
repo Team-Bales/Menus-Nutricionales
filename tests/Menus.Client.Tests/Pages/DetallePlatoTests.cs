@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Bunit;
 using Bunit.TestDoubles;
@@ -12,14 +13,50 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de <see cref="DetallePlato"/>: composición y gestión de ingredientes (issue #65).</summary>
 public sealed class DetallePlatoTests : BunitContext
 {
-    /// <summary>Las páginas del catálogo exigen un rol; las pruebas entran como Nutricionista.</summary>
+    /// <summary>
+    /// Las páginas del catálogo exigen un rol; las pruebas entran como el nutricionista que describió el plato del
+    /// falso (RS-02).
+    /// </summary>
     public DetallePlatoTests()
     {
         _autorizacion = AddAuthorization();
-        _autorizacion.SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+        _autorizacion.SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims([new Claim(ClaimsDeSesion.EntidadId, CatalogoApiFalsa.Descriptor.ToString())]);
     }
 
     private readonly BunitAuthorizationContext _autorizacion;
+
+    [Fact]
+    public void Otro_nutricionista_ve_la_composicion_pero_no_puede_cambiarla_ni_reclasificar()
+    {
+        // RS-02 y ADR-012: solo quien describió el plato cambia su clasificación o su composición.
+        _autorizacion.SetClaims([new Claim(ClaimsDeSesion.EntidadId, Guid.NewGuid().ToString())]);
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains("<td>Avena</td>", cut.Markup));
+        var botones = cut.FindAll("button").Select(b => b.TextContent.Trim()).ToArray();
+        Assert.DoesNotContain("Editar clasificación", botones);
+        Assert.DoesNotContain("Quitar", botones);
+        Assert.DoesNotContain("Agregar", botones);
+        Assert.DoesNotContain("Agregar ingrediente", cut.Markup);
+        Assert.Contains("Volver", botones);
+    }
+
+    [Fact]
+    public void Quien_describio_el_plato_puede_reclasificar_y_cambiar_la_composicion()
+    {
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+
+        cut.WaitForAssertion(() => Assert.Contains("<td>Avena</td>", cut.Markup));
+        var botones = cut.FindAll("button").Select(b => b.TextContent.Trim()).ToArray();
+        Assert.Contains("Editar clasificación", botones);
+        Assert.Contains("Quitar", botones);
+        Assert.Contains("Agregar", botones);
+    }
 
     [Fact]
     public void El_admin_ve_los_ingredientes_con_la_cantidad_en_es_ES_pero_no_puede_quitarlos()
@@ -168,6 +205,30 @@ public sealed class DetallePlatoTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Selecciona un alimento y una cantidad mayor que cero.", cut.Markup));
         Assert.Null(api.UltimoIngredienteAgregado);
+    }
+
+    [Fact]
+    public void Agregar_con_cantidad_no_numerica_muestra_el_aviso_en_espanol_y_no_guarda()
+    {
+        var alimentoNuevoId = Guid.NewGuid();
+        var api = new CatalogoApiFalsa
+        {
+            Alimentos = [new(alimentoNuevoId, "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())]
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+
+        cut.Find("#alimento").Change(alimentoNuevoId.ToString());
+        cut.Find("#cantidad").Change("abc");
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("La cantidad tiene que ser un número.", cut.Markup);
+            Assert.Null(api.UltimoIngredienteAgregado);
+        });
     }
 
     [Fact]

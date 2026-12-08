@@ -36,9 +36,9 @@ public sealed class HomeTests : BunitContext
         return Render<Home>();
     }
 
-    private void Servicios(ICatalogoApi catalogo, IInicioApi inicio)
+    private void Servicios(CatalogoApiFalsa catalogo, IInicioApi inicio)
     {
-        Services.AddSingleton(catalogo);
+        Services.AgregarCatalogo(catalogo);
         Services.AddSingleton(inicio);
     }
 

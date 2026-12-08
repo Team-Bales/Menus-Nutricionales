@@ -8,7 +8,7 @@
 @using System.Security.Claims
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
-@inject ICatalogoApi Catalogo
+@inject IDietasApi Catalogo
 @inject IMenusApi Menus
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado

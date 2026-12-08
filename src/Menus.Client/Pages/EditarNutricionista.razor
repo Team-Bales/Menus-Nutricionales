@@ -3,7 +3,7 @@
 @page "/admin/nutricionistas/{Id:guid}/editar"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
 @inject IAdministracionApi Api
-@inject ICatalogoApi Catalogo
+@inject INomencladoresApi Catalogo
 @inject NavigationManager Navegacion
 
 <PageTitle>Editar nutricionista</PageTitle>

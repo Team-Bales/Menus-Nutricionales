@@ -4,7 +4,8 @@
    un número no se agrega (#516). *@
 @page "/catalogo/platos/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
-@inject ICatalogoApi Api
+@inject IAlimentosApi alimentosApi
+@inject IPlatosApi platosApi
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider Autenticacion
 
@@ -45,8 +46,8 @@ else { <AvisoDeError Mensaje="@(_error ?? "No se pudo cargar el plato.")" /> }
         _error = null;
         try
         {
-            _plato = await Api.ObtenerPlatoAsync(Id);
-            _alimentos = await Api.ListarTodosLosAlimentosAsync();
+            _plato = await platosApi.ObtenerPlatoAsync(Id);
+            _alimentos = await alimentosApi.ListarTodosLosAlimentosAsync();
         }
         catch (ApiException ex) { _error = ex.Message; }
         finally { _cargando = false; }
@@ -55,13 +56,13 @@ else { <AvisoDeError Mensaje="@(_error ?? "No se pudo cargar el plato.")" /> }
     private async Task Agregar()
     {
         if (_nuevoIngrediente.AlimentoId == Guid.Empty || _nuevoIngrediente.Cantidad <= 0) { _error = "Selecciona un alimento y una cantidad mayor que cero."; return; }
-        try { await Api.AgregarIngredienteAsync(Id, _nuevoIngrediente); _nuevoIngrediente.AlimentoId = Guid.Empty; _nuevoIngrediente.Cantidad = 1m; await Cargar(); }
+        try { await platosApi.AgregarIngredienteAsync(Id, _nuevoIngrediente); _nuevoIngrediente.AlimentoId = Guid.Empty; _nuevoIngrediente.Cantidad = 1m; await Cargar(); }
         catch (ApiException ex) { _error = ex.Message; }
     }
 
     private async Task Quitar(Ingrediente ingrediente)
     {
-        try { await Api.QuitarIngredienteAsync(Id, ingrediente.AlimentoId); await Cargar(); }
+        try { await platosApi.QuitarIngredienteAsync(Id, ingrediente.AlimentoId); await Cargar(); }
         catch (ApiException ex) { _error = ex.Message; }
     }
 

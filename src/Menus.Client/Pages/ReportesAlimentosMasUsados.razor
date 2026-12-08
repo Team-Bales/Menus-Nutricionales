@@ -4,7 +4,7 @@
 @page "/reportes/alimentos-mas-usados"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
-@inject ICatalogoApi Catalogo
+@inject IDietasApi Catalogo
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
 @using System.Globalization

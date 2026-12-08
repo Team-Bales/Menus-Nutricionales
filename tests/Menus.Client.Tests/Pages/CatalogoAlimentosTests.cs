@@ -28,7 +28,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Filtrar_pide_la_pagina_con_los_filtros_elegidos()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -50,7 +50,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Limpiar_filtros_los_resetea_y_recarga_la_primera_pagina()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -72,7 +72,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Paginacion_anterior_y_siguiente_cambian_de_pagina()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -127,7 +127,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         // En una página larga, un aviso arriba quedaría fuera de la vista de quien pulsó en las últimas filas.
         var api = new CatalogoApiFalsa();
         api.Alimentos.Add(new(Guid.NewGuid(), "Arroz", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor));
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Arroz", cut.Markup));
@@ -146,7 +146,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     {
         // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
         var api = new CatalogoApiFalsa { PausaAlEliminar = new TaskCompletionSource() };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -165,7 +165,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Eliminar_pide_confirmacion_y_solo_borra_al_confirmar()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -185,7 +185,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Conservarlo_cierra_la_confirmacion_sin_borrar()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -201,7 +201,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Un_error_al_eliminar_se_muestra_y_cierra_la_confirmacion()
     {
         var api = new CatalogoApiFalsa { ErrorAlEliminar = ErrorDePrueba.Conflicto("El alimento es ingrediente de algún plato.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -219,7 +219,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         // RS-02 (ADR-012): la API rechaza editar o eliminar un alimento ajeno, así que no se ofrece.
         var api = new CatalogoApiFalsa();
         api.Alimentos.Add(new(Guid.NewGuid(), "Arroz", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid()));
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Arroz", cut.Markup));
@@ -234,7 +234,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     [Fact]
     public void Nuevo_y_editar_navegan_a_las_rutas_correctas()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<CatalogoAlimentos>();
@@ -253,7 +253,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         // CargarPagina corre después y resetea _error, así que la página sigue siendo usable aunque
         // los selectores de filtro queden vacíos.
         var api = new CatalogoApiFalsa { ErrorAlCargarNomencladores = ErrorDePrueba.Conflicto("No se pudieron cargar los nomencladores.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
 
@@ -265,7 +265,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_cargar_los_alimentos()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarAlimento = ErrorDePrueba.Conflicto("No se pudieron cargar los alimentos.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
 
@@ -276,7 +276,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     public void Sin_resultados_muestra_la_fila_vacia()
     {
         var api = new CatalogoApiFalsa { Alimentos = [] };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
 
@@ -286,7 +286,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
     [Fact]
     public void Ver_navega_al_detalle_del_alimento()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<CatalogoAlimentos>();

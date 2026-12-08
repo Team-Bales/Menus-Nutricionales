@@ -7,7 +7,9 @@
 @page "/catalogo/platos/nuevo"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/platos/{Id:guid}/editar"
-@inject ICatalogoApi Api
+@inject IAlimentosApi alimentosApi
+@inject INomencladoresApi nomencladoresApi
+@inject IPlatosApi platosApi
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider Autenticacion
 
@@ -85,12 +87,12 @@ else
         _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
-            _grupos = await Api.ListarGruposAsync();
-            _tipos = await Api.ListarTiposPreparacionAsync();
-            _niveles = await Api.ListarNivelesCaloricosAsync();
+            _grupos = await nomencladoresApi.ListarGruposAsync();
+            _tipos = await nomencladoresApi.ListarTiposPreparacionAsync();
+            _niveles = await nomencladoresApi.ListarNivelesCaloricosAsync();
             if (Id is Guid id)
             {
-                var plato = await Api.ObtenerPlatoAsync(id);
+                var plato = await platosApi.ObtenerPlatoAsync(id);
                 _formulario.Nombre = plato.Nombre;
                 _formulario.GrupoNutricionalId = plato.GrupoNutricionalId;
                 _formulario.TipoPreparacionId = plato.TipoPreparacionId;
@@ -99,7 +101,7 @@ else
             }
             else
             {
-                _alimentos = await Api.ListarTodosLosAlimentosAsync();
+                _alimentos = await alimentosApi.ListarTodosLosAlimentosAsync();
             }
         }
         catch (ApiException ex) { _error = ex.Message; }
@@ -121,8 +123,8 @@ else
         _error = null;
         try
         {
-            if (Id is Guid id) await Api.ActualizarPlatoAsync(id, _formulario);
-            else await Api.CrearPlatoAsync(_formulario, _ingredientes);
+            if (Id is Guid id) await platosApi.ActualizarPlatoAsync(id, _formulario);
+            else await platosApi.CrearPlatoAsync(_formulario, _ingredientes);
             Volver();
         }
         catch (ApiException ex) { _error = ex.Message; }

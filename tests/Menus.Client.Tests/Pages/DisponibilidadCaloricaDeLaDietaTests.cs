@@ -12,7 +12,7 @@ public sealed class DisponibilidadCaloricaDeLaDietaTests : BunitContext
 {
     private readonly CatalogoApiFalsa _api = new();
 
-    public DisponibilidadCaloricaDeLaDietaTests() => Services.AddSingleton<ICatalogoApi>(_api);
+    public DisponibilidadCaloricaDeLaDietaTests() => Services.AgregarCatalogo(_api);
 
     [Fact]
     public void Muestra_los_tres_niveles_con_los_compatibles_y_la_distribucion_de_los_menus_finales()

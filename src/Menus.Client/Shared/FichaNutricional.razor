@@ -72,7 +72,7 @@ else if (_editando)
                 </div>
                 <div class="input-group mt-2">
                     <input type="text" class="form-control" placeholder="Nuevo alérgeno"
-                           @bind="_nuevoAlergeno" @onkeypress="AgregarAlergenoAlEnter" />
+                           @bind="_nuevoAlergeno" @bind:event="oninput" @onkeypress="AgregarAlergenoAlEnter" />
                     <button class="btn btn-outline-secondary" type="button" @onclick="AgregarAlergeno">Agregar</button>
                 </div>
             </div>

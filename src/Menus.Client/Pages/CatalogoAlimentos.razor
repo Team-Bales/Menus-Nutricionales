@@ -1,10 +1,12 @@
 @* Banco de alimentos (/catalogo/alimentos), paginado y filtrable por grupo, tipo de
-   preparación y nivel calórico. Lo ven el Admin y los nutricionistas; crear, editar y
-   eliminar, solo los nutricionistas. *@
+   preparación y nivel calórico. Lo ven el Admin y los nutricionistas; crear, solo los
+   nutricionistas, y editar y eliminar, solo quien describió el alimento (RS-02, ADR-012).
+   Eliminar pide confirmación en la fila siguiente a la del alimento. *@
 @page "/catalogo/alimentos"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>Alimentos</PageTitle>
 
@@ -86,12 +88,27 @@ else if (_pagina is not null)
                         <td>@Nombre(_niveles, alimento.NivelCaloricoId)</td>
                         <td class="text-end text-nowrap">
                             <button class="btn btn-sm btn-outline-secondary me-2" @onclick="(() => Ver(alimento.Id))">Ver</button>
-                            <AuthorizeView Roles="@RolesDeUsuario.Nutricionista" Context="permiso">
+                            @if (DescriptorDelItem.EsDescriptor(_nutricionista, alimento.NutricionistaId))
+                            {
                                 <button class="btn btn-sm btn-outline-primary me-2" @onclick="(() => Editar(alimento.Id))">Editar</button>
-                                <button class="btn btn-sm btn-outline-danger" @onclick="(() => Eliminar(alimento))">Eliminar</button>
-                            </AuthorizeView>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="(() => PedirConfirmacion(alimento))">Eliminar</button>
+                            }
                         </td>
                     </tr>
+                    @if (_porEliminar?.Id == alimento.Id)
+                    {
+                        <tr>
+                            <td colspan="5">
+                                <div id="confirmar-eliminar" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="status">
+                                    <span>¿Eliminar el alimento «@alimento.Nombre»? No se puede deshacer.</span>
+                                    <span class="d-flex gap-2">
+                                        <button class="btn btn-sm btn-danger" disabled="@_eliminando" @onclick="(() => ConfirmarEliminar(alimento))">Sí, eliminar</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="CancelarEliminar">No, conservarlo</button>
+                                    </span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>
@@ -115,9 +132,13 @@ else if (_pagina is not null)
     private Guid? _nivel;
     private bool _cargando = true;
     private string? _error;
+    private Guid? _nutricionista;
+    private Alimento? _porEliminar;
+    private bool _eliminando;
 
     protected override async Task OnInitializedAsync()
     {
+        _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         await CargarNomencladores();
         await CargarPagina(1);
     }
@@ -165,8 +186,19 @@ else if (_pagina is not null)
     private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1));
     private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1);
 
-    private async Task Eliminar(Alimento alimento)
+    private void PedirConfirmacion(Alimento alimento) => _porEliminar = alimento;
+
+    private void CancelarEliminar() => _porEliminar = null;
+
+    private async Task ConfirmarEliminar(Alimento alimento)
     {
+        // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
+        if (_eliminando)
+        {
+            return;
+        }
+
+        _eliminando = true;
         _error = null;
         try
         {
@@ -176,6 +208,11 @@ else if (_pagina is not null)
         catch (ApiException ex)
         {
             _error = ex.Message;
+        }
+        finally
+        {
+            _porEliminar = null;
+            _eliminando = false;
         }
     }
 

@@ -12,6 +12,33 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de <see cref="FormularioAlimento"/> (alta y edición, issue #65).</summary>
 public sealed class FormularioAlimentoTests : BunitContext
 {
+    /// <summary>Las pruebas entran como el nutricionista que describió el alimento del falso (RS-02).</summary>
+    public FormularioAlimentoTests()
+    {
+        _autorizacion = AddAuthorization();
+        _autorizacion.SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims([new Claim(ClaimsDeSesion.EntidadId, CatalogoApiFalsa.Descriptor.ToString())]);
+    }
+
+    private readonly BunitAuthorizationContext _autorizacion;
+
+    [Fact]
+    public void Otro_nutricionista_que_abre_la_edicion_por_url_ve_un_aviso_y_no_el_formulario()
+    {
+        // RS-02: la API rechazaría el guardado; se avisa antes de que lo intente.
+        _autorizacion.SetClaims([new Claim(ClaimsDeSesion.EntidadId, Guid.NewGuid().ToString())]);
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "Solo el nutricionista que describió «Avena» puede editarlo.", cut.Find("#sin-permiso").TextContent));
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Empty(cut.FindAll("button[type=submit]"));
+        Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Volver al listado");
+    }
+
     [Fact]
     public void Nuevo_crea_el_alimento_con_la_clasificacion_elegida_y_vuelve_al_listado()
     {
@@ -205,8 +232,6 @@ public sealed class FormularioAlimentoTests : BunitContext
                 null)
         };
         Services.AddSingleton<ICatalogoApi>(api);
-        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
-            .SetClaims([new Claim("entidad_id", api.Alimento.NutricionistaId.ToString())]);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
         cut.WaitForElement("#nombre");

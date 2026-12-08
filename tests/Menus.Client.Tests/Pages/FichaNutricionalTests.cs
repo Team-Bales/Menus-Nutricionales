@@ -288,7 +288,7 @@ public sealed class FichaNutricionalTests : BunitContext
 
         // Agregar un alérgeno.
         var nuevoAlergenoInput = cut.Find("input[placeholder='Nuevo alérgeno']");
-        nuevoAlergenoInput.Change("lactosa");
+        nuevoAlergenoInput.Input("lactosa");
         // El botón "Agregar" del alérgeno es el que tiene ese texto exacto (no "Agregar fila").
         var agregarButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
         agregarButton.Click();
@@ -811,12 +811,12 @@ public sealed class FichaNutricionalTests : BunitContext
         var agregar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
 
         // Alérgeno vacío: no se agrega.
-        nuevoAlergeno.Change("");
+        nuevoAlergeno.Input("");
         agregar.Click();
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
 
         // Alérgeno duplicado ("gluten" ya existe): no se agrega.
-        nuevoAlergeno.Change("gluten");
+        nuevoAlergeno.Input("gluten");
         agregar.Click();
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
     }
@@ -867,7 +867,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
-        nuevoAlergeno.Change("lactosa");
+        nuevoAlergeno.Input("lactosa");
         nuevoAlergeno.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
 
         cut.WaitForAssertion(() => Assert.Contains("lactosa", cut.Markup));
@@ -1090,7 +1090,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
-        nuevoAlergeno.Change("");
+        nuevoAlergeno.Input("");
         nuevoAlergeno.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));

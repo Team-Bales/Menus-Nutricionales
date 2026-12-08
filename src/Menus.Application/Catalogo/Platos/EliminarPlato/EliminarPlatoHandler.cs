@@ -7,10 +7,11 @@ using Menus.Domain.Excepciones;
 namespace Menus.Application.Catalogo.Platos.EliminarPlato;
 
 /// <summary>
-/// Elimina el plato si no está en uso; su composición se borra en cascada (RX-02), y después su ficha nutricional
-/// (RM-09).
+/// Elimina el plato si lo describió el actor y no está en uso; su composición se borra en cascada (RX-02), y después
+/// su ficha nutricional (RM-09).
 /// </summary>
 /// <remarks>
+/// Solo lo elimina quien lo describió: RS-02 ampliada a la eliminación (ADR-012). Se comprueba antes que el uso.
 /// El uso se comprueba antes para dar un mensaje claro; la clave foránea en <c>RESTRICT</c> sigue siendo la última
 /// barrera (ADR-010, §3). La ficha se borra después de confirmar (ADR-010, §5). También invalida la
 /// disponibilidad calórica de todas las dietas (informe, «Consultas recurrentes»; #101): la baja de un ítem del
@@ -22,14 +23,17 @@ internal sealed class EliminarPlatoHandler(
     IDietaRepository dietas,
     IUnitOfWork unidadDeTrabajo,
     IFichasNutricionales fichas,
-    ICache cache) : IHandler<EliminarPlatoCommand, Unidad>
+    ICache cache,
+    IActorActual actor) : IHandler<EliminarPlatoCommand, Unidad>
 {
     /// <exception cref="NoEncontradoException">Si el plato no existe.</exception>
-    /// <exception cref="ReglaDeNegocioException">Si figura en algún menú (RR-22).</exception>
+    /// <exception cref="ReglaDeNegocioException">Si el actor no lo describió (RS-02) o si figura en algún menú (RR-22).</exception>
     public async Task<Unidad> HandleAsync(EliminarPlatoCommand solicitud, CancellationToken ct)
     {
         var plato = await platos.GetByIdAsync(solicitud.Id, ct)
             ?? throw new NoEncontradoException("plato", solicitud.Id);
+
+        ReglasDelDescriptor.ExigirParaEliminar(plato, actor.Id);
 
         if (await items.FiguraEnAlgunMenuAsync(plato.Id, ct))
         {

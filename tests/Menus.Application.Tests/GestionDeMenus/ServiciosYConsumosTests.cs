@@ -271,6 +271,8 @@ public sealed class ServiciosYConsumosTests
         Assert.Equal("RS-04", error.Regla);
         Assert.Contains("RS-04", error.Message);
         Assert.Contains("inscrito", error.Message);
+        // El mensaje lo lee el paciente: sin identificadores internos.
+        Assert.DoesNotContain(_paciente.Id.ToString(), error.Message);
         Assert.Equal(confirmacionesAntes, _banco.UnidadDeTrabajo.Confirmaciones);
         Assert.Empty(menu.Asignaciones.Single(a => a.PacienteId == _paciente.Id).Servicios);
     }

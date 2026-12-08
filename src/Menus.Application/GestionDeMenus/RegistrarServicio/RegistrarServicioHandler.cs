@@ -60,7 +60,7 @@ internal sealed class RegistrarServicioHandler(
         if (paciente.Dietas.All(d => d.DietaId != menu.DietaId))
         {
             throw new ReglaDeNegocioException(
-                $"El paciente {paciente.Id} no está inscrito en la dieta del menú (RS-04): " +
+                "El paciente no está inscrito en la dieta del menú (RS-04): " +
                 "tras darse de baja de una dieta ya no se pueden registrar servicios de sus menús, " +
                 "aunque tenga menús asignados o servicios pendientes por registrar.",
                 "RS-04");

@@ -36,6 +36,19 @@ public sealed class MenusDelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Un_menu_de_una_dieta_de_baja_no_ofrece_registrar_servicio()
+    {
+        var api = Servicios();
+        api.MenusDelPaciente = [MenusApiFalsa.MenuAsignado(MenuFinal)];
+
+        // El paciente ya no está inscrito en ninguna dieta (RS-04).
+        var cut = Render<MenusDelPaciente>(ps => ps.Add(p => p.PacienteId, PacienteId).Add(p => p.PuedeGestionar, true));
+
+        cut.WaitForAssertion(() => Assert.Contains("Dieta en la que ya no está inscrito", cut.Markup));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Registrar servicio");
+    }
+
+    [Fact]
     public void Sin_menus_asignados_usa_el_estado_vacio()
     {
         Servicios();

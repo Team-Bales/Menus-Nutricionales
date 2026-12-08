@@ -117,7 +117,8 @@ public sealed class Paciente : Entity<Guid>
     /// <remarks>
     /// Las asignaciones ya hechas y los servicios ya registrados no cambian: se conserva el historial.
     /// Que el paciente esté inscrito en la dieta del menú se comprueba al asignarlo (RS-04) y, tras esta baja,
-    /// también al registrar un servicio (<see cref="Menu.RegistrarServicio"/>), por lo que ya no se registran
+    /// también al registrar un servicio (lo hace el caso de uso antes de llamar a
+    /// <see cref="Menu.RegistrarServicio"/>, que no conoce las dietas del paciente), por lo que ya no se registran
     /// servicios nuevos de los menús de esta dieta, ni siquiera días anteriores con retraso; no se guarda fecha
     /// de baja (no hay columna ni migración) y esa consecuencia es aceptada a propósito.
     /// </remarks>

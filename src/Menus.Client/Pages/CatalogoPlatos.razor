@@ -31,7 +31,7 @@
     </div>
 </div>
 
-@if (_cargando) { <EstadoDeCarga Texto="Cargando platos…" /> }
+@if (_cargando && _pagina is null) { <EstadoDeCarga Texto="Cargando platos…" /> }
 else if (_pagina is not null)
 {
     <div class="table-responsive data-table"><table class="table table-hover align-middle"><thead><tr><th>Nombre</th><th>Grupo nutricional</th><th>Tipo</th><th>Nivel calórico</th><th>Ingredientes</th><th class="text-end">Acciones</th></tr></thead><tbody>
@@ -41,7 +41,9 @@ else if (_pagina is not null)
             <tr><td>@plato.Nombre</td><td>@Nombre(_grupos, plato.GrupoNutricionalId)</td><td>@Nombre(_tipos, plato.TipoPreparacionId)</td><td>@Nombre(_niveles, plato.NivelCaloricoId)</td><td>@plato.CantidadDeIngredientes</td><td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary me-1" @onclick="(() => VerDetalle(plato.Id))">Detalle</button><AuthorizeView Roles="@RolesDeUsuario.Nutricionista" Context="permiso"><button class="btn btn-sm btn-outline-primary me-1" @onclick="(() => Editar(plato.Id))">Editar</button><button class="btn btn-sm btn-outline-danger" @onclick="(() => Eliminar(plato))">Eliminar</button></AuthorizeView></td></tr>
         }
     </tbody></table></div>
-    <div class="d-flex justify-content-between align-items-center"><span class="text-muted small">@_pagina.Total resultado(s)</span><div class="btn-group"><button class="btn btn-outline-secondary" disabled="@(_pagina.Page == 1)" @onclick="PaginaAnterior">Anterior</button><button class="btn btn-outline-secondary" disabled="@(_pagina.Page * _pagina.Size >= _pagina.Total)" @onclick="PaginaSiguiente">Siguiente</button></div></div>
+    <PaginacionDeLista Total="_pagina.Total" PaginaActual="_pagina.Page" Tamano="_pagina.Size"
+                      Ocupada="@_cargando" AriaLabel="Paginación de platos"
+                      Anterior="PaginaAnterior" Siguiente="PaginaSiguiente" />
 }
 
 @code {
@@ -67,22 +69,31 @@ else if (_pagina is not null)
         await CargarPagina(1);
     }
 
-    private async Task CargarPagina(int page)
+    private async Task CargarPagina(int page, bool conservarFilas = false)
     {
+        if (!conservarFilas)
+        {
+            _pagina = null;
+        }
+
         _cargando = true;
         _error = null;
         try
         {
             _pagina = await Api.ListarPlatosAsync(_grupo, _tipo, _nivel, page, 10);
         }
-        catch (ApiException ex) { _error = ex.Message; }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _pagina = null;
+        }
         finally { _cargando = false; }
     }
 
     private Task AplicarFiltros() => CargarPagina(1);
     private async Task LimpiarFiltros() { _grupo = _tipo = _nivel = null; await CargarPagina(1); }
-    private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1));
-    private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1);
+    private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1), conservarFilas: true);
+    private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1, conservarFilas: true);
 
     private async Task Eliminar(Plato plato)
     {

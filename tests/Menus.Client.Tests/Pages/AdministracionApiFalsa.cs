@@ -34,6 +34,13 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public ApiException? ErrorAlEliminarSala { get; set; }
     public (Guid? Especialidad, int Page, int Size)? UltimaConsultaNutricionistas { get; private set; }
     public (Guid? Sala, Guid? Dieta, int Page, int Size)? UltimaConsultaPacientes { get; private set; }
+
+    /// <summary>Totales que declaran los listados; por defecto coinciden con los datos devueltos.</summary>
+    public int? TotalNutricionistas { get; set; }
+    public int? TotalPacientes { get; set; }
+
+    // Si se asigna, el listado de nutricionistas espera a que se complete: sirve para comprobar que la tabla no desaparece (#519).
+    public TaskCompletionSource? PausaAlListarNutricionistas { get; set; }
     public Guid? NutricionistaConsultado { get; private set; }
     public Guid? PacienteConsultado { get; private set; }
     public (Guid NutricionistaId, Guid DietaId)? UltimaAutorizacion { get; private set; }
@@ -61,12 +68,20 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public PacienteNuevoFormulario? PacienteRegistrado { get; private set; }
     public int Registros { get; private set; }
 
-    public Task<Pagina<Nutricionista>> ListarNutricionistasAsync(Guid? especialidadId, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<Nutricionista>> ListarNutricionistasAsync(Guid? especialidadId, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaNutricionistas = (especialidadId, page, size);
-        return ErrorDeConexionAlListarNutricionistas is not null
-            ? Task.FromException<Pagina<Nutricionista>>(ErrorDeConexionAlListarNutricionistas)
-            : Resultado(ErrorAlListarNutricionistas ?? Error, new Pagina<Nutricionista>([.. Nutricionistas], Nutricionistas.Count, page, size));
+        if (PausaAlListarNutricionistas is not null)
+        {
+            await PausaAlListarNutricionistas.Task;
+        }
+
+        if (ErrorDeConexionAlListarNutricionistas is not null)
+        {
+            throw ErrorDeConexionAlListarNutricionistas;
+        }
+
+        return await Resultado(ErrorAlListarNutricionistas ?? Error, new Pagina<Nutricionista>([.. Nutricionistas], TotalNutricionistas ?? Nutricionistas.Count, page, size));
     }
 
     public Task<Pagina<Paciente>> ListarPacientesAsync(Guid? salaId, Guid? dietaId, int page, int size, CancellationToken ct = default)
@@ -85,7 +100,7 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
             await PausaAlListarPacientes.Task;
         }
 
-        return await Resultado(ErrorAlListarPacientes, new Pagina<Paciente>(filtrados, filtrados.Count, page, size));
+        return await Resultado(ErrorAlListarPacientes, new Pagina<Paciente>(filtrados, TotalPacientes ?? filtrados.Count, page, size));
     }
 
     public Task<PacienteDetalle> ObtenerPacienteAsync(Guid id, CancellationToken ct = default)

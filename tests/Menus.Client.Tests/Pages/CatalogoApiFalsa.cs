@@ -30,6 +30,15 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     /// <summary>Si es verdadero, el listado de platos devuelve solo la página pedida, como la API.</summary>
     public bool PaginarPlatos { get; set; }
 
+    /// <summary>Totales que declaran los listados; por defecto coinciden con los datos devueltos.</summary>
+    public int? TotalAlimentos { get; set; }
+    public int? TotalPlatos { get; set; }
+    public int? TotalDietas { get; set; }
+
+    // Si se asignan, el listado espera a que se completen: sirven para comprobar que la tabla no desaparece (#519).
+    public TaskCompletionSource? PausaAlListarAlimentos { get; set; }
+    public TaskCompletionSource? PausaAlListarPlatos { get; set; }
+
     public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), 2)];
     public List<Dieta> Dietas { get; set; } = [new(DietaId, "Dieta basal", Programa, 1, 1)];
     public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), [new(AlimentoId, "Avena", 100m)]);
@@ -227,7 +236,7 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
             await PausaAlListarDietas.Task;
         }
 
-        return await Resultado(ErrorAlCargarDieta, new Pagina<Dieta>([.. Dietas], Dietas.Count, page, size));
+        return await Resultado(ErrorAlCargarDieta, new Pagina<Dieta>([.. Dietas], TotalDietas ?? Dietas.Count, page, size));
     }
 
     public Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
@@ -285,12 +294,20 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlEliminarDieta);
     }
 
-    public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaAlimentos = (grupo, tipo, nivel, page, size);
-        return ErrorDeConexion is not null
-            ? Task.FromException<Pagina<Alimento>>(ErrorDeConexion)
-            : Resultado(ErrorAlCargarAlimento, new Pagina<Alimento>([.. Alimentos], Alimentos.Count, page, size));
+        if (PausaAlListarAlimentos is not null)
+        {
+            await PausaAlListarAlimentos.Task;
+        }
+
+        if (ErrorDeConexion is not null)
+        {
+            throw ErrorDeConexion;
+        }
+
+        return await Resultado(ErrorAlCargarAlimento, new Pagina<Alimento>([.. Alimentos], TotalAlimentos ?? Alimentos.Count, page, size));
     }
 
     public Task<IReadOnlyList<Alimento>> ListarTodosLosAlimentosAsync(CancellationToken ct = default)
@@ -317,11 +334,16 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlEliminar);
     }
 
-    public Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaPlatos = (grupo, tipo, nivel, page, size);
+        if (PausaAlListarPlatos is not null)
+        {
+            await PausaAlListarPlatos.Task;
+        }
+
         IReadOnlyList<Plato> pagina = PaginarPlatos ? [.. Platos.Skip((page - 1) * size).Take(size)] : [.. Platos];
-        return Resultado(ErrorAlCargarPlato, new Pagina<Plato>(pagina, Platos.Count, page, size));
+        return await Resultado(ErrorAlCargarPlato, new Pagina<Plato>(pagina, TotalPlatos ?? Platos.Count, page, size));
     }
 
     public Task<PlatoDetalle> ObtenerPlatoAsync(Guid id, CancellationToken ct = default)

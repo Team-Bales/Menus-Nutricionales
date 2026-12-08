@@ -1,0 +1,40 @@
+@* Pie compartido de las listas paginadas (#519): total de resultados, página actual y botones. *@
+<div class="d-flex justify-content-between align-items-center">
+    <span class="text-muted small">@Total resultado(s) · Página @PaginaActual de @TotalDePaginas</span>
+    <div class="btn-group" role="group" aria-label="@AriaLabel">
+        <button class="btn btn-outline-secondary" disabled="@(PaginaActual <= 1 || Ocupada)" @onclick="Anterior">Anterior</button>
+        <button class="btn btn-outline-secondary" disabled="@(PaginaActual >= TotalDePaginas || Ocupada)" @onclick="Siguiente">Siguiente</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Total de resultados de la consulta.</summary>
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    /// <summary>Página que se está mostrando, desde 1.</summary>
+    [Parameter, EditorRequired]
+    public int PaginaActual { get; set; }
+
+    /// <summary>Tamaño de página que devolvió la API.</summary>
+    [Parameter, EditorRequired]
+    public int Tamano { get; set; }
+
+    /// <summary>Si es verdadero, los botones se deshabilitan mientras se carga otra página.</summary>
+    [Parameter]
+    public bool Ocupada { get; set; }
+
+    /// <summary>Etiqueta accesible del grupo de botones.</summary>
+    [Parameter]
+    public string AriaLabel { get; set; } = "Paginación";
+
+    /// <summary>Acción al pulsar «Anterior».</summary>
+    [Parameter]
+    public EventCallback Anterior { get; set; }
+
+    /// <summary>Acción al pulsar «Siguiente».</summary>
+    [Parameter]
+    public EventCallback Siguiente { get; set; }
+
+    private int TotalDePaginas => Tamano <= 0 ? 1 : Math.Max(1, (Total + Tamano - 1) / Tamano);
+}

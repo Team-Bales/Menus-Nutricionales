@@ -283,10 +283,11 @@ public sealed class GeneracionDeMenusTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
 
         cut.FindAll("button").Single(button => button.TextContent == "Siguiente").Click();
+        // La tabla se conserva mientras carga (#519), así que la espera se apoya en el pie ya actualizado.
         cut.WaitForAssertion(() =>
         {
             Assert.Equal(2, api.UltimaConsulta!.Value.Page);
-            Assert.DoesNotContain("Cargando menús", cut.Markup);
+            Assert.Contains("Página 2 de 3", cut.Markup);
         });
 
         cut.Find("#dieta").Change(otraDieta.ToString());

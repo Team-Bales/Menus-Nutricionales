@@ -26,7 +26,7 @@
     <div class="col-12 col-md-3 d-flex gap-2"><button class="btn btn-outline-primary" @onclick="AplicarFiltros">Filtrar</button><button class="btn btn-outline-secondary" @onclick="LimpiarFiltros">Limpiar</button></div>
 </div></div></div>
 
-@if (_cargando)
+@if (_cargando && _pagina is null)
 {
     <EstadoDeCarga Texto="Cargando nutricionistas…" />
 }
@@ -42,7 +42,9 @@ else if (_pagina is not null)
             <tr><td>@nutricionista.Nombre</td><td>@NombreEspecialidad(nutricionista.EspecialidadId)</td><td>@CantidadDietas(nutricionista.Id)</td><td>@(nutricionista.EsJefe ? "Sí" : "No")</td><td class="text-end"><button class="btn btn-sm btn-outline-primary" @onclick="(() => VerDetalle(nutricionista.Id))">Ver detalle</button></td></tr>
         }
     </tbody></table></div>
-    <div class="d-flex justify-content-between align-items-center"><span class="text-muted small">@_pagina.Total resultado(s)</span><div class="btn-group" role="group" aria-label="Paginación de nutricionistas"><button class="btn btn-outline-secondary" disabled="@(_pagina.Page == 1)" @onclick="PaginaAnterior">Anterior</button><button class="btn btn-outline-secondary" disabled="@(_pagina.Page * _pagina.Size >= _pagina.Total)" @onclick="PaginaSiguiente">Siguiente</button></div></div>
+    <PaginacionDeLista Total="_pagina.Total" PaginaActual="_pagina.Page" Tamano="_pagina.Size"
+                      Ocupada="@_cargando" AriaLabel="Paginación de nutricionistas"
+                      Anterior="PaginaAnterior" Siguiente="PaginaSiguiente" />
 }
 
 @code {
@@ -60,8 +62,14 @@ else if (_pagina is not null)
         await CargarPagina(1);
     }
 
-    private async Task CargarPagina(int page)
+    private async Task CargarPagina(int page, bool conservarFilas = false)
     {
+        if (!conservarFilas)
+        {
+            _pagina = null;
+            _cantidadDietas = [];
+        }
+
         _cargando = true; _error = null;
         try
         {
@@ -69,14 +77,19 @@ else if (_pagina is not null)
             var detalles = await Task.WhenAll(_pagina.Data.Select(n => Api.ObtenerNutricionistaAsync(n.Id)));
             _cantidadDietas = detalles.ToDictionary(n => n.Id, n => n.DietasAutorizadas.Count);
         }
-        catch (ApiException ex) { _error = ex.Message; }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _pagina = null;
+            _cantidadDietas = [];
+        }
         finally { _cargando = false; }
     }
 
     private Task AplicarFiltros() => CargarPagina(1);
     private async Task LimpiarFiltros() { _especialidad = null; await CargarPagina(1); }
-    private Task PaginaAnterior() => CargarPagina(Math.Max(1, _pagina!.Page - 1));
-    private Task PaginaSiguiente() => CargarPagina(_pagina!.Page + 1);
+    private Task PaginaAnterior() => CargarPagina(Math.Max(1, (_pagina?.Page ?? 2) - 1), conservarFilas: true);
+    private Task PaginaSiguiente() => CargarPagina((_pagina?.Page ?? 0) + 1, conservarFilas: true);
     private void VerDetalle(Guid id) => Navegacion.NavigateTo($"/admin/nutricionistas/{id}");
 
     private void Nuevo() => Navegacion.NavigateTo("/admin/nutricionistas/nuevo");

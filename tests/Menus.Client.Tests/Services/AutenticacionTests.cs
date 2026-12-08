@@ -4,6 +4,7 @@ using System.Text;
 using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Services;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
@@ -608,7 +609,7 @@ public sealed class AutenticacionTests
         var handler = new AutorizacionHandler(
             almacen,
             sesion,
-            contexto.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>())
+            contexto.Services.GetRequiredService<NavigationManager>())
         { InnerHandler = interno };
         return new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
     }

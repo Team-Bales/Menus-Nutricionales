@@ -299,7 +299,6 @@ public sealed class ConfeccionarMenuManualTests
         }
     }
 
-
     [Fact]
     public async Task La_confeccion_manual_admite_mas_de_50_items()
     {

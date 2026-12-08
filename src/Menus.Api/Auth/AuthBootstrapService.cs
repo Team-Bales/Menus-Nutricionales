@@ -56,6 +56,12 @@ public sealed class AuthBootstrapService : IHostedService
             return;
         }
 
+        if (password.Length < 8)
+        {
+            throw new InvalidOperationException(
+                "La contraseña inicial del administrador (AuthBootstrap__Password) debe tener al menos 8 caracteres.");
+        }
+
         using var scope = _scopeFactory.CreateScope();
         var usuarioRepository = scope.ServiceProvider.GetRequiredService<IUsuarioRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();

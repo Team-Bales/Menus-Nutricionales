@@ -44,6 +44,30 @@ public sealed class GeneracionDeMenusTests : BunitContext
         });
     }
 
+    [Theory]
+    [InlineData("#cantidad", "abc", "La cantidad total tiene que ser un número entero.")]
+    [InlineData("#cantidad", "", "La cantidad total tiene que ser un número entero.")]
+    [InlineData("#cantidad", "12.5", "La cantidad total tiene que ser un número entero.")]
+    [InlineData("#porcentaje-0", "abc", "El porcentaje tiene que ser un número entero.")]
+    [InlineData("#porcentaje-0", "", "El porcentaje tiene que ser un número entero.")]
+    public void Un_valor_que_no_es_un_numero_entero_no_genera_el_menu_y_avisa_en_espanol(string campo, string valor, string aviso)
+    {
+        // #516: si el texto no se convierte, el campo conservaba el valor anterior y se generaba con él.
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        CompletarFormulario(cut);
+
+        cut.Find(campo).Change(valor);
+        cut.Find("form").Submit();
+
+        // El aviso sale junto al campo, no solo en el resumen de arriba.
+        cut.WaitForAssertion(() => Assert.Contains(aviso, cut.Find(campo).ParentElement!.TextContent));
+        Assert.Null(api.UltimaSolicitud);
+        Assert.DoesNotContain("must be a number", cut.Markup);
+        // Sin la validación del navegador, que avisaría en su idioma («Please enter a number.») antes que Blazor.
+        Assert.True(cut.Find(campo).Closest("form")!.HasAttribute("novalidate"));
+    }
+
     [Fact]
     public void El_listado_muestra_creador_fecha_origen_estado_y_parametros()
     {

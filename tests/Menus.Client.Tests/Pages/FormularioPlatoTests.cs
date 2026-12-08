@@ -65,6 +65,35 @@ public sealed class FormularioPlatoTests : BunitContext
         });
     }
 
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void Una_cantidad_que_no_es_un_numero_no_crea_el_plato_y_avisa_en_espanol(string cantidad)
+    {
+        // #516: el aviso salía en inglés («The Cantidad field must be a number.»).
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
+        cut.WaitForElement("#nombre");
+
+        cut.Find("#nombre").Change("Avena con leche");
+        cut.Find("#grupo").Change(CatalogoApiFalsa.Grupo.ToString());
+        cut.Find("#tipo").Change(CatalogoApiFalsa.Tipo.ToString());
+        cut.Find("#nivel").Change(CatalogoApiFalsa.Nivel.ToString());
+        cut.Find("#alimento-0").Change(CatalogoApiFalsa.AlimentoId.ToString());
+        cut.Find("#cantidad-0").Change(cantidad);
+        cut.Find("form").Submit();
+
+        // El aviso sale junto al campo, no solo en el resumen de arriba.
+        cut.WaitForAssertion(() =>
+            Assert.Contains("La cantidad tiene que ser un número.", cut.Find("#cantidad-0").ParentElement!.TextContent));
+        Assert.Null(api.UltimaClasificacionCreada);
+        Assert.DoesNotContain("must be a number", cut.Markup);
+        // Sin la validación del navegador, que avisaría en su idioma («Please enter a number.») antes que Blazor.
+        Assert.True(cut.Find("#cantidad-0").Closest("form")!.HasAttribute("novalidate"));
+    }
+
     [Fact]
     public void Agregar_y_quitar_fila_de_ingrediente_cambia_la_cantidad_de_filas()
     {
@@ -74,13 +103,13 @@ public sealed class FormularioPlatoTests : BunitContext
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
 
-        Assert.Single(cut.FindAll(".row.g-2.align-items-end"));
+        Assert.Single(cut.FindAll(".fila-ingrediente"));
 
         cut.Find("button.btn-outline-primary.btn-sm").Click();
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".row.g-2.align-items-end").Count));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".fila-ingrediente").Count));
 
         cut.FindAll("button.btn-outline-danger")[0].Click();
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".row.g-2.align-items-end")));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".fila-ingrediente")));
     }
 
     [Fact]
@@ -144,7 +173,7 @@ public sealed class FormularioPlatoTests : BunitContext
         {
             Assert.Contains("Editar plato", cut.Markup);
             Assert.Equal("Avena con leche", cut.Find("#nombre").GetAttribute("value"));
-            Assert.Empty(cut.FindAll(".row.g-2.align-items-end"));
+            Assert.Empty(cut.FindAll(".fila-ingrediente"));
         });
     }
 

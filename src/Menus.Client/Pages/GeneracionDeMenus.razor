@@ -39,7 +39,7 @@ else if (_dietas.Count == 0)
 }
 else
 {
-    <EditForm Model="_formulario" OnValidSubmit="Generar" class="card shadow-sm">
+    <EditForm Model="_formulario" OnValidSubmit="Generar" class="card shadow-sm" novalidate>
         <DataAnnotationsValidator />
         <ValidationSummary />
         <div class="card-body">
@@ -72,6 +72,7 @@ else
                     <div class="col-12 col-md-8">
                         <label class="form-label" for="@($"porcentaje-{index}")">@NombreTipo(fila.TipoPreparacionId)</label>
                         <InputNumber id="@($"porcentaje-{index}")" class="form-control" @bind-Value="fila.Porcentaje" ParsingErrorMessage="El porcentaje tiene que ser un número entero." />
+                        <ValidationMessage For="@(() => fila.Porcentaje)" />
                     </div>
                 </div>
             }

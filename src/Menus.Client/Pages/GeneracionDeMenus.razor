@@ -146,6 +146,10 @@ else
                                         }
                                     </AuthorizeView>
                                 }
+                                else if (fila.Menu.Estado is "Final" or "Rechazado")
+                                {
+                                    <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Ver revisión</a>
+                                }
                             </td>
                             <td>
                                 <div>Cantidad total: @fila.Menu.CantidadTotalAlimentos</div>

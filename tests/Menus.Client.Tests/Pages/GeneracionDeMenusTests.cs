@@ -557,7 +557,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
-    public void Un_jefe_tiene_un_enlace_a_la_revision_de_cada_menu_pendiente()
+    public void Un_jefe_ve_revisar_para_pendiente_y_ver_revision_para_final()
     {
         // SetClaims reemplaza los claims del constructor: hace falta repetir entidad_id, con el que la página busca
         // las dietas autorizadas (#388).
@@ -569,19 +569,90 @@ public sealed class GeneracionDeMenusTests : BunitContext
 
         var cut = Render<GeneracionDeMenus>();
 
-        cut.WaitForAssertion(() => Assert.Contains($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup));
-        Assert.DoesNotContain($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup);
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains("Revisar", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+        });
     }
 
     [Fact]
-    public void Un_nutricionista_sin_jefatura_no_ve_el_enlace_a_la_revision()
+    public void Un_nutricionista_sin_jefatura_no_ve_revisar_sino_ver_revision()
     {
         Servicios();
 
         var cut = Render<GeneracionDeMenus>();
 
-        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
-        Assert.DoesNotContain("/revision", cut.Markup);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Ana Pérez", cut.Markup);
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+            Assert.DoesNotContain("Revisar", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Un_jefe_ve_ver_revision_para_menu_final_y_rechazado()
+    {
+        AddAuthorization().SetAuthorized("jefa@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(
+                new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
+                new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+        var rechazado = Guid.Parse("aaaaaaaa-4444-4444-4444-444444444444");
+        var api = new MenusApiFalsa
+        {
+            Menus =
+            [
+                new(MenusApiFalsa.MenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 12, "Pendiente", null, null),
+                new(MenusApiFalsa.OtroMenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 10, 9, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Luis García"), false, 8, "Final", null, null),
+                new(rechazado, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 20, 11, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 10, "Rechazado", null, null),
+            ]
+        };
+        Servicios(api);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains($"menus/{rechazado}/revision", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_jefatura_ve_ver_revision_para_menu_final_y_rechazado()
+    {
+        var rechazado = Guid.Parse("aaaaaaaa-4444-4444-4444-444444444444");
+        var api = new MenusApiFalsa
+        {
+            Menus =
+            [
+                new(MenusApiFalsa.MenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 12, "Pendiente", null, null),
+                new(MenusApiFalsa.OtroMenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 10, 9, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Luis García"), false, 8, "Final", null, null),
+                new(rechazado, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 20, 11, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 10, "Rechazado", null, null),
+            ]
+        };
+        Servicios(api);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains($"menus/{rechazado}/revision", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+            Assert.DoesNotContain("Revisar", cut.Markup);
+        });
     }
 
 }

@@ -10,7 +10,7 @@
         <Icon Name="bell" />
         @if (Cola.NoVistos > 0)
         {
-            <span class="topbar-badge" aria-hidden="true">@(Cola.NoVistos > 99 ? "99+" : Cola.NoVistos.ToString())</span>
+            <span class="topbar-badge" aria-hidden="true">@Cola.NoVistos</span>
         }
     </a>
 }

@@ -30,15 +30,18 @@ public sealed class ColaDePendientesTests
     }
 
     [Fact]
-    public async Task Lo_que_no_cabe_en_la_lista_cuenta_como_no_visto()
+    public async Task Con_la_lista_recortada_se_puede_dejar_la_cuenta_en_cero()
     {
-        var uno = Nuevo();
-        var api = new PendientesApiFalsa { Resultado = new PendientesDeInicio(53, [uno]) };
-        var cola = new ColaDePendientes(api, new AlmacenDeVistosFalso(uno.Clave));
-
+        // La API trae como mucho 50: lo que no llega no se puede marcar, así que no cuenta como sin ver.
+        var api = new PendientesApiFalsa { Resultado = new PendientesDeInicio(53, [Nuevo(), Nuevo()]) };
+        var cola = new ColaDePendientes(api, new AlmacenDeVistosFalso());
         await cola.CargarAsync(AlmacenDeVistosFalso.Usuario);
+        Assert.Equal(2, cola.NoVistos);
 
-        Assert.Equal(52, cola.NoVistos);
+        await cola.MarcarTodosAsync();
+
+        Assert.Equal(0, cola.NoVistos);
+        Assert.Equal(53, cola.Datos.Total);
     }
 
     [Fact]

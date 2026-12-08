@@ -25,10 +25,10 @@ public sealed class ColaDePendientes(IPendientesApi api, IAlmacenDeVistos almace
     public bool Cargada { get; private set; }
 
     /// <summary>
-    /// Pendientes sin ver. Los que no caben en la lista recortada de la API cuentan como no vistos: no se pueden
-    /// haber marcado sin haberlos visto.
+    /// Pendientes sin ver entre los de la lista. Los que no caben en ella no cuentan: no se podrían marcar y la cuenta
+    /// nunca llegaría a cero. Cuántos hay en total lo dice <see cref="Datos"/>.
     /// </summary>
-    public int NoVistos => Datos.Total - Datos.Elementos.Count(EstaVisto);
+    public int NoVistos => Datos.Elementos.Count(e => !EstaVisto(e));
 
     /// <summary>Si el pendiente ya se vio.</summary>
     /// <param name="pendiente">El pendiente.</param>

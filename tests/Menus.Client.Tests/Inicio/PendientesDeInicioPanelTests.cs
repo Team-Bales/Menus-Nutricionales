@@ -181,7 +181,7 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
 
         var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Nutricionista);
 
-        cut.WaitForAssertion(() => Assert.Contains("Ver todas (60)", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("Ver todas (6 de 60)", cut.Markup));
         cut.FindAll("button").Single(b => b.TextContent.Contains("Ver todas")).Click();
         cut.WaitForAssertion(() => Assert.Contains("Se muestran los 6 más recientes de 60.", cut.Markup));
     }
@@ -200,17 +200,6 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
     }
 
     // ---- Insignia ----
-
-    [Fact]
-    public void Con_mas_de_99_la_insignia_muestra_99_y_anuncia_la_cifra_real()
-    {
-        _api.Resultado = new(120, [Nuevo("Uno")]);
-
-        var cut = RenderComo<InsigniaDePendientes>(RolesDeUsuario.Nutricionista);
-
-        cut.WaitForAssertion(() => Assert.Equal("99+", cut.Find(".topbar-badge").TextContent.Trim()));
-        Assert.Equal("120 pendientes sin ver", cut.Find("a").GetAttribute("aria-label"));
-    }
 
     [Fact]
     public void La_insignia_muestra_cuantos_pendientes_hay_sin_ver_y_lo_anuncia()

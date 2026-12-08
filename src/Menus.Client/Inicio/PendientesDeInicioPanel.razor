@@ -52,7 +52,7 @@
                 @if (Cola.Datos.Elementos.Count > PorDefecto)
                 {
                     <button type="button" class="btn btn-link p-0 mt-2" @onclick="() => _verTodas = !_verTodas">
-                        @(_verTodas ? "Ver menos" : $"Ver todas ({Cola.Datos.Total})")
+                        @(_verTodas ? "Ver menos" : $"Ver todas ({Cuantas})")
                     </button>
                 }
 
@@ -68,6 +68,11 @@
 @code {
     /// <summary>Cuántos pendientes se ven sin desplegar.</summary>
     private const int PorDefecto = 5;
+
+    /// <summary>Cuántos se despliegan y, si la API recortó la lista, de cuántos.</summary>
+    private string Cuantas => Cola.Datos.Total > Cola.Datos.Elementos.Count
+        ? $"{Cola.Datos.Elementos.Count} de {Cola.Datos.Total}"
+        : $"{Cola.Datos.Total}";
 
     private bool _aplica;
     private bool _verTodas;

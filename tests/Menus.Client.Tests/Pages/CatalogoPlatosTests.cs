@@ -117,6 +117,26 @@ public sealed class CatalogoPlatosTests : BunitContext
     }
 
     [Fact]
+    public void La_confirmacion_aparece_en_la_fila_siguiente_al_plato_que_se_elimina()
+    {
+        // En una página larga, un aviso arriba quedaría fuera de la vista de quien pulsó en las últimas filas.
+        var api = new CatalogoApiFalsa();
+        api.Platos.Add(new(Guid.NewGuid(), "Sopa", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor, 1));
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoPlatos>();
+        cut.WaitForAssertion(() => Assert.Contains("Sopa", cut.Markup));
+
+        cut.FindAll("button.btn-outline-danger")[1].Click();
+
+        var filas = cut.FindAll("tbody tr");
+        Assert.Equal(3, filas.Count);
+        Assert.Equal("Sopa", filas[1].Children[0].TextContent.Trim());
+        Assert.NotNull(filas[2].QuerySelector("#confirmar-eliminar"));
+        Assert.Contains("«Sopa»", filas[2].TextContent);
+    }
+
+    [Fact]
     public void Eliminar_pide_confirmacion_y_solo_borra_al_confirmar()
     {
         var api = new CatalogoApiFalsa();

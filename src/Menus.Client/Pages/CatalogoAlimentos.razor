@@ -1,7 +1,7 @@
 @* Banco de alimentos (/catalogo/alimentos), paginado y filtrable por grupo, tipo de
    preparación y nivel calórico. Lo ven el Admin y los nutricionistas; crear, solo los
    nutricionistas, y editar y eliminar, solo quien describió el alimento (RS-02, ADR-012).
-   Eliminar pide confirmación. *@
+   Eliminar pide confirmación en la fila siguiente a la del alimento. *@
 @page "/catalogo/alimentos"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject ICatalogoApi Api
@@ -21,17 +21,6 @@
 </div>
 
 <AvisoDeError Mensaje="@_error" />
-
-@if (_porEliminar is not null)
-{
-    <div id="confirmar-eliminar" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
-        <span>¿Eliminar el alimento «@_porEliminar.Nombre»? No se puede deshacer.</span>
-        <span class="d-flex gap-2">
-            <button class="btn btn-sm btn-danger" disabled="@_eliminando" @onclick="ConfirmarEliminar">Sí, eliminar</button>
-            <button class="btn btn-sm btn-outline-secondary" @onclick="CancelarEliminar">No, conservarlo</button>
-        </span>
-    </div>
-}
 
 <div class="card shadow-sm mb-4">
     <div class="card-body">
@@ -106,6 +95,20 @@ else if (_pagina is not null)
                             }
                         </td>
                     </tr>
+                    @if (_porEliminar?.Id == alimento.Id)
+                    {
+                        <tr>
+                            <td colspan="5">
+                                <div id="confirmar-eliminar" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="status">
+                                    <span>¿Eliminar el alimento «@alimento.Nombre»? No se puede deshacer.</span>
+                                    <span class="d-flex gap-2">
+                                        <button class="btn btn-sm btn-danger" disabled="@_eliminando" @onclick="ConfirmarEliminar">Sí, eliminar</button>
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="CancelarEliminar">No, conservarlo</button>
+                                    </span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>

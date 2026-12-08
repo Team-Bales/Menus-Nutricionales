@@ -165,7 +165,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Exportar PDF"));
 
-        Boton(cut, "Exportar PDF").Click();
+        Pulsar(cut, "Exportar PDF");
 
         Assert.Contains(JSInterop.Invocations, invocacion => invocacion.Identifier == "window.print");
     }
@@ -195,9 +195,9 @@ public sealed class PanelPacienteTests : BunitContext
 
         AbrirFormulario(cut);
         Assert.Contains("no-print", cut.Find("#formulario-consumo").ClassName);
-        Boton(cut, "Cancelar").Click();
+        Pulsar(cut, "Cancelar");
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         var selector = cut.WaitForElement("#nutricionista-" + Valoracion);
         Assert.Contains("no-print", selector.ParentElement.ClassName);
     }
@@ -403,7 +403,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Registrar consumo")));
 
-        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Registrar consumo").ElementAt(1).Click();
+        Pulsar(cut, "Registrar consumo", cual: 1);
         cut.Find("#fecha-consumo").Change(Ayer);
         cut.Find("#formulario-consumo").Submit();
 
@@ -423,9 +423,9 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion);
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() =>
         {
@@ -444,7 +444,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion);
         AbrirFormulario(cut);
         cut.Find("#formulario-consumo").Submit();
@@ -464,8 +464,8 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Solicitar revalorización");
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() =>
         {
@@ -484,7 +484,7 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
 
         AbrirFormulario(cut);
-        Boton(cut, "Cancelar").Click();
+        Pulsar(cut, "Cancelar");
 
         Assert.Empty(cut.FindAll("#formulario-consumo"));
         Assert.Null(api.UltimoConsumo);
@@ -500,7 +500,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
 
         var select = cut.WaitForElement("#nutricionista-" + Valoracion);
         Assert.Equal(Nutricionista.ToString(), select.QuerySelector("option:checked")?.GetAttribute("value"));
@@ -515,9 +515,9 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion).Change("no-es-un-guid");
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
@@ -531,9 +531,9 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
@@ -549,8 +549,8 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
-        Boton(cut, "Cancelar").Click();
+        Pulsar(cut, "Solicitar revalorización");
+        Pulsar(cut, "Cancelar");
 
         Assert.Equal(0, api.Envios);
         Assert.Null(api.UltimaRevalorizacion);
@@ -585,7 +585,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         // Se puede registrar un consumo.
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
         cut.Find("#formulario-consumo").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
         Assert.NotNull(api.UltimoConsumo);
@@ -605,7 +605,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         // Se puede registrar un consumo.
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
         cut.Find("#formulario-consumo").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Consumo registrado.", cut.Markup));
         Assert.NotNull(api.UltimoConsumo);
@@ -619,9 +619,9 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() => Assert.Equal("El nutricionista no existe.", cut.Find("[role=alert]").TextContent.Trim()));
         // El formulario sigue abierto con la selección conservada (el falso no registra la revalorización cuando falla).
@@ -629,7 +629,7 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Equal(OtroNutricionista.ToString(), cut.Find("#nutricionista-" + Valoracion).QuerySelector("option:checked")?.GetAttribute("value"));
 
         api.ErrorAlSolicitar = null;
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
         Assert.Equal(2, api.Envios);
@@ -668,8 +668,8 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Solicitar revalorización");
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() => Assert.Equal(
             mensaje, ValoracionEnElPanel(cut, Valoracion).QuerySelector("[role=alert]")?.TextContent.Trim()));
@@ -688,12 +688,12 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
         cut.WaitForAssertion(() => Assert.True(Boton(cut, "Confirmar").HasAttribute("disabled")));
         // Segundo clic descartado por la protección contra el doble envío.
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
         pausa.SetResult();
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
@@ -710,8 +710,8 @@ public sealed class PanelPacienteTests : BunitContext
 
         Assert.DoesNotContain(cut.Markup, "Revalorización solicitada");
 
-        Boton(cut, "Solicitar revalorización").Click();
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Solicitar revalorización");
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, Nutricionista), api.UltimaRevalorizacion);
@@ -728,9 +728,9 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion).Change(OtroNutricionista.ToString());
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
 
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada.", cut.Markup));
         Assert.Equal((Valoracion, OtroNutricionista), api.UltimaRevalorizacion);
@@ -750,7 +750,7 @@ public sealed class PanelPacienteTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Solicitar revalorización")));
 
         // Abre la primera: solo ella muestra el selector, la otra sigue ofreciendo "Solicitar revalorización".
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion);
 
         Assert.Equal(1, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Solicitar revalorización"));
@@ -831,11 +831,11 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
 
-        Boton(cut, "Solicitar revalorización").Click();
+        Pulsar(cut, "Solicitar revalorización");
         cut.WaitForElement("#nutricionista-" + Valoracion);
         Assert.Single(EnlacesAExplicacion(cut));
 
-        Boton(cut, "Confirmar").Click();
+        Pulsar(cut, "Confirmar");
         cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada", cut.Markup));
         Assert.Single(EnlacesAExplicacion(cut));
     }
@@ -900,7 +900,7 @@ public sealed class PanelPacienteTests : BunitContext
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("button").Count(b => b.TextContent.Trim() == "Registrar consumo")));
 
-        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Registrar consumo").ElementAt(1).Click();
+        Pulsar(cut, "Registrar consumo", cual: 1);
         cut.Find("#fecha-consumo").Change(Ayer);
         cut.Find("#formulario-consumo").Submit();
 
@@ -922,7 +922,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
 
         // El input de fecha debe tener max = fecha UTC de hoy
         Assert.Equal(hoyUtc.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("max"));
@@ -955,7 +955,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
 
         var max = cut.Find("#fecha-consumo").GetAttribute("max");
         var min = cut.Find("#fecha-consumo").GetAttribute("min");
@@ -976,7 +976,7 @@ public sealed class PanelPacienteTests : BunitContext
         Servicios(api, tiempo: new FakeTimeProvider(instante));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
 
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("max"));
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
@@ -997,7 +997,7 @@ public sealed class PanelPacienteTests : BunitContext
         Servicios(api, tiempo: new FakeTimeProvider(instante));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
 
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("max"));
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), cut.Find("#fecha-consumo").GetAttribute("value"));
@@ -1017,7 +1017,7 @@ public sealed class PanelPacienteTests : BunitContext
         Servicios(api, tiempo: new FakeTimeProvider(instante));
         var cut = Render<PanelPacientePage>();
         cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-        Boton(cut, "Registrar consumo").Click();
+        Pulsar(cut, "Registrar consumo");
 
         var max = cut.Find("#fecha-consumo").GetAttribute("max");
         var min = cut.Find("#fecha-consumo").GetAttribute("min");
@@ -1054,9 +1054,18 @@ public sealed class PanelPacienteTests : BunitContext
     private static void AbrirFormulario(IRenderedComponent<PanelPacientePage> cut)
         => cut.WaitForAssertion(() =>
         {
-            Boton(cut, "Registrar consumo").Click();
+            Pulsar(cut, "Registrar consumo");
             cut.Find("#formulario-consumo");
         });
+
+    /// <summary>
+    /// Pulsa un botón desde el hilo de render, para que el clic ya esté procesado al volver. Un <c>Click()</c> lanzado
+    /// desde la prueba se encola si ese hilo sigue ocupado con la carga, y lo que se busque justo después aún no existe.
+    /// Solo espera al clic, no a que termine lo asíncrono que desencadene.
+    /// </summary>
+    private static void Pulsar(IRenderedComponent<PanelPacientePage> cut, string texto, int cual = 0)
+        => cut.InvokeAsync(() => cut.FindAll("button").Where(b => b.TextContent.Trim() == texto).ElementAt(cual).Click())
+            .GetAwaiter().GetResult();
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<PanelPacientePage> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);

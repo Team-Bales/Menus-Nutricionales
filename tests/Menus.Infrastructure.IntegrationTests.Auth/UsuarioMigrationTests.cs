@@ -176,6 +176,42 @@ public sealed class UsuarioMigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BootstrapAdmin_AdminExistenteConPasswordCorta_NoLanza()
+    {
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            var admin = Usuario.Crear(Guid.NewGuid(), "admin@test.com", "hash", RolesUsuario.Admin, null);
+            ctx.Usuarios.Add(admin);
+            await ctx.SaveChangesAsync();
+        }
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["AuthBootstrap:Email"] = "admin@test.com",
+                ["AuthBootstrap:Password"] = "1234567",
+            })
+            .Build();
+
+        var provider = CrearServiceProvider(config, _fixture.CadenaDeConexion);
+
+        using (var scope = provider.CreateScope())
+        {
+            var bootstrap = scope.ServiceProvider.GetRequiredService<Menus.Api.Auth.AuthBootstrapService>();
+            var ex = await Record.ExceptionAsync(() => bootstrap.StartAsync(CancellationToken.None));
+
+            Assert.Null(ex);
+        }
+
+        using (var scope = provider.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<MenusDbContext>();
+            var adminCount = await ctx.Usuarios.CountAsync(u => u.Rol == RolesUsuario.Admin);
+            Assert.Equal(1, adminCount);
+        }
+    }
+
+    [Fact]
     public async Task BootstrapAdmin_CreaAdminIdempotente()
     {
         var config = new ConfigurationBuilder()

@@ -206,6 +206,12 @@ else if (_pagina is not null)
         {
             await Api.EliminarAlimentoAsync(alimento.Id);
             await CargarPagina(_pagina?.Page ?? 1);
+            if (_pagina is { Data.Count: 0, Page: > 1 })
+            {
+                // Al borrar el único elemento de la última página, la API devuelve la página vacía y el pie
+                // mostraría una página que ya no existe; se retrocede a la anterior.
+                await CargarPagina(_pagina.Page - 1);
+            }
         }
         catch (ApiException ex)
         {

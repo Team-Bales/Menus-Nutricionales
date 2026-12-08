@@ -115,7 +115,17 @@ else if (_pagina is not null)
         if (_eliminando) { return; }
         _eliminando = true;
         _error = null;
-        try { await Api.EliminarPlatoAsync(plato.Id); await CargarPagina(_pagina?.Page ?? 1); }
+        try
+        {
+            await Api.EliminarPlatoAsync(plato.Id);
+            await CargarPagina(_pagina?.Page ?? 1);
+            if (_pagina is { Data.Count: 0, Page: > 1 })
+            {
+                // Al borrar el único elemento de la última página, la API devuelve la página vacía y el pie
+                // mostraría una página que ya no existe; se retrocede a la anterior.
+                await CargarPagina(_pagina.Page - 1);
+            }
+        }
         catch (ApiException ex) { _error = ex.Message; }
         finally { _porEliminar = null; _eliminando = false; }
     }

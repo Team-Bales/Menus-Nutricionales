@@ -90,6 +90,38 @@ public sealed class CatalogoAlimentosTests : BunitContext
     }
 
     [Fact]
+    public void Al_borrar_el_unico_alimento_de_la_ultima_pagina_retrocede_a_la_anterior()
+    {
+        // Repro de la revisión: 21 alimentos, página 3 con uno solo; al borrarlo, la API no recorta la página.
+        var api = new CatalogoApiFalsa { PaginarAlimentos = true, EliminarDelListado = true };
+        api.Alimentos = [.. Enumerable.Range(1, 21).Select(i => new Alimento(
+            Guid.NewGuid(), $"Alimento {i}", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo,
+            CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor))];
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoAlimentos>();
+        cut.WaitForAssertion(() => Assert.Contains("Alimento 1", cut.Markup));
+
+        Boton(cut, "Siguiente").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Alimento 11", cut.Markup));
+        Boton(cut, "Siguiente").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Alimento 21", cut.Markup));
+        Assert.Single(cut.FindAll("tbody tr"));
+
+        cut.Find("button.btn-outline-danger").Click();
+        Boton(cut, "Sí, eliminar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(2, api.UltimaConsultaAlimentos!.Value.Page);
+            Assert.Contains("Página 2 de 2", cut.Markup);
+            Assert.Contains("Alimento 20", cut.Markup);
+            Assert.DoesNotContain("Alimento 21", cut.Markup);
+        });
+        Assert.Equal(10, cut.FindAll("tbody tr").Count);
+    }
+
+    [Fact]
     public void La_confirmacion_aparece_en_la_fila_siguiente_al_alimento_que_se_elimina()
     {
         // En una página larga, un aviso arriba quedaría fuera de la vista de quien pulsó en las últimas filas.

@@ -30,8 +30,14 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public List<Nomenclador> Programas { get; set; } = [new(Programa, "Atención primaria")];
     public List<Nomenclador> Especialidades { get; set; } = [new(Especialidad, "Nutrición clínica")];
     public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Descriptor)];
+    /// <summary>Si es verdadero, el listado de alimentos devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarAlimentos { get; set; }
+
     /// <summary>Si es verdadero, el listado de platos devuelve solo la página pedida, como la API.</summary>
     public bool PaginarPlatos { get; set; }
+
+    /// <summary>Si es verdadero, eliminar quita el ítem del listado, como la API.</summary>
+    public bool EliminarDelListado { get; set; }
 
     /// <summary>Totales que declaran los listados; por defecto coinciden con los datos devueltos.</summary>
     public int? TotalAlimentos { get; set; }
@@ -312,7 +318,9 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
             throw ErrorDeConexion;
         }
 
-        return await Resultado(ErrorAlCargarAlimento, new Pagina<Alimento>([.. Alimentos], TotalAlimentos ?? Alimentos.Count, page, size));
+        return await Resultado(ErrorAlCargarAlimento, new Pagina<Alimento>(
+            PaginarAlimentos ? [.. Alimentos.Skip((page - 1) * size).Take(size)] : [.. Alimentos],
+            TotalAlimentos ?? Alimentos.Count, page, size));
     }
 
     public Task<IReadOnlyList<Alimento>> ListarTodosLosAlimentosAsync(CancellationToken ct = default)
@@ -343,6 +351,10 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         }
 
         await Resultado(ErrorAlEliminar);
+        if (EliminarDelListado)
+        {
+            Alimentos.RemoveAll(a => a.Id == id);
+        }
     }
 
     public async Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
@@ -383,6 +395,10 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         }
 
         await Resultado(ErrorAlEliminar);
+        if (EliminarDelListado)
+        {
+            Platos.RemoveAll(p => p.Id == id);
+        }
     }
 
     public Task AgregarIngredienteAsync(Guid platoId, IngredienteFormulario ingrediente, CancellationToken ct = default)

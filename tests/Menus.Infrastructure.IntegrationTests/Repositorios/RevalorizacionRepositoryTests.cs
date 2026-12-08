@@ -5,6 +5,8 @@ using Menus.Domain.Entidades;
 using Menus.Domain.Nomenclators;
 using Menus.Infrastructure.IntegrationTests.Fixtures;
 using Menus.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Xunit;
 
 namespace Menus.Infrastructure.IntegrationTests.Repositorios;
@@ -132,9 +134,12 @@ public sealed class RevalorizacionRepositoryTests : IAsyncLifetime
             await ctx.SaveChangesAsync();
         }
 
+        // A lo sumo una pendiente por valoración (RS-20): cada pendiente revisa una valoración distinta
+        var otraValoracionId = await CrearValoracionDelPacienteAsync();
+        var terceraValoracionId = await CrearValoracionDelPacienteAsync();
         var r1 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-2), _nutricionistaEjecutorId, _valoracionRevisadaId);
-        var r2 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-1), _nutricionistaEjecutorId, _valoracionRevisadaId);
-        var r3 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaOtroId, _valoracionRevisadaId);
+        var r2 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-1), _nutricionistaEjecutorId, otraValoracionId);
+        var r3 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaOtroId, terceraValoracionId);
         var r4 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-3), _nutricionistaEjecutorId, _valoracionRevisadaId);
         r4.RegistrarValoracionGenerada(valoracionGeneradaR4.Id); // Ya atendida con valoración real
 
@@ -194,8 +199,10 @@ public sealed class RevalorizacionRepositoryTests : IAsyncLifetime
             await ctx.SaveChangesAsync();
         }
 
+        // A lo sumo una pendiente por valoración (RS-20): r2 revisa otra valoración del mismo paciente
+        var otraValoracionId = await CrearValoracionDelPacienteAsync();
         var r1 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-2), _nutricionistaEjecutorId, _valoracionRevisadaId);
-        var r2 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-1), _nutricionistaOtroId, _valoracionRevisadaId);
+        var r2 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-1), _nutricionistaOtroId, otraValoracionId);
         var r3 = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaEjecutorId, valoracionRevisadaOtra.Id); // De otro paciente
 
         await using (var ctx = _fixture.CrearContexto())
@@ -211,5 +218,92 @@ public sealed class RevalorizacionRepositoryTests : IAsyncLifetime
         Assert.Contains(porPaciente, r => r.Id == r1.Id);
         Assert.Contains(porPaciente, r => r.Id == r2.Id);
         Assert.DoesNotContain(porPaciente, r => r.Id == r3.Id);
+    }
+
+    [Fact]
+    public async Task ExistePendienteAsync_solo_cuenta_las_pendientes_de_esa_valoracion()
+    {
+        var otraValoracionId = await CrearValoracionDelPacienteAsync();
+        await GuardarAsync(new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaEjecutorId, otraValoracionId));
+
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            Assert.False(await new RevalorizacionRepository(ctx).ExistePendienteAsync(_valoracionRevisadaId));
+        }
+
+        var pendiente = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaEjecutorId, _valoracionRevisadaId);
+        await GuardarAsync(pendiente);
+
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            Assert.True(await new RevalorizacionRepository(ctx).ExistePendienteAsync(_valoracionRevisadaId));
+        }
+
+        await AtenderAsync(pendiente.Id);
+
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            Assert.False(await new RevalorizacionRepository(ctx).ExistePendienteAsync(_valoracionRevisadaId));
+        }
+    }
+
+    [Fact]
+    public async Task Una_segunda_pendiente_de_la_misma_valoracion_la_rechaza_el_indice_RS_20()
+    {
+        // Las dos solicitudes pasaron la comprobación del caso de uso antes de guardar: la base es la que decide
+        await GuardarAsync(new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(-1), _nutricionistaEjecutorId, _valoracionRevisadaId));
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            GuardarAsync(new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaOtroId, _valoracionRevisadaId)));
+
+        var postgres = Assert.IsType<PostgresException>(error.InnerException);
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, postgres.SqlState);
+        Assert.Equal(RevalorizacionRepository.IndicePendienteUnica, postgres.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Una_vez_atendida_se_puede_pedir_otra_de_la_misma_valoracion()
+    {
+        var atendida = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-1), _nutricionistaEjecutorId, _valoracionRevisadaId);
+        await GuardarAsync(atendida);
+        await AtenderAsync(atendida.Id);
+
+        var nueva = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, _nutricionistaEjecutorId, _valoracionRevisadaId);
+        await GuardarAsync(nueva);
+
+        await using var ctx = _fixture.CrearContexto();
+        var pendientes = await new RevalorizacionRepository(ctx).GetPendientesByNutricionistaAsync(_nutricionistaEjecutorId);
+        Assert.Equal(nueva.Id, Assert.Single(pendientes).Id);
+    }
+
+    private async Task<Guid> CrearValoracionDelPacienteAsync()
+    {
+        var valoracion = new ValoracionNutricional(
+            Guid.NewGuid(),
+            _menuId,
+            _pacienteId,
+            _nutricionistaEjecutorId,
+            ResultadoNutricional.Normal.Id,
+            DateTime.UtcNow.AddHours(-12));
+        await using var ctx = _fixture.CrearContexto();
+        ctx.Add(valoracion);
+        await ctx.SaveChangesAsync();
+        return valoracion.Id;
+    }
+
+    private async Task GuardarAsync(Revalorizacion revalorizacion)
+    {
+        await using var ctx = _fixture.CrearContexto();
+        ctx.Add(revalorizacion);
+        await ctx.SaveChangesAsync();
+    }
+
+    private async Task AtenderAsync(Guid revalorizacionId)
+    {
+        var generadaId = await CrearValoracionDelPacienteAsync();
+        await using var ctx = _fixture.CrearContexto();
+        var revalorizacion = await ctx.Set<Revalorizacion>().FindAsync(revalorizacionId);
+        revalorizacion!.RegistrarValoracionGenerada(generadaId);
+        await ctx.SaveChangesAsync();
     }
 }

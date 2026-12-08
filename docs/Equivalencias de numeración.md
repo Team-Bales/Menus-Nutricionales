@@ -118,7 +118,7 @@ El informe §4 renumeró las reglas de integridad; el código conserva los nombr
 | Antigua | Vigente | Qué es | Objeto de BD | Dónde |
 |---|---|---|---|---|
 | R5-16 | RS-01 | Sin ítems duplicados por nombre normalizado | índice único `ux_items_alimentarios_r5_16_nombre` | `Sql/R5_16_nombre_normalizado.sql` |
-| R5-17 | RS-02 | El nutricionista solo clasifica lo que describió | App (el informe §4 la deja en la capa de aplicación) | — |
+| R5-17 | RS-02 | El nutricionista solo clasifica lo que describió (ampliada a la composición, la ficha y la eliminación, ADR-012) | App (el informe §4 la deja en la capa de aplicación) | — |
 | R6-22 | RS-03 | Creador y revisor autorizados para la dieta | triggers `trg_r6_22_creador` (función `fn_r6_22_creador`, sobre `menus`) y `trg_validacion` (función `fn_validacion`, sobre `validacion`) | `Sql/R6_22_creador_autorizado.sql`, `Sql/R6_22_R7_25_R7_26_validacion.sql` |
 | — (nueva, #189) | RS-03 (parte «jefe») | El revisor tiene `EsJefe = true` | trigger `trg_rs_03` (función `fn_rs_03`) | `Sql/RS_03_revisor_jefe.sql` |
 | R6-23 | RS-04 | El paciente recibe menús de dietas en las que está inscrito | trigger `trg_r6_23` (función `fn_r6_23`) | `Sql/R6_23_paciente_inscrito.sql` |

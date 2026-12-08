@@ -108,6 +108,31 @@ public sealed class FormularioPlatoTests : BunitContext
     }
 
     [Fact]
+    public void Nuevo_con_cantidad_no_numerica_no_crea_el_plato_y_muestra_el_aviso_en_espanol()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
+        cut.WaitForElement("#nombre");
+
+        cut.Find("#nombre").Change("Avena con leche");
+        cut.Find("#grupo").Change(CatalogoApiFalsa.Grupo.ToString());
+        cut.Find("#tipo").Change(CatalogoApiFalsa.Tipo.ToString());
+        cut.Find("#nivel").Change(CatalogoApiFalsa.Nivel.ToString());
+        cut.Find("#alimento-0").Change(CatalogoApiFalsa.AlimentoId.ToString());
+        cut.Find("#cantidad-0").Change("abc");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("La cantidad tiene que ser un número.", cut.Markup);
+            Assert.Null(api.UltimaClasificacionCreada);
+            Assert.Null(api.UltimosIngredientesCreados);
+        });
+    }
+
+    [Fact]
     public void Editar_precarga_la_clasificacion_y_no_muestra_ingredientes_iniciales()
     {
         var api = new CatalogoApiFalsa();

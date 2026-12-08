@@ -29,4 +29,12 @@ public interface IRevalorizacionRepository : IRepository<Revalorizacion, Guid>
     /// <param name="nutricionistaId">Identificador del nutricionista que ejecuta la revalorización.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     Task<IReadOnlyList<Revalorizacion>> GetPendientesByNutricionistaAsync(Guid nutricionistaId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Indica si la valoración ya tiene una revalorización pendiente, es decir, sin valoración generada
+    /// (RS-20, <see cref="Revalorizacion.MensajePendienteDuplicada"/>).
+    /// </summary>
+    /// <param name="valoracionRevisadaId">Identificador de la valoración que se revisa.</param>
+    /// <param name="cancellationToken">Token de cancelación.</param>
+    Task<bool> ExistePendienteAsync(Guid valoracionRevisadaId, CancellationToken cancellationToken = default);
 }

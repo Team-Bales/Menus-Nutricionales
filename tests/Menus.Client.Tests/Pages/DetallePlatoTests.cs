@@ -181,6 +181,30 @@ public sealed class DetallePlatoTests : BunitContext
     }
 
     [Fact]
+    public void Agregar_con_cantidad_no_numerica_muestra_el_aviso_en_espanol_y_no_guarda()
+    {
+        var alimentoNuevoId = Guid.NewGuid();
+        var api = new CatalogoApiFalsa
+        {
+            Alimentos = [new(alimentoNuevoId, "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())]
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+
+        cut.Find("#alimento").Change(alimentoNuevoId.ToString());
+        cut.Find("#cantidad").Change("abc");
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("La cantidad tiene que ser un número.", cut.Markup);
+            Assert.Null(api.UltimoIngredienteAgregado);
+        });
+    }
+
+    [Fact]
     public void Muestra_el_error_de_la_api_si_falla_al_agregar_un_ingrediente()
     {
         var api = new CatalogoApiFalsa

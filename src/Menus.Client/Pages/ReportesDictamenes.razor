@@ -1,6 +1,7 @@
 @* Reporte 3 (/reportes/dictamenes): dictámenes registrados por un revisor, con su resultado y sus
-   observaciones. El Admin elige el revisor; un nutricionista ve los suyos, que son los que puede emitir.
-   Tabla ordenable, gráfico de aprobados y rechazados, y exportación a PDF. *@
+   observaciones. El Admin elige el revisor entre los jefes de nutrición, los únicos que dictaminan (todas las
+   páginas, #472); un nutricionista ve los suyos, que son los que puede emitir. Quien dejó de ser jefe no aparece en
+   el selector. Tabla ordenable con el menú de reemplazo, gráfico de aprobados y rechazados, y exportación a PDF. *@
 @page "/reportes/dictamenes"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
@@ -67,13 +68,14 @@ else if (_filas is not null)
                             <EncabezadoOrdenable Titulo="Creado" Columna="fechaCreacion" Orden="_orden" OnOrdenar="OrdenarAsync" />
                             <EncabezadoOrdenable Titulo="Validado" Columna="fechaValidacion" Orden="_orden" OnOrdenar="OrdenarAsync" />
                             <EncabezadoOrdenable Titulo="Dictamen" Columna="aprobado" Orden="_orden" OnOrdenar="OrdenarAsync" />
+                            <EncabezadoOrdenable Titulo="Reemplazo" Columna="menuReemplazoId" Orden="_orden" OnOrdenar="OrdenarAsync" />
                             <EncabezadoOrdenable Titulo="Observaciones" Columna="observaciones" Orden="_orden" OnOrdenar="OrdenarAsync" />
                         </tr>
                     </thead>
                     <tbody>
                         @if (_filas.Count == 0)
                         {
-                            <tr><td colspan="7"><EstadoVacio Texto="El revisor no tiene dictámenes registrados." /></td></tr>
+                            <tr><td colspan="8"><EstadoVacio Texto="El revisor no tiene dictámenes registrados." /></td></tr>
                         }
                         @foreach (var fila in _filas)
                         {
@@ -91,6 +93,16 @@ else if (_filas is not null)
                                     else
                                     {
                                         <span class="badge text-bg-danger">Rechazado</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (fila.MenuReemplazoId is { } reemplazo)
+                                    {
+                                        <span title="@reemplazo">@reemplazo.ToString("N")[..8]</span>
+                                    }
+                                    else
+                                    {
+                                        @("—")
                                     }
                                 </td>
                                 <td>@(string.IsNullOrWhiteSpace(fila.Observaciones) ? "—" : fila.Observaciones)</td>
@@ -124,7 +136,9 @@ else if (_filas is not null)
         {
             try
             {
-                _revisores = (await Administracion.ListarNutricionistasAsync(null, 1, 100)).Data;
+                var nutricionistas = await TodasLasPaginas.JuntarAsync(
+                    (pagina, tamano) => Administracion.ListarNutricionistasAsync(null, pagina, tamano));
+                _revisores = [.. nutricionistas.Where(nutricionista => nutricionista.EsJefe)];
             }
             catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
             {
@@ -135,7 +149,7 @@ else if (_filas is not null)
 
             if (_revisores.Count == 0)
             {
-                _error = "No hay nutricionistas registrados.";
+                _error = "No hay jefes de nutrición registrados.";
                 _cargando = false;
                 return;
             }

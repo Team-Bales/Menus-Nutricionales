@@ -57,7 +57,7 @@ else
                 </div>
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="cantidad">Cantidad total de alimentos</label>
-                    <InputNumber id="cantidad" class="form-control" @bind-Value="_formulario.CantidadTotalAlimentos" />
+                    <InputNumber id="cantidad" class="form-control" @bind-Value="_formulario.CantidadTotalAlimentos" ParsingErrorMessage="La cantidad total tiene que ser un número entero." />
                     <ValidationMessage For="@(() => _formulario.CantidadTotalAlimentos)" />
                 </div>
             </div>
@@ -71,7 +71,7 @@ else
                 <div class="row g-2 align-items-end mb-2" @key="fila">
                     <div class="col-12 col-md-8">
                         <label class="form-label" for="@($"porcentaje-{index}")">@NombreTipo(fila.TipoPreparacionId)</label>
-                        <InputNumber id="@($"porcentaje-{index}")" class="form-control" @bind-Value="fila.Porcentaje" />
+                        <InputNumber id="@($"porcentaje-{index}")" class="form-control" @bind-Value="fila.Porcentaje" ParsingErrorMessage="El porcentaje tiene que ser un número entero." />
                     </div>
                 </div>
             }
@@ -145,6 +145,10 @@ else
                                             <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Revisar</a>
                                         }
                                     </AuthorizeView>
+                                }
+                                else if (fila.Menu.Estado is "Final" or "Rechazado")
+                                {
+                                    <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Ver revisión</a>
                                 }
                             </td>
                             <td>

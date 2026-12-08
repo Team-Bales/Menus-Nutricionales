@@ -34,7 +34,10 @@ duplicar la lógica de los reportes.
 
 3. **El ordenamiento lo sigue aplicando la API.** La UI solo guarda la columna y la dirección (`OrdenDeReporte`) y
    las envía en cada consulta; no reordena en memoria. Así el orden es el mismo que el de los endpoints y funciona
-   con los reportes paginados o limitados por `top`.
+   con los reportes paginados o limitados por `top`. La columna `nivelCalorico` (C2, C4 y C5) sigue el orden del
+   nomenclador —Bajo, Medio, Alto— y no el alfabético (#472). Lo único que la página calcula con las filas recibidas
+   es la tasa de aceptación de C4 agregada por nivel calórico y del menú completo (Σ aceptaciones ÷ Σ servicios,
+   consulta 4), que no reordena la tabla.
 
 4. **Los reportes quedan para Nutricionista y Admin**, como la política `NutricionistaOAdmin` de la API. «Todos los
    tipos de usuario» se interpreta como todos los que pueden consultar reportes: el botón de PDF está en las seis

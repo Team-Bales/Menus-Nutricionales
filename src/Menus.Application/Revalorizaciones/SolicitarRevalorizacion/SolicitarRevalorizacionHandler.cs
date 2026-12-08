@@ -1,9 +1,11 @@
 using Menus.Application.Comun;
 using Menus.Application.Revalorizaciones.SolicitarRevalorizacion;
+using Menus.Application.Valoraciones;
 using Menus.Domain;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
+using Menus.Domain.Excepciones;
 
 namespace Menus.Application.Revalorizaciones.SolicitarRevalorizacion;
 
@@ -19,10 +21,14 @@ internal sealed class SolicitarRevalorizacionHandler(
     IValoracionRepository valoraciones,
     INutricionistaRepository nutricionistas,
     IUnitOfWork unidadDeTrabajo,
-    IIdentidadAutenticada identidad) : IHandler<SolicitarRevalorizacionCommand, IdCreadoDto>
+    IIdentidadAutenticada identidad,
+    ICache cache) : IHandler<SolicitarRevalorizacionCommand, IdCreadoDto>
 {
     /// <exception cref="NoEncontradoException">Si la valoración revisada o el nutricionista no existen.</exception>
     /// <exception cref="AccesoDenegadoException">Si quien la pide no es el paciente de la valoración revisada (RS-09).</exception>
+    /// <exception cref="ReglaDeNegocioException">
+    /// Si la valoración ya tiene una revalorización pendiente (<see cref="Revalorizacion.ReglaPendienteUnica"/>).
+    /// </exception>
     public async Task<IdCreadoDto> HandleAsync(SolicitarRevalorizacionCommand comando, CancellationToken ct)
     {
         // Verificar que la valoración revisada existe
@@ -34,6 +40,14 @@ internal sealed class SolicitarRevalorizacionHandler(
         if (identidad.Rol != RolesUsuario.Paciente || identidad.EntidadId != valoracionRevisada.PacienteId)
         {
             throw new AccesoDenegadoException("Solo el paciente de la valoración puede solicitar su revalorización (RS-09).");
+        }
+
+        // RS-20 (#497): una sola pendiente por valoración. Va después del 403, para no revelarle a otro paciente que
+        // la valoración tiene una pendiente. Dos solicitudes simultáneas pueden pasar las dos por aquí: las frena el
+        // índice único parcial de la base, y la API responde con el mismo mensaje.
+        if (await revalorizaciones.ExistePendienteAsync(valoracionRevisada.Id, ct))
+        {
+            throw new ReglaDeNegocioException(Revalorizacion.MensajePendienteDuplicada, Revalorizacion.ReglaPendienteUnica);
         }
 
         // Verificar que el nutricionista existe
@@ -49,6 +63,9 @@ internal sealed class SolicitarRevalorizacionHandler(
 
         await revalorizaciones.AddAsync(revalorizacion, ct);
         await unidadDeTrabajo.CommitAsync(ct);
+
+        // Las valoraciones del paciente dicen cuáles tienen una revalorización pendiente (#497): la caché ya no vale
+        await cache.InvalidarAsync(CacheDeValoracionesRecientes.Clave(valoracionRevisada.PacienteId), ct);
 
         return new IdCreadoDto(revalorizacion.Id);
     }

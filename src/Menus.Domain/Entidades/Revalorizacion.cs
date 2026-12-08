@@ -23,6 +23,15 @@ namespace Menus.Domain.Entidades;
 /// </remarks>
 public sealed class Revalorizacion : Entity<Guid>
 {
+    /// <summary>
+    /// Código de la regla «a lo sumo una revalorización pendiente por valoración» (#497). Una valoración puede
+    /// revisarse varias veces, pero de una en una: hasta que la pendiente genere su valoración, no se pide otra.
+    /// </summary>
+    public const string ReglaPendienteUnica = "RS-20";
+
+    /// <summary>Mensaje de la regla <see cref="ReglaPendienteUnica"/>.</summary>
+    public const string MensajePendienteDuplicada = "Ya hay una revalorización pendiente de esta valoración.";
+
     /// <param name="id">Identificador único de la revalorización.</param>
     /// <param name="fechaSolicitud">Fecha y hora en que se solicita la revalorización.</param>
     /// <param name="nutricionistaId">Identificador del nutricionista que la ejecuta.</param>

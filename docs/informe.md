@@ -245,6 +245,7 @@ Las restricciones se agrupan por su origen: **clave**, **referenciales**, **domi
   - RS-01 es el índice único de RC-01;
   - RS-09 se cumple por estructura;
   - RS-19 es un `CHECK`;
+  - RS-20 es un índice único parcial, solo sobre las revalorizaciones pendientes; el caso de uso la comprueba antes, para responder con su mensaje;
   - RS-02 y RS-08 quedan en la capa de aplicación: RS-08 la comprueba el dominio al crear el menú, y RS-02 corresponde a los casos de uso.
 - **Ficha nutricional (RM):** en MongoDB, el validador `$jsonSchema` de la colección y un índice único (RM-08). En la capa de aplicación, las comprobaciones al guardar y al borrar una ficha, y una tarea programada de conciliación (RM-10).
 - **Consolidación (RX):** RX-01 es una clave foránea compuesta, y RX-02 es la acción `ON DELETE` de cada clave foránea.
@@ -379,6 +380,7 @@ Las restricciones semánticas no acotan los valores que se pueden almacenar, sin
 | RS-17 | Solo un rechazo origina un menú de reemplazo: la validación de origen no está aprobada. Un menú final no se reemplaza. |
 | RS-18 | El menú de reemplazo es de la misma dieta que el menú rechazado. |
 | RS-19 | Un menú no es reemplazo de sí mismo. |
+| RS-20 | Una valoración tiene a lo sumo una revalorización pendiente, es decir, sin valoración generada. Una vez atendida, puede pedirse otra. |
 
 > **RS-11 restringe la definición de la dieta, no el contenido de sus menús.** Una dieta que exige un grupo y a la vez lo prohíbe es incoherente: ningún menú podría cumplirla. Por eso solo cuenta `Tipo` *Requerido*; un grupo marcado *Restringido* que además esté excluido por una restricción repite la prohibición sin contradecirla. Que un **menú** incluya ítems de un grupo prohibido por su dieta es una cuestión distinta, y no es una restricción: se trata en §4.5.
 

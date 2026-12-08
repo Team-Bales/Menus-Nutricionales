@@ -98,79 +98,76 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_guardando">@(_guardando ? "Generando…" : "Generar menú")</button>
         </div>
     </EditForm>
+
+    <section class="mt-5" aria-labelledby="menus-generados">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="menus-generados" class="h4 mb-0">Menús generados</h2>
+            <button type="button" class="btn btn-outline-primary" disabled="@(_formulario.DietaId == Guid.Empty)" @onclick="Buscar">Buscar menús</button>
+        </div>
+
+        @if (_cargandoMenus && _pagina is null)
+        {
+            <EstadoDeCarga Texto="Cargando menús…" />
+        }
+        else if (_pagina is null)
+        {
+            <p class="text-muted">Selecciona una dieta para ver sus menús.</p>
+        }
+        else if (_filas.Count == 0)
+        {
+            <p class="text-muted">No hay menús generados para esta dieta.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr><th>Fecha de creación</th><th>Creador</th><th>Origen</th><th>Estado</th><th>Parámetros utilizados</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in _filas)
+                        {
+                            <tr>
+                                <td>@fila.Menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@fila.Menu.Creador.Nombre</td>
+                                <td>@(fila.Menu.EsAutomatico ? "Automático" : "Manual")</td>
+                                <td>
+                                    @fila.Menu.Estado
+                                    @* El jefe de nutrición revisa los menús pendientes (#82); la API vuelve a comprobar que pueda. *@
+                                    @if (fila.Menu.Estado == "Pendiente")
+                                    {
+                                        <AuthorizeView Context="sesion">
+                                            @if (RolesDeUsuario.EsJefeNutricion(sesion.User))
+                                            {
+                                                <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Revisar</a>
+                                            }
+                                        </AuthorizeView>
+                                    }
+                                    else if (fila.Menu.Estado is "Final" or "Rechazado")
+                                    {
+                                        <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Ver revisión</a>
+                                    }
+                                </td>
+                                <td>
+                                    <div>Cantidad total: @fila.Menu.CantidadTotalAlimentos</div>
+                                    <div>Proporciones: @string.Join(", ", fila.Detalle.Distribucion.Select(d => $"{d.Nombre}: {FormatoEsEs.Porcentaje(d.Proporcion)}"))</div>
+                                    <div>Grupos: @string.Join(", ", fila.Detalle.GruposNutricionales.Select(g => g.Nombre))</div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <PaginacionDeLista Total="_pagina.Total" PaginaActual="_pagina.Page" Tamano="_pagina.Size"
+                              Ocupada="@_cargandoMenus" AriaLabel="Paginación de menús"
+                              Anterior="PaginaAnterior" Siguiente="PaginaSiguiente" />
+        }
+    </section>
+
     <div class="mt-5">
         <ConfeccionarMenuManual DietaId="@DietaDelEnlace" MenuRechazadoId="@MenuRechazadoDelEnlace" OnConfeccionado="OnConfeccionadoManual" />
     </div>
 }
-
-<section class="mt-5" aria-labelledby="menus-generados">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 id="menus-generados" class="h4 mb-0">Menús generados</h2>
-        <button type="button" class="btn btn-outline-primary" disabled="@(_formulario.DietaId == Guid.Empty)" @onclick="Buscar">Buscar menús</button>
-    </div>
-
-    @if (_cargandoMenus)
-    {
-        <EstadoDeCarga Texto="Cargando menús…" />
-    }
-    else if (_pagina is null)
-    {
-        <p class="text-muted">Selecciona una dieta para ver sus menús.</p>
-    }
-    else if (_filas.Count == 0)
-    {
-        <p class="text-muted">No hay menús generados para esta dieta.</p>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead>
-                    <tr><th>Fecha de creación</th><th>Creador</th><th>Origen</th><th>Estado</th><th>Parámetros utilizados</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var fila in _filas)
-                    {
-                        <tr>
-                            <td>@fila.Menu.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
-                            <td>@fila.Menu.Creador.Nombre</td>
-                            <td>@(fila.Menu.EsAutomatico ? "Automático" : "Manual")</td>
-                            <td>
-                                @fila.Menu.Estado
-                                @* El jefe de nutrición revisa los menús pendientes (#82); la API vuelve a comprobar que pueda. *@
-                                @if (fila.Menu.Estado == "Pendiente")
-                                {
-                                    <AuthorizeView Context="sesion">
-                                        @if (RolesDeUsuario.EsJefeNutricion(sesion.User))
-                                        {
-                                            <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Revisar</a>
-                                        }
-                                    </AuthorizeView>
-                                }
-                                else if (fila.Menu.Estado is "Final" or "Rechazado")
-                                {
-                                    <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Ver revisión</a>
-                                }
-                            </td>
-                            <td>
-                                <div>Cantidad total: @fila.Menu.CantidadTotalAlimentos</div>
-                                <div>Proporciones: @string.Join(", ", fila.Detalle.Distribucion.Select(d => $"{d.Nombre}: {FormatoEsEs.Porcentaje(d.Proporcion)}"))</div>
-                                <div>Grupos: @string.Join(", ", fila.Detalle.GruposNutricionales.Select(g => g.Nombre))</div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <div class="d-flex justify-content-between align-items-center">
-            <span class="text-muted small">@_pagina.Total resultado(s)</span>
-            <div class="btn-group" role="group" aria-label="Paginación de menús">
-                <button class="btn btn-outline-secondary" disabled="@(_pagina.Page == 1)" @onclick="PaginaAnterior">Anterior</button>
-                <button class="btn btn-outline-secondary" disabled="@(_pagina.Page * _pagina.Size >= _pagina.Total)" @onclick="PaginaSiguiente">Siguiente</button>
-            </div>
-        </div>
-    }
-</section>
 
 @code {
     private readonly GenerarMenuFormulario _formulario = new();
@@ -316,7 +313,7 @@ else
         await Buscar();
     }
 
-    private async Task CargarMenus()
+    private async Task CargarMenus(bool conservarFilas = false)
     {
         if (_formulario.DietaId == Guid.Empty)
         {
@@ -327,8 +324,12 @@ else
         }
 
         _error = null;
-        _pagina = null;
-        _filas = [];
+        if (!conservarFilas)
+        {
+            _pagina = null;
+            _filas = [];
+        }
+
         _cargandoMenus = true;
         try
         {
@@ -362,7 +363,7 @@ else
     private Task CargarPagina(int page)
     {
         _paginaActual = page;
-        return CargarMenus();
+        return CargarMenus(conservarFilas: true);
     }
 
     /// <summary>El menú del listado junto a su detalle, del que salen los parámetros que se muestran.</summary>

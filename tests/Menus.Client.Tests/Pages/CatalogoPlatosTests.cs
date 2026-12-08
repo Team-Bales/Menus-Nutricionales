@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
+using Menus.Client.Catalogo;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -114,6 +115,38 @@ public sealed class CatalogoPlatosTests : BunitContext
 
         cut.Find("button.btn-outline-primary.me-1").Click();
         cut.WaitForAssertion(() => Assert.EndsWith($"/catalogo/platos/{CatalogoApiFalsa.PlatoId}/editar", nav.Uri));
+    }
+
+    [Fact]
+    public void Al_borrar_el_unico_plato_de_la_ultima_pagina_retrocede_a_la_anterior()
+    {
+        // Repro de la revisión: 21 platos, página 3 con uno solo; al borrarlo, la API no recorta la página.
+        var api = new CatalogoApiFalsa { PaginarPlatos = true, EliminarDelListado = true };
+        api.Platos = [.. Enumerable.Range(1, 21).Select(i => new Plato(
+            Guid.NewGuid(), $"Plato {i}", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo,
+            CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor, 1))];
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<CatalogoPlatos>();
+        cut.WaitForAssertion(() => Assert.Contains("Plato 1", cut.Markup));
+
+        Boton(cut, "Siguiente").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Plato 11", cut.Markup));
+        Boton(cut, "Siguiente").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Plato 21", cut.Markup));
+        Assert.Single(cut.FindAll("tbody tr"));
+
+        cut.Find("button.btn-outline-danger").Click();
+        Boton(cut, "Sí, eliminar").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(2, api.UltimaConsultaPlatos!.Value.Page);
+            Assert.Contains("Página 2 de 2", cut.Markup);
+            Assert.Contains("Plato 20", cut.Markup);
+            Assert.DoesNotContain("Plato 21", cut.Markup);
+        });
+        Assert.Equal(10, cut.FindAll("tbody tr").Count);
     }
 
     [Fact]

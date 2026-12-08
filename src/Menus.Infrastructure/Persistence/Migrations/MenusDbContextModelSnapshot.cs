@@ -477,7 +477,10 @@ namespace Menus.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ValoracionRevisadaId");
 
-                    b.ToTable("revalorizaciones", (string)null);
+                    b.ToTable("revalorizaciones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_revalorizaciones_generada_distinta_de_revisada", "valoracion_generada_id IS NULL OR valoracion_generada_id <> valoracion_revisada_id");
+                        });
                 });
 
             modelBuilder.Entity("Menus.Domain.Entidades.Sala", b =>

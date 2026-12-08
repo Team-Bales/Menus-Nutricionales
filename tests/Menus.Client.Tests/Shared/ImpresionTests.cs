@@ -65,7 +65,10 @@ public sealed class ImpresionTests : BunitContext
         for (var i = 0; i < 10 && directorio is not null; i++)
         {
             var candidato = Path.Combine(directorio.FullName, "src", "Menus.Client", "wwwroot", "css", "app.css");
-            if (File.Exists(candidato)) return candidato;
+            if (File.Exists(candidato))
+            {
+                return candidato;
+            }
             directorio = directorio.Parent;
         }
         throw new FileNotFoundException("No se encontro src/Menus.Client/wwwroot/css/app.css subiendo desde el directorio de salida de las pruebas.");
@@ -91,8 +94,18 @@ public sealed class ImpresionTests : BunitContext
         var fin = llave;
         for (var i = llave; i < css.Length; i++)
         {
-            if (css[i] == '{') profundidad++;
-            else if (css[i] == '}') if (--profundidad == 0) { fin = i; break; }
+            if (css[i] == '{')
+            {
+                profundidad++;
+            }
+            else if (css[i] == '}')
+            {
+                if (--profundidad == 0)
+                {
+                    fin = i;
+                    break;
+                }
+            }
         }
         Assert.True(profundidad == 0, "El bloque @media print no esta cerrado.");
         return css.Substring(inicio, fin - inicio + 1);

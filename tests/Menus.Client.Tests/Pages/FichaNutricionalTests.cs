@@ -313,6 +313,58 @@ public sealed class FichaNutricionalTests : BunitContext
         });
     }
 
+    [Theory]
+    [InlineData("g")]
+    [InlineData("")]
+    public void Una_cantidad_de_porcion_que_no_es_un_numero_no_se_guarda_y_avisa(string unidad)
+    {
+        // #516: antes la página fallaba al convertir el texto.
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+
+        cut.Find("input[type='number']").Input("abc");
+        cut.Find("input[type='text']").Change(unidad);
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("La cantidad de la porción tiene que ser un número.", cut.Markup));
+        Assert.Null(api.UltimaFichaAlimentoGuardada);
+    }
+
+    [Fact]
+    public void Cancelar_olvida_una_cantidad_de_porcion_que_no_era_un_numero()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.Find("input[type='number']").Input("abc");
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancelar").Click();
+
+        cut.Find("button.btn-outline-primary").Click();
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(api.UltimaFichaAlimentoGuardada));
+        Assert.DoesNotContain("La cantidad de la porción tiene que ser un número.", cut.Markup);
+    }
+
     [Fact]
     public void Porcion_se_edita_y_se_guarda()
     {

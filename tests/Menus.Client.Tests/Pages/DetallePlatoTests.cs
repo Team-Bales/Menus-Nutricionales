@@ -102,6 +102,33 @@ public sealed class DetallePlatoTests : BunitContext
         }
     }
 
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void Una_cantidad_que_no_es_un_numero_no_agrega_el_ingrediente_y_avisa(string cantidad)
+    {
+        // #516: antes se guardaba el ingrediente con la cantidad anterior (1) sin avisar.
+        var alimentoNuevoId = Guid.NewGuid();
+        var api = new CatalogoApiFalsa
+        {
+            Alimentos = [new(alimentoNuevoId, "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())]
+        };
+        Services.AddSingleton<ICatalogoApi>(api);
+
+        var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
+        cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
+
+        cut.Find("#alimento").Change(alimentoNuevoId.ToString());
+        cut.Find("#cantidad").Change(cantidad);
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("La cantidad tiene que ser un número.", cut.Markup));
+        Assert.Null(api.UltimoIngredienteAgregado);
+        Assert.DoesNotContain("must be a number", cut.Markup);
+        // Sin la validación del navegador, que avisaría en su idioma («Please enter a number.») antes que Blazor.
+        Assert.True(cut.Find("#cantidad").Closest("form")!.HasAttribute("novalidate"));
+    }
+
     [Fact]
     public void Agregar_ingrediente_llama_a_la_api_y_recarga_el_plato()
     {

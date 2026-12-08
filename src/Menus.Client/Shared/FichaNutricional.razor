@@ -161,6 +161,7 @@ else
     private List<string> _alergenos = [];
     private string _nuevoAlergeno = string.Empty;
     private double? _porcionCantidad;
+    private bool _porcionCantidadNoNumerica;
     private string _porcionUnidad = string.Empty;
     private Dictionary<string, string> _erroresDeValor = [];
 
@@ -231,6 +232,7 @@ else
     {
         _errorDeGuardado = null;
         _erroresDeValor = [];
+        _porcionCantidadNoNumerica = false;
 
         if (_ficha is null)
         {
@@ -329,7 +331,12 @@ else
             }
         }
 
-        if (_porcionCantidad is { } cantidad)
+        if (_porcionCantidadNoNumerica)
+        {
+            _erroresDeValor["porcion"] = "La cantidad de la porción tiene que ser un número.";
+            valido = false;
+        }
+        else if (_porcionCantidad is { } cantidad)
         {
             // Cantidad indicada: exige unidad y que sea mayor que cero.
             if (cantidad <= 0 || string.IsNullOrWhiteSpace(_porcionUnidad))
@@ -412,6 +419,20 @@ else
     private void OnCantidadCambiada(ChangeEventArgs e)
     {
         var s = e.Value as string;
-        _porcionCantidad = string.IsNullOrWhiteSpace(s) ? null : double.Parse(s!, CultureInfo.InvariantCulture);
+        _porcionCantidadNoNumerica = false;
+        if (string.IsNullOrWhiteSpace(s))
+        {
+            _porcionCantidad = null;
+        }
+        else if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var cantidad))
+        {
+            _porcionCantidad = cantidad;
+        }
+        else
+        {
+            // #516: el texto se conserva como inválido; Guardar avisa y no envía nada.
+            _porcionCantidad = null;
+            _porcionCantidadNoNumerica = true;
+        }
     }
 }

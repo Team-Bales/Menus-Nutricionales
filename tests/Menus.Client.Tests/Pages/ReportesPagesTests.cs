@@ -218,6 +218,28 @@ public sealed class ReportesPagesTests : BunitContext
         Assert.Contains("Menús finales que lo contienen", cut.Markup);
     }
 
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void Un_top_que_no_es_un_numero_avisa_y_no_consulta(string top)
+    {
+        // #516: antes se volvía a consultar con el valor anterior sin avisar.
+        Configurar();
+        var cut = Render<ReportesAlimentosMasUsados>();
+        cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
+        var consultas = _reportes.ConsultasDeAlimentos;
+
+        cut.Find("#top").Change(top);
+
+        cut.WaitForAssertion(() => Assert.Contains("La cantidad tiene que ser un número entero.", cut.Markup));
+        Assert.Equal(consultas, _reportes.ConsultasDeAlimentos);
+
+        cut.Find("#top").Change("5");
+
+        cut.WaitForAssertion(() => Assert.Equal(5, _reportes.UltimaConsultaAlimentos!.Value.Top));
+        Assert.DoesNotContain("La cantidad tiene que ser un número entero.", cut.Markup);
+    }
+
     [Fact]
     public void El_top_se_limita_al_rango_permitido()
     {
@@ -1097,6 +1119,30 @@ public sealed class ReportesPagesTests : BunitContext
             // «Hasta» es un día incluido; la API recibe el límite exclusivo: el día siguiente a medianoche (#471).
             Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), _reportes.UltimaCorrelacion!.Value.Hasta!.Value);
         });
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void Un_minimo_de_consumos_que_no_es_un_numero_avisa_y_no_consulta(string minimo)
+    {
+        // #516: antes «Generar» consultaba con el mínimo anterior sin avisar.
+        Configurar();
+        var cut = Render<ReportesCorrelacionNutricional>();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
+        var consultas = _reportes.ConsultasDeCorrelacion;
+
+        cut.Find("#minimo").Change(minimo);
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("El mínimo de consumos tiene que ser un número entero.", cut.Markup));
+        Assert.Equal(consultas, _reportes.ConsultasDeCorrelacion);
+
+        cut.Find("#minimo").Change("2");
+        cut.FindAll("button").Single(boton => boton.TextContent == "Generar").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, _reportes.UltimaCorrelacion!.Value.Minimo));
+        Assert.DoesNotContain("El mínimo de consumos tiene que ser un número entero.", cut.Markup);
     }
 
     [Fact]

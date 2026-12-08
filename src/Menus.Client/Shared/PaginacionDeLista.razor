@@ -36,5 +36,5 @@
     [Parameter]
     public EventCallback Siguiente { get; set; }
 
-    private int TotalDePaginas => Tamano <= 0 ? 1 : Math.Max(1, (Total + Tamano - 1) / Tamano);
+    private int TotalDePaginas => Tamano <= 0 ? 1 : Math.Max(1, (Math.Max(0, Total) + Tamano - 1) / Tamano);
 }

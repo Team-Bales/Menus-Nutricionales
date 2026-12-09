@@ -7,7 +7,7 @@
 @page "/admin/pacientes/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IAdministracionApi Api
-@inject ICatalogoApi Catalogo
+@inject IDietasApi Dietas
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Navegacion
 
@@ -99,7 +99,7 @@ else { <EstadoDeCarga Texto="Cargando paciente…" /> }
         _error = null;
         try
         {
-            _dietas = await Catalogo.ListarTodasLasDietasAsync();
+            _dietas = await Dietas.ListarTodasLasDietasAsync();
             _paciente = await Api.ObtenerPacienteAsync(Id);
 
             if (_esNutricionista)

@@ -16,7 +16,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
 
@@ -30,7 +30,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa { Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, []) };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Autorizar dieta", cut.Markup));
 
@@ -44,7 +44,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void Autorizar_sin_dieta_muestra_la_validacion()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
 
@@ -62,7 +62,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Designar jefe", cut.Markup));
 
@@ -75,7 +75,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void El_admin_ve_el_enlace_para_editar()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Editar", cut.Markup));
 
@@ -88,7 +88,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void Volver_navega_al_listado()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Volver a nutricionistas", cut.Markup));
@@ -104,7 +104,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
             Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
         };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
 
@@ -119,7 +119,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void Error_al_cargar_se_muestra_de_forma_legible()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa { Error = ErrorDePrueba.Conflicto("No se pudo cargar el nutricionista.") });
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
 
@@ -134,7 +134,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
             Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", Guid.NewGuid(), false, [new(Guid.NewGuid())]),
         };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
 

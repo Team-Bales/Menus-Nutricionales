@@ -50,6 +50,7 @@ public sealed class AutorizacionEnLaApiTests
         ["GET api/auth/perfil"] = Autenticado,
 
         ["GET api/inicio/resumen"] = Autenticado,
+        ["GET api/inicio/pendientes"] = Autenticado,
 
         ["GET api/alimentos"] = Autenticado,
         ["GET api/alimentos/{id:guid}"] = Autenticado,

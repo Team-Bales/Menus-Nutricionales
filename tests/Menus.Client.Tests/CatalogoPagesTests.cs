@@ -4,6 +4,7 @@ using Bunit;
 using Menus.Client.Catalogo;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Pages;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Menus.Client.Tests;
@@ -26,7 +27,7 @@ public sealed class CatalogoPagesTests : BunitContext
     [Fact]
     public void Alimentos_muestra_los_selectores_desde_el_cliente_y_la_pagina_de_resultados()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoFalso());
+        Services.AgregarCatalogo(new CatalogoFalso());
 
         var cut = Render<CatalogoAlimentos>();
 
@@ -42,7 +43,7 @@ public sealed class CatalogoPagesTests : BunitContext
     [Fact]
     public void Alimentos_muestra_el_error_legible_de_la_api_al_eliminar()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoFalso { ErrorAlEliminarAlimento = true });
+        Services.AgregarCatalogo(new CatalogoFalso { ErrorAlEliminarAlimento = true });
         var cut = Render<CatalogoAlimentos>();
 
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -55,7 +56,7 @@ public sealed class CatalogoPagesTests : BunitContext
     [Fact]
     public void Platos_muestra_la_cantidad_de_ingredientes_del_listado()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoFalso());
+        Services.AgregarCatalogo(new CatalogoFalso());
 
         var cut = Render<CatalogoPlatos>();
 
@@ -66,7 +67,7 @@ public sealed class CatalogoPagesTests : BunitContext
         });
     }
 
-    private sealed class CatalogoFalso : ICatalogoApi
+    private sealed class CatalogoFalso : INomencladoresApi, IDietasApi, IRestriccionesApi, IAlimentosApi, IPlatosApi, IFichasNutricionalesApi
     {
         private static readonly Guid Grupo = Guid.Parse("11111111-1111-1111-1111-111111111111");
         private static readonly Guid Tipo = Guid.Parse("22222222-2222-2222-2222-222222222222");

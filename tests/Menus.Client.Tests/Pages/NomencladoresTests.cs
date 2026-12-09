@@ -12,7 +12,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Cambiar_seccion_carga_el_nomenclador_correspondiente()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -27,7 +27,7 @@ public sealed class NomencladoresTests : BunitContext
     [InlineData("Especialidades", "Nutrición clínica")]
     public void Cambiar_seccion_cubre_los_demas_tipos_administrables(string seccion, string elemento)
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -41,7 +41,7 @@ public sealed class NomencladoresTests : BunitContext
     public void Agregar_envia_el_nombre_y_refresca_la_seccion_actual()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -64,7 +64,7 @@ public sealed class NomencladoresTests : BunitContext
         {
             ErrorAlEliminar = ErrorDePrueba.Conflicto("El nomenclador está en uso.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -78,7 +78,7 @@ public sealed class NomencladoresTests : BunitContext
     public void Eliminar_envia_el_tipo_y_el_id_del_elemento()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -97,7 +97,7 @@ public sealed class NomencladoresTests : BunitContext
         {
             ErrorAlGuardar = ErrorDePrueba.Conflicto("El nombre ya existe.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -111,7 +111,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Seccion_sin_elementos_muestra_el_estado_vacio()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Especialidades = [] });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { Especialidades = [] });
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -124,7 +124,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Error_al_cargar_una_seccion_se_muestra_de_forma_legible()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa
+        Services.AgregarCatalogo(new CatalogoApiFalsa
         {
             ErrorAlCargarNomencladores = ErrorDePrueba.Conflicto("No se pudieron cargar los nomencladores.")
         });
@@ -142,7 +142,7 @@ public sealed class NomencladoresTests : BunitContext
     {
         var api = new CatalogoApiFalsa { Grupos = [new(CatalogoApiFalsa.Grupo, "Cereales"), new(Lacteos, "Lácteos")] };
         api.Exclusiones[CatalogoApiFalsa.Restriccion] = [new(CatalogoApiFalsa.Grupo, "Cereales")];
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
 
@@ -237,7 +237,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Solo_las_restricciones_tienen_grupos_excluidos()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nomencladores>();
 

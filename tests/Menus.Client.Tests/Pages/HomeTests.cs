@@ -6,6 +6,7 @@ using Menus.Client.Inicio;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Tests.Prensa;
+using Menus.Client.Tests.Inicio;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,8 +17,12 @@ namespace Menus.Client.Tests.Pages;
 /// </summary>
 public sealed class HomeTests : BunitContext
 {
-    /// <summary>El inicio muestra las novedades (#513): hace falta su API.</summary>
-    public HomeTests() => Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+    /// <summary>El inicio muestra las novedades (#513) y la barra superior lleva la campana de pendientes (#512): hacen falta su API y su cola.</summary>
+    public HomeTests()
+    {
+        Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+        ServiciosDePendientes.Registrar(Services);
+    }
 
     private static readonly string[] EnlacesDelCatalogo = ["catalogo/alimentos", "catalogo/platos", "catalogo/dietas"];
 
@@ -40,9 +45,9 @@ public sealed class HomeTests : BunitContext
         return Render<Home>();
     }
 
-    private void Servicios(ICatalogoApi catalogo, IInicioApi inicio)
+    private void Servicios(CatalogoApiFalsa catalogo, IInicioApi inicio)
     {
-        Services.AddSingleton(catalogo);
+        Services.AgregarCatalogo(catalogo);
         Services.AddSingleton(inicio);
     }
 

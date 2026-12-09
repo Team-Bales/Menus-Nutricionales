@@ -288,7 +288,7 @@ public sealed class FichaNutricionalTests : BunitContext
 
         // Agregar un alérgeno.
         var nuevoAlergenoInput = cut.Find("input[placeholder='Nuevo alérgeno']");
-        nuevoAlergenoInput.Change("lactosa");
+        nuevoAlergenoInput.Input("lactosa");
         // El botón "Agregar" del alérgeno es el que tiene ese texto exacto (no "Agregar fila").
         var agregarButton = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
         agregarButton.Click();
@@ -313,6 +313,116 @@ public sealed class FichaNutricionalTests : BunitContext
         });
     }
 
+    [Theory]
+    [InlineData("g")]
+    [InlineData("")]
+    public void Una_cantidad_de_porcion_que_no_es_un_numero_no_se_guarda_y_avisa(string unidad)
+    {
+        // #516: antes la página fallaba al convertir el texto.
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+
+        cut.Find("#porcion-cantidad").Input("abc");
+        cut.Find("input[type='text']").Change(unidad);
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("La cantidad de la porción tiene que ser un número.", cut.Markup));
+        Assert.Null(api.UltimaFichaAlimentoGuardada);
+    }
+
+    [Fact]
+    public void La_cantidad_de_la_porcion_llega_tal_cual_se_escribe()
+    {
+        // #516: un input numérico entrega vacío ante un texto inválido y la ficha se guardaba sin la cantidad.
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        var cut = EditandoLaFicha(api);
+
+        var campo = cut.Find("#porcion-cantidad");
+
+        Assert.NotEqual("number", campo.GetAttribute("type"));
+        Assert.Equal("decimal", campo.GetAttribute("inputmode"));
+    }
+
+    [Theory]
+    [InlineData("2,5")]
+    [InlineData("2.5")]
+    public void La_cantidad_de_la_porcion_admite_coma_o_punto_decimal(string escrito)
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        var cut = EditandoLaFicha(api);
+
+        cut.Find("#porcion-cantidad").Input(escrito);
+        Assert.Equal(escrito, cut.Find("#porcion-cantidad").GetAttribute("value"));
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2.5, api.UltimaFichaAlimentoGuardada!.Value.Ficha.PorcionReferencia!.Cantidad));
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("1.000,5")]
+    public void Un_texto_que_no_es_una_cantidad_finita_no_se_guarda(string escrito)
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        var cut = EditandoLaFicha(api);
+
+        cut.Find("#porcion-cantidad").Input(escrito);
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("La cantidad de la porción tiene que ser un número.", cut.Markup));
+        Assert.Null(api.UltimaFichaAlimentoGuardada);
+    }
+
+    private IRenderedComponent<FichaComponent> EditandoLaFicha(CatalogoApiFalsa api)
+    {
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        return cut;
+    }
+
+    [Fact]
+    public void Cancelar_olvida_una_cantidad_de_porcion_que_no_era_un_numero()
+    {
+        var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
+        Services.AddSingleton<ICatalogoApi>(api);
+        EntrarComoNutricionistaDescriptor();
+
+        var cut = Render<FichaComponent>(
+            ps => ps
+                .Add(p => p.Id, CatalogoApiFalsa.AlimentoId)
+                .Add(p => p.Clase, ClaseDeItem.Alimento)
+                .Add(p => p.NutricionistaId, Guid.Parse(EntidadIdDescriptor)));
+
+        cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
+        cut.Find("button.btn-outline-primary").Click();
+        cut.Find("#porcion-cantidad").Input("abc");
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancelar").Click();
+
+        cut.Find("button.btn-outline-primary").Click();
+        cut.Find("button.btn-primary").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(api.UltimaFichaAlimentoGuardada));
+        Assert.DoesNotContain("La cantidad de la porción tiene que ser un número.", cut.Markup);
+    }
+
     [Fact]
     public void Porcion_se_edita_y_se_guarda()
     {
@@ -329,7 +439,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Editar ficha nutricional", cut.Markup));
         cut.Find("button.btn-outline-primary").Click();
 
-        cut.Find("input[type='number']").Input("200");
+        cut.Find("#porcion-cantidad").Input("200");
         cut.Find("input[type='text']").Change("ml");
 
         cut.Find("button.btn-primary").Click();
@@ -589,7 +699,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         // Cantidad cero y unidad vacía (se buscan los elementos tras cada render).
-        cut.Find("input[type='number']").Input("0");
+        cut.Find("#porcion-cantidad").Input("0");
         cut.Find("input[type='text']").Change("");
 
         cut.Find("button.btn-primary").Click();
@@ -673,7 +783,7 @@ public sealed class FichaNutricionalTests : BunitContext
             cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
             // Escribir "1.5" en cultura es-ES: con la invariante se guarda 1.5 (no 15).
-            cut.Find("input[type='number']").Input("1.5");
+            cut.Find("#porcion-cantidad").Input("1.5");
             cut.Find("button.btn-primary").Click();
 
             cut.WaitForAssertion(() =>
@@ -701,7 +811,7 @@ public sealed class FichaNutricionalTests : BunitContext
             cut2.Find("button.btn-outline-primary").Click();
             cut2.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut2.Markup));
 
-            var input2 = cut2.Find("input[type='number']");
+            var input2 = cut2.Find("#porcion-cantidad");
             Assert.Equal("2.5", input2.GetAttribute("value"));
         }
         finally
@@ -811,12 +921,12 @@ public sealed class FichaNutricionalTests : BunitContext
         var agregar = cut.FindAll("button").First(b => b.TextContent.Trim() == "Agregar");
 
         // Alérgeno vacío: no se agrega.
-        nuevoAlergeno.Change("");
+        nuevoAlergeno.Input("");
         agregar.Click();
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
 
         // Alérgeno duplicado ("gluten" ya existe): no se agrega.
-        nuevoAlergeno.Change("gluten");
+        nuevoAlergeno.Input("gluten");
         agregar.Click();
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
     }
@@ -867,7 +977,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
-        nuevoAlergeno.Change("lactosa");
+        nuevoAlergeno.Input("lactosa");
         nuevoAlergeno.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
 
         cut.WaitForAssertion(() => Assert.Contains("lactosa", cut.Markup));
@@ -1090,7 +1200,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         var nuevoAlergeno = cut.Find("input[placeholder='Nuevo alérgeno']");
-        nuevoAlergeno.Change("");
+        nuevoAlergeno.Input("");
         nuevoAlergeno.KeyPressAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
 
         cut.WaitForAssertion(() => Assert.DoesNotContain("lactosa", cut.Markup));
@@ -1125,7 +1235,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         // Sin porción: los inputs de cantidad y unidad empiezan vacíos y no fallan.
-        cut.Find("input[type='number']").Input("");
+        cut.Find("#porcion-cantidad").Input("");
         cut.Find("input[type='text']").Change("");
 
         cut.Find("button.btn-primary").Click();
@@ -1194,7 +1304,7 @@ public sealed class FichaNutricionalTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ficha nutricional — edición", cut.Markup));
 
         // Cantidad vacía pero unidad "g": porción incompleta, no se guarda.
-        cut.Find("input[type='number']").Input("");
+        cut.Find("#porcion-cantidad").Input("");
         cut.Find("input[type='text']").Change("g");
 
         cut.Find("button.btn-primary").Click();

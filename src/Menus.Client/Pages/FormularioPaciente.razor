@@ -28,7 +28,7 @@ else if (_salas is { Count: 0 })
 }
 else if (_salas is not null)
 {
-    <EditForm Model="_formulario" OnValidSubmit="Registrar" class="card shadow-sm">
+    <EditForm Model="_formulario" OnValidSubmit="Registrar" class="card shadow-sm" novalidate>
         <DataAnnotationsValidator />
         <ErroresDeLaApi Errores="@_errores" />
         <div class="card-body">

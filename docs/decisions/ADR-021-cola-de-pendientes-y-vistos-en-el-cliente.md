@@ -1,4 +1,4 @@
-# ADR-019: Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente
+# ADR-021: Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente
 
 **Estado:** Aceptado
 **Fecha:** 2026-12-08 (#512, correcciones de la PR #520)

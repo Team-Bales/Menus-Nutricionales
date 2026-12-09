@@ -29,9 +29,9 @@ namespace Menus.Domain.Entidades;
 /// corresponde a una sola comida del día, la clave sumaría el turno.
 /// </para>
 /// <para>
-/// <b>Lo que deliberadamente no se restringe.</b> Que el paciente esté inscrito en la dieta del menú (RS-04) se
-/// comprueba al asignar, no en cada servicio. Si después deja la dieta, la asignación queda como historial, y
-/// seguir sirviéndole ese menú o no es una decisión clínica que corresponde a la capa de aplicación.
+/// <b>Inscripción en la dieta.</b> Que el paciente siga inscrito en la dieta del menú (RS-04) lo comprueba el caso
+/// de uso, al asignar y al registrar cada servicio. Si deja la dieta, la asignación y sus servicios quedan como
+/// historial y no se registran servicios nuevos.
 /// </para>
 /// <para>
 /// La valoración nutricional sigue evaluando la asignación, no el servicio: valora el estado del paciente ante el

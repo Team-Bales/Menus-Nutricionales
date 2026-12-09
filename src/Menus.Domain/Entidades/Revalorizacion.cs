@@ -23,6 +23,15 @@ namespace Menus.Domain.Entidades;
 /// </remarks>
 public sealed class Revalorizacion : Entity<Guid>
 {
+    /// <summary>
+    /// Código de la regla «a lo sumo una revalorización pendiente por valoración» (#497). Una valoración puede
+    /// revisarse varias veces, pero de una en una: hasta que la pendiente genere su valoración, no se pide otra.
+    /// </summary>
+    public const string ReglaPendienteUnica = "RS-20";
+
+    /// <summary>Mensaje de la regla <see cref="ReglaPendienteUnica"/>.</summary>
+    public const string MensajePendienteDuplicada = "Ya hay una revalorización pendiente de esta valoración.";
+
     /// <param name="id">Identificador único de la revalorización.</param>
     /// <param name="fechaSolicitud">Fecha y hora en que se solicita la revalorización.</param>
     /// <param name="nutricionistaId">Identificador del nutricionista que la ejecuta.</param>
@@ -63,12 +72,18 @@ public sealed class Revalorizacion : Entity<Guid>
 
     /// <summary>Registra la valoración nutricional generada al completar la revalorización.</summary>
     /// <param name="valoracionGeneradaId">Identificador de la valoración generada.</param>
-    /// <exception cref="ReglaDeNegocioException">Si la revalorización ya generó una valoración.</exception>
+    /// <exception cref="ReglaDeNegocioException">Si la revalorización ya generó una valoración o si la valoración generada es la misma que la revisada.</exception>
     public void RegistrarValoracionGenerada(Guid valoracionGeneradaId)
     {
         if (ValoracionGeneradaId is not null)
         {
             throw new ReglaDeNegocioException("La revalorización ya tiene una valoración generada.");
+        }
+
+        if (valoracionGeneradaId == ValoracionRevisadaId)
+        {
+            throw new ReglaDeNegocioException(
+                "La revalorización no puede generar la misma valoración que revisa.");
         }
 
         ValoracionGeneradaId = valoracionGeneradaId;

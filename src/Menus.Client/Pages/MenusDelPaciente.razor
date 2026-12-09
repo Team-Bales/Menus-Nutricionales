@@ -94,7 +94,7 @@
                                 </form>
                             }
                         </div>
-                        @if (PuedeGestionar && menu.Estado == "Final" && _abierto != menu.Id)
+                        @if (PuedeGestionar && menu.Estado == "Final" && _abierto != menu.Id && SigueInscrito(menu.DietaId))
                         {
                             <button type="button" class="btn btn-outline-primary btn-sm" @onclick="@(() => AbrirServicio(menu))">Registrar servicio</button>
                         }
@@ -301,6 +301,9 @@
     /// </summary>
     private string NombreDeDieta(Guid dietaId)
         => Dietas.FirstOrDefault(d => d.Id == dietaId)?.Nombre ?? "Dieta en la que ya no está inscrito";
+
+    /// <summary>Tras darse de baja de una dieta ya no se registran servicios de sus menús (RS-04).</summary>
+    private bool SigueInscrito(Guid dietaId) => Dietas.Any(d => d.Id == dietaId);
 
     private List<string> DiasServidos(Guid menuId)
         => [.. _servicios.Where(s => s.MenuId == menuId).OrderBy(s => s.Fecha).Select(s => s.Fecha.ToString("dd/MM/yyyy"))];

@@ -20,7 +20,7 @@ Sin una decisión, cualquier nutricionista podría cambiar los ingredientes de u
 - **Por qué:** la composición es parte de la descripción del plato, tanto como su clasificación. El descriptor es el autor del ítem (relación `Describe`), y es quien responde por lo que el plato contiene. Además, la composición determina el aporte del plato: si otro la cambia, cambia lo que se sirve con el nombre del autor.
 - **Dónde se comprueba:** en el caso de uso (`ComposicionDelPlato.ExigirDescriptor`), antes de tocar el plato. El dominio no lo hace porque sus métodos de composición no reciben al actor, y RS-02 ya está asignada a la capa de aplicación (Equivalencias de numeración, R5-17).
 - **Respuesta:** 409 con `regla: RS-02`, como al reclasificar (ADR-010, §4).
-- **Alcance:** agregar y quitar ingredientes. Registrar un plato no se ve afectado, porque quien lo registra es su descriptor. Eliminarlo tampoco: el informe no restringe quién elimina un ítem, y el #61 tampoco lo hace con los alimentos.
+- **Alcance:** agregar y quitar ingredientes. Registrar un plato no se ve afectado, porque quien lo registra es su descriptor. Eliminarlo tampoco: el informe no restringe quién elimina un ítem, y el #61 tampoco lo hace con los alimentos. (El #518 cambió esto último: ver «Ampliación: la eliminación».)
 
 ## Alternativas consideradas
 
@@ -43,3 +43,12 @@ Sin una decisión, cualquier nutricionista podría cambiar los ingredientes de u
 - **Respuesta:** la misma, 409 con `regla: RS-02`.
 - **Leer la ficha** no está restringido: es como consultar el catálogo, cualquier usuario autenticado.
 - ⚠️ Con esto, RS-02 queda todavía más amplia que su texto en el informe: «clasifica, compone o describe en la ficha».
+
+## Ampliación: la eliminación (#518, 2026-12-07)
+
+**Solo el nutricionista que describió un alimento o un plato puede eliminarlo** (`DELETE /api/alimentos/{id}` y `DELETE /api/platos/{id}`). Hasta el #518, cualquier nutricionista podía borrar un ítem ajeno aunque no pudiera editarlo. Se vio en las pruebas manuales del catálogo, y el equipo lo cerró con el mismo razonamiento que la composición: si cambiar lo que contiene un plato ajeno pesa más que reclasificarlo, borrarlo pesa todavía más, y se lleva también su ficha (RM-09).
+
+- **Dónde se comprueba:** en los casos de uso `EliminarAlimentoHandler` y `EliminarPlatoHandler` (`ReglasDelDescriptor.ExigirParaEliminar`), justo después de comprobar que el ítem existe y antes de mirar si está en uso (RR-04, RR-22). Así, a quien no lo describió no se le cuenta dónde se usa.
+- **Respuesta:** la misma, 409 con `regla: RS-02`.
+- **Cliente:** los catálogos solo muestran «Editar» y «Eliminar» en los ítems propios, y piden confirmación antes de eliminar.
+- ⚠️ RS-02 queda como «clasifica, compone, describe en la ficha o elimina».

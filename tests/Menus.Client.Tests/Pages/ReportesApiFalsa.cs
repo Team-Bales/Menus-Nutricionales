@@ -42,6 +42,12 @@ internal sealed class ReportesApiFalsa : IReportesApi
     public (IReadOnlyList<Guid> Dietas, bool SoloFinales, OrdenDeReporte Grupos, OrdenDeReporte Niveles, OrdenDeReporte Criterios)? UltimaComparacion { get; private set; }
     public (DateTimeOffset? Desde, DateTimeOffset? Hasta, int Minimo, OrdenDeReporte Correlaciones, OrdenDeReporte Rechazos, OrdenDeReporte Revalorizaciones)? UltimaCorrelacion { get; private set; }
 
+    /// <summary>Veces que se consultó el reporte de alimentos más usados.</summary>
+    public int ConsultasDeAlimentos { get; private set; }
+
+    /// <summary>Veces que se consultó la correlación nutricional.</summary>
+    public int ConsultasDeCorrelacion { get; private set; }
+
     public Task<IReadOnlyList<MenuAutomatico>> MenusAutomaticosAsync(Guid dietaId, OrdenDeReporte orden, CancellationToken ct = default)
     {
         UltimaConsultaMenus = (dietaId, orden);
@@ -51,6 +57,7 @@ internal sealed class ReportesApiFalsa : IReportesApi
     public Task<IReadOnlyList<AlimentoMasUsado>> AlimentosMasUsadosAsync(Guid dietaId, int top, OrdenDeReporte orden, CancellationToken ct = default)
     {
         UltimaConsultaAlimentos = (dietaId, top, orden);
+        ConsultasDeAlimentos++;
         return Resultado<IReadOnlyList<AlimentoMasUsado>>([.. Alimentos]);
     }
 
@@ -88,6 +95,7 @@ internal sealed class ReportesApiFalsa : IReportesApi
         CancellationToken ct = default)
     {
         UltimaCorrelacion = (desde, hasta, minimoConsumos, correlaciones, rechazos, revalorizaciones);
+        ConsultasDeCorrelacion++;
         return Resultado(Correlacion);
     }
 

@@ -104,7 +104,7 @@ rol desconocido recibe 403.
 
 > «Jefe de nutrición» es `Nutricionista.EsJefe = verdadero` (RD-18, informe §2.1): es el permiso de revisión de RS-03,
 > no un rol ni un permiso aparte. La autorización por dieta (RF-07) delimita **qué** menús puede dictaminar; `EsJefe`
-> decide **si** puede dictaminarlos. Lo aplican igual `ValidarMenuHandler` y `PendientesDeNutricionista` (#512, ADR-019).
+> decide **si** puede dictaminarlos. Lo aplican igual `ValidarMenuHandler` y `PendientesDeNutricionista` (#512, ADR-021).
 
 ### Alimentos
 
@@ -118,9 +118,9 @@ rol desconocido recibe 403.
 | `GET /api/alimentos/{id}/ficha` | — | ✓ | ✓ | ✓ | Autenticado |
 | `PUT /api/alimentos/{id}/ficha` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 
-> El Admin no crea ni modifica alimentos: no tiene un nutricionista asociado en el token. `POST`/`PUT` además
-> exige que el actor sea quien describió el ítem (RS-02, en el caso de uso). También para escribir la ficha
-> nutricional (`PUT .../ficha`, #283, ADR-012).
+> El Admin no crea ni modifica alimentos: no tiene un nutricionista asociado en el token. `PUT` y `DELETE` además
+> exigen que el actor sea quien describió el ítem (RS-02, en el caso de uso; borrar, desde el #518). También para
+> escribir la ficha nutricional (`PUT .../ficha`, #283, ADR-012).
 
 ### Platos
 
@@ -135,6 +135,9 @@ rol desconocido recibe 403.
 | `DELETE /api/platos/{id}/ingredientes/{alimentoId}` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `GET /api/platos/{id}/ficha` | — | ✓ | ✓ | ✓ | Autenticado |
 | `PUT /api/platos/{id}/ficha` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+
+> Como en los alimentos: `PUT`, `DELETE`, cambiar los ingredientes y escribir la ficha exigen que el actor sea quien
+> describió el plato (RS-02 y ADR-012; borrar, desde el #518).
 
 ### Dietas
 

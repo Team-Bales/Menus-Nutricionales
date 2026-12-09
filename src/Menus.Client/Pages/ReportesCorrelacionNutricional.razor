@@ -1,10 +1,12 @@
 @* Reporte 6 (/reportes/correlacion-nutricional): correlación de Spearman por dieta, top-10 de ítems con más
    rechazos y pacientes revalorizados frente al promedio de su sala. El período («Hasta» incluido) solo filtra la
-   correlación por dieta; el mínimo de consumos, solo los ítems más rechazados (#471).
+   correlación por dieta; el mínimo de consumos, solo los ítems más rechazados (#471). Un mínimo que no es un
+   número entero no se consulta y se avisa (#516).
    Tablas ordenables, gráficos y exportación a PDF. *@
 @page "/reportes/correlacion-nutricional"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
+@using System.Globalization
 
 <PageTitle>Correlación nutricional</PageTitle>
 
@@ -40,6 +42,10 @@
             <div class="col-6 col-md-2">
                 <label class="form-label" for="minimo">Mínimo de consumos</label>
                 <input id="minimo" class="form-control" type="number" min="1" @bind="_minimo" />
+                @if (_avisoMinimo is not null)
+                {
+                    <div class="text-danger small" role="alert">@_avisoMinimo</div>
+                }
             </div>
             <div class="col-12 col-md-2">
                 <button type="button" class="btn btn-outline-primary" @onclick="CargarAsync">Generar</button>
@@ -177,7 +183,8 @@ else if (_datos is not null)
     private IReadOnlyList<BarraDeGrafico> _barrasRechazos = [];
     private DateTime? _desde;
     private DateTime? _hasta;
-    private int _minimo = 1;
+    private string? _minimo = "1";
+    private string? _avisoMinimo;
     private OrdenDeReporte _ordenCorrelacion = new("dieta", "asc");
     private OrdenDeReporte _ordenRechazos = new("tasaRechazo", "desc");
     private OrdenDeReporte _ordenRevalorizaciones = new("diferencia", "desc");
@@ -189,6 +196,13 @@ else if (_datos is not null)
 
     private async Task CargarAsync()
     {
+        if (!int.TryParse(_minimo, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minimo))
+        {
+            _avisoMinimo = "El mínimo de consumos tiene que ser un número entero.";
+            return;
+        }
+
+        _avisoMinimo = null;
         _cargando = true;
         _error = null;
         try
@@ -196,7 +210,7 @@ else if (_datos is not null)
             _datos = await Api.CorrelacionNutricionalAsync(
                 AOffset(_desde),
                 LimiteExclusivo(_hasta),
-                Math.Max(1, _minimo),
+                Math.Max(1, minimo),
                 _ordenCorrelacion,
                 _ordenRechazos,
                 _ordenRevalorizaciones);

@@ -1,11 +1,13 @@
 @* Reporte 2 (/reportes/alimentos-mas-usados): alimentos simples más utilizados en los menús finales de una
-   dieta, con top-N configurable. Tabla ordenable, gráfico de usos y exportación a PDF. *@
+   dieta, con top-N configurable. Tabla ordenable, gráfico de usos y exportación a PDF. Un top que no es un
+   número entero no se consulta y se avisa (#516). *@
 @page "/reportes/alimentos-mas-usados"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
 @inject ICatalogoApi Catalogo
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
+@using System.Globalization
 @using System.Security.Claims
 
 <PageTitle>Alimentos más usados</PageTitle>
@@ -43,6 +45,10 @@
             <div class="col-6 col-md-2">
                 <label class="form-label" for="top">Cantidad</label>
                 <input id="top" class="form-control" type="number" min="1" max="20" @bind="_top" @bind:after="CargarAsync" />
+                @if (_avisoTop is not null)
+                {
+                    <div class="text-danger small" role="alert">@_avisoTop</div>
+                }
             </div>
         </div>
     </div>
@@ -96,7 +102,8 @@ else if (_filas is not null)
     private IReadOnlyList<AlimentoMasUsado>? _filas;
     private IReadOnlyList<BarraDeGrafico> _barras = [];
     private Guid? _dietaId;
-    private int _top = 10;
+    private string? _top = "10";
+    private string? _avisoTop;
     private OrdenDeReporte _orden = new("menusFinales", "desc");
     private bool _cargando = true;
     private string? _error;
@@ -152,11 +159,19 @@ else if (_filas is not null)
             return;
         }
 
+        if (!int.TryParse(_top, NumberStyles.Integer, CultureInfo.InvariantCulture, out var top))
+        {
+            _avisoTop = "La cantidad tiene que ser un número entero.";
+            return;
+        }
+
+        _avisoTop = null;
+
         _cargando = true;
         _error = null;
         try
         {
-            _filas = await Api.AlimentosMasUsadosAsync(dietaId, Math.Clamp(_top, 1, 20), _orden);
+            _filas = await Api.AlimentosMasUsadosAsync(dietaId, Math.Clamp(top, 1, 20), _orden);
             _barras = [.. _filas.Select(fila => new BarraDeGrafico(fila.Alimento, fila.MenusFinales))];
         }
         catch (ApiException ex)

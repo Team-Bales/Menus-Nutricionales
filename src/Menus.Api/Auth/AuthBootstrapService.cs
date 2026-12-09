@@ -78,6 +78,14 @@ public sealed class AuthBootstrapService : IHostedService
                 $"El email '{email}' ya está registrado con el rol '{usuarioExistente.Rol}'. No se puede cambiar el rol de un usuario existente mediante bootstrap.");
         }
 
+        // La longitud mínima solo aplica al Admin inicial que se va a crear; si ya existe uno,
+        // el bootstrap no hace nada y una contraseña corta en el entorno no debe impedir el arranque.
+        if (password.Length < 8)
+        {
+            throw new InvalidOperationException(
+                "La contraseña inicial del administrador (AuthBootstrap__Password) debe tener al menos 8 caracteres.");
+        }
+
         // Crear el usuario Admin
         var adminId = Guid.NewGuid();
         var passwordHash = passwordHasher.Hash(password);

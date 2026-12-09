@@ -10,6 +10,7 @@ using Menus.Application.Valoraciones.RegistrarValoracion;
 using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Nomenclators;
+using RevalorizacionesFalso = Menus.Application.Tests.Revalorizaciones.RevalorizacionesFalso;
 
 namespace Menus.Application.Tests.Valoraciones;
 
@@ -19,6 +20,7 @@ public sealed class ManejadoresDeValoracionesTests
     private readonly BancoDeDietasFalso _banco = new();
     private readonly ValoracionesFalsas _valoraciones;
     private readonly CacheFalsa _cache = new();
+    private readonly RevalorizacionesFalso _revalorizaciones = new();
 
     public ManejadoresDeValoracionesTests() => _valoraciones = new ValoracionesFalsas(_banco);
 
@@ -46,8 +48,25 @@ public sealed class ManejadoresDeValoracionesTests
 
     /// <summary>El manejador, con la identidad de Admin salvo que la prueba pida otra.</summary>
     private ListarValoracionesPorPacienteHandler ListarPorPaciente(string rol = RolesUsuario.Admin, Guid? entidadId = null)
-        => new(_banco.PacientesRepo, _banco.MenusRepo, _valoraciones, Nombres(), _cache,
+        => new(_banco.PacientesRepo, _banco.MenusRepo, _valoraciones, _revalorizaciones.RevalorizacionesRepo, Nombres(), _cache,
             _banco.NutricionistasRepo, new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
+
+    /// <summary>Una revalorización de la valoración, pendiente o ya atendida (#497).</summary>
+    private void Revalorizar(ValoracionNutricional valoracion, bool atendida)
+    {
+        if (!_revalorizaciones.Valoraciones.Contains(valoracion))
+        {
+            _revalorizaciones.Valoraciones.Add(valoracion);
+        }
+
+        var revalorizacion = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid(), valoracion.Id);
+        if (atendida)
+        {
+            revalorizacion.RegistrarValoracionGenerada(Guid.NewGuid());
+        }
+
+        _revalorizaciones.Revalorizaciones.Add(revalorizacion);
+    }
 
     /// <summary>Un nutricionista y un paciente registrados, y una valoración del primero sobre el segundo.</summary>
     private (Nutricionista Nutricionista, Paciente Paciente, ValoracionNutricional Valoracion) ValoracionConNombres(
@@ -339,6 +358,30 @@ public sealed class ManejadoresDeValoracionesTests
         var valoracion = Assert.Single(resultado);
         Assert.Equal("Lucía Pérez", valoracion.NombreNutricionista);
         Assert.Equal("Ana Gómez", valoracion.NombrePaciente);
+    }
+
+    [Fact]
+    public async Task ListarPorPaciente_marca_las_que_tienen_una_revalorizacion_pendiente()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var (_, paciente, pendiente) = ValoracionConNombres(dieta.Id);
+        var atendida = new ValoracionNutricional(
+            Guid.NewGuid(), pendiente.MenuId, paciente.Id, pendiente.NutricionistaId, ResultadoNutricional.Normal.Id,
+            DateTime.UtcNow.AddHours(-1));
+        var sinRevalorizar = new ValoracionNutricional(
+            Guid.NewGuid(), pendiente.MenuId, paciente.Id, pendiente.NutricionistaId, ResultadoNutricional.Mala.Id,
+            DateTime.UtcNow.AddHours(-2));
+        _valoraciones.Valoraciones.AddRange([atendida, sinRevalorizar]);
+        Revalorizar(pendiente, atendida: true);
+        Revalorizar(pendiente, atendida: false);
+        Revalorizar(atendida, atendida: true);
+
+        var resultado = await ListarPorPaciente().HandleAsync(
+            new ListarValoracionesPorPacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.Equal(
+            [(pendiente.Id, true), (atendida.Id, false), (sinRevalorizar.Id, false)],
+            resultado.Select(v => (v.Id, v.RevalorizacionPendiente)));
     }
 
     [Fact]

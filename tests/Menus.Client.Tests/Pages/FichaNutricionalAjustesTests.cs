@@ -167,12 +167,26 @@ public sealed class FichaNutricionalAjustesTests : BunitContext
     }
 
     [Fact]
+    public void Un_solo_Enter_agrega_el_alergeno_escrito()
+    {
+        // En el navegador, escribir dispara «input» y el Enter llega como «keypress» sin un «change» antes (#518).
+        var api = new CatalogoApiFalsa { FichaAlimento = Ficha() };
+        var cut = Editar(api);
+
+        cut.Find("input[placeholder='Nuevo alérgeno']").Input("lactosa");
+        cut.Find("input[placeholder='Nuevo alérgeno']").KeyPress(new KeyboardEventArgs { Key = "Enter" });
+        var guardada = Guardar(cut, api);
+
+        Assert.Equal(["gluten", "lactosa"], guardada.Alergenos!);
+    }
+
+    [Fact]
     public void Una_tecla_distinta_de_Enter_no_agrega_el_alergeno()
     {
         var api = new CatalogoApiFalsa { FichaAlimento = Ficha() };
         var cut = Editar(api);
 
-        cut.Find("input[placeholder='Nuevo alérgeno']").Change("lactosa");
+        cut.Find("input[placeholder='Nuevo alérgeno']").Input("lactosa");
         cut.Find("input[placeholder='Nuevo alérgeno']").KeyPress(new KeyboardEventArgs { Key = "a" });
         var guardada = Guardar(cut, api);
 

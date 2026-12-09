@@ -636,6 +636,50 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Con_una_revalorizacion_pendiente_al_cargar_muestra_solicitada_y_no_ofrece_pedirla()
+    {
+        // Tras recargar la página, el estado sale de la API y no de lo pedido en la sesión (#497)
+        var api = new PanelPacienteApiFalsa();
+        api.Valoraciones =
+        [
+            api.Valoraciones[0] with { RevalorizacionPendiente = true },
+            api.Valoraciones[0] with { Id = ValoracionOtra },
+        ];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Revalorización solicitada", ValoracionEnElPanel(cut, Valoracion).TextContent));
+        Assert.DoesNotContain(
+            ValoracionEnElPanel(cut, Valoracion).QuerySelectorAll("button"),
+            b => b.TextContent.Trim() == "Solicitar revalorización");
+        Assert.Contains(
+            ValoracionEnElPanel(cut, ValoracionOtra).QuerySelectorAll("button"),
+            b => b.TextContent.Trim() == "Solicitar revalorización");
+    }
+
+    [Fact]
+    public void Un_409_al_solicitar_muestra_el_mensaje_en_esa_valoracion_y_la_da_por_solicitada()
+    {
+        // Ya había una pendiente, por ejemplo pedida desde otra pestaña (RS-20, #497)
+        const string mensaje = "Ya hay una revalorización pendiente de esta valoración.";
+        var api = new PanelPacienteApiFalsa { ErrorAlSolicitar = new ApiException(HttpStatusCode.Conflict, mensaje) };
+        api.Valoraciones = [api.Valoraciones[0], api.Valoraciones[0] with { Id = ValoracionOtra }];
+        Servicios(api);
+        var cut = Render<PanelPacientePage>();
+        cut.WaitForAssertion(() => Boton(cut, "Solicitar revalorización"));
+
+        Boton(cut, "Solicitar revalorización").Click();
+        Boton(cut, "Confirmar").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            mensaje, ValoracionEnElPanel(cut, Valoracion).QuerySelector("[role=alert]")?.TextContent.Trim()));
+        Assert.Contains("Revalorización solicitada", ValoracionEnElPanel(cut, Valoracion).TextContent);
+        Assert.Null(cut.Find(".patient-assessment-group").QuerySelector("#nutricionista-" + Valoracion));
+        Assert.Null(ValoracionEnElPanel(cut, ValoracionOtra).QuerySelector("[role=alert]"));
+        Assert.DoesNotContain("Revalorización solicitada.", cut.Markup);
+    }
+
+    [Fact]
     public void Doble_clic_en_confirmar_produce_un_solo_post()
     {
         var pausa = new TaskCompletionSource();
@@ -865,6 +909,19 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Un_menu_de_una_dieta_de_baja_no_ofrece_registrar_consumo_y_lo_explica()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api, administracion: AdministracionConDietas((DietaHipo, "Dieta hipocalórica")));
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "Ya no estás inscrito en esta dieta: no se pueden registrar consumos.", cut.Markup));
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Registrar consumo");
+    }
+
+    [Fact]
     public void Usa_fecha_utc_para_hoy_y_no_fecha_local()
     {
         // Simula un usuario en UTC-5 (p. ej. Bogotá): su "hoy" local puede ser
@@ -1017,6 +1074,11 @@ public sealed class PanelPacienteTests : BunitContext
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<PanelPacientePage> cut, string texto)
         => cut.FindAll("button").First(b => b.TextContent.Trim() == texto);
 
+    /// <summary>La valoración en el panel, ubicada por su enlace a la explicación.</summary>
+    private static AngleSharp.Dom.IElement ValoracionEnElPanel(IRenderedComponent<PanelPacientePage> cut, Guid valoracionId)
+        => cut.FindAll(".patient-assessment")
+            .First(v => v.QuerySelector($"a[href='valoraciones/{valoracionId}/explicacion']") is not null);
+
     private static IReadOnlyList<AngleSharp.Dom.IElement> EnlacesAExplicacion(IRenderedComponent<PanelPacientePage> cut)
         => cut.FindAll(".patient-assessment a[href$='/explicacion']");
 
@@ -1039,7 +1101,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         public List<MenuDetalle> Menus { get; set; } =
         [
-            new(MenuFinal, Guid.NewGuid(), DateTime.UtcNow.AddDays(-20), new(Guid.NewGuid(), "Ana"), true, 2, "Final",
+            new(MenuFinal, CatalogoApiFalsa.DietaId, DateTime.UtcNow.AddDays(-20), new(Guid.NewGuid(), "Ana"), true, 2, "Final",
                 new(new(Guid.NewGuid(), "Marta"), DateTime.UtcNow.Date.AddDays(-5), true, null), null, [], [],
                 [new(Pollo, "Pollo"), new(Arroz, "Arroz")]),
         ];

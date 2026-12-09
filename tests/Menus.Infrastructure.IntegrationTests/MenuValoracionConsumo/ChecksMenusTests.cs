@@ -323,4 +323,41 @@ public sealed class ChecksMenusTests : IAsyncLifetime
             throw;
         }
     }
+
+    // =========================================================================
+    // #474: ck_revalorizaciones_generada_distinta_de_revisada
+    // La valoración generada por una revalorización no puede ser la que revisa.
+    // =========================================================================
+
+    [Fact]
+    public async Task Ck_revalorizaciones_generada_distinta_de_revisada_rechaza_la_misma_valoracion()
+    {
+        var dietaId = await _sembrador.DietaAsync();
+        var creadorId = await _sembrador.NutricionistaAsync();
+        await _sembrador.AutorizarAsync(creadorId, dietaId);
+        var revisorId = await _sembrador.NutricionistaAsync();
+        var pacienteId = await _sembrador.PacienteAsync();
+        await _sembrador.InscribirAsync(pacienteId, dietaId);
+
+        var menuId = await _sembrador.MenuAprobadoAsync(dietaId, creadorId, revisorId);
+        await _sembrador.AsignarAsync(menuId, pacienteId);
+
+        var ejecutorId = await _sembrador.NutricionistaAsync();
+        var valoracionId = await _sembrador.ValorarAsync(menuId, pacienteId, ejecutorId);
+
+        await using var cmd = _conexion.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO revalorizaciones (id, fecha_solicitud, nutricionista_id, valoracion_revisada_id, valoracion_generada_id)
+            VALUES (@id, @fecha_solicitud, @nutricionista_id, @valoracion_revisada_id, @valoracion_generada_id)
+            """;
+        cmd.Parameters.AddWithValue("id", Guid.NewGuid());
+        cmd.Parameters.AddWithValue("fecha_solicitud", DateTime.UtcNow);
+        cmd.Parameters.AddWithValue("nutricionista_id", ejecutorId);
+        cmd.Parameters.AddWithValue("valoracion_revisada_id", valoracionId);
+        cmd.Parameters.AddWithValue("valoracion_generada_id", valoracionId);
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+        Assert.Equal("23514", ex.SqlState);
+        Assert.Equal("ck_revalorizaciones_generada_distinta_de_revisada", ex.ConstraintName);
+    }
 }

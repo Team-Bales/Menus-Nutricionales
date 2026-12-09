@@ -475,9 +475,16 @@ namespace Menus.Infrastructure.Persistence.Migrations
                     b.HasIndex("ValoracionGeneradaId")
                         .IsUnique();
 
-                    b.HasIndex("ValoracionRevisadaId");
+                    b.HasIndex(new[] { "ValoracionRevisadaId" }, "IX_revalorizaciones_valoracion_revisada_id");
 
-                    b.ToTable("revalorizaciones", (string)null);
+                    b.HasIndex(new[] { "ValoracionRevisadaId" }, "ux_revalorizaciones_rs_20_pendiente_por_valoracion")
+                        .IsUnique()
+                        .HasFilter("valoracion_generada_id IS NULL");
+
+                    b.ToTable("revalorizaciones", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_revalorizaciones_generada_distinta_de_revisada", "valoracion_generada_id IS NULL OR valoracion_generada_id <> valoracion_revisada_id");
+                        });
                 });
 
             modelBuilder.Entity("Menus.Domain.Entidades.Sala", b =>

@@ -799,7 +799,7 @@ hr { border-color: var(--border); opacity: 1; }
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow-xs);
-    overflow: hidden;
+    overflow-x: auto;
 }
 
 .table {
@@ -1650,6 +1650,10 @@ code { color: var(--brand-700); }
     font-size: .9rem;
     margin-bottom: .75rem;
 }
+
+.grafico .table thead th,
+.grafico .table tbody td { padding: .6rem .45rem; }
+.grafico .table thead th { letter-spacing: .02em; white-space: normal; }
 
 .grafico svg { display: block; width: 100%; height: auto; }
 .grafico-etiqueta { fill: var(--ink-700); }

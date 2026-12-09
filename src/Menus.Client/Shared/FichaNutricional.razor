@@ -43,8 +43,9 @@ else if (_editando)
                 <div class="row g-3">
                     <div class="col-6 col-md-3">
                         <label class="form-label">Cantidad</label>
-                        <input type="number" class="form-control" step="any" min="0"
-                               value="@(_porcionCantidad?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @oninput="OnCantidadCambiada" />
+                        @* De texto a propósito: un input numérico entrega vacío ante un texto inválido (#516). *@
+                        <input id="porcion-cantidad" class="form-control" inputmode="decimal"
+                               @bind="_porcionCantidad" @bind:event="oninput" />
                         @if (_erroresDeValor.ContainsKey("porcion"))
                         {
                             <div class="text-danger small">@_erroresDeValor["porcion"]</div>
@@ -72,7 +73,7 @@ else if (_editando)
                 </div>
                 <div class="input-group mt-2">
                     <input type="text" class="form-control" placeholder="Nuevo alérgeno"
-                           @bind="_nuevoAlergeno" @onkeypress="AgregarAlergenoAlEnter" />
+                           @bind="_nuevoAlergeno" @bind:event="oninput" @onkeypress="AgregarAlergenoAlEnter" />
                     <button class="btn btn-outline-secondary" type="button" @onclick="AgregarAlergeno">Agregar</button>
                 </div>
             </div>
@@ -160,7 +161,7 @@ else
     private Dictionary<string, string> _preparacion = [];
     private List<string> _alergenos = [];
     private string _nuevoAlergeno = string.Empty;
-    private double? _porcionCantidad;
+    private string _porcionCantidad = string.Empty;
     private string _porcionUnidad = string.Empty;
     private Dictionary<string, string> _erroresDeValor = [];
 
@@ -238,7 +239,7 @@ else
             _micros = [];
             _preparacion = [];
             _alergenos = [];
-            _porcionCantidad = null;
+            _porcionCantidad = string.Empty;
             _porcionUnidad = string.Empty;
         }
         else
@@ -249,7 +250,7 @@ else
             // Sin repetidos: cada fila se identifica por su alérgeno, y quitarla debe quitarlo del todo.
             _alergenos = [.. (_ficha.Alergenos ?? []).Distinct()];
             _alergenosModificados = false;
-            _porcionCantidad = _ficha.PorcionReferencia?.Cantidad;
+            _porcionCantidad = _ficha.PorcionReferencia?.Cantidad.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             _porcionUnidad = _ficha.PorcionReferencia?.Unidad ?? string.Empty;
         }
 
@@ -274,15 +275,15 @@ else
         _errorDeGuardado = null;
         _erroresDeValor = [];
 
-        if (!ValidarValoresJson())
+        var jsonValido = ValidarValoresJson();
+        if (!ValidarPorcion(out var cantidad) || !jsonValido)
         {
             return;
         }
 
         var ficha = new FichaNutricionalRecord(
             Id,
-            _porcionCantidad is { } cantidad && !string.IsNullOrWhiteSpace(_porcionUnidad)
-                ? new PorcionReferenciaRecord(cantidad, _porcionUnidad)
+            cantidad is { } porcion ? new PorcionReferenciaRecord(porcion, _porcionUnidad)
                 : null,
             AJsonObject(_macros, _ficha?.Macronutrientes),
             AJsonObject(_micros, _ficha?.Micronutrientes),
@@ -329,24 +330,37 @@ else
             }
         }
 
-        if (_porcionCantidad is { } cantidad)
-        {
-            // Cantidad indicada: exige unidad y que sea mayor que cero.
-            if (cantidad <= 0 || string.IsNullOrWhiteSpace(_porcionUnidad))
-            {
-                _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
-                valido = false;
-            }
-        }
-        else if (!string.IsNullOrWhiteSpace(_porcionUnidad))
-        {
-            // Unidad sin cantidad: porción incompleta.
-            _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
-            valido = false;
-        }
-        // Ambos vacíos: porción vacía, válida (la API la admite; se envía null).
-
         return valido;
+    }
+
+    /// <summary>
+    /// Lee la porción escrita. Cantidad y unidad van juntas; con las dos vacías la ficha no lleva porción
+    /// (<paramref name="cantidad"/> nula).
+    /// </summary>
+    private bool ValidarPorcion(out double? cantidad)
+    {
+        cantidad = null;
+        var hayUnidad = !string.IsNullOrWhiteSpace(_porcionUnidad);
+        if (!string.IsNullOrWhiteSpace(_porcionCantidad))
+        {
+            // Se admite coma o punto decimal.
+            if (!double.TryParse(_porcionCantidad.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var leida)
+                || !double.IsFinite(leida))
+            {
+                _erroresDeValor["porcion"] = "La cantidad de la porción tiene que ser un número.";
+                return false;
+            }
+
+            cantidad = leida;
+        }
+
+        if (cantidad is null ? hayUnidad : cantidad <= 0 || !hayUnidad)
+        {
+            _erroresDeValor["porcion"] = "Especifique una cantidad mayor que cero y una unidad.";
+            return false;
+        }
+
+        return true;
     }
 
     private static Dictionary<string, string> APlaniccionario(JsonObject? bloque)
@@ -407,11 +421,5 @@ else
     {
         _alergenos.Remove(alergeno);
         _alergenosModificados = true;
-    }
-
-    private void OnCantidadCambiada(ChangeEventArgs e)
-    {
-        var s = e.Value as string;
-        _porcionCantidad = string.IsNullOrWhiteSpace(s) ? null : double.Parse(s!, CultureInfo.InvariantCulture);
     }
 }

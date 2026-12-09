@@ -3,10 +3,11 @@ using Menus.Domain.Excepciones;
 namespace Menus.Domain.ValueObjects;
 
 /// <summary>
-/// Cantidad total de alimentos de un menú generado.
-/// Entero entre 1 y <see cref="Maximo"/> (RD-10, RS-08).
+/// Cantidad total de alimentos de un menú.
+/// Entero estrictamente positivo (R7-15). El tope de <see cref="Maximo"/> aplica solo a la generación
+/// automática (RD-10), no a la confección manual.
 /// </summary>
-/// <param name="Valor">Número de alimentos que contendrá el menú.</param>
+/// <param name="Valor">Número de alimentos que contiene el menú.</param>
 public sealed record CantidadTotalAlimentos(int Valor)
 {
     /// <summary>
@@ -18,9 +19,9 @@ public sealed record CantidadTotalAlimentos(int Valor)
     /// <summary>
     /// Crea una nueva cantidad total de alimentos.
     /// </summary>
-    /// <param name="valor">Número de alimentos (entre 1 y <see cref="Maximo"/>).</param>
+    /// <param name="valor">Número de alimentos (estrictamente positivo).</param>
     /// <exception cref="DatoInvalidoException">
-    /// Si <paramref name="valor"/> no es estrictamente positivo o supera <see cref="Maximo"/>.
+    /// Si <paramref name="valor"/> no es estrictamente positivo.
     /// </exception>
     public static CantidadTotalAlimentos Crear(int valor)
     {
@@ -28,10 +29,7 @@ public sealed record CantidadTotalAlimentos(int Valor)
         {
             throw new DatoInvalidoException(nameof(valor), "La cantidad total de alimentos debe ser estrictamente positiva.");
         }
-        if (valor > Maximo)
-        {
-            throw new DatoInvalidoException(nameof(valor), $"La cantidad total de alimentos no puede superar {Maximo}.");
-        }
+
         return new CantidadTotalAlimentos(valor);
     }
 

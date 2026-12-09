@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using Bunit;
 using Menus.Client.Catalogo;
 using Menus.Client.Pages;
@@ -10,11 +11,17 @@ namespace Menus.Client.Tests;
 /// <summary>Pruebas de las pantallas del catálogo del issue #65.</summary>
 public sealed class CatalogoPagesTests : BunitContext
 {
-    /// <summary>Las páginas del catálogo exigen un rol; las pruebas entran como Nutricionista.</summary>
+    /// <summary>
+    /// Las páginas del catálogo exigen un rol; las pruebas entran como el nutricionista que describió el alimento
+    /// del falso (RS-02).
+    /// </summary>
     public CatalogoPagesTests()
     {
-        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
+        AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims([new Claim(ClaimsDeSesion.EntidadId, Descriptor.ToString())]);
     }
+
+    private static readonly Guid Descriptor = Guid.NewGuid();
 
     [Fact]
     public void Alimentos_muestra_los_selectores_desde_el_cliente_y_la_pagina_de_resultados()
@@ -40,6 +47,7 @@ public sealed class CatalogoPagesTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
         cut.FindAll("button").Single(button => button.TextContent == "Eliminar").Click();
+        cut.FindAll("button").Single(button => button.TextContent == "Sí, eliminar").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("El alimento está en uso.", cut.Markup));
     }
@@ -90,7 +98,7 @@ public sealed class CatalogoPagesTests : BunitContext
         public Task<RestriccionAlimentariaDetalle> ObtenerRestriccionAsync(Guid id, CancellationToken ct = default) => Task.FromResult(new RestriccionAlimentariaDetalle(id, "Sin gluten", []));
         public Task ExcluirGrupoAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default) => Task.CompletedTask;
         public Task QuitarExclusionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default) => Task.FromResult(new Pagina<Alimento>([new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())], 1, page, size));
+        public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default) => Task.FromResult(new Pagina<Alimento>([new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Descriptor)], 1, page, size));
         public Task<IReadOnlyList<Alimento>> ListarTodosLosAlimentosAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Alimento>>([new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())]);
         public Task<Alimento> ObtenerAlimentoAsync(Guid id, CancellationToken ct = default) => Task.FromResult(new Alimento(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid()));
         public Task<Guid> CrearAlimentoAsync(ClasificacionFormulario alimento, CancellationToken ct = default) => Task.FromResult(AlimentoId);

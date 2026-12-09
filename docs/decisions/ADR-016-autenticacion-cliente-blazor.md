@@ -21,6 +21,8 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
    - si ya está en el login, cierra la sesión pero no vuelve a navegar: con varias peticiones en paralelo, la primera ya llevó allí con el `returnUrl`, y las siguientes lo pisarían;
    - resuelve `ISesionAutenticada` y `NavigationManager` en el momento de usarlos, no en el constructor, para no crear una dependencia circular `HttpClient` → handler → proveedor de estado.
 
+   > **Enmendada por el [ADR-019](ADR-019-despachador-como-mediador.md) (propuesto).** `AutorizacionHandler` recibe ahora esas dependencias en el constructor.
+
    **La caducidad también se detecta sin llamar a la API (#483).** Algunas pantallas leen la sesión (`GetAuthenticationStateAsync`) antes de su primera llamada, por ejemplo para sacar el paciente o el nutricionista del token. El enrutador solo cambia el usuario que tiene guardado cuando alguien publica un estado nuevo. Por eso:
    - el proveedor de estado, si encuentra el token **caducado o mal formado**, cierra la sesión **por caducidad**: lo borra, publica el estado anónimo y recuerda el aviso. El handler cierra igual, por caducidad, tanto ante un token caducado como ante un 401 con token;
    - `App.razor` lee la sesión antes de cada navegación (`Router.OnNavigateAsync`). Si caducó, va al login sin llegar a mostrar la página pedida, aunque esta no lea la sesión ni llame a la API;

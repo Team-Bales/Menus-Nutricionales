@@ -52,10 +52,18 @@ public sealed class E2eAuth : IAsyncLifetime, IDisposable
         _http.Dispose();
     }
 
-    /// <summary>Inicia sesión por API y devuelve el JWT.</summary>
+    /// <summary>Inicia sesión por API con la contraseña del entorno de prueba y devuelve el JWT.</summary>
     public async Task<string> LoginAsync(string email)
     {
-        using var content = JsonContent.Create(new { email, password = DemoPassword });
+        return await LoginAsync(email, DemoPassword);
+    }
+
+    /// <summary>Inicia sesión por API con una contraseña dada y devuelve el JWT.</summary>
+    /// <param name="email">Correo del actor.</param>
+    /// <param name="password">Contraseña de la cuenta. Nunca se imprime ni se almacena.</param>
+    public async Task<string> LoginAsync(string email, string password)
+    {
+        using var content = JsonContent.Create(new { email, password });
         using var response = await _http.PostAsync("/api/auth/login", content);
         response.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -68,12 +76,21 @@ public sealed class E2eAuth : IAsyncLifetime, IDisposable
     /// <param name="storageStatePath">Ruta donde se guarda el storageState temporal del actor.</param>
     public async Task<IBrowserContext> NewAuthenticatedContextAsync(string email, string storageStatePath)
     {
+        return await NewAuthenticatedContextAsync(email, DemoPassword, storageStatePath);
+    }
+
+    /// <summary>Crea un contexto de navegador ya autenticado como <paramref name="email"/> con una contraseña explícita.</summary>
+    /// <param name="email">Correo del actor.</param>
+    /// <param name="password">Contraseña de la cuenta. Nunca se imprime ni se almacena.</param>
+    /// <param name="storageStatePath">Ruta donde se guarda el storageState temporal del actor.</param>
+    public async Task<IBrowserContext> NewAuthenticatedContextAsync(string email, string password, string storageStatePath)
+    {
         if (_browser is null)
         {
             throw new InvalidOperationException("El navegador no está iniciado.");
         }
 
-        var token = await LoginAsync(email);
+        var token = await LoginAsync(email, password);
         var context = await _browser.NewContextAsync();
 
         try

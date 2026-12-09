@@ -4,7 +4,7 @@
 @page "/reportes/menus-automaticos"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
-@inject IDietasApi Catalogo
+@inject IDietasApi Dietas
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
 @using System.Security.Claims
@@ -108,7 +108,7 @@ else if (_filas is not null)
         var hayDietas = false;
         try
         {
-            var todas = await Catalogo.ListarTodasLasDietasAsync();
+            var todas = await Dietas.ListarTodasLasDietasAsync();
             hayDietas = todas.Count > 0;
             _dietas = usuario.IsInRole(RolesDeUsuario.Admin) ? todas : await SoloLasAutorizadasAsync(usuario, todas);
         }

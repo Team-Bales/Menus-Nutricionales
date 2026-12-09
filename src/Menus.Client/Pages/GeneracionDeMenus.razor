@@ -6,8 +6,8 @@
 @page "/menus"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @inject IMenusApi ApiDeMenus
-@inject IDietasApi dietasApi
-@inject INomencladoresApi nomencladoresApi
+@inject IDietasApi Dietas
+@inject INomencladoresApi Nomencladores
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
 
@@ -218,9 +218,9 @@ else
     {
         try
         {
-            var dietas = dietasApi.ListarTodasLasDietasAsync();
-            var tipos = nomencladoresApi.ListarTiposPreparacionAsync();
-            var grupos = nomencladoresApi.ListarGruposAsync();
+            var dietas = Dietas.ListarTodasLasDietasAsync();
+            var tipos = Nomencladores.ListarTiposPreparacionAsync();
+            var grupos = Nomencladores.ListarGruposAsync();
             var autorizadas = DietasAutorizadasAsync();
             await Task.WhenAll(dietas, tipos, grupos, autorizadas);
 

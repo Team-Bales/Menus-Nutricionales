@@ -4,7 +4,7 @@
 @page "/admin/nutricionistas"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
 @inject IAdministracionApi Api
-@inject INomencladoresApi Catalogo
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>Nutricionistas</PageTitle>
@@ -57,7 +57,7 @@ else if (_pagina is not null)
 
     protected override async Task OnInitializedAsync()
     {
-        try { _especialidades = await Catalogo.ListarEspecialidadesAsync(); }
+        try { _especialidades = await Nomencladores.ListarEspecialidadesAsync(); }
         catch (ApiException ex) { _error = ex.Message; _cargando = false; return; }
         await CargarPagina(1);
     }

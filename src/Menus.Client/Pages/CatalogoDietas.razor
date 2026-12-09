@@ -3,8 +3,8 @@
    nutricionistas; solo el Admin tiene el enlace para crear una nueva (#425). *@
 @page "/catalogo/dietas"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
-@inject IDietasApi dietasApi
-@inject INomencladoresApi nomencladoresApi
+@inject IDietasApi Dietas
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>Dietas</PageTitle>
@@ -87,7 +87,7 @@ else if (_pagina is not null)
     {
         try
         {
-            _programas = await nomencladoresApi.ListarProgramasAsync();
+            _programas = await Nomencladores.ListarProgramasAsync();
         }
         catch (ApiException ex)
         {
@@ -110,7 +110,7 @@ else if (_pagina is not null)
         _error = null;
         try
         {
-            _pagina = await dietasApi.ListarDietasAsync(_programa, page, 10);
+            _pagina = await Dietas.ListarDietasAsync(_programa, page, 10);
         }
         catch (ApiException ex)
         {

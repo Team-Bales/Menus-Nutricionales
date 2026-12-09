@@ -2,8 +2,8 @@
     la ficha nutricional se lee aquí y solo el nutricionista descriptor puede editarla. *@
 @page "/catalogo/alimentos/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
-@inject IAlimentosApi alimentosApi
-@inject INomencladoresApi nomencladoresApi
+@inject IAlimentosApi Alimentos
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>@(_alimento?.Nombre ?? "Detalle del alimento")</PageTitle>
@@ -49,10 +49,10 @@ else
         _error = null;
         try
         {
-            _grupos = await nomencladoresApi.ListarGruposAsync();
-            _tipos = await nomencladoresApi.ListarTiposPreparacionAsync();
-            _niveles = await nomencladoresApi.ListarNivelesCaloricosAsync();
-            _alimento = await alimentosApi.ObtenerAlimentoAsync(Id);
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _tipos = await Nomencladores.ListarTiposPreparacionAsync();
+            _niveles = await Nomencladores.ListarNivelesCaloricosAsync();
+            _alimento = await Alimentos.ObtenerAlimentoAsync(Id);
         }
         catch (ApiException ex) { _error = ex.Message; }
         finally { _cargando = false; }

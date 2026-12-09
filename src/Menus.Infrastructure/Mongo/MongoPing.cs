@@ -11,7 +11,7 @@ public sealed class MongoPing(IMongoClient cliente) : IMongoPing
     public async Task<bool> PingAsync(CancellationToken ct)
     {
         await cliente.GetDatabase("admin")
-            .RunCommandAsync(new BsonDocument("ping", 1), cancellationToken: ct);
+            .RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1), cancellationToken: ct);
         return true;
     }
 }

@@ -49,6 +49,7 @@ Clean Architecture (Onion) en 4 capas — Dominio, Aplicación, Infraestructura,
   /Menus.Domain.Tests
   /Menus.Application.Tests
   /Menus.Client.Tests
+  /Menus.Architecture.Tests  # Reglas de dependencia entre capas (#539)
 docker-compose.yml
 ```
 

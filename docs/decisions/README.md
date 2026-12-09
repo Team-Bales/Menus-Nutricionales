@@ -49,3 +49,4 @@ alternativas consideradas y las consecuencias que implica.
 | [017](ADR-017-reportes-graficos-y-pdf.md) | Reportes con gráficos SVG y exportación a PDF desde el navegador | Aceptado |
 | [018](ADR-018-confeccion-manual-compatibilidad-advertida.md) | Confección manual de menús: la compatibilidad se advierte, no se bloquea | Propuesto |
 | [019](ADR-019-despachador-como-mediador.md) | El despachador actúa como mediador, no como localizador de servicios | Propuesto |
+| [021](ADR-021-cola-de-pendientes-y-vistos-en-el-cliente.md) | Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente | Aceptado |

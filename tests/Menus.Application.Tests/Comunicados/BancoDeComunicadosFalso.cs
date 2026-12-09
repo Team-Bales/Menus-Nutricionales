@@ -51,6 +51,9 @@ internal sealed class BancoDeComunicadosFalso : IComunicadoRepository, IUsuarioR
     public Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(Usuarios.Find(u => u.Id == id));
 
+    public Task<IReadOnlyList<Usuario>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Usuario>>([.. Usuarios.Where(u => ids.Contains(u.Id))]);
+
     public Task<Usuario?> GetByEmailAsync(string emailNormalizado, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 

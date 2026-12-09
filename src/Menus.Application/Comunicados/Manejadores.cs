@@ -29,14 +29,12 @@ internal sealed class ListarTodosLosComunicadosHandler(IComunicadoRepository com
     {
         var todos = await comunicados.ListAsync(ct);
 
-        // Son pocos quienes publican: una consulta por autor distinto.
-        var correos = new Dictionary<Guid, string?>();
-        foreach (var autor in todos.Select(c => c.PublicadoPor).Distinct())
-        {
-            correos[autor] = (await usuarios.GetByIdAsync(autor, ct))?.Email;
-        }
+        // Una sola consulta batch por todos los autores distintos (no una por autor).
+        var autores = await usuarios.GetByIdsAsync([.. todos.Select(c => c.PublicadoPor).Distinct()], ct);
+        var correos = autores.ToDictionary(u => u.Id, u => u.Email);
 
-        return [.. todos.OrderByDescending(c => c.FechaPublicacion).Select(c => ComunicadoDto.Desde(c, correos[c.PublicadoPor]))];
+        return [.. todos.OrderByDescending(c => c.FechaPublicacion)
+            .Select(c => ComunicadoDto.Desde(c, correos.GetValueOrDefault(c.PublicadoPor)))];
     }
 }
 

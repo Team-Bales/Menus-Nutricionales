@@ -60,6 +60,9 @@ public sealed class ObtenerPerfilHandlerTests
         public Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
             => Task.FromResult(Usuarios.GetValueOrDefault(id));
 
+        public Task<IReadOnlyList<Usuario>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Usuario>>([.. Usuarios.Values.Where(u => ids.Contains(u.Id))]);
+
         public Task AddAsync(Usuario entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Remove(Usuario entity) { }
         public Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default)

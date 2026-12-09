@@ -345,6 +345,9 @@ internal sealed class UsuariosFalsos(BancoDeDietasFalso banco) : IUsuarioReposit
     public Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(banco.Usuarios.Find(u => u.Id == id));
 
+    public Task<IReadOnlyList<Usuario>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Usuario>>([.. banco.Usuarios.Where(u => ids.Contains(u.Id))]);
+
     public Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<Usuario>>([.. banco.Usuarios]);
 

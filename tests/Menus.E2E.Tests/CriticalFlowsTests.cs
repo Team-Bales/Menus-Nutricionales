@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
@@ -40,9 +41,35 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     {
         Directory.CreateDirectory(StorageDir);
         var storageStatePath = Path.Combine(StorageDir, $"{Guid.NewGuid():N}.json");
-        var context = password is null
-            ? await _auth.NewAuthenticatedContextAsync(email, storageStatePath)
-            : await _auth.NewAuthenticatedContextAsync(email, password, storageStatePath);
+        IBrowserContext? context = null;
+        if (password is null)
+        {
+            // Actores sembrados: MENUS_E2E_PASSWORD, sin reintentos.
+            context = await _auth.NewAuthenticatedContextAsync(email, storageStatePath);
+        }
+        else
+        {
+            // Cuenta creada en la prueba: puede tardar un instante en ser consistente tras el registro.
+            // Reintenta el login un par de veces antes de rendirse (no es un sleep ciego: es reintento acotado).
+            Exception? ultimo = null;
+            for (var intento = 0; intento < 3; intento++)
+            {
+                try
+                {
+                    context = await _auth.NewAuthenticatedContextAsync(email, password, storageStatePath);
+                    break;
+                }
+                catch (HttpRequestException ex) when (intento < 2)
+                {
+                    ultimo = ex;
+                    await Task.Delay(1000);
+                }
+            }
+            if (context is null)
+            {
+                throw ultimo!;
+            }
+        }
         // El storageState contiene el JWT: solo se crea para cumplir el requisito de "storageState temporal por actor"
         // y se elimina de inmediato; el JWT viaja en localStorage, no en el archivo.
         try { File.Delete(storageStatePath); } catch { }
@@ -276,8 +303,9 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú».
-            var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
+            // Acota a la tarjeta con encabezado «Confección manual de menú» (xpath desde el heading,
+            // estable aunque el formulario monte de forma asíncrona).
+            var tarjeta = page.Locator("xpath=//h2[normalize-space()='Confección manual de menú']/ancestor::div[contains(@class,'card')][1]");
 
             // Dieta autorizada para Javier (coherente con el test de generación existente).
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });

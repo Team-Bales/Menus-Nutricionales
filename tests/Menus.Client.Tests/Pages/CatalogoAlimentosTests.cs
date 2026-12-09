@@ -171,6 +171,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.Find("button.btn-outline-danger").Click();
+        cut.WaitForElement("#confirmar-eliminar");
 
         Assert.Contains("¿Eliminar el alimento «Avena»?", cut.Find("#confirmar-eliminar").TextContent);
         Assert.Null(api.UltimoEliminado);
@@ -178,7 +179,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         Boton(cut, "Sí, eliminar").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(CatalogoApiFalsa.AlimentoId, api.UltimoEliminado));
-        Assert.Empty(cut.FindAll("#confirmar-eliminar"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#confirmar-eliminar")));
     }
 
     [Fact]
@@ -191,6 +192,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
         cut.Find("button.btn-outline-danger").Click();
+        cut.WaitForElement("#confirmar-eliminar");
         Boton(cut, "No, conservarlo").Click();
 
         Assert.Empty(cut.FindAll("#confirmar-eliminar"));

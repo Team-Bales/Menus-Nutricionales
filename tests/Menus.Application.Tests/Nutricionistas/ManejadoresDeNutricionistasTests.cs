@@ -1,6 +1,7 @@
 using Menus.Application.Comun;
 using Menus.Application.Nutricionistas.ActualizarNutricionista;
 using Menus.Application.Nutricionistas.AsignarRolJefe;
+using Menus.Application.Nutricionistas.RetirarRolJefe;
 using Menus.Application.Nutricionistas.AutorizarDieta;
 using Menus.Application.Nutricionistas.ListarNutricionistas;
 using Menus.Application.Nutricionistas.ObtenerNutricionista;
@@ -339,6 +340,40 @@ public sealed class ManejadoresDeNutricionistasTests
 
         await Assert.ThrowsAsync<NoEncontradoException>(
             () => handler.HandleAsync(new AsignarRolJefeCommand(Guid.NewGuid()), CancellationToken.None));
+    }
+
+    // ---- RetirarRolJefe ----
+
+    [Fact]
+    public async Task RetirarRolJefe_quita_la_jefatura_y_confirma_el_cambio()
+    {
+        var nutricionista = _banco.Agregar("Ana", esJefe: true);
+        var handler = new RetirarRolJefeHandler(_banco.NutricionistasRepo, _banco.UnidadDeTrabajo);
+
+        await handler.HandleAsync(new RetirarRolJefeCommand(nutricionista.Id), CancellationToken.None);
+
+        Assert.False(nutricionista.EsJefe);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task RetirarRolJefe_si_no_era_jefe_es_idempotente()
+    {
+        var nutricionista = _banco.Agregar("Ana");
+        var handler = new RetirarRolJefeHandler(_banco.NutricionistasRepo, _banco.UnidadDeTrabajo);
+
+        await handler.HandleAsync(new RetirarRolJefeCommand(nutricionista.Id), CancellationToken.None);
+
+        Assert.False(nutricionista.EsJefe);
+    }
+
+    [Fact]
+    public async Task RetirarRolJefe_un_nutricionista_que_no_existe_da_404()
+    {
+        var handler = new RetirarRolJefeHandler(_banco.NutricionistasRepo, _banco.UnidadDeTrabajo);
+
+        await Assert.ThrowsAsync<NoEncontradoException>(
+            () => handler.HandleAsync(new RetirarRolJefeCommand(Guid.NewGuid()), CancellationToken.None));
     }
 
     private sealed class IdentidadFalsa(string rol, Guid? entidadId) : IIdentidadAutenticada

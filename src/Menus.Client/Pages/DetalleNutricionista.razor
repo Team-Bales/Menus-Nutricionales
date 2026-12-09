@@ -1,5 +1,5 @@
 @* Detalle de un nutricionista (/admin/nutricionistas/{id}), solo Admin: autorizar
-   y revocar dietas, y designarlo jefe de nutrición. Después de cada cambio vuelve
+   y revocar dietas, y administrar su jefatura de nutrición. Después de cada cambio vuelve
    a cargar todo desde la API. *@
 @page "/admin/nutricionistas/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
@@ -14,7 +14,17 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><div><h1 class="h2 mb-1">@_nutricionista.Nombre</h1><p class="text-muted mb-0">@NombreEspecialidad(_nutricionista.EspecialidadId)</p></div><div class="d-flex gap-2"><a class="btn btn-outline-primary" href="@($"admin/nutricionistas/{Id}/editar")">Editar</a><button class="btn btn-outline-secondary" @onclick="Volver">Volver a nutricionistas</button></div></div>
     <AvisoDeError Mensaje="@_error" />
     <div class="card shadow-sm"><div class="card-body">
-        <div class="d-flex justify-content-between align-items-center gap-2 mb-4"><h2 class="h5 mb-0">Dietas autorizadas</h2>@if (_nutricionista.EsJefe) { <span class="badge text-bg-success">Jefe de nutrición</span> } else { <button class="btn btn-outline-primary" @onclick="AsignarJefatura">Designar jefe</button> }</div>
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-4"><h2 class="h5 mb-0">Dietas autorizadas</h2>@if (_nutricionista.EsJefe) { <span class="d-flex align-items-center gap-2"><span class="badge text-bg-success">Jefe de nutrición</span><button class="btn btn-outline-danger" @onclick="PedirRetiroJefatura">Retirar jefatura</button></span> } else { <button class="btn btn-outline-primary" @onclick="AsignarJefatura">Designar jefe</button> }</div>
+        @if (_confirmandoRetiroJefatura)
+        {
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+                <span>¿Retirar la jefatura de @_nutricionista.Nombre? Ya no podrá validar menús; sus validaciones anteriores se conservarán.</span>
+                <span class="d-flex gap-2">
+                    <button class="btn btn-sm btn-danger" disabled="@_guardando" @onclick="ConfirmarRetiroJefatura">Sí, retirar jefatura</button>
+                    <button class="btn btn-sm btn-outline-secondary" disabled="@_guardando" @onclick="() => _confirmandoRetiroJefatura = false">No, conservarla</button>
+                </span>
+            </div>
+        }
         <div class="table-responsive data-table"><table class="table align-middle"><thead><tr><th>Dieta</th><th class="text-end">Acciones</th></tr></thead><tbody>
             @if (_nutricionista.DietasAutorizadas.Count == 0) { <tr><td colspan="2"><EstadoVacio Texto="No tiene dietas autorizadas." /></td></tr> }
             @foreach (var autorizada in _nutricionista.DietasAutorizadas) { <tr><td>@NombreDieta(autorizada.DietaId)</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" @onclick="(() => Revocar(autorizada.DietaId))">Revocar</button></td></tr> }
@@ -33,6 +43,8 @@ else { <EstadoDeCarga Texto="Cargando nutricionista…" /> }
     private IReadOnlyList<Dieta> _dietas = [];
     private Guid _dietaSeleccionada;
     private string? _error;
+    private bool _confirmandoRetiroJefatura;
+    private bool _guardando;
     private IEnumerable<Dieta> DietasNoAutorizadas => _dietas.Where(d => !_nutricionista!.DietasAutorizadas.Any(a => a.DietaId == d.Id));
 
     protected override async Task OnParametersSetAsync() => await Cargar();
@@ -52,6 +64,30 @@ else { <EstadoDeCarga Texto="Cargando nutricionista…" /> }
 
     private Task Revocar(Guid dietaId) => EjecutarYRecargar(() => Api.RevocarDietaAsync(Id, dietaId));
     private Task AsignarJefatura() => EjecutarYRecargar(() => Api.AsignarRolJefeAsync(Id));
+    private void PedirRetiroJefatura() { _error = null; _confirmandoRetiroJefatura = true; }
+
+    private async Task ConfirmarRetiroJefatura()
+    {
+        if (_guardando) { return; }
+
+        _guardando = true;
+        _error = null;
+        try
+        {
+            await Api.RetirarRolJefeAsync(Id);
+            _confirmandoRetiroJefatura = false;
+            await Cargar();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
     private async Task EjecutarYRecargar(Func<Task> accion) { _error = null; try { await accion(); await Cargar(); } catch (ApiException ex) { _error = ex.Message; } }
     private void Volver() => Navegacion.NavigateTo("/admin/nutricionistas");
     private string NombreEspecialidad(Guid id) => _especialidades.FirstOrDefault(e => e.Id == id)?.Nombre ?? "—";

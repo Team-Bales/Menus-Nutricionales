@@ -257,6 +257,7 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 | `POST /api/nutricionistas/{id}/dietas` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nutricionistas/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
 
 > `GET /api/nutricionistas/{id}`: cualquier autenticado llega, pero el caso de uso devuelve 403 si no es
 > Admin ni el propio nutricionista (`ObtenerNutricionistaHandler`).

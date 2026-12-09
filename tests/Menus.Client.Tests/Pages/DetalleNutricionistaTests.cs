@@ -116,6 +116,29 @@ public sealed class DetalleNutricionistaTests : BunitContext
     }
 
     [Fact]
+    public void Retirar_jefatura_pide_confirmacion_y_recarga_el_detalle()
+    {
+        var api = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+        };
+        Services.AddSingleton<IAdministracionApi>(api);
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Retirar jefatura", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
+        cut.WaitForAssertion(() => Assert.Contains("sus validaciones anteriores se conservarán", cut.Markup));
+        cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(AdministracionApiFalsa.NutricionistaId, api.UltimoJefeRetirado);
+            Assert.DoesNotContain("Jefe de nutrición", cut.Markup);
+        });
+    }
+
+    [Fact]
     public void Error_al_cargar_se_muestra_de_forma_legible()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa { Error = ErrorDePrueba.Conflicto("No se pudo cargar el nutricionista.") });

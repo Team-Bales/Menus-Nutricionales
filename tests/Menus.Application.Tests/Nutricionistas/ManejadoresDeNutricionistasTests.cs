@@ -1,10 +1,10 @@
 using Menus.Application.Comun;
 using Menus.Application.Nutricionistas.ActualizarNutricionista;
 using Menus.Application.Nutricionistas.AsignarRolJefe;
-using Menus.Application.Nutricionistas.RetirarRolJefe;
 using Menus.Application.Nutricionistas.AutorizarDieta;
 using Menus.Application.Nutricionistas.ListarNutricionistas;
 using Menus.Application.Nutricionistas.ObtenerNutricionista;
+using Menus.Application.Nutricionistas.RetirarRolJefe;
 using Menus.Application.Nutricionistas.RevocarDieta;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Catalogo.Nomencladores;

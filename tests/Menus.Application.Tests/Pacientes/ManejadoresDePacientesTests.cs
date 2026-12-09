@@ -11,6 +11,7 @@ using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Domain;
 using Menus.Domain.Entidades;
+using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Tests.Pacientes;
 
@@ -21,11 +22,14 @@ public sealed class ManejadoresDePacientesTests
     private readonly SalasFalsas _salas = new();
     private readonly Sala _salaA;
     private readonly Sala _salaB;
+    private readonly Nutricionista _jefa;
+    private static readonly DateOnly Hoy = DateOnly.FromDateTime(DateTime.UtcNow);
 
     public ManejadoresDePacientesTests()
     {
         _salaA = _salas.Agregar("Sala A");
         _salaB = _salas.Agregar("Sala B");
+        _jefa = new(Guid.NewGuid(), "Berta", Guid.NewGuid());
     }
 
     private ListarPacientesHandler Listar() => new(_banco.PacientesRepo);
@@ -489,6 +493,40 @@ public sealed class ManejadoresDePacientesTests
             CancellationToken.None));
 
         Assert.Equal("paciente", error.Recurso);
+    }
+
+    private Menu MenuConServicio(Dieta dieta, Paciente paciente)
+    {
+        var menu = new Menu(
+            Guid.NewGuid(), dieta.Id, Guid.NewGuid(), DateTime.UtcNow.AddDays(-3), 2, true,
+            [(TipoPreparacion.PlatoFuerte.Id, 1m)], [BancoDeDietasFalso.GrupoCereales]);
+        menu.Aprobar(_jefa.Id, DateTime.UtcNow.AddDays(-2));
+        menu.AsignarPaciente(paciente.Id);
+        menu.RegistrarServicio(paciente.Id, Hoy);
+        _banco.Menus.Add(menu);
+        return menu;
+    }
+
+    [Fact]
+    public async Task Desinscribir_con_menus_asignados_sigue_funcionando_y_no_borra_asignaciones_ni_servicios()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var paciente = NuevoPaciente("Ana");
+        paciente.InscribirDieta(renal.Id);
+
+        var menu = MenuConServicio(renal, paciente);
+
+        await Desinscribir().HandleAsync(new DesinscribirDietaCommand(paciente.Id, renal.Id), CancellationToken.None);
+
+        // 204: no lanza, confirma.
+        Assert.DoesNotContain(renal.Id, paciente.Dietas.Select(d => d.DietaId));
+
+        // La asignación y el servicio se conservan (historial intacto).
+        var menuDelBanco = _banco.Menus.Single(m => m.Id == menu.Id);
+        var asignacion = Assert.Single(menuDelBanco.Asignaciones);
+        Assert.Equal(paciente.Id, asignacion.PacienteId);
+        Assert.Single(asignacion.Servicios);
+        Assert.Equal(Hoy, asignacion.Servicios.Single().FechaServicio);
     }
 
     // ---- Consentimiento para la IA (#334) ----

@@ -154,7 +154,7 @@ Ninguna otra dependencia funcional no trivial se cumple dentro de una tabla, sal
 
 - La tabla es `Revalorización(RevalorizaciónId, FechaSolicitud, PacienteId, NutricionistaId, ValoraciónRevisadaId, ValoraciónGeneradaId)`.
 - La restricción R7-29 obliga a que el paciente que solicita sea el de la valoración que revisa. Por eso, en toda instancia válida se cumple `ValoraciónRevisadaId → PacienteId`.
-- `ValoraciónRevisadaId` **no es clave**: una misma valoración puede revisarse varias veces, porque en `Revalora` hay `(0,*)` del lado de `Revalorización`.
+- `ValoraciónRevisadaId` **no es clave**: una misma valoración puede revisarse varias veces, porque en `Revalora` hay `(0,*)` del lado de `Revalorización`. RS-20 (#497) no lo cambia: su índice único es parcial y solo impide dos revalorizaciones **pendientes** de la misma valoración; en la tabla completa, la valoración revisada se repite.
 - `PacienteId` no forma parte de ninguna clave. Entonces `RevalorizaciónId → ValoraciónRevisadaId → PacienteId` es una **dependencia transitiva**.
 - Conclusión: la tabla está en 2FN, pero **no en 3FN**. Es la única excepción del esquema.
 

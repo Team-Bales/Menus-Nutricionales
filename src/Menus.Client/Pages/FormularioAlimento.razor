@@ -1,11 +1,14 @@
 @* Alta (/catalogo/alimentos/nuevo) y reclasificación
    (/catalogo/alimentos/{id}/editar) de un alimento, solo nutricionistas. Al editar,
-   el nombre queda fijo, porque la API solo permite cambiar la clasificación. *@
+   el nombre queda fijo, porque la API solo permite cambiar la clasificación. Editar es
+   solo de quien describió el alimento (RS-02): a otro nutricionista que llega por la URL
+   se le avisa en vez de mostrarle el formulario. *@
 @page "/catalogo/alimentos/nuevo"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/alimentos/{Id:guid}/editar"
 @inject ICatalogoApi Api
 @inject NavigationManager Navegacion
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>@(_esEdicion ? "Editar alimento" : "Nuevo alimento")</PageTitle>
 
@@ -18,6 +21,11 @@
 @if (_cargando)
 {
     <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (_esEdicion && _alimentoCargado && !DescriptorDelItem.EsDescriptor(_nutricionista, _alimentoNutricionistaId))
+{
+    <div id="sin-permiso" class="alert alert-warning">Solo el nutricionista que describió «@_formulario.Nombre» puede editarlo.</div>
+    <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Volver al listado</button>
 }
 else
 {
@@ -87,11 +95,13 @@ else
     private bool _esEdicion => Id is not null;
     private bool _alimentoCargado;
     private Guid _alimentoNutricionistaId;
+    private Guid? _nutricionista;
 
     protected override async Task OnParametersSetAsync()
     {
         _cargando = true;
         _error = null;
+        _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
             _grupos = await Api.ListarGruposAsync();

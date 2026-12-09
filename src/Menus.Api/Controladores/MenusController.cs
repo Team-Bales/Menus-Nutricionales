@@ -208,8 +208,8 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
     /// <response code="204">Registrado.</response>
     /// <response code="404">El menú o el paciente no existen.</response>
     /// <response code="409">
-    /// El menú no es final o no está asignado al paciente, ya se le sirvió ese día (RC-17), o un ítem no está en el menú
-    /// (RX-01).
+    /// El menú no es final o no está asignado al paciente, el paciente ya no está inscrito en su dieta (RS-04), ya se le
+    /// sirvió ese día (RC-17), o un ítem no está en el menú (RX-01).
     /// </response>
     /// <response code="422">
     /// Falta el día, un ítem se repite (RC-14), o el día es futuro o anterior a la aprobación del menú (RS-14).

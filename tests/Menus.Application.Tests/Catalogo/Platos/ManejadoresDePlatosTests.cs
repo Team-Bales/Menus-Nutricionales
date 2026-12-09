@@ -228,12 +228,16 @@ public sealed class ManejadoresDePlatosTests
             CancellationToken.None));
     }
 
+    private EliminarPlatoHandler EliminarPlato(Guid? actor = null) => new(
+        _banco.ItemsRepo, _banco.PlatosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo, _banco.Fichas, _cache,
+        new ActorFalso(actor ?? BancoFalso.Descriptor));
+
     [Fact]
     public async Task Eliminar_un_plato_sin_uso_lo_quita_y_confirma()
     {
         var plato = _banco.AgregarPlato("Ensalada", _banco.Agregar("Lechuga"));
 
-        await new EliminarPlatoHandler(_banco.ItemsRepo, _banco.PlatosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo, _banco.Fichas, _cache)
+        await EliminarPlato()
             .HandleAsync(new EliminarPlatoCommand(plato.Id), CancellationToken.None);
 
         Assert.DoesNotContain(plato, _banco.Items);
@@ -248,7 +252,7 @@ public sealed class ManejadoresDePlatosTests
         _banco.EnMenus.Add(plato.Id);
 
         var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(
-            () => new EliminarPlatoHandler(_banco.ItemsRepo, _banco.PlatosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo, _banco.Fichas, _cache)
+            () => EliminarPlato()
                 .HandleAsync(new EliminarPlatoCommand(plato.Id), CancellationToken.None));
 
         Assert.Equal("RR-22", ex.Regla);
@@ -257,10 +261,36 @@ public sealed class ManejadoresDePlatosTests
     }
 
     [Fact]
+    public async Task Eliminar_un_plato_por_otro_nutricionista_lanza_RS02_sin_quitarlo()
+    {
+        var plato = _banco.AgregarPlato("Ensalada", _banco.Agregar("Lechuga"));
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => EliminarPlato(actor: Guid.NewGuid()).HandleAsync(new EliminarPlatoCommand(plato.Id), CancellationToken.None));
+
+        Assert.Equal("RS-02", ex.Regla);
+        Assert.Contains(plato, _banco.Items);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+        Assert.Empty(_banco.Fichas.Llamadas);
+    }
+
+    [Fact]
+    public async Task Eliminar_un_plato_ajeno_en_un_menu_lanza_RS02_antes_que_RR22()
+    {
+        var plato = _banco.AgregarPlato("Ensalada", _banco.Agregar("Lechuga"));
+        _banco.EnMenus.Add(plato.Id);
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => EliminarPlato(actor: Guid.NewGuid()).HandleAsync(new EliminarPlatoCommand(plato.Id), CancellationToken.None));
+
+        Assert.Equal("RS-02", ex.Regla);
+    }
+
+    [Fact]
     public async Task Eliminar_un_plato_inexistente_lanza_NoEncontrado()
     {
         await Assert.ThrowsAsync<NoEncontradoException>(
-            () => new EliminarPlatoHandler(_banco.ItemsRepo, _banco.PlatosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo, _banco.Fichas, _cache)
+            () => EliminarPlato()
                 .HandleAsync(new EliminarPlatoCommand(Guid.NewGuid()), CancellationToken.None));
     }
 

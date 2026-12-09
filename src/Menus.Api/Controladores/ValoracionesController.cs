@@ -90,7 +90,9 @@ public sealed class ValoracionesController(IDespachador despachador) : Controlle
     /// </summary>
     /// <param name="id">Identificador del paciente. Se llama <c>id</c> porque es el parámetro que mira la política.</param>
     /// <param name="ct">Token de cancelación.</param>
-    /// <response code="200">Las valoraciones.</response>
+    /// <response code="200">
+    /// Las valoraciones. Cada una dice si tiene una revalorización pendiente (<c>revalorizacionPendiente</c>, #497).
+    /// </response>
     /// <response code="403">El token es de otro paciente.</response>
     /// <response code="404">El paciente no existe.</response>
     [Authorize(Policy = Politicas.PacientePropioOPersonal)]

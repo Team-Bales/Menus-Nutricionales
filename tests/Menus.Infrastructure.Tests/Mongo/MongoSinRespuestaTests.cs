@@ -40,23 +40,58 @@ public sealed class MongoSinRespuestaTests
     }
 
     [Fact]
-    public async Task Si_MongoDB_no_responde_al_arrancar_se_registra_una_advertencia_sin_detener_la_API()
+    public async Task Si_MongoDB_no_responde_al_arrancar_reintenta_y_registra_advertencias_sin_detener_la_API()
     {
         var registro = new RegistroFalso();
-        var servicio = new InicializacionDeFichasHostedService(ContextoSinRespuesta(), registro);
+        var intentos = 0;
+        var servicio = new InicializacionDeFichasHostedService(
+            _ => { intentos++; throw new TimeoutException("sin mongo"); },
+            registro,
+            maxIntentos: 3,
+            retraso: TimeSpan.Zero);
 
         await servicio.InicializarAsync(CancellationToken.None);
 
-        var (nivel, mensaje) = Assert.Single(registro.Entradas);
-        Assert.Equal(LogLevel.Warning, nivel);
-        Assert.Contains(typeof(TimeoutException).FullName!, mensaje);
+        Assert.Equal(3, intentos);
+        Assert.All(registro.Entradas.Where(e => e.Nivel == LogLevel.Warning), e =>
+            Assert.Contains(nameof(TimeoutException), e.Mensaje));
+        Assert.Contains(registro.Entradas, e => e.Nivel == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Si_falla_y_luego_responde_inicializa_sin_reiniciar_la_API()
+    {
+        var registro = new RegistroFalso();
+        var intentos = 0;
+        var servicio = new InicializacionDeFichasHostedService(
+            _ =>
+            {
+                intentos++;
+                if (intentos < 3)
+                {
+                    throw new TimeoutException("sin mongo");
+                }
+                return Task.CompletedTask;
+            },
+            registro,
+            maxIntentos: 5,
+            retraso: TimeSpan.Zero);
+
+        await servicio.InicializarAsync(CancellationToken.None);
+
+        Assert.Equal(3, intentos);
+        Assert.Contains(registro.Entradas, e => e.Nivel == LogLevel.Information);
     }
 
     [Fact]
     public async Task Si_la_API_se_detiene_antes_de_inicializar_no_se_registra_nada()
     {
         var registro = new RegistroFalso();
-        var servicio = new InicializacionDeFichasHostedService(ContextoSinRespuesta(esperaMs: 30_000), registro);
+        var servicio = new InicializacionDeFichasHostedService(
+            ct => { ct.ThrowIfCancellationRequested(); return Task.CompletedTask; },
+            registro,
+            maxIntentos: 5,
+            retraso: TimeSpan.FromSeconds(10));
         using var detenida = new CancellationTokenSource();
         await detenida.CancelAsync();
 

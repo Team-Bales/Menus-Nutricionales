@@ -108,9 +108,9 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 | `GET /api/alimentos/{id}/ficha` | — | ✓ | ✓ | ✓ | Autenticado |
 | `PUT /api/alimentos/{id}/ficha` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 
-> El Admin no crea ni modifica alimentos: no tiene un nutricionista asociado en el token. `POST`/`PUT` además
-> exige que el actor sea quien describió el ítem (RS-02, en el caso de uso). También para escribir la ficha
-> nutricional (`PUT .../ficha`, #283, ADR-012).
+> El Admin no crea ni modifica alimentos: no tiene un nutricionista asociado en el token. `PUT` y `DELETE` además
+> exigen que el actor sea quien describió el ítem (RS-02, en el caso de uso; borrar, desde el #518). También para
+> escribir la ficha nutricional (`PUT .../ficha`, #283, ADR-012).
 
 ### Platos
 
@@ -125,6 +125,9 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 | `DELETE /api/platos/{id}/ingredientes/{alimentoId}` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `GET /api/platos/{id}/ficha` | — | ✓ | ✓ | ✓ | Autenticado |
 | `PUT /api/platos/{id}/ficha` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+
+> Como en los alimentos: `PUT`, `DELETE`, cambiar los ingredientes y escribir la ficha exigen que el actor sea quien
+> describió el plato (RS-02 y ADR-012; borrar, desde el #518).
 
 ### Dietas
 

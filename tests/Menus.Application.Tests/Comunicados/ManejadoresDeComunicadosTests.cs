@@ -160,4 +160,30 @@ public sealed class ManejadoresDeComunicadosTests
 
         Assert.Equal(["El título no puede exceder 120 caracteres.", "El texto no puede exceder 2000 caracteres."], errores);
     }
+
+    [Fact]
+    public void Los_validadores_miden_el_largo_ya_recortado_como_el_dominio()
+    {
+        // 118 caracteres + 5 espacios al final: lo que se guardaría (recortado) cabe, y no se debe rechazar.
+        var titulo = new string('a', Comunicado.TituloMaximo - 2) + "     ";
+        var texto = new string('b', Comunicado.TextoMaximo - 2) + "     ";
+
+        var alta = new PublicarComunicadoValidator().Validate(new PublicarComunicadoCommand(titulo, texto, "Todos"));
+        var edicion = new EditarComunicadoValidator().Validate(new EditarComunicadoCommand(Guid.NewGuid(), titulo, texto, "Todos"));
+
+        Assert.True(alta.IsValid, string.Join(" | ", alta.Errors.Select(e => e.ErrorMessage)));
+        Assert.True(edicion.IsValid, string.Join(" | ", edicion.Errors.Select(e => e.ErrorMessage)));
+    }
+
+    [Fact]
+    public void Los_validadores_siguen_rechazando_lo_que_recortado_excede_el_maximo()
+    {
+        var titulo = "  " + new string('a', Comunicado.TituloMaximo + 1) + "  ";
+        var texto = "  " + new string('b', Comunicado.TextoMaximo + 1) + "  ";
+
+        var errores = new PublicarComunicadoValidator().Validate(new PublicarComunicadoCommand(titulo, texto, "Todos"))
+            .Errors.Select(e => e.ErrorMessage);
+
+        Assert.Equal(["El título no puede exceder 120 caracteres.", "El texto no puede exceder 2000 caracteres."], errores);
+    }
 }

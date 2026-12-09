@@ -6,15 +6,16 @@ namespace Menus.Application.Comunicados;
 /// <summary>Reglas de forma de un comunicado, comunes al alta y a la edición (ADR-010, §3).</summary>
 internal static class ReglasDeComunicado
 {
+    // El largo se mide ya recortado, como hace el dominio (Comunicado.Recortado): los espacios de los extremos no se guardan.
     public static void Titulo<T>(this IRuleBuilderInitial<T, string> regla)
         => regla
             .NotEmpty().WithMessage("El título es obligatorio.")
-            .MaximumLength(Comunicado.TituloMaximo).WithMessage($"El título no puede exceder {Comunicado.TituloMaximo} caracteres.");
+            .Must(valor => valor.Trim().Length <= Comunicado.TituloMaximo).WithMessage($"El título no puede exceder {Comunicado.TituloMaximo} caracteres.");
 
     public static void Texto<T>(this IRuleBuilderInitial<T, string> regla)
         => regla
             .NotEmpty().WithMessage("El texto es obligatorio.")
-            .MaximumLength(Comunicado.TextoMaximo).WithMessage($"El texto no puede exceder {Comunicado.TextoMaximo} caracteres.");
+            .Must(valor => valor.Trim().Length <= Comunicado.TextoMaximo).WithMessage($"El texto no puede exceder {Comunicado.TextoMaximo} caracteres.");
 
     // Por nombre exacto: Enum.TryParse aceptaría también el número.
     public static void Destinatario<T>(this IRuleBuilderInitial<T, string> regla)

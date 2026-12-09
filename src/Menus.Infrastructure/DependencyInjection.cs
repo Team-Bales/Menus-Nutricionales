@@ -99,6 +99,9 @@ public static class DependencyInjection
                 url.DatabaseName ?? throw new InvalidOperationException(
                     "La cadena de conexión de MongoDB (ConnectionStrings:Mongo) no indica la base de datos.")));
 
+            // Ping de salud para el endpoint /api/health.
+            services.AddSingleton<IMongoPing>(sp => new MongoPing(sp.GetRequiredService<IMongoClient>()));
+
             // Baja coordinada de alimentos y platos (RM-09): solo tiene sentido si hay ficha que borrar.
             services.AddScoped<IFichaNutricionalStore, FichaNutricionalStore>();
 
@@ -137,6 +140,9 @@ public static class DependencyInjection
             opcionesRedis.AbortOnConnectFail = false;
             services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(opcionesRedis));
             services.AddSingleton<ICache, RedisCache>();
+
+            // Ping de salud para el endpoint /api/health.
+            services.AddSingleton<IRedisPing>(sp => new RedisPing(sp.GetRequiredService<IConnectionMultiplexer>()));
         }
         else
         {

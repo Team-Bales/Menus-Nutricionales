@@ -4,6 +4,7 @@ using Menus.Api.Actor;
 using Menus.Api.Auth;
 using Menus.Api.Cors;
 using Menus.Api.Errores;
+using Menus.Api.Health;
 using Menus.Api.IA;
 using Menus.Api.Seguridad;
 using Menus.Application;
@@ -13,6 +14,7 @@ using Menus.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using IPNetwork = System.Net.IPNetwork;
 
@@ -67,6 +69,13 @@ builder.Services.AddScoped<IIdentidadAutenticada, IdentidadAutenticada>();
 builder.Services.AddHostedService<AuthBootstrapService>();
 builder.Services.AddPoliticasDeAutorizacion();
 builder.Services.AddCorsDelCliente(builder.Configuration);
+
+// Health checks: PostgreSQL y migraciones EF son Unhealthy; MongoDB y Redis son Degraded.
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", failureStatus: HealthStatus.Unhealthy)
+    .AddCheck<EfMigrationsHealthCheck>("ef-migrations", failureStatus: HealthStatus.Unhealthy)
+    .AddCheck<MongoHealthCheck>("mongo", failureStatus: HealthStatus.Degraded)
+    .AddCheck<RedisHealthCheck>("redis", failureStatus: HealthStatus.Degraded);
 
 // Solo configura HstsOptions; la cabecera HSTS la emite el middleware de cabeceras de seguridad, no UseHsts.
 builder.Services.AddHsts(opciones =>
@@ -151,6 +160,25 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+
+// Endpoint de salud anónimo: solo devuelve el estado (Healthy / Degraded / Unhealthy),
+// sin nombres de checks, versiones ni cadenas de conexión. 200 para Healthy/Degraded,
+// 503 para Unhealthy.
+app.MapGet("/api/health", async (
+    HttpContext httpContext,
+    HealthCheckService healthCheckService) =>
+{
+    using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+        httpContext.RequestAborted, TimeSpan.FromSeconds(3));
+    var reporte = await healthCheckService.CheckHealthAsync(cts.Token);
+
+    httpContext.Response.ContentType = "text/plain";
+    httpContext.Response.StatusCode =
+        reporte.Status == HealthStatus.Unhealthy
+            ? StatusCodes.Status503ServiceUnavailable
+            : StatusCodes.Status200OK;
+    await httpContext.Response.WriteAsync(reporte.Status.ToString(), cts.Token);
+}).AllowAnonymous();
 
 app.Run();
 

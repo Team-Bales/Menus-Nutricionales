@@ -14,9 +14,24 @@ COPY src/Menus.Application/ src/Menus.Application/
 COPY src/Menus.Infrastructure/ src/Menus.Infrastructure/
 COPY src/Menus.Api/ src/Menus.Api/
 
+# dotnet-ef alineado con EF Core 10 (dotnet-tools.json: 10.0.13)
+RUN dotnet tool install --global dotnet-ef --version 10.0.13
+
 RUN dotnet publish src/Menus.Api/Menus.Api.csproj -c Release -o /app/publish --no-restore
 
+# Target migrator: construye el bundle de migraciones EF (ejecución única).
+# No migra dentro del arranque normal de la API; el servicio migrator lo ejecuta aparte.
+FROM build AS migrator
+RUN dotnet ef migrations bundle \
+    --project src/Menus.Infrastructure \
+    --startup-project src/Menus.Infrastructure \
+    --configuration Release \
+    --output /app/bundle
+ENTRYPOINT ["/app/bundle"]
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Cliente HTTP mínimo para el healthcheck de la API (curl).
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .
 EXPOSE 8080

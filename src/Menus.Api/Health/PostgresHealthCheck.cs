@@ -22,8 +22,8 @@ public sealed class PostgresHealthCheck : IHealthCheck
         CancellationToken cancellationToken = default)
     {
         // Cada check tiene un tiempo máximo de 3 s.
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken, TimeSpan.FromSeconds(3));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(3));
 
         try
         {

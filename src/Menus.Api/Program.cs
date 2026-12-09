@@ -168,8 +168,8 @@ app.MapGet("/api/health", async (
     HttpContext httpContext,
     HealthCheckService healthCheckService) =>
 {
-    using var cts = CancellationTokenSource.CreateLinkedTokenSource(
-        httpContext.RequestAborted, TimeSpan.FromSeconds(3));
+    using var cts = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted);
+    cts.CancelAfter(TimeSpan.FromSeconds(3));
     var reporte = await healthCheckService.CheckHealthAsync(cts.Token);
 
     httpContext.Response.ContentType = "text/plain";

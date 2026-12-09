@@ -19,7 +19,8 @@ public sealed record Comunicado(
     DateTime? FechaRetiro,
     string? PublicadoPor);
 
-/// <summary>Datos del alta y de la edición de un comunicado; los límites son los de la API.</summary>
+/// <summary>Datos del alta y de la edición de un comunicado; los límites coinciden a propósito con los del dominio
+/// (`Comunicado.TituloMaximo`/`TextoMaximo`): el cliente no referencia el dominio (ADR-022), así que van repetidos.</summary>
 public sealed class ComunicadoFormulario
 {
     /// <summary>Título.</summary>

@@ -37,7 +37,7 @@ public sealed class ReportesPagesTests : BunitContext
         _administracion.Nutricionistas = [new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true)];
         _menus = new MenusApiFalsa();
         _reportes = new ReportesApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(_catalogo);
+        Services.AgregarCatalogo(_catalogo);
         Services.AddSingleton<IAdministracionApi>(_administracion);
         Services.AddSingleton<IMenusApi>(_menus);
         Services.AddSingleton<IReportesApi>(_reportes);

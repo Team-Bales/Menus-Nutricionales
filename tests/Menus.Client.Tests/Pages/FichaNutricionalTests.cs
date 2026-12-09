@@ -67,7 +67,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Carga_la_ficha_de_un_alimento_y_muestra_porcion_bloques_y_alergenos()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -94,7 +94,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Carga_la_ficha_de_un_plato_y_muestra_porcion_bloques_y_alergenos()
     {
         var api = ApiConFicha(CatalogoApiFalsa.PlatoId, esAlimento: false);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -118,7 +118,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Ficha_inexistente_muestra_sin_ficha_nutricional_y_boton_para_crear()
     {
         var api = new CatalogoApiFalsa { FichaAlimento = null };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -138,7 +138,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Admin_lee_pero_no_ve_boton_de_edicion()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoAdmin();
 
         var cut = Render<FichaComponent>(
@@ -158,7 +158,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Otro_nutricionista_lee_pero_no_edita()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoOtroNutricionista();
 
         var cut = Render<FichaComponent>(
@@ -178,7 +178,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Nutricionista_sin_claim_entidad_id_es_solo_lectura()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarSinClaimDeEntidad();
 
         var cut = Render<FichaComponent>(
@@ -198,7 +198,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_filas_json_con_string_numero_booleano_objeto_y_array()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -231,7 +231,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void JSON_invalido_no_envia_PUT_y_muestra_validacion_local()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -262,7 +262,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Agregar_editar_y_quitar_filas_y_alergenos_no_pierde_claves()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -320,7 +320,7 @@ public sealed class FichaNutricionalTests : BunitContext
     {
         // #516: antes la página fallaba al convertir el texto.
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -386,7 +386,7 @@ public sealed class FichaNutricionalTests : BunitContext
 
     private IRenderedComponent<FichaComponent> EditandoLaFicha(CatalogoApiFalsa api)
     {
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
         var cut = Render<FichaComponent>(
             ps => ps
@@ -402,7 +402,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Cancelar_olvida_una_cantidad_de_porcion_que_no_era_un_numero()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -427,7 +427,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Porcion_se_edita_y_se_guarda()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -460,7 +460,7 @@ public sealed class FichaNutricionalTests : BunitContext
         {
             ErrorAlCargarFichaAlimento = new ApiException(HttpStatusCode.InternalServerError, "Fallo temporal")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -489,7 +489,7 @@ public sealed class FichaNutricionalTests : BunitContext
                 HttpStatusCode.ServiceUnavailable,
                 MensajesDeConexion.MongoNoConfigurado)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -516,7 +516,7 @@ public sealed class FichaNutricionalTests : BunitContext
                 HttpStatusCode.ServiceUnavailable,
                 MensajesDeConexion.MongoNoResponde)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -539,7 +539,7 @@ public sealed class FichaNutricionalTests : BunitContext
         {
             ErrorAlCargarFichaAlimento = new ApiException(HttpStatusCode.InternalServerError, "Caída del servidor")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -559,7 +559,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Conserva_ingredientes_y_campos_desconocidos_al_editar_un_macro()
     {
         var api = ApiConFicha(CatalogoApiFalsa.PlatoId, esAlimento: false);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -599,7 +599,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Cancela_la_edicion_y_vuelve_a_lectura()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -626,7 +626,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Guarda_la_ficha_de_un_plato()
     {
         var api = ApiConFicha(CatalogoApiFalsa.PlatoId, esAlimento: false);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -660,7 +660,7 @@ public sealed class FichaNutricionalTests : BunitContext
             FichaAlimento = FichaDeEjemplo(CatalogoApiFalsa.AlimentoId),
             ErrorAlGuardarFichaAlimento = new ApiException(HttpStatusCode.InternalServerError, "No se pudo guardar.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -685,7 +685,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Porcion_sin_cantidad_o_unidad_no_pasa_la_validacion_y_no_se_guarda()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -715,7 +715,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Ficha_de_nuevo_alimento_empieza_en_blanco_al_editar()
     {
         var api = new CatalogoApiFalsa { FichaAlimento = null };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var rendered = Render<FichaComponent>(
@@ -741,7 +741,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Al_clicar_crear_ficha_en_alimento_sin_ficha_aparece_el_formulario_de_edicion()
     {
         var api = new CatalogoApiFalsa { FichaAlimento = null };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -769,7 +769,7 @@ public sealed class FichaNutricionalTests : BunitContext
             CultureInfo.CurrentCulture = new CultureInfo("es-ES");
 
             var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-            Services.AddSingleton<ICatalogoApi>(api);
+            Services.AgregarCatalogo(api);
             EntrarComoNutricionistaDescriptor();
 
             var cut = Render<FichaComponent>(
@@ -829,7 +829,7 @@ public sealed class FichaNutricionalTests : BunitContext
             CultureInfo.CurrentCulture = new CultureInfo("en-US");
             var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
             api.FichaAlimento = api.FichaAlimento! with { PorcionReferencia = new PorcionReferencia(2.5, "g") };
-            Services.AddSingleton<ICatalogoApi>(api);
+            Services.AgregarCatalogo(api);
             EntrarComoNutricionistaDescriptor();
 
             var cut = Render<FichaComponent>(
@@ -854,7 +854,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_renombra_clave_de_un_bloque()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -880,7 +880,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_quita_fila_de_un_bloque()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -904,7 +904,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Agregar_alergenero_vacio_o_duplicado_no_se_agrega()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -945,7 +945,7 @@ public sealed class FichaNutricionalTests : BunitContext
                 null,
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -963,7 +963,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Al_presionar_enter_agrega_alergenero()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -987,7 +987,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Id_vacio_no_carga_ni_muestra_ficha()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1014,7 +1014,7 @@ public sealed class FichaNutricionalTests : BunitContext
                 new PorcionReferencia(100, "g"),
                 null, null, null, null, null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1036,7 +1036,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Quitar_alergenero_remueve_la_fila_de_la_lista()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var rendered = Render<FichaComponent>(
@@ -1055,7 +1055,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_agregar_fila_con_clave_vacia_no_la_agrega()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1081,7 +1081,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_renombrar_clave_a_vacio_no_la_cambia()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1106,7 +1106,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Quitar_el_ultimo_alergenero_y_guardar_envia_alergenos_vacio()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var rendered = Render<FichaComponent>(
@@ -1135,7 +1135,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_agregar_fila_con_clave_duplicada_no_la_agrega()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1161,7 +1161,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Editor_renombrar_clave_a_duplicada_no_la_cambia()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1186,7 +1186,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Al_presionar_enter_con_alergenero_vacio_no_se_agrega()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1221,7 +1221,7 @@ public sealed class FichaNutricionalTests : BunitContext
                 new JsonObject(),
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1262,7 +1262,7 @@ public sealed class FichaNutricionalTests : BunitContext
                 new JsonObject(),
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(
@@ -1290,7 +1290,7 @@ public sealed class FichaNutricionalTests : BunitContext
     public void Porcion_con_unidad_sin_cantidad_no_pasa_la_validacion_y_no_se_guarda()
     {
         var api = ApiConFicha(CatalogoApiFalsa.AlimentoId);
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         EntrarComoNutricionistaDescriptor();
 
         var cut = Render<FichaComponent>(

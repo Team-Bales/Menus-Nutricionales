@@ -91,10 +91,20 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `GET /api/inicio/resumen` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/inicio/pendientes` | — | ✓ | ✓ | ✓ | Autenticado |
 
-Cualquier usuario con sesión lo pide, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
+El **resumen** lo pide cualquier usuario con sesión, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
 El Nutricionista, las de las dietas en las que está autorizado (RF-07); el jefe de nutrición suma los menús por
 dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 403.
+
+Los **pendientes** también los pide cualquier usuario con sesión, y cada rol recibe solo los suyos (#512). El Nutricionista, las
+revalorizaciones que le pidieron y las valoraciones nuevas de las dietas en las que está autorizado (RF-07); el jefe de
+nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin no tiene cola. Un
+rol desconocido recibe 403.
+
+> «Jefe de nutrición» es `Nutricionista.EsJefe = verdadero` (RD-18, informe §2.1): es el permiso de revisión de RS-03,
+> no un rol ni un permiso aparte. La autorización por dieta (RF-07) delimita **qué** menús puede dictaminar; `EsJefe`
+> decide **si** puede dictaminarlos. Lo aplican igual `ValidarMenuHandler` y `PendientesDeNutricionista` (#512, ADR-021).
 
 ### Alimentos
 
@@ -342,6 +352,7 @@ dieta antes de comprobar que el paciente exista.
 |---|---|---|---|
 | RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. | 409 (`regla: RS-02`) |
 | RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. | 409 (`regla: RS-03`) |
+| RS-03 | `PendientesDeNutricionista` | Los menús sin dictamen de las dietas autorizadas solo entran en la cola del inicio si `EsJefe` es verdadero (#512): el mismo permiso de revisión de RS-03, con la autorización por dieta como filtro de alcance. | 200 (la cola omite lo que no le corresponde; no rechaza) |
 | RS-05 | `ValidarMenuHandler` (`Menu.Aprobar`/`Rechazar`) | Un nutricionista no valida un menú que él mismo creó. | 409 (`regla: RS-05`) |
 | RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. | 403 |
 | RS-20 | `SolicitarRevalorizacionHandler` | Una valoración solo puede tener una revalorización pendiente a la vez (#497). | 409 (`regla: RS-20`) |

@@ -15,7 +15,7 @@ public sealed class NavegacionDeListasTests : BunitContext
     {
         ComoNutricionista();
         var api = new CatalogoApiFalsa { TotalAlimentos = 25 };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
@@ -37,7 +37,7 @@ public sealed class NavegacionDeListasTests : BunitContext
     {
         ComoNutricionista();
         var api = new CatalogoApiFalsa { TotalPlatos = 25 };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -59,7 +59,7 @@ public sealed class NavegacionDeListasTests : BunitContext
     {
         ComoAdmin();
         var api = new CatalogoApiFalsa { TotalDietas = 25 };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoDietas>();
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -82,7 +82,7 @@ public sealed class NavegacionDeListasTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa { TotalPacientes = 25 };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
@@ -105,7 +105,7 @@ public sealed class NavegacionDeListasTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa { TotalNutricionistas = 25 };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
@@ -175,7 +175,7 @@ public sealed class NavegacionDeListasTests : BunitContext
     private void ServiciosDeMenus(MenusApiFalsa menus)
     {
         Services.AddSingleton<IMenusApi>(menus);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
     }
 }

@@ -12,7 +12,7 @@ public sealed class CatalogoDietasNutricionistaTests : BunitContext
     public void Un_nutricionista_no_ve_el_enlace_a_nueva_dieta()
     {
         AddAuthorization().SetAuthorized("nutri@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<CatalogoDietas>();
 

@@ -40,7 +40,12 @@ builder.Services.AddScoped(sp => ClienteHttpDeApi.Crear(
     new HttpClientHandler(),
     new Uri(apiBaseUrl, UriKind.Absolute)));
 // Clientes tipados de la API que usan las páginas.
-builder.Services.AddScoped<ICatalogoApi, CatalogoApi>();
+builder.Services.AddScoped<INomencladoresApi, NomencladoresApi>();
+builder.Services.AddScoped<IDietasApi, DietasApi>();
+builder.Services.AddScoped<IRestriccionesApi, RestriccionesApi>();
+builder.Services.AddScoped<IAlimentosApi, AlimentosApi>();
+builder.Services.AddScoped<IPlatosApi, PlatosApi>();
+builder.Services.AddScoped<IFichasNutricionalesApi, FichasNutricionalesApi>();
 builder.Services.AddScoped<IAdministracionApi, AdministracionApi>();
 builder.Services.AddScoped<IAutenticacionApi, AutenticacionApi>();
 builder.Services.AddScoped<IReportesApi, ReportesApi>();

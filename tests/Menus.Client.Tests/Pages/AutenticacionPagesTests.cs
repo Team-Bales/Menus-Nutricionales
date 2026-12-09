@@ -243,7 +243,7 @@ public sealed class AutenticacionPagesTests : BunitContext
     {
         AddAuthorization().SetAuthorized("paciente@centro.test").SetRoles(RolesDeUsuario.Paciente);
         Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/nomencladores");
 
         var cut = Render<App>();
@@ -257,7 +257,7 @@ public sealed class AutenticacionPagesTests : BunitContext
     {
         AddAuthorization();
         Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/nomencladores");
 
         Render<App>();
@@ -349,7 +349,7 @@ public sealed class AutenticacionPagesTests : BunitContext
         AddAuthorization();
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoFijo(new ClaimsPrincipal()));
         Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/perfil");
 
         Render<App>();
@@ -411,7 +411,7 @@ public sealed class AutenticacionPagesTests : BunitContext
         var proveedor = new ProveedorDeEstadoDeAutenticacion(almacen);
         Services.AddSingleton<AuthenticationStateProvider>(proveedor);
         Servicios(new AutenticacionApiFalsa { Perfil = new PerfilUsuario("admin@centro.test", RolesDeUsuario.Admin, null) }, proveedor);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         return proveedor;
     }
 

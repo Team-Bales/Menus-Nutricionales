@@ -7,7 +7,7 @@
    y las propias al paciente. El panel del paciente con menús, consumo y valoraciones es el #88. *@
 @page "/"
 @attribute [Authorize]
-@inject ICatalogoApi Catalogo
+@inject IDietasApi Dietas
 @inject IInicioApi Inicio
 @inject AuthenticationStateProvider Estado
 @using Menus.Client.Inicio
@@ -164,7 +164,7 @@ else if (_metricas.Count > 0)
 
         if (_esPersonal)
         {
-            _dietas = (await ConsultarAsync(() => Catalogo.ListarDietasAsync(null, 1, 5)))?.Data ?? [];
+            _dietas = (await ConsultarAsync(() => Dietas.ListarDietasAsync(null, 1, 5)))?.Data ?? [];
         }
 
         _cargando = false;

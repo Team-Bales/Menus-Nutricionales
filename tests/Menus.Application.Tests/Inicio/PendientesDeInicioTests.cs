@@ -59,7 +59,7 @@ public sealed class PendientesDeInicioTests
     }
 
     private ValoracionNutricional NuevaValoracion(
-        Menu menu, Guid pacienteId, Guid? nutricionistaId = null, int haceDias = 1, ResultadoNutricional? resultado = null)
+        Menu menu, Guid pacienteId, Guid? nutricionistaId = null, double haceDias = 1, ResultadoNutricional? resultado = null)
     {
         var valoracion = new ValoracionNutricional(
             Guid.NewGuid(), menu.Id, pacienteId, nutricionistaId ?? Guid.NewGuid(),
@@ -125,6 +125,41 @@ public sealed class PendientesDeInicioTests
         Assert.Equal(nueva.Id, pendiente.Id);
         Assert.Equal(ana.Id, pendiente.ReferenciaId);
         Assert.Contains("Ana Gómez", pendiente.Titulo);
+    }
+
+    [Fact]
+    public async Task La_ventana_de_novedad_del_nutricionista_incluye_6_dias_23_horas_y_excluye_7_dias_1_hora()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var yo = _banco.AgregarNutricionista(dieta.Id);
+        var ana = NuevoPaciente("Ana");
+        var menu = NuevoMenu(dieta.Id, ana.Id);
+        var dentro = NuevaValoracion(menu, ana.Id, haceDias: 6 + 23d / 24);
+        NuevaValoracion(menu, ana.Id, haceDias: 7 + 1d / 24); // justo fuera de la ventana
+
+        var resumen = await Pedir(RolesUsuario.Nutricionista, yo.Id);
+
+        Assert.Equal(dentro.Id, Assert.Single(resumen.Elementos).Id);
+    }
+
+    [Fact]
+    public async Task Un_nutricionista_sin_dietas_autorizadas_solo_ve_sus_revalorizaciones_y_no_falla()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var otro = _banco.AgregarNutricionista(dieta.Id);
+        var yo = _banco.AgregarNutricionista(); // sin dietas autorizadas
+        var ana = NuevoPaciente("Ana");
+        var menu = NuevoMenu(dieta.Id, ana.Id);
+        NuevaValoracion(menu, ana.Id, haceDias: 1); // de una dieta que no es suya
+        var valoracion = NuevaValoracion(menu, ana.Id, otro.Id, haceDias: 30);
+        var mia = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow.AddHours(-1), yo.Id, valoracion.Id);
+        _revalorizaciones.Revalorizaciones.Add(mia);
+
+        var resumen = await Pedir(RolesUsuario.Nutricionista, yo.Id);
+
+        var pendiente = Assert.Single(resumen.Elementos);
+        Assert.Equal(TiposDePendiente.Revalorizacion, pendiente.Tipo);
+        Assert.Equal(mia.Id, pendiente.Id);
     }
 
     [Fact]
@@ -235,6 +270,20 @@ public sealed class PendientesDeInicioTests
         Assert.Equal(suya.Id, pendiente.Id);
         Assert.Equal(ana.Id, pendiente.ReferenciaId);
         Assert.Contains(ResultadoNutricional.Excelente.Nombre, pendiente.Titulo);
+    }
+
+    [Fact]
+    public async Task La_ventana_de_novedad_del_paciente_incluye_6_dias_23_horas_y_excluye_7_dias_1_hora()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var ana = NuevoPaciente("Ana");
+        var menu = NuevoMenu(dieta.Id, ana.Id);
+        var dentro = NuevaValoracion(menu, ana.Id, haceDias: 6 + 23d / 24);
+        NuevaValoracion(menu, ana.Id, haceDias: 7 + 1d / 24); // justo fuera de la ventana
+
+        var resumen = await Pedir(RolesUsuario.Paciente, ana.Id);
+
+        Assert.Equal(dentro.Id, Assert.Single(resumen.Elementos).Id);
     }
 
     [Fact]

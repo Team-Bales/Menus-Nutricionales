@@ -122,6 +122,18 @@ PY
 echo "→ Levantando stack con scripts/iniciar-docker.sh (proyecto $PROJECT_NAME)..."
 bash scripts/iniciar-docker.sh
 
+# Segunda ejecución: no debe sobrescribir ni tocar el .env ya creado.
+env_antes=$(sha256sum .env | cut -d' ' -f1)
+modo_antes=$(stat -c '%a' .env)
+bash scripts/iniciar-docker.sh > /dev/null
+env_despues=$(sha256sum .env | cut -d' ' -f1)
+modo_despues=$(stat -c '%a' .env)
+if [[ "$env_antes" != "$env_despues" || "$modo_antes" != "$modo_despues" ]]; then
+    echo "✗ La segunda ejecución de iniciar-docker.sh modificó el .env"
+    exit 1
+fi
+echo "✓ .env intacto tras segunda ejecución de iniciar-docker.sh (modo $modo_despues)"
+
 # ---------------------------------------------------------------------------
 # 3. Esperar a que migrator termine (exited 0).
 # ---------------------------------------------------------------------------
@@ -135,7 +147,6 @@ for i in $(seq 1 60); do
     fi
     if echo "$estado" | grep -qi "Exited (1\|Error\|Fail"; then
         echo "✗ migrator terminó con error: $estado"
-        docker compose -p "$PROJECT_NAME" logs migrator >&2 || true
         exit 1
     fi
     sleep 2
@@ -201,7 +212,7 @@ for i in $(seq 1 30); do
     sleep 2
 done
 if ! $salud_ok; then
-    echo "✓ /api/health no respondió Healthy/200 (último código: $codigo)"
+    echo "✗ /api/health no respondió Healthy/200 (último código: $codigo)"
     cat /tmp/salud_cuerpo.txt 2>/dev/null || true
     exit 1
 fi
@@ -334,7 +345,7 @@ for i in $(seq 1 30); do
     sleep 2
 done
 if ! $salud_ok; then
-    echo "✓ /api/health no volvió a Healthy/200 tras restaurar (código: $codigo)"
+    echo "✗ /api/health no volvió a Healthy/200 tras restaurar (código: $codigo)"
     exit 1
 fi
 echo "✓ /api/health = Healthy / 200 tras restaurar todo"

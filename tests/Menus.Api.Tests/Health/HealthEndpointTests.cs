@@ -1,10 +1,7 @@
 using System.Net;
-using Menus.Api.Health;
 using Menus.Domain.Abstractions;
 using Menus.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -15,40 +12,53 @@ namespace Menus.Api.Tests.Health;
 /// <summary>
 /// Pruebas del endpoint anónimo <c>GET /api/health</c> en los cinco estados mínimos:
 /// todo disponible, Mongo caído, Redis caído, PostgreSQL caído y migración pendiente;
-/// más caso de agotamiento de timeout y prueba de que el cuerpo nunca contiene
-/// credenciales, cadenas de conexión, nombres internos ni mensajes de excepción.
+/// más caso de dependencia bloqueada hasta cancelación y prueba de que el cuerpo nunca
+/// contiene credenciales, cadenas de conexión, nombres internos ni mensajes de excepción.
 /// </summary>
-public sealed class HealthEndpointTests
+[Collection("Postgres de salud")]
+public sealed class HealthEndpointTests : IAsyncLifetime
 {
     private const string Ruta = "/api/health";
+    private readonly PostgresSaludFixture _fixture;
 
-    /// <summary>Cadena de PostgreSQL de prueba para el escenario sano. Si no se define, esos tests se saltan.</summary>
-    private static readonly string? CadenaPostgresSana =
-        Environment.GetEnvironmentVariable("MENUS_TEST__POSTGRES__CONNECTION");
+    public HealthEndpointTests(PostgresSaludFixture fixture) => _fixture = fixture;
 
-    /// <summary>Crea una fábrica con la API entera en memoria y los servicios indicados.</summary>
-    private static WebApplicationFactory<Program> CrearFabrica(Action<IServiceCollection>? configura = null)
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    /// <summary>Crea una fábrica con la API entera y PostgreSQL real.</summary>
+    private static WebApplicationFactory<Program> CrearFabrica(
+        string cadenaPostgres,
+        Action<IServiceCollection>? configura = null)
         => new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Production");
-                builder.UseSetting("ConnectionStrings:Postgres", "Host=localhost;Database=sin_uso");
+                builder.UseSetting("ConnectionStrings:Postgres", cadenaPostgres);
                 builder.UseSetting("Jwt:Key", "clave-de-prueba-de-al-menos-treinta-y-dos-bytes");
                 builder.UseSetting("Jwt:Issuer", "pruebas");
                 builder.UseSetting("Jwt:Audience", "pruebas-api");
-
-                if (configura is not null)
-                {
-                    builder.ConfigureTestServices(configura);
-                }
+                configura?.Invoke(builder.Services);
             });
 
-    private static async Task<(HttpStatusCode Codigo, string Cuerpo)> PedirSaludAsync(WebApplicationFactory<Program> api)
+    /// <summary>Registra los fakes de Mongo y Redis (contrato HTTP del health check) como sanos.</summary>
+    private static void PingSanos(IServiceCollection servicios)
+    {
+        var mongo = new Mock<IMongoPing>();
+        mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        servicios.AddSingleton<IMongoPing>(mongo.Object);
+
+        var redis = new Mock<IRedisPing>();
+        redis.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        servicios.AddSingleton<IRedisPing>(redis.Object);
+    }
+
+    private static async Task<(HttpStatusCode Codigo, string Cuerpo)> PedirSaludAsync(
+        WebApplicationFactory<Program> api)
     {
         using var cliente = api.CreateClient();
         using var respuesta = await cliente.GetAsync(Ruta);
-        var cuerpo = await respuesta.Content.ReadAsStringAsync();
-        return (respuesta.StatusCode, cuerpo);
+        return (respuesta.StatusCode, await respuesta.Content.ReadAsStringAsync());
     }
 
     private static void CuerpoSinSecretos(string cuerpo)
@@ -70,15 +80,7 @@ public sealed class HealthEndpointTests
     [Fact]
     public async Task Todo_disponible_responde_Healthy_200()
     {
-        if (CadenaPostgresSana is null)
-        {
-            return; // Sin PostgreSQL de prueba no se puede verificar el estado sano.
-        }
-
-        await using var api = CrearFabrica(servicios =>
-        {
-            servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
-        });
+        await using var api = CrearFabrica(_fixture.CadenaSana, PingSanos);
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
 
@@ -90,19 +92,16 @@ public sealed class HealthEndpointTests
     [Fact]
     public async Task Mongo_caido_responde_Degraded_200()
     {
-        if (CadenaPostgresSana is null)
-        {
-            return; // Se necesita PostgreSQL sano para aislar la caída de Mongo.
-        }
-
         var mongo = new Mock<IMongoPing>();
         mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("Mongo inalcanzable"));
 
-        await using var api = CrearFabrica(servicios =>
+        await using var api = CrearFabrica(_fixture.CadenaSana, servicios =>
         {
-            servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
             servicios.AddSingleton<IMongoPing>(mongo.Object);
+            var redis = new Mock<IRedisPing>();
+            redis.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            servicios.AddSingleton<IRedisPing>(redis.Object);
         });
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
@@ -115,18 +114,15 @@ public sealed class HealthEndpointTests
     [Fact]
     public async Task Redis_caido_responde_Degraded_200()
     {
-        if (CadenaPostgresSana is null)
-        {
-            return;
-        }
-
         var redis = new Mock<IRedisPing>();
         redis.Setup(m => m.PingAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("Redis inalcanzable"));
 
-        await using var api = CrearFabrica(servicios =>
+        await using var api = CrearFabrica(_fixture.CadenaSana, servicios =>
         {
-            servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
+            var mongo = new Mock<IMongoPing>();
+            mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            servicios.AddSingleton<IMongoPing>(mongo.Object);
             servicios.AddSingleton<IRedisPing>(redis.Object);
         });
 
@@ -140,11 +136,10 @@ public sealed class HealthEndpointTests
     [Fact]
     public async Task Postgres_caido_responde_Unhealthy_503()
     {
-        await using var api = CrearFabrica(servicios =>
-        {
-            servicios.AddDbContext<MenusDbContext>(opt =>
-                opt.UseNpgsql("Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x"));
-        });
+        // PostgreSQL inalcanzable: CanConnect falla y el check devuelve Unhealthy.
+        await using var api = CrearFabrica(
+            "Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x",
+            PingSanos);
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
 
@@ -154,14 +149,12 @@ public sealed class HealthEndpointTests
     }
 
     [Fact]
-    public async Task Migracion_pendiente_responde_Unhealthy_503()
+    public async Task Migracion_realmente_pendiente_responde_Unhealthy_503()
     {
-        // Cadena inválida: al consultar migraciones falla y el check devuelve Unhealthy.
-        await using var api = CrearFabrica(servicios =>
-        {
-            servicios.AddDbContext<MenusDbContext>(opt =>
-                opt.UseNpgsql("Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x"));
-        });
+        // Base vacía (sin migraciones aplicadas): la conexión funciona pero
+        // GetPendingMigrationsAsync reporta migraciones pendientes, distinto de
+        // una conexión caída.
+        await using var api = CrearFabrica(_fixture.CadenaSinMigrar, PingSanos);
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
 
@@ -172,16 +165,11 @@ public sealed class HealthEndpointTests
 
     #endregion
 
-    #region Timeout
+    #region Tiempo de espera
 
     [Fact]
-    public async Task Dependencia_que_agota_timeout_responde_Degraded_200()
+    public async Task Dependencia_bloqueada_hasta_cancelacion_responde_Degraded_200()
     {
-        if (CadenaPostgresSana is null)
-        {
-            return;
-        }
-
         var mongo = new Mock<IMongoPing>();
         mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>()))
             .Returns(async () =>
@@ -190,15 +178,17 @@ public sealed class HealthEndpointTests
                 return true;
             });
 
-        await using var api = CrearFabrica(servicios =>
+        await using var api = CrearFabrica(_fixture.CadenaSana, servicios =>
         {
-            servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
             servicios.AddSingleton<IMongoPing>(mongo.Object);
+            var redis = new Mock<IRedisPing>();
+            redis.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            servicios.AddSingleton<IRedisPing>(redis.Object);
         });
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
 
-        // El check de Mongo agota el timeout de 3 s y se trata como Degraded.
+        // El check de Mongo se corta a los 3 s y se trata como Degraded, nunca 500.
         Assert.Equal(HttpStatusCode.OK, codigo);
         Assert.Equal(HealthStatus.Degraded.ToString(), cuerpo);
         CuerpoSinSecretos(cuerpo);
@@ -212,11 +202,9 @@ public sealed class HealthEndpointTests
     public async Task Cuerpo_nunca_contiene_credenciales_nos_nombres_internos()
     {
         // Con PostgreSQL caído el cuerpo es siempre "Unhealthy", sin secretos ni nombres internos.
-        await using var api = CrearFabrica(servicios =>
-        {
-            servicios.AddDbContext<MenusDbContext>(opt =>
-                opt.UseNpgsql("Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x"));
-        });
+        await using var api = CrearFabrica(
+            "Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x",
+            PingSanos);
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
 

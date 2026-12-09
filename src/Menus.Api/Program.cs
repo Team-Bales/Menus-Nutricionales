@@ -14,7 +14,6 @@ using Menus.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using IPNetwork = System.Net.IPNetwork;
 
@@ -160,25 +159,6 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
-
-// Endpoint de salud anónimo: solo devuelve el estado (Healthy / Degraded / Unhealthy),
-// sin nombres de checks, versiones ni cadenas de conexión. 200 para Healthy/Degraded,
-// 503 para Unhealthy.
-app.MapGet("/api/health", async (
-    HttpContext httpContext,
-    HealthCheckService healthCheckService) =>
-{
-    using var cts = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted);
-    cts.CancelAfter(TimeSpan.FromSeconds(3));
-    var reporte = await healthCheckService.CheckHealthAsync(cts.Token);
-
-    httpContext.Response.ContentType = "text/plain";
-    httpContext.Response.StatusCode =
-        reporte.Status == HealthStatus.Unhealthy
-            ? StatusCodes.Status503ServiceUnavailable
-            : StatusCodes.Status200OK;
-    await httpContext.Response.WriteAsync(reporte.Status.ToString(), cts.Token);
-}).AllowAnonymous();
 
 app.Run();
 

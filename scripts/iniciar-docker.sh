@@ -14,9 +14,10 @@ cd "$(dirname "$0")/.."
 
 IMAGEN_ALEATORIA="alpine:3.20"
 
-# Genera un valor aleatorio dentro de la imagen Docker fijada.
+# Genera un secreto alfanumérico (seguro para shell, sed, URI y Compose) dentro
+# de la imagen Docker fijada. Sin símbolos que rompan sed ni las cadenas de conexión.
 aleatorio_docker() {
-    docker run --rm "$IMAGEN_ALEATORIA" sh -c 'head -c 48 /dev/urandom | base64 | tr -d "\n"'
+    docker run --rm "$IMAGEN_ALEATORIA" sh -c 'head -c 48 /dev/urandom | LC_ALL=C tr -dc "A-Za-z0-9" | head -c 32; echo'
 }
 
 if [[ ! -f .env ]]; then

@@ -44,6 +44,10 @@ sobre una copia de los datos de ejemplo.
 
 ## Consultas informacionales (C1 a C6)
 
+> **Alcance:** esta tabla de consultas C1 a C6 es adicional y está fuera del enunciado original del issue #538, que
+> solo encarga la verificación de RF-01 a RF-16. Se incluye porque las consultas ya se comprobaron con el mismo método,
+> pero no forma parte del alcance solicitado.
+
 Cada consulta tiene su página de reportes con rol Personal, documentada en `docs/consultas/`. Además, las consultas
 tienen pruebas de integración contra la base en `tests/Menus.Infrastructure.IntegrationTests/Consultas/ConsultasInformacionalesTests.cs`.
 

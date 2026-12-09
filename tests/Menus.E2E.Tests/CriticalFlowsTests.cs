@@ -50,7 +50,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         else
         {
             // Cuenta creada en la prueba: puede tardar un instante en ser consistente tras el registro.
-            // Reintenta el login un par de veces antes de rendirse (no es un sleep ciego: es reintento acotado).
+            // Reintenta el login hasta 3 veces antes de rendirse (reintento acotado, sin sleep).
             Exception? ultimo = null;
             for (var intento = 0; intento < 3; intento++)
             {
@@ -62,7 +62,6 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
                 catch (HttpRequestException ex) when (intento < 2)
                 {
                     ultimo = ex;
-                    await Task.Delay(1000);
                 }
             }
             if (context is null)

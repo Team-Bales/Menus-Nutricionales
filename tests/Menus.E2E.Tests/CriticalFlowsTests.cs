@@ -362,7 +362,9 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
+            // Acota a la tarjeta con encabezado «Confección manual de menú» (xpath desde el heading,
+            // estable aunque el formulario monte de forma asíncrona).
+            var tarjeta = page.Locator("xpath=//h2[normalize-space()='Confección manual de menú']/ancestor::div[contains(@class,'card')][1]");
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
@@ -405,7 +407,9 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
+            // Acota a la tarjeta con encabezado «Confección manual de menú» (xpath desde el heading,
+            // estable aunque el formulario monte de forma asíncrona).
+            var tarjeta = page.Locator("xpath=//h2[normalize-space()='Confección manual de menú']/ancestor::div[contains(@class,'card')][1]");
 
             // El origen viene precargado: el select de reemplazo no está vacío.
             var origen = tarjeta.Locator("#origen");

@@ -277,11 +277,15 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             // Acota a la tarjeta con encabezado «Confección manual de menú».
             var tarjeta = page.Locator("div.card:has(h2:has-text('Confección manual de menú'))");
 
-            // Dieta autorizada para Javier (la primera real del select; el índice 0 es el placeholder).
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Index = 1 } });
+            // Espera a que el formulario de confección termine de cargar (select de dieta visible).
+            await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
+
+            // Dieta autorizada para Javier (coherente con el test de generación existente).
+            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             // Al menos dos ítems mediante roles, dentro de la tarjeta.
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
+            await Assertions.Expect(agregar.First).ToBeVisibleAsync();
             var count = await agregar.CountAsync();
             Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
             await agregar.First.ClickAsync();
@@ -330,9 +334,11 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForURLAsync("**/menus");
 
             var tarjeta = page.Locator("div.card:has(h2:has-text('Confección manual de menú'))");
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Index = 1 } });
+            await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
+            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
+            await Assertions.Expect(agregar.First).ToBeVisibleAsync();
             var count = await agregar.CountAsync();
             Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
             await agregar.First.ClickAsync();
@@ -376,12 +382,14 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             var valorOrigen = await origen.EvaluateAsync<string>("el => el.value");
             Assert.False(string.IsNullOrEmpty(valorOrigen), "El menú rechazado no quedó precargado como origen.");
 
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Index = 1 } });
+            await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
+            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var respuesta = page.WaitForResponseAsync(
                 resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
+            await Assertions.Expect(agregar.First).ToBeVisibleAsync();
             var count = await agregar.CountAsync();
             Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
             await agregar.First.ClickAsync();
@@ -423,8 +431,8 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     [Fact]
     public async Task AdminDaDeAltaNutricionistaYEsteIniciaSesion()
     {
-        var correo = $"nutri.e2e.{Guid.NewGuid():N}@menus.demo";
-        var nombre = $"Nutricionista E2E {Guid.NewGuid():N[..8]}";
+        var correo = $"nutri.e2e.{Guid.NewGuid().ToString("N")}@menus.demo";
+        var nombre = $"Nutricionista E2E {Guid.NewGuid().ToString("N")[..8]}";
         var contrasena = "TempClave123!";
         Guid idNuevo = Guid.Empty;
 

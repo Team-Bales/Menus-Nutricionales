@@ -125,7 +125,7 @@ public sealed class CatalogoPlatosTests : BunitContext
         api.Platos = [.. Enumerable.Range(1, 21).Select(i => new Plato(
             Guid.NewGuid(), $"Plato {i}", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo,
             CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor, 1))];
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Plato 1", cut.Markup));

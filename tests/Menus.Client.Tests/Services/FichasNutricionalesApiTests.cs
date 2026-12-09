@@ -1,18 +1,16 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Menus.Client.Catalogo;
 using Menus.Client.Services;
+using static Menus.Client.Tests.Services.ClienteDeCatalogoDePrueba;
 
 namespace Menus.Client.Tests.Services;
 
 /// <summary>Pruebas de <see cref="FichasNutricionalesApi"/> (fichas nutricionales) contra un <see cref="HttpMessageHandler"/> falso (issue #529, antes en CatalogoApiTests).</summary>
 public sealed class FichasNutricionalesApiTests
 {
-    private static FichasNutricionalesApi Crear(HandlerFalso handler)
-        => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     [Fact]
     public async Task ObtenerFichaAlimentoAsync_pide_la_ruta_del_alimento_y_devuelve_null_en_404()
@@ -20,13 +18,12 @@ public sealed class FichasNutricionalesApiTests
         var id = Guid.NewGuid();
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
 
-        var ficha = await Crear(handler).ObtenerFichaAlimentoAsync(id);
+        var ficha = await Crear<FichasNutricionalesApi>(handler).ObtenerFichaAlimentoAsync(id);
 
         Assert.Equal(HttpMethod.Get, handler.Recibida!.Method);
         Assert.Equal($"/api/alimentos/{id}/ficha", handler.Recibida.RequestUri!.AbsolutePath);
         Assert.Null(ficha);
     }
-
 
     [Fact]
     public async Task ObtenerFichaAlimentoAsync_deserializa_la_ficha_del_alimento()
@@ -47,7 +44,7 @@ public sealed class FichasNutricionalesApiTests
             """.Replace("{{ID}}", alimentoId.ToString()).Replace("{{IID}}", Guid.NewGuid().ToString());
         var handler = new HandlerFalso(req => Json(req, json));
 
-        var ficha = await Crear(handler).ObtenerFichaAlimentoAsync(id);
+        var ficha = await Crear<FichasNutricionalesApi>(handler).ObtenerFichaAlimentoAsync(id);
 
         Assert.Equal($"/api/alimentos/{id}/ficha", handler.Recibida!.RequestUri!.AbsolutePath);
         Assert.NotNull(ficha);
@@ -60,20 +57,18 @@ public sealed class FichasNutricionalesApiTests
         Assert.Single(ficha.Ingredientes);
     }
 
-
     [Fact]
     public async Task ObtenerFichaPlatoAsync_pide_la_ruta_del_plato_y_devuelve_null_en_404()
     {
         var id = Guid.NewGuid();
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
 
-        var ficha = await Crear(handler).ObtenerFichaPlatoAsync(id);
+        var ficha = await Crear<FichasNutricionalesApi>(handler).ObtenerFichaPlatoAsync(id);
 
         Assert.Equal(HttpMethod.Get, handler.Recibida!.Method);
         Assert.Equal($"/api/platos/{id}/ficha", handler.Recibida.RequestUri!.AbsolutePath);
         Assert.Null(ficha);
     }
-
 
     [Fact]
     public async Task ObtenerFichaPlatoAsync_deserializa_la_ficha_del_plato()
@@ -94,7 +89,7 @@ public sealed class FichasNutricionalesApiTests
             """.Replace("{{ID}}", platoId.ToString());
         var handler = new HandlerFalso(req => Json(req, json));
 
-        var ficha = await Crear(handler).ObtenerFichaPlatoAsync(id);
+        var ficha = await Crear<FichasNutricionalesApi>(handler).ObtenerFichaPlatoAsync(id);
 
         Assert.Equal($"/api/platos/{id}/ficha", handler.Recibida!.RequestUri!.AbsolutePath);
         Assert.NotNull(ficha);
@@ -105,7 +100,6 @@ public sealed class FichasNutricionalesApiTests
         Assert.Empty(ficha.Micronutrientes);
     }
 
-
     [Fact]
     public async Task ObtenerFichaAlimentoAsync_propaga_errores_que_no_son_404()
     {
@@ -114,12 +108,11 @@ public sealed class FichasNutricionalesApiTests
             Content = new StringContent("""{"detail":"Error interno."}""", Encoding.UTF8, "application/problem+json")
         });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
 
         Assert.Equal(HttpStatusCode.InternalServerError, error.StatusCode);
         Assert.Equal("Error interno.", error.Message);
     }
-
 
     [Fact]
     public async Task ObtenerFichaPlatoAsync_propaga_errores_que_no_son_404()
@@ -129,12 +122,11 @@ public sealed class FichasNutricionalesApiTests
             Content = new StringContent("""{"detail":"MongoDB no responde."}""", Encoding.UTF8, "application/problem+json")
         });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaPlatoAsync(Guid.NewGuid()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).ObtenerFichaPlatoAsync(Guid.NewGuid()));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
         Assert.Equal("MongoDB no responde.", error.Message);
     }
-
 
     [Fact]
     public async Task GuardarFichaAlimentoAsync_envia_put_con_cuerpo_camelCase_y_devuelve_la_ficha_guardada()
@@ -157,7 +149,7 @@ public sealed class FichasNutricionalesApiTests
             new JsonObject { ["horno"] = 180 },
             null);
 
-        var resultado = await Crear(handler).GuardarFichaAlimentoAsync(id, ficha);
+        var resultado = await Crear<FichasNutricionalesApi>(handler).GuardarFichaAlimentoAsync(id, ficha);
 
         Assert.Equal(HttpMethod.Put, handler.Recibida!.Method);
         Assert.Equal($"/api/alimentos/{id}/ficha", handler.Recibida.RequestUri!.AbsolutePath);
@@ -170,7 +162,6 @@ public sealed class FichasNutricionalesApiTests
         Assert.NotNull(resultado);
         Assert.Equal(guardadaId, resultado.ItemId);
     }
-
 
     [Fact]
     public async Task GuardarFichaPlatoAsync_envia_put_con_cuerpo_camelCase_y_devuelve_la_ficha_guardada()
@@ -204,7 +195,7 @@ public sealed class FichasNutricionalesApiTests
             new JsonObject { ["horno"] = 180 },
             [new IngredienteDeFicha(ingredienteId, "Avena", new JsonObject { ["carbohidratos"] = 50 })]);
 
-        var resultado = await Crear(handler).GuardarFichaPlatoAsync(id, ficha);
+        var resultado = await Crear<FichasNutricionalesApi>(handler).GuardarFichaPlatoAsync(id, ficha);
 
         Assert.Equal(HttpMethod.Put, handler.Recibida!.Method);
         Assert.Equal($"/api/platos/{id}/ficha", handler.Recibida.RequestUri!.AbsolutePath);
@@ -214,7 +205,6 @@ public sealed class FichasNutricionalesApiTests
         Assert.NotNull(resultado);
         Assert.Single(resultado.Ingredientes);
     }
-
 
     [Fact]
     public async Task GuardarFichaAlimentoAsync_envia_ingredientes_nulos_cuando_la_ficha_no_los_tiene()
@@ -230,13 +220,12 @@ public sealed class FichasNutricionalesApiTests
         var ficha = new FichaNutricional(
             id, null, null, null, null, null, null);
 
-        await Crear(handler).GuardarFichaAlimentoAsync(id, ficha);
+        await Crear<FichasNutricionalesApi>(handler).GuardarFichaAlimentoAsync(id, ficha);
 
         Assert.NotNull(cuerpo);
         // Ingredientes nulo se envía como null, no se omite.
         Assert.Contains("\"ingredientes\":null", cuerpo);
     }
-
 
     [Fact]
     public async Task GuardarFichaAsync_devuelve_422_con_errores_por_campo()
@@ -249,14 +238,13 @@ public sealed class FichasNutricionalesApiTests
 
         var ficha = new FichaNutricional(id, null, null, null, null, null, null);
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).GuardarFichaAlimentoAsync(id, ficha));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).GuardarFichaAlimentoAsync(id, ficha));
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, error.StatusCode);
         Assert.Equal("Ficha inválida.", error.Message);
         Assert.Contains("macronutrientes", error.Errores.Keys);
         Assert.Contains("La energía es obligatoria.", error.Errores["macronutrientes"]);
     }
-
 
     [Fact]
     public async Task GuardarFichaPlatoAsync_propaga_503_mongo_no_configurado()
@@ -269,12 +257,11 @@ public sealed class FichasNutricionalesApiTests
 
         var ficha = new FichaNutricional(id, null, null, null, null, null, null);
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).GuardarFichaPlatoAsync(id, ficha));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).GuardarFichaPlatoAsync(id, ficha));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
         Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
     }
-
 
     [Fact]
     public async Task ObtenerFichaAlimentoAsync_propaga_503_mongo_no_configurado()
@@ -284,12 +271,11 @@ public sealed class FichasNutricionalesApiTests
             Content = new StringContent("""{"detail":"La ficha nutricional no está disponible: MongoDB no está configurado."}""", Encoding.UTF8, "application/problem+json")
         });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
         Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
     }
-
 
     [Fact]
     public async Task ObtenerFichaPlatoAsync_propaga_503_mongo_no_configurado()
@@ -299,12 +285,11 @@ public sealed class FichasNutricionalesApiTests
             Content = new StringContent("""{"detail":"La ficha nutricional no está disponible: MongoDB no está configurado."}""", Encoding.UTF8, "application/problem+json")
         });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaPlatoAsync(Guid.NewGuid()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).ObtenerFichaPlatoAsync(Guid.NewGuid()));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
         Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
     }
-
 
     [Fact]
     public async Task GuardarFichaAlimentoAsync_propaga_503_mongo_no_configurado()
@@ -317,23 +302,21 @@ public sealed class FichasNutricionalesApiTests
 
         var ficha = new FichaNutricional(id, null, null, null, null, null, null);
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).GuardarFichaAlimentoAsync(id, ficha));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).GuardarFichaAlimentoAsync(id, ficha));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, error.StatusCode);
         Assert.Equal("La ficha nutricional no está disponible: MongoDB no está configurado.", error.Message);
     }
-
 
     [Fact]
     public async Task ObtenerFichaAlimentoAsync_con_respuesta_vacia_lanza_ApiException()
     {
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("null", Encoding.UTF8, "application/json") });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).ObtenerFichaAlimentoAsync(Guid.NewGuid()));
 
         Assert.Equal("La API devolvió una respuesta vacía.", error.Message);
     }
-
 
     [Fact]
     public async Task GuardarFichaAlimentoAsync_con_respuesta_vacia_lanza_ApiException()
@@ -341,22 +324,8 @@ public sealed class FichasNutricionalesApiTests
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("null", Encoding.UTF8, "application/json") });
         var ficha = new FichaNutricional(Guid.NewGuid(), null, null, null, null, null, null);
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).GuardarFichaAlimentoAsync(ficha.ItemId, ficha));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<FichasNutricionalesApi>(handler).GuardarFichaAlimentoAsync(ficha.ItemId, ficha));
 
         Assert.Equal("La API devolvió una respuesta vacía.", error.Message);
-    }
-
-    private static HttpResponseMessage Json(HttpRequestMessage _, string json)
-        => new(HttpStatusCode.OK) { Content = JsonContent.Create(JsonDocument.Parse(json).RootElement) };
-
-    private sealed class HandlerFalso(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
-    {
-        public HttpRequestMessage? Recibida { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Recibida = request;
-            return Task.FromResult(responder(request));
-        }
     }
 }

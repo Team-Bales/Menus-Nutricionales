@@ -97,7 +97,7 @@ public sealed class CatalogoAlimentosTests : BunitContext
         api.Alimentos = [.. Enumerable.Range(1, 21).Select(i => new Alimento(
             Guid.NewGuid(), $"Alimento {i}", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo,
             CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor))];
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoAlimentos>();
         cut.WaitForAssertion(() => Assert.Contains("Alimento 1", cut.Markup));

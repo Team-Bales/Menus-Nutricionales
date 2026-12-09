@@ -1,18 +1,15 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Menus.Client.Catalogo;
 using Menus.Client.Services;
+using static Menus.Client.Tests.Services.ClienteDeCatalogoDePrueba;
 
 namespace Menus.Client.Tests.Services;
 
 /// <summary>Pruebas de <see cref="DietasApi"/> (dietas) contra un <see cref="HttpMessageHandler"/> falso (issue #529, antes en CatalogoApiTests).</summary>
 public sealed class DietasApiTests
 {
-    private static DietasApi Crear(HandlerFalso handler)
-        => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     [Fact]
     public async Task ListarDietasAsync_arma_la_ruta_paginada_con_el_programa()
@@ -20,7 +17,7 @@ public sealed class DietasApiTests
         var programa = Guid.NewGuid();
         var handler = new HandlerFalso(req => Json(req, """{"data":[],"total":0,"page":2,"size":5}"""));
 
-        await Crear(handler).ListarDietasAsync(programa, 2, 5);
+        await Crear<DietasApi>(handler).ListarDietasAsync(programa, 2, 5);
 
         var query = handler.Recibida!.RequestUri!.Query;
         Assert.Equal("/api/dietas", handler.Recibida.RequestUri.AbsolutePath);
@@ -29,17 +26,15 @@ public sealed class DietasApiTests
         Assert.Contains("size=5", query);
     }
 
-
     [Fact]
     public async Task ListarDietasAsync_no_incluye_programa_si_no_se_filtra()
     {
         var handler = new HandlerFalso(req => Json(req, """{"data":[],"total":0,"page":1,"size":10}"""));
 
-        await Crear(handler).ListarDietasAsync(null, 1, 10);
+        await Crear<DietasApi>(handler).ListarDietasAsync(null, 1, 10);
 
         Assert.DoesNotContain("programa=", handler.Recibida!.RequestUri!.Query);
     }
-
 
     [Fact]
     public async Task ObtenerDietaAsync_pide_la_ruta_y_deserializa_las_relaciones()
@@ -50,14 +45,13 @@ public sealed class DietasApiTests
         var handler = new HandlerFalso(req => Json(req,
             $$"""{"id":"{{dietaId}}","nombre":"Basal","programaAtencionId":"{{Guid.Empty}}","grupos":[{"grupoNutricionalId":"{{grupoId}}","tipo":1}],"restricciones":["{{restriccionId}}"]}"""));
 
-        var dieta = await Crear(handler).ObtenerDietaAsync(dietaId);
+        var dieta = await Crear<DietasApi>(handler).ObtenerDietaAsync(dietaId);
 
         Assert.Equal($"/api/dietas/{dietaId}", handler.Recibida!.RequestUri!.AbsolutePath);
         Assert.Equal("Basal", dieta.Nombre);
         Assert.Equal(new GrupoCubierto(grupoId, TipoCobertura.Restringido), Assert.Single(dieta.Grupos));
         Assert.Equal([restriccionId], dieta.Restricciones);
     }
-
 
     [Fact]
     public async Task ObtenerDisponibilidadCaloricaAsync_pide_la_ruta_de_la_dieta_y_deserializa_los_niveles_en_su_orden()
@@ -68,7 +62,7 @@ public sealed class DietasApiTests
         var handler = new HandlerFalso(req => Json(req,
             $$"""{"dietaId":"{{dietaId}}","porNivel":[{"nivelCaloricoId":"{{bajo}}","nivelCaloricoNombre":"Bajo","itemsDelBanco":12,"itemsEnMenusFinales":3},{"nivelCaloricoId":"{{alto}}","nivelCaloricoNombre":"Alto","itemsDelBanco":5,"itemsEnMenusFinales":0}]}"""));
 
-        var disponibilidad = await Crear(handler).ObtenerDisponibilidadCaloricaAsync(dietaId);
+        var disponibilidad = await Crear<DietasApi>(handler).ObtenerDisponibilidadCaloricaAsync(dietaId);
 
         Assert.Equal(HttpMethod.Get, handler.Recibida!.Method);
         Assert.Equal($"/api/dietas/{dietaId}/disponibilidad-calorica", handler.Recibida.RequestUri!.AbsolutePath);
@@ -78,7 +72,6 @@ public sealed class DietasApiTests
             disponibilidad.PorNivel);
     }
 
-
     [Fact]
     public async Task ObtenerDisponibilidadCaloricaAsync_de_una_dieta_que_no_existe_lanza_el_404_con_su_mensaje()
     {
@@ -87,12 +80,11 @@ public sealed class DietasApiTests
             Content = new StringContent("""{"detail":"La dieta no existe."}""", Encoding.UTF8, "application/problem+json")
         });
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => Crear(handler).ObtenerDisponibilidadCaloricaAsync(Guid.NewGuid()));
+        var error = await Assert.ThrowsAsync<ApiException>(() => Crear<DietasApi>(handler).ObtenerDisponibilidadCaloricaAsync(Guid.NewGuid()));
 
         Assert.Equal(HttpStatusCode.NotFound, error.StatusCode);
         Assert.Equal("La dieta no existe.", error.Message);
     }
-
 
     [Fact]
     public async Task AgregarGrupoDietaAsync_envia_el_tipo_de_cobertura_a_la_ruta_de_la_dieta()
@@ -106,7 +98,7 @@ public sealed class DietasApiTests
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
 
-        await Crear(handler).AgregarGrupoDietaAsync(dietaId, new GrupoCubiertoFormulario
+        await Crear<DietasApi>(handler).AgregarGrupoDietaAsync(dietaId, new GrupoCubiertoFormulario
         {
             GrupoNutricionalId = grupoId,
             Tipo = TipoCobertura.Restringido,
@@ -117,7 +109,6 @@ public sealed class DietasApiTests
         Assert.Contains(grupoId.ToString(), cuerpo);
         Assert.Contains("1", cuerpo);
     }
-
 
     [Fact]
     public async Task CrearDietaAsync_envia_nombre_programa_grupos_y_restricciones_y_devuelve_el_id()
@@ -133,7 +124,7 @@ public sealed class DietasApiTests
             return Json(req, $$"""{"id":"{{creada}}"}""");
         });
 
-        var id = await Crear(handler).CrearDietaAsync(new DietaFormulario
+        var id = await Crear<DietasApi>(handler).CrearDietaAsync(new DietaFormulario
         {
             Nombre = "Dieta renal",
             ProgramaAtencionId = programa,
@@ -153,7 +144,6 @@ public sealed class DietasApiTests
         Assert.Equal(restriccion, json.RootElement.GetProperty("restricciones")[0].GetGuid());
     }
 
-
     [Fact]
     public async Task ActualizarDietaAsync_envia_put_con_el_nombre_y_el_programa()
     {
@@ -166,7 +156,7 @@ public sealed class DietasApiTests
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
 
-        await Crear(handler).ActualizarDietaAsync(dietaId, new DatosDeDietaFormulario { Nombre = "Dieta blanda", ProgramaAtencionId = programa });
+        await Crear<DietasApi>(handler).ActualizarDietaAsync(dietaId, new DatosDeDietaFormulario { Nombre = "Dieta blanda", ProgramaAtencionId = programa });
 
         Assert.Equal(HttpMethod.Put, handler.Recibida!.Method);
         Assert.Equal($"/api/dietas/{dietaId}", handler.Recibida.RequestUri!.AbsolutePath);
@@ -175,19 +165,17 @@ public sealed class DietasApiTests
         Assert.Equal(programa, json.RootElement.GetProperty("programaAtencionId").GetGuid());
     }
 
-
     [Fact]
     public async Task EliminarDietaAsync_envia_delete_a_la_ruta_de_la_dieta()
     {
         var dietaId = Guid.NewGuid();
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
 
-        await Crear(handler).EliminarDietaAsync(dietaId);
+        await Crear<DietasApi>(handler).EliminarDietaAsync(dietaId);
 
         Assert.Equal(HttpMethod.Delete, handler.Recibida!.Method);
         Assert.Equal($"/api/dietas/{dietaId}", handler.Recibida.RequestUri!.AbsolutePath);
     }
-
 
     [Fact]
     public async Task AgregarRestriccionDietaAsync_envia_post_a_la_ruta_de_la_dieta()
@@ -196,12 +184,11 @@ public sealed class DietasApiTests
         var restriccionId = Guid.NewGuid();
         var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
 
-        await Crear(handler).AgregarRestriccionDietaAsync(dietaId, restriccionId);
+        await Crear<DietasApi>(handler).AgregarRestriccionDietaAsync(dietaId, restriccionId);
 
         Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
         Assert.Equal($"/api/dietas/{dietaId}/restricciones", handler.Recibida.RequestUri!.AbsolutePath);
     }
-
 
     [Fact]
     public async Task Quitar_relaciones_de_dieta_envia_delete_a_las_rutas_correctas()
@@ -215,7 +202,7 @@ public sealed class DietasApiTests
         var dietaId = Guid.NewGuid();
         var grupoId = Guid.NewGuid();
         var restriccionId = Guid.NewGuid();
-        var api = Crear(handler);
+        var api = Crear<DietasApi>(handler);
 
         await api.QuitarGrupoDietaAsync(dietaId, grupoId);
         await api.QuitarRestriccionDietaAsync(dietaId, restriccionId);
@@ -224,7 +211,6 @@ public sealed class DietasApiTests
             [$"/api/dietas/{dietaId}/grupos/{grupoId}", $"/api/dietas/{dietaId}/restricciones/{restriccionId}"],
             rutas);
     }
-
 
     [Fact]
     public async Task ListarTodasLasDietasAsync_junta_todas_las_paginas()
@@ -240,25 +226,10 @@ public sealed class DietasApiTests
             return Json(req, $$"""{"data":[{{data}}],"total":110,"page":{{(esPrimera ? 1 : 2)}},"size":100}""");
         });
 
-        var dietas = await Crear(handler).ListarTodasLasDietasAsync();
+        var dietas = await Crear<DietasApi>(handler).ListarTodasLasDietasAsync();
 
         Assert.Equal(2, peticiones);
         Assert.Equal(idsPagina1.Concat(idsPagina2), dietas.Select(d => d.Id));
-    }
-
-
-    private static HttpResponseMessage Json(HttpRequestMessage _, string json)
-        => new(HttpStatusCode.OK) { Content = JsonContent.Create(JsonDocument.Parse(json).RootElement) };
-
-    private sealed class HandlerFalso(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
-    {
-        public HttpRequestMessage? Recibida { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Recibida = request;
-            return Task.FromResult(responder(request));
-        }
     }
 
     private static string DietaJson(Guid id)

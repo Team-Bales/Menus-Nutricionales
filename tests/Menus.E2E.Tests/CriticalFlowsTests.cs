@@ -279,15 +279,12 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             // Acota a la tarjeta con encabezado «Confección manual de menú».
             var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
 
-            // Espera a que el formulario de confección termine de cargar (select de dieta visible).
-            await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
-
             // Dieta autorizada para Javier (coherente con el test de generación existente).
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             // Al menos dos ítems mediante roles, dentro de la tarjeta.
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
-            await Assertions.Expect(agregar.First).ToBeVisibleAsync();
+            await agregar.First.WaitForAsync();
             var count = await agregar.CountAsync();
             Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
             await agregar.First.ClickAsync();
@@ -338,11 +335,10 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
             var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
-            await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
-            await Assertions.Expect(agregar.First).ToBeVisibleAsync();
+            await agregar.First.WaitForAsync();
             var count = await agregar.CountAsync();
             Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
             await agregar.First.ClickAsync();
@@ -388,14 +384,13 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             var valorOrigen = await origen.EvaluateAsync<string>("el => el.value");
             Assert.False(string.IsNullOrEmpty(valorOrigen), "El menú rechazado no quedó precargado como origen.");
 
-            await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var respuesta = page.WaitForResponseAsync(
                 resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
-            await Assertions.Expect(agregar.First).ToBeVisibleAsync();
+            await agregar.First.WaitForAsync();
             var count = await agregar.CountAsync();
             Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
             await agregar.First.ClickAsync();

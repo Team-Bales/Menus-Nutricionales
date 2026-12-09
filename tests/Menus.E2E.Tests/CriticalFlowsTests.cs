@@ -303,12 +303,11 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Espera a que el formulario de confección termine de cargar (_cargando pasa a false):
-            // el select de dieta de confección solo existe entonces. ToHaveCount(2) asegura que
-            // están montados tanto el de generación (primero) como el de confección (segundo).
-            var dietas = page.GetByLabel("Dieta");
-            await Assertions.Expect(dietas).ToHaveCountAsync(2, new() { Timeout = 60000 });
-            var dietaSelect = dietas.Nth(1);
+            // Espera a que el formulario de confección termine de cargar: hay dos select con id="dieta"
+            // (generación y confección manual, que comparte el id). El segundo es el de confección.
+            var selectDieta = page.Locator("select#dieta");
+            await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
+            var dietaSelect = selectDieta.Nth(1);
             var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
             // Dieta autorizada para Javier (coherente con el test de generación existente).
@@ -366,17 +365,15 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Espera a que el formulario de confección termine de cargar (_cargando pasa a false):
-            // el select de dieta de confección solo existe entonces. ToHaveCount(2) asegura que
-            // están montados tanto el de generación (primero) como el de confección (segundo).
-            var dietas = page.GetByLabel("Dieta");
-            await Assertions.Expect(dietas).ToHaveCountAsync(2, new() { Timeout = 60000 });
-            var dietaSelect = dietas.Nth(1);
+            // Espera a que el formulario de confección termine de cargar: hay dos select con id="dieta"
+            // (generación y confección manual, que comparte el id). El segundo es el de confección.
+            var selectDieta = page.Locator("select#dieta");
+            await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
+            var dietaSelect = selectDieta.Nth(1);
             var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
             // Dieta autorizada para Javier (coherente con el test de generación existente).
             await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
             await agregar.First.WaitForAsync();
@@ -418,10 +415,11 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Espera a que el formulario de confección termine de cargar (_cargando pasa a false):
-            var dietas = page.GetByLabel("Dieta");
-            await Assertions.Expect(dietas).ToHaveCountAsync(2, new() { Timeout = 60000 });
-            var dietaSelect = dietas.Nth(1);
+            // Espera a que el formulario de confección termine de cargar: hay dos select con id="dieta"
+            // (generación y confección manual, que comparte el id). El segundo es el de confección.
+            var selectDieta = page.Locator("select#dieta");
+            await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
+            var dietaSelect = selectDieta.Nth(1);
             var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
             // El origen viene precargado: el select de reemplazo no está vacío.

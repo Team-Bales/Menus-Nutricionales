@@ -48,3 +48,4 @@ alternativas consideradas y las consecuencias que implica.
 | [016](ADR-016-autenticacion-cliente-blazor.md) | Autenticación en el cliente Blazor: JWT en `localStorage`, cierre de sesión ante 401 y roles alineados con la API | Aceptado |
 | [017](ADR-017-reportes-graficos-y-pdf.md) | Reportes con gráficos SVG y exportación a PDF desde el navegador | Aceptado |
 | [018](ADR-018-confeccion-manual-compatibilidad-advertida.md) | Confección manual de menús: la compatibilidad se advierte, no se bloquea | Propuesto |
+| [019](ADR-019-cola-de-pendientes-y-vistos-en-el-cliente.md) | Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente | Aceptado |

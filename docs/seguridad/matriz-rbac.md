@@ -102,6 +102,10 @@ revalorizaciones que le pidieron y las valoraciones nuevas de las dietas en las 
 nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin no tiene cola. Un
 rol desconocido recibe 403.
 
+> «Jefe de nutrición» es `Nutricionista.EsJefe = verdadero` (RD-18, informe §2.1): es el permiso de revisión de RS-03,
+> no un rol ni un permiso aparte. La autorización por dieta (RF-07) delimita **qué** menús puede dictaminar; `EsJefe`
+> decide **si** puede dictaminarlos. Lo aplican igual `ValidarMenuHandler` y `PendientesDeNutricionista` (#512, ADR-019).
+
 ### Alimentos
 
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
@@ -334,7 +338,8 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | Regla | Caso de uso | Descripción |
 |---|---|---|
 | RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. |
-| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. |
+| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe (`EsJefe`). |
+| RS-03 | `PendientesDeNutricionista` | Los menús sin dictamen de las dietas autorizadas solo entran en la cola del inicio si `EsJefe` es verdadero (#512): el mismo permiso de revisión de RS-03, con la autorización por dieta como filtro de alcance. |
 | RS-05 | `ValidarMenuHandler` | Un nutricionista no valida un menú que él mismo creó. |
 | RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. |
 | — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. |

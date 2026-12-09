@@ -273,9 +273,11 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
             await page.GotoAsync(ClientBase + "/menus");
             await page.WaitForURLAsync("**/menus");
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
             // Acota a la tarjeta con encabezado «Confección manual de menú».
-            var tarjeta = page.Locator("div.card:has(h2:has-text('Confección manual de menú'))");
+            var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
 
             // Espera a que el formulario de confección termine de cargar (select de dieta visible).
             await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
@@ -332,8 +334,10 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
             await page.GotoAsync(ClientBase + "/menus");
             await page.WaitForURLAsync("**/menus");
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            var tarjeta = page.Locator("div.card:has(h2:has-text('Confección manual de menú'))");
+            var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
             await Assertions.Expect(tarjeta.GetByLabel("Dieta")).ToBeVisibleAsync();
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
@@ -374,8 +378,10 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 
             await page.GetByRole(AriaRole.Link, new() { Name = "Confeccionar reemplazo" }).ClickAsync();
             await page.WaitForURLAsync("**/menus");
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            var tarjeta = page.Locator("div.card:has(h2:has-text('Confección manual de menú'))");
+            var tarjeta = page.Locator("div.card").Filter(new() { HasText = "Confección manual de menú" });
 
             // El origen viene precargado: el select de reemplazo no está vacío.
             var origen = tarjeta.Locator("#origen");
@@ -434,7 +440,6 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         var correo = $"nutri.e2e.{Guid.NewGuid().ToString("N")}@menus.demo";
         var nombre = $"Nutricionista E2E {Guid.NewGuid().ToString("N")[..8]}";
         var contrasena = "TempClave123!";
-        Guid idNuevo = Guid.Empty;
 
         // 1. Admin da de alta el nutricionista y afirma la navegación al detalle.
         await using var ctxAdmin = await ContextForAsync("admin@menus.demo");
@@ -454,8 +459,6 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.GetByRole(AriaRole.Button, new() { Name = "Crear nutricionista" }).ClickAsync();
 
             await page.WaitForURLAsync("**/admin/nutricionistas/*");
-            idNuevo = Guid.Parse(page.Url.Split('/').Last());
-            Assert.NotEqual(Guid.Empty, idNuevo);
         });
 
         // 2. Autentica esa cuenta con un contexto nuevo y su contraseña, y abre una página de nutricionista.

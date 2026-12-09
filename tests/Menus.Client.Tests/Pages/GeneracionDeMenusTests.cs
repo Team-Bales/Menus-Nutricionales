@@ -312,12 +312,14 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var cut = Render<GeneracionDeMenus>();
         cut.WaitForElement("#porcentaje-3");
 
-        cut.Find("#cantidad").Change("20");
-        cut.Find("#porcentaje-0").Change("25");
-        cut.Find("#porcentaje-1").Change("50");
-        cut.Find("#porcentaje-2").Change("25");
-        cut.Find("#grupo-0").Change(true);
-        cut.Find("form").Submit();
+        // InvokeAsync: cada cambio republica el render; sin envolver, el siguiente Find/Change
+        // puede disparar contra un manejador ya retirado (UnknownEventHandlerIdException intermitente).
+        cut.InvokeAsync(() => cut.Find("#cantidad").Change("20"));
+        cut.InvokeAsync(() => cut.Find("#porcentaje-0").Change("25"));
+        cut.InvokeAsync(() => cut.Find("#porcentaje-1").Change("50"));
+        cut.InvokeAsync(() => cut.Find("#porcentaje-2").Change("25"));
+        cut.InvokeAsync(() => cut.Find("#grupo-0").Change(true));
+        cut.InvokeAsync(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() =>
         {

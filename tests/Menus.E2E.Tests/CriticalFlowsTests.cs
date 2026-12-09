@@ -303,8 +303,13 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading,
-            // estable aunque el formulario monte de forma asíncrona en CI).
+            // El formulario de confección se monta tras cargar los catálogos (_cargando pasa a false);
+            // el botón "Confeccionar menú" solo existe entonces. Eso es la señal de que el select de dieta
+            // ya está disponible en el DOM.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" })
+                .WaitForAsync(new() { Timeout = 60000 });
+
+            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading).
             var heading = page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" });
             var tarjeta = heading.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
@@ -363,8 +368,12 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading,
-            // estable aunque el formulario monte de forma asíncrona en CI).
+            // El formulario de confección se monta tras cargar los catálogos (_cargando pasa a false);
+            // el botón "Confeccionar menú" solo existe entonces.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" })
+                .WaitForAsync(new() { Timeout = 60000 });
+
+            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading).
             var heading = page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" });
             var tarjeta = heading.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
@@ -409,8 +418,12 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading,
-            // estable aunque el formulario monte de forma asíncrona en CI).
+            // El formulario de confección se monta tras cargar los catálogos (_cargando pasa a false);
+            // el botón "Confeccionar menú" solo existe entonces.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" })
+                .WaitForAsync(new() { Timeout = 60000 });
+
+            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading).
             var heading = page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" });
             var tarjeta = heading.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 

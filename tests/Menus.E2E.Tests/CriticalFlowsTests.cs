@@ -303,16 +303,16 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading).
-            var heading = page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" });
-            var tarjeta = heading.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
-
-            // Espera a que el formulario termine de cargar (_cargando pasa a false): el select de dieta
-            // solo existe entonces. SelectOptionAsync reintenta automáticamente hasta su timeout.
-            await tarjeta.GetByLabel("Dieta").WaitForAsync(new() { Timeout = 60000 });
+            // Espera a que el formulario de confección termine de cargar (_cargando pasa a false):
+            // el select de dieta de confección solo existe entonces. ToHaveCount(2) asegura que
+            // están montados tanto el de generación (primero) como el de confección (segundo).
+            var dietas = page.GetByLabel("Dieta");
+            await Assertions.Expect(dietas).ToHaveCountAsync(2, new() { Timeout = 60000 });
+            var dietaSelect = dietas.Nth(1);
+            var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
             // Dieta autorizada para Javier (coherente con el test de generación existente).
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
+            await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             // Al menos dos ítems mediante roles, dentro de la tarjeta.
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
@@ -366,16 +366,16 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading).
-            var heading = page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" });
-            var tarjeta = heading.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
-
-            // Espera a que el formulario termine de cargar (_cargando pasa a false): el select de dieta
-            // solo existe entonces. SelectOptionAsync reintenta automáticamente hasta su timeout.
-            await tarjeta.GetByLabel("Dieta").WaitForAsync(new() { Timeout = 60000 });
+            // Espera a que el formulario de confección termine de cargar (_cargando pasa a false):
+            // el select de dieta de confección solo existe entonces. ToHaveCount(2) asegura que
+            // están montados tanto el de generación (primero) como el de confección (segundo).
+            var dietas = page.GetByLabel("Dieta");
+            await Assertions.Expect(dietas).ToHaveCountAsync(2, new() { Timeout = 60000 });
+            var dietaSelect = dietas.Nth(1);
+            var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
             // Dieta autorizada para Javier (coherente con el test de generación existente).
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
+            await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
             await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
@@ -418,20 +418,18 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Acota a la tarjeta con encabezado «Confección manual de menú» (ancestro del heading).
-            var heading = page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" });
-            var tarjeta = heading.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
-
-            // Espera a que el formulario termine de cargar (_cargando pasa a false): el select de dieta
-            // solo existe entonces. SelectOptionAsync reintenta automáticamente hasta su timeout.
-            await tarjeta.GetByLabel("Dieta").WaitForAsync(new() { Timeout = 60000 });
+            // Espera a que el formulario de confección termine de cargar (_cargando pasa a false):
+            var dietas = page.GetByLabel("Dieta");
+            await Assertions.Expect(dietas).ToHaveCountAsync(2, new() { Timeout = 60000 });
+            var dietaSelect = dietas.Nth(1);
+            var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
 
             // El origen viene precargado: el select de reemplazo no está vacío.
             var origen = tarjeta.Locator("#origen");
             var valorOrigen = await origen.EvaluateAsync<string>("el => el.value");
             Assert.False(string.IsNullOrEmpty(valorOrigen), "El menú rechazado no quedó precargado como origen.");
 
-            await tarjeta.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
+            await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
 
             var respuesta = page.WaitForResponseAsync(
                 resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");

@@ -7,6 +7,7 @@ using Menus.Client.Administracion;
 using Menus.Client.Catalogo;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Inicio;
 using Menus.Client.Tests.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,6 +16,9 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de la gestión de pacientes del issue #77.</summary>
 public sealed class PacientesTests : BunitContext
 {
+    /// <summary>La barra superior lleva la campana de pendientes (#512): hace falta su cola.</summary>
+    public PacientesTests() => ServiciosDePendientes.Registrar(Services);
+
     [Fact]
     public void Listado_muestra_nombre_edad_sala_y_cantidad_de_dietas()
     {

@@ -50,3 +50,4 @@ alternativas consideradas y las consecuencias que implica.
 | [018](ADR-018-confeccion-manual-compatibilidad-advertida.md) | Confección manual de menús: la compatibilidad se advierte, no se bloquea | Propuesto |
 | [019](ADR-019-despachador-como-mediador.md) | El despachador actúa como mediador, no como localizador de servicios | Propuesto |
 | [020](ADR-020-clientes-catalogo-por-recurso.md) | Clientes HTTP del catálogo por recurso y base `ClienteDeCatalogo` | Aceptado |
+| [021](ADR-021-cola-de-pendientes-y-vistos-en-el-cliente.md) | Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente | Aceptado |

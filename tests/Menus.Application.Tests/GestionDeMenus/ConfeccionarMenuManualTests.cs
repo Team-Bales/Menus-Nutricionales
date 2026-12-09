@@ -298,4 +298,21 @@ public sealed class ConfeccionarMenuManualTests
             return Task.FromResult<IReadOnlyList<string>>(Advertencias);
         }
     }
+
+    [Fact]
+    public async Task La_confeccion_manual_admite_mas_de_50_items()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = UnNutricionistaAutorizado(dieta.Id);
+        var ids = Enumerable.Range(1, 55)
+            .Select(i => _items.Agregar($"Alimento {i}").Id)
+            .ToArray();
+
+        var creado = await Handler(nutricionista).HandleAsync(NuevoComando(dieta.Id, ids), CancellationToken.None);
+
+        var menu = Assert.Single(_banco.Menus);
+        Assert.Equal(55, menu.CantidadTotalAlimentos);
+        Assert.Equal(55, menu.Items.Count);
+        Assert.Equal(creado.Id, menu.Id);
+    }
 }

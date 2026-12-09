@@ -411,7 +411,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForURLAsync($"**/menus/{idOriginal}/revision");
 
             await page.GetByRole(AriaRole.Link, new() { Name = "Confeccionar reemplazo" }).ClickAsync();
-            await page.WaitForURLAsync("**/menus");
+            await page.WaitForURLAsync("**/menus*");
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
             await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 

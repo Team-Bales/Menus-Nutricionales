@@ -2,7 +2,9 @@ using System.Net;
 using Menus.Api.Health;
 using Menus.Domain.Abstractions;
 using Menus.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -75,7 +77,6 @@ public sealed class HealthEndpointTests
 
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
         });
 
@@ -100,10 +101,8 @@ public sealed class HealthEndpointTests
 
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
-            servicios.RemoveAll<IMongoPing>();
-            servicios.AddSingleton(mongo.Object);
+            servicios.AddSingleton<IMongoPing>(mongo.Object);
         });
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
@@ -127,10 +126,8 @@ public sealed class HealthEndpointTests
 
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
-            servicios.RemoveAll<IRedisPing>();
-            servicios.AddSingleton(redis.Object);
+            servicios.AddSingleton<IRedisPing>(redis.Object);
         });
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
@@ -145,7 +142,6 @@ public sealed class HealthEndpointTests
     {
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt =>
                 opt.UseNpgsql("Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x"));
         });
@@ -163,7 +159,6 @@ public sealed class HealthEndpointTests
         // Cadena inválida: al consultar migraciones falla y el check devuelve Unhealthy.
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt =>
                 opt.UseNpgsql("Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x"));
         });
@@ -197,10 +192,8 @@ public sealed class HealthEndpointTests
 
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt => opt.UseNpgsql(CadenaPostgresSana));
-            servicios.RemoveAll<IMongoPing>();
-            servicios.AddSingleton(mongo.Object);
+            servicios.AddSingleton<IMongoPing>(mongo.Object);
         });
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
@@ -221,7 +214,6 @@ public sealed class HealthEndpointTests
         // Con PostgreSQL caído el cuerpo es siempre "Unhealthy", sin secretos ni nombres internos.
         await using var api = CrearFabrica(servicios =>
         {
-            servicios.RemoveAll<MenusDbContext>();
             servicios.AddDbContext<MenusDbContext>(opt =>
                 opt.UseNpgsql("Host=host_inexistente;Port=5432;Database=x;Username=x;Password=x"));
         });

@@ -14,8 +14,10 @@ COPY src/Menus.Application/ src/Menus.Application/
 COPY src/Menus.Infrastructure/ src/Menus.Infrastructure/
 COPY src/Menus.Api/ src/Menus.Api/
 
-# dotnet-ef alineado con EF Core 10 (dotnet-tools.json: 10.0.13)
+# dotnet-ef alineado con EF Core 10 (dotnet-tools.json: 10.0.13).
+# Se añade al PATH para que esté disponible en la etapa migrator.
 RUN dotnet tool install --global dotnet-ef --version 10.0.13
+ENV PATH="$PATH:/root/.dotnet/tools"
 
 RUN dotnet publish src/Menus.Api/Menus.Api.csproj -c Release -o /app/publish --no-restore
 

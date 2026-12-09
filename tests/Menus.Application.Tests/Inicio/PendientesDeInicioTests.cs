@@ -150,6 +150,28 @@ public sealed class PendientesDeInicioTests
     }
 
     [Fact]
+    public async Task El_permiso_de_revision_de_RS_03_es_EsJefe_no_la_autorizacion_por_dieta()
+    {
+        // Informe §2.1 (RD-18, RS-03): el revisor es el nutricionista jefe autorizado en la dieta; no hay otro permiso.
+        var renal = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(renal.Id);
+        var pendiente = NuevoMenu(renal.Id, aprobado: false);
+
+        var sinJefatura = await Pedir(RolesUsuario.Nutricionista, nutricionista.Id);
+        Assert.Empty(sinJefatura.Elementos);
+
+        nutricionista.DesignarJefe();
+        var conJefatura = await Pedir(RolesUsuario.Nutricionista, nutricionista.Id);
+        var elemento = Assert.Single(conJefatura.Elementos);
+        Assert.Equal(TiposDePendiente.MenuPorDictaminar, elemento.Tipo);
+        Assert.Equal(pendiente.Id, elemento.Id);
+
+        nutricionista.RetirarJefe();
+        var despues = await Pedir(RolesUsuario.Nutricionista, nutricionista.Id);
+        Assert.Empty(despues.Elementos);
+    }
+
+    [Fact]
     public async Task La_cola_va_de_lo_mas_reciente_a_lo_mas_antiguo_mezclando_los_tipos()
     {
         var dieta = _banco.Agregar("Dieta renal");

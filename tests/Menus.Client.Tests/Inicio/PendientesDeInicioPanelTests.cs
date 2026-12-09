@@ -215,6 +215,31 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
     }
 
     [Fact]
+    public void La_insignia_lleva_al_inicio_donde_esta_el_panel()
+    {
+        _api.Resultado = new(1, [Nuevo("Uno")]);
+
+        var cut = RenderComo<InsigniaDePendientes>(RolesDeUsuario.Nutricionista);
+
+        Assert.Equal("/", cut.Find("a.topbar-pendientes").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void Con_la_lista_recortada_y_todos_vistos_la_insignia_no_muestra_numero()
+    {
+        var uno = Nuevo("Uno");
+        var dos = Nuevo("Dos");
+        _api.Resultado = new(53, [uno, dos]);
+        _almacen.Guardado.UnionWith([uno.Clave, dos.Clave]);
+
+        var cut = RenderComo<InsigniaDePendientes>(RolesDeUsuario.Nutricionista);
+
+        cut.WaitForAssertion(() => Assert.Equal("Sin pendientes por ver", cut.Find("a").GetAttribute("aria-label")));
+        Assert.Empty(cut.FindAll(".topbar-badge"));
+        Assert.Equal(53, _api.Resultado.Total);
+    }
+
+    [Fact]
     public void Con_un_solo_pendiente_el_texto_va_en_singular()
     {
         _api.Resultado = new(1, [Nuevo("Uno")]);

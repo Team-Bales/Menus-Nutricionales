@@ -48,7 +48,9 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
    | `/reportes` y `/reportes/...` | `Admin` o `Nutricionista` | `NutricionistaOAdmin` |
    | `/mi-atencion` y `/mi-perfil` | `Paciente` | `PacientePropioOPersonal` (lo suyo) y `SoloPaciente` (solicitar revalorizaciones) |
 
-   La tabla recoge todas las rutas con `@page` del cliente. Al agregar una pantalla, o cambiar su rol, hay que actualizarla (#475).
+   La tabla recoge todas las rutas con `@page` del cliente. Se verificó contra las **39 rutas `@page`** de
+   `src/Menus.Client/Pages/*.razor` en `main` (2026-12-08), como exige el criterio de la issue #475 («La tabla de
+   pantallas de ADR-016 está al día»). Al agregar una pantalla, o cambiar su rol, hay que actualizarla (#475).
 
    Los botones de escritura se ocultan con `AuthorizeView Roles=…`. La API sigue siendo la que protege: esto solo evita botones que siempre darían 403.
 

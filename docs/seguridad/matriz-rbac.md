@@ -327,19 +327,24 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 
 Algunas reglas de autorización dependen de los datos y viven en los casos de uso. **No todas responden 403:**
 las que lanzan `AccesoDenegadoException` dan 403, y las que lanzan `ReglaDeNegocioException` dan 409. Cuando la
-regla tiene código, va en el campo `regla` (RS-02, RS-03 y RS-05); `AsignarMenuHandler` rechaza la dieta sin código.
-Las rutas por paciente no rechazan al nutricionista: filtran la lista.
+regla tiene código, va en el campo `regla` (RS-02, RS-03, RS-04, RS-05 y RS-20); `AsignarMenuHandler` rechaza la
+dieta sin código. Las rutas por paciente no rechazan al nutricionista: filtran la lista.
 
 Por lo general el 404 del recurso va antes que el rechazo. Las excepciones son `RegistrarServicioHandler` y
 `ObtenerNutricionistaHandler`, que rechazan al actor antes de leer nada, y `AsignarMenuHandler`, que rechaza la
 dieta antes de comprobar que el paciente exista.
 
+> **Cambio de comportamiento (#475):** `Menu.Aprobar` y `Menu.Rechazar` lanzan ahora `ReglaDeNegocioException` con
+> el código `RS-05`, así que el 409 del dictamen del propio creador trae `regla: RS-05`; antes llegaba sin ese campo.
+> Lo fijan las pruebas de dominio de `Menu` y la de traducción de la respuesta en `ManejadorDeExcepcionesTests`.
+
 | Regla | Caso de uso | Descripción | Respuesta |
 |---|---|---|---|
 | RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. | 409 (`regla: RS-02`) |
 | RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. | 409 (`regla: RS-03`) |
-| RS-05 | `ValidarMenuHandler` | Un nutricionista no valida un menú que él mismo creó. | 409 (`regla: RS-05`) |
+| RS-05 | `ValidarMenuHandler` (`Menu.Aprobar`/`Rechazar`) | Un nutricionista no valida un menú que él mismo creó. | 409 (`regla: RS-05`) |
 | RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. | 403 |
+| RS-20 | `SolicitarRevalorizacionHandler` | Una valoración solo puede tener una revalorización pendiente a la vez (#497). | 409 (`regla: RS-20`) |
 | — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. | 403 |
 | — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. | 403 |
 | — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. | 403 |
@@ -351,8 +356,10 @@ dieta antes de comprobar que el paciente exista.
 | RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. | 403 |
 | RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta. | 403 |
 | RS-03 | `ConfeccionarMenuManualHandler` | El nutricionista debe estar autorizado para la dieta del menú que confecciona. | 409 (`regla: RS-03`) |
-| — | `AsignarMenuHandler` | Un nutricionista solo asigna menús de dietas en las que está autorizado. | 409 (sin código de regla) |
-| — | `RegistrarServicioHandler` | Un paciente solo registra el consumo de sus propios servicios. | 403 |
+| — | `AsignarMenuHandler` | Un nutricionista solo asigna menús de dietas en las que está autorizado; la política `SoloNutricionista` ya rechaza con 403 a los demás roles. La autorización se comprueba antes del 404 del paciente. | 409 (sin código de regla) |
+| RS-04 | `AsignarMenuHandler` | El paciente solo recibe menús de las dietas en las que está inscrito. | 409 (`regla: RS-04`) |
+| — | `RegistrarServicioHandler` | Un paciente solo registra el consumo de sus propios servicios; el rechazo va antes de buscar el menú o el paciente. | 403 |
+| RS-04 | `RegistrarServicioHandler` | Tras la baja de una dieta, ya no se registran servicios de los menús de esa dieta; se conservan las asignaciones y los servicios ya registrados. | 409 (`regla: RS-04`) |
 | — | `RegistrarConsentimientoIAHandler`, `RevocarConsentimientoIAHandler` | Solo el Admin o un nutricionista autorizado en alguna dieta del paciente (#478): 404 del paciente antes que 403; un paciente sin dietas, solo el Admin. | 403 |
 | — | `InscribirDietaHandler` | El Admin inscribe a cualquier paciente; un nutricionista, solo a los que ya atiende y en dietas en las que está autorizado (#478): 404 del paciente y de la dieta antes que 403, y la regla va antes de la idempotencia. | 403 |
 | RF-07 | `ListarMenusAutomaticosHandler`, `ListarAlimentosMasUsadosHandler` | Un nutricionista solo consulta los reportes C1 y C2 de las dietas en las que está autorizado: 404 de la dieta antes que 403. | 403 |
@@ -387,6 +394,6 @@ Fuera de este archivo, ya cubierto por otros tests:
 - **Paciente ajeno (403):** `AutorizacionEnLaApiTests.Un_paciente_que_pide_los_menus_de_otro_recibe_403`,
   `..._el_historico_de_consumo_de_otro_recibe_403`, `..._las_valoraciones_de_otro_recibe_403` y
   `..._registra_el_servicio_de_otro_recibe_403` (#385).
-- **Respuestas que dependen de los datos (403 en RS-09; 409 en RS-02, RS-03 y RS-05):** necesitan base de datos y viven en
+- **Respuestas que dependen de los datos (403 en RS-09; 409 en RS-02, RS-03, RS-04, RS-05 y RS-20):** necesitan base de datos y viven en
   `Menus.Application.Tests` — por ejemplo `ManejadoresDeRevalorizacionesTests`,
   `ManejadoresDeNutricionistasTests` y `ManejadoresDeValoracionesTests`.

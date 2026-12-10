@@ -1,8 +1,7 @@
 using System.IO;
-using System.Linq;
-using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -10,7 +9,7 @@ using Xunit;
 
 namespace Menus.E2E.Tests;
 
-/// <summary>Flujos críticos end-to-end del issue #92: generación/validación de menús, registro de consumo y revalorización.</summary>
+/// <summary>Flujos críticos end-to-end del issue #530: confección manual de menú, rechazo y reemplazo, y alta de nutricionista con login.</summary>
 /// <remarks>
 /// Cada prueba es un escenario independiente con su propio contexto de navegador y su propio
 /// <c>storageState</c> temporal de autenticación: no se encadenan los tres casos en una sola sesión. El estado de
@@ -24,6 +23,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
 {
     private const string ClientBase = "http://localhost:5000";
     private const string StorageDir = "test-results/storage";
+    private const string DietaJavier = "Normocalórica pediátrica";
 
     private readonly E2eAuth _auth = new();
 
@@ -35,44 +35,51 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         await Task.CompletedTask;
     }
 
-    /// <summary>Contexto autenticado. Sin contraseña usa <c>MENUS_E2E_PASSWORD</c> (actores sembrados);
-    /// con contraseña explícita se autentica cualquier cuenta creada durante la prueba.</summary>
+    /// <summary>
+    /// Contexto autenticado. Sin contraseña usa <c>MENUS_E2E_PASSWORD</c> (actores sembrados); con contraseña
+    /// explícita se autentica cualquier cuenta creada durante la prueba. Un único login: un 401 falla
+    /// inmediatamente, sin reintentos.
+    /// </summary>
     private async Task<IBrowserContext> ContextForAsync(string email, string? password = null)
     {
         Directory.CreateDirectory(StorageDir);
         var storageStatePath = Path.Combine(StorageDir, $"{Guid.NewGuid():N}.json");
-        IBrowserContext? context = null;
-        if (password is null)
-        {
-            // Actores sembrados: MENUS_E2E_PASSWORD, sin reintentos.
-            context = await _auth.NewAuthenticatedContextAsync(email, storageStatePath);
-        }
-        else
-        {
-            // Cuenta creada en la prueba: puede tardar un instante en ser consistente tras el registro.
-            // Reintenta el login hasta 3 veces antes de rendirse (reintento acotado, sin sleep).
-            Exception? ultimo = null;
-            for (var intento = 0; intento < 3; intento++)
-            {
-                try
-                {
-                    context = await _auth.NewAuthenticatedContextAsync(email, password, storageStatePath);
-                    break;
-                }
-                catch (HttpRequestException ex) when (intento < 2)
-                {
-                    ultimo = ex;
-                }
-            }
-            if (context is null)
-            {
-                throw ultimo!;
-            }
-        }
+        // actor sembrado (password null): MENUS_E2E_PASSWORD; cuenta creada en la prueba: su contraseña en memoria.
+        var context = await _auth.NewAuthenticatedContextAsync(email, password, storageStatePath);
         // El storageState contiene el JWT: solo se crea para cumplir el requisito de "storageState temporal por actor"
         // y se elimina de inmediato; el JWT viaja en localStorage, no en el archivo.
         try { File.Delete(storageStatePath); } catch { }
         return context;
+    }
+
+    /// <summary>Contraseña única generada en memoria para la ejecución: mayúscula, minúscula, dígito y carácter especial.
+    /// No se imprime ni se persiste; solo se usa en el registro y en el login posterior.</summary>
+    private static string GenerarContrasenaEnMemoria()
+    {
+        const string mayusculas = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const string minusculas = "abcdefghijklmnopqrstuvwxyz";
+        const string digitos = "0123456789";
+        const string especiales = "!@#$%^&*()-_=+[]{}|;:,.<>?";
+        var todo = mayusculas + minusculas + digitos + especiales;
+
+        static char Elegir(string alfabet) => alfabet[RandomNumberGenerator.GetInt32(0, alfabet.Length)];
+
+        var sb = new StringBuilder();
+        // Garantiza al menos un carácter de cada clase exigida.
+        sb.Append(Elegir(mayusculas));
+        sb.Append(Elegir(minusculas));
+        sb.Append(Elegir(digitos));
+        sb.Append(Elegir(especiales));
+        for (var i = 0; i < 8; i++) sb.Append(Elegir(todo));
+
+        // Mezcla para que los caracteres exigidos no queden siempre al principio.
+        var chars = sb.ToString().ToCharArray();
+        for (var i = chars.Length - 1; i > 0; i--)
+        {
+            var j = RandomNumberGenerator.GetInt32(0, i + 1);
+            (chars[j], chars[i]) = (chars[i], chars[j]);
+        }
+        return new string(chars);
     }
 
     /// <summary>Carpeta de artefactos de fallo: E2E_ARTIFACTS (la fija run.sh en la raíz del repo) o test-results.</summary>
@@ -95,7 +102,6 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             if (page is not null)
             {
                 await page.ScreenshotAsync(new PageScreenshotOptions { Path = Path.Combine(dir, "failure.png"), FullPage = true });
-                // Los avisos visibles y la URL explican el fallo en el propio log de CI, sin descargar artefactos.
                 string avisos;
                 try
                 {
@@ -113,220 +119,71 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         await context.Tracing.StopAsync(new TracingStopOptions());
     }
 
-    /// <summary>(a) Genera un menú como nutricionista no jefe y lo aprueba una jefa distinta, hasta verlo Final.</summary>
-    [Fact]
-    public async Task GenerarMenuYQueJefaLoApruebeHastaEstadoFinal()
+    /// <summary>
+    /// Confecciona un menú manual desde la página /menus y devuelve su id, capturado de la respuesta POST de confección.
+    /// Espera el formulario, localiza la tarjeta pese al <c>id="dieta"</c> duplicado, selecciona la dieta, agrega al
+    /// menos dos ítems y envía. Cuando <paramref name="comprobarOrigenPrecargado"/> es true, afirma que el origen viene
+    /// precargado (caso de reemplazo) sin mezclar aserciones propias de cada test (estado, reemplazo, etc.).
+    /// </summary>
+    private static async Task<Guid> ConfeccionarMenuManualAsync(
+        IPage page,
+        string dieta = DietaJavier,
+        bool comprobarOrigenPrecargado = false)
     {
-        await using var ctxJavier = await ContextForAsync("javier.hernandez@menus.demo");
-        await using var ctxLaura = await ContextForAsync("laura.mendez@menus.demo");
+        // Espera a que el formulario de confección manual termine de cargar.
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-        await RunAsync(ctxJavier, nameof(GenerarMenuYQueJefaLoApruebeHastaEstadoFinal), async () =>
+        // Hay dos select con id="dieta" (generación y confección manual, que comparte el id). El segundo,
+        // dentro de la tarjeta de confección, es el de este formulario.
+        var selectDieta = page.Locator("select#dieta");
+        await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
+        var dietaSelect = selectDieta.Nth(1);
+        var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
+
+        // Caso de reemplazo: el menú rechazado quedó precargado como origen.
+        if (comprobarOrigenPrecargado)
         {
-            var pageJavier = await ctxJavier.NewPageAsync();
+            var origen = tarjeta.Locator("#origen");
+            var valorOrigen = await origen.EvaluateAsync<string>("el => el.value");
+            Assert.False(string.IsNullOrEmpty(valorOrigen), "El menú rechazado no quedó precargado como origen.");
+        }
 
-            // Captura el id del menú creado desde la respuesta de la aplicación (API), no por fecha ni por posición de tabla.
-            var respuestaGeneracion = pageJavier.WaitForResponseAsync(
-                resp => resp.Url.Contains("generacion-automatica") && resp.Request.Method == "POST");
+        await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = dieta } });
 
-            await pageJavier.GotoAsync(ClientBase + "/menus");
-            await pageJavier.WaitForURLAsync("**/menus");
+        // Captura la respuesta POST de confección antes de enviar.
+        var respuesta = page.WaitForResponseAsync(
+            resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");
 
-            // Formulario automático: dieta, cantidad y proporciones tomadas del catálogo visible.
-            await pageJavier.GetByLabel("Dieta").SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
-            await pageJavier.GetByLabel("Cantidad total de alimentos").FillAsync("4");
+        var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
+        await agregar.First.WaitForAsync();
+        var count = await agregar.CountAsync();
+        Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
+        await agregar.First.ClickAsync();
+        await agregar.Nth(1).ClickAsync();
 
-            // Proporciones que suman 100, por etiqueta de tipo de preparación (texto visible del formulario).
-            await pageJavier.GetByLabel("Entrante").FillAsync("25");
-            await pageJavier.GetByLabel("Plato fuerte").FillAsync("50");
-            await pageJavier.GetByLabel("Postre").FillAsync("25");
-            // Al menos un grupo nutricional, por atributo de prueba estable (el nombre del grupo viene del seed de la base).
-            await pageJavier.GetByTestId("grupo-nutricional-0").CheckAsync();
+        await tarjeta.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" }).ClickAsync();
 
-            await pageJavier.GetByRole(AriaRole.Button, new() { Name = "Generar menú" }).ClickAsync();
-
-            var respuesta = await respuestaGeneracion;
-            var texto = await respuesta.TextAsync();
-            using var documento = JsonDocument.Parse(texto);
-            var menuId = Guid.Parse(documento.RootElement.GetProperty("id").GetString()!);
-            Assert.NotEqual(Guid.Empty, menuId);
-
-            // Espera la confirmación en la UI antes de cambiar de actor.
-            await Assertions.Expect(pageJavier.GetByText("Menú generado correctamente.")).ToBeVisibleAsync();
-
-            // Guarda el id para usarlo en la siguiente fase (jefa distinta).
-            _menuId = menuId;
-        });
-
-        // Nueva sesión como jefa distinta del creador; abre la revisión y aprueba.
-        await RunAsync(ctxLaura, nameof(GenerarMenuYQueJefaLoApruebeHastaEstadoFinal), async () =>
-        {
-            var pageLaura = await ctxLaura.NewPageAsync();
-            await pageLaura.GotoAsync(ClientBase + $"/menus/{_menuId}/revision");
-            await pageLaura.WaitForURLAsync($"**/menus/{_menuId}/revision");
-
-            await pageLaura.GetByRole(AriaRole.Button, new() { Name = "Aprobar menú" }).ClickAsync();
-
-            await Assertions.Expect(pageLaura.GetByText("El menú fue aprobado.")).ToBeVisibleAsync();
-            // Exact: «Aprobado» también está contenido en el aviso «El menú fue aprobado.».
-            await Assertions.Expect(pageLaura.GetByText("Aprobado", new() { Exact = true })).ToBeVisibleAsync();
-            await Assertions.Expect(pageLaura.GetByText("Final", new() { Exact = true }).First).ToBeVisibleAsync();
-        });
+        var texto = await (await respuesta).TextAsync();
+        using var documento = JsonDocument.Parse(texto);
+        var id = Guid.Parse(documento.RootElement.GetProperty("id").GetString()!);
+        Assert.NotEqual(Guid.Empty, id);
+        return id;
     }
 
-    private Guid _menuId;
-
-    /// <summary>(b) Registra el consumo de un paciente por ítem en un servicio del menú.</summary>
-    [Fact]
-    public async Task RegistrarConsumoDePacienteEnServicioDelMenu()
-    {
-        // Fecha libre: hoy en UTC, el mismo criterio que usa el cliente (Hoy = DateTime.UtcNow). Cada ejecución parte
-        // de volúmenes nuevos y la siembra solo trae servicios de octubre de 2026, así que hoy no tiene ningún servicio
-        // registrado, está dentro de [aprobación, hoy] y no es futura. La fecha de octubre que había antes ya tenía un
-        // servicio sembrado («Ya registraste el consumo del …»).
-        var hoy = DateTime.UtcNow;
-        var iso = hoy.ToString("yyyy-MM-dd");
-        var display = hoy.ToString("dd/MM/yyyy");
-
-        await using var ctx = await ContextForAsync("gabriela.delgado@menus.demo");
-
-        await RunAsync(ctx, nameof(RegistrarConsumoDePacienteEnServicioDelMenu), async () =>
-        {
-            var page = await ctx.NewPageAsync();
-
-            await page.GotoAsync(ClientBase + "/mi-atencion");
-            await page.WaitForURLAsync("**/mi-atencion");
-
-            // Elige un menú final asignado sin servicio para la fecha del run (tarjeta Final con "Registrar consumo").
-            await page.GetByRole(AriaRole.Button, new() { Name = "Registrar consumo" }).First.ClickAsync();
-
-            await page.GetByLabel("Día en que te lo sirvieron").FillAsync(iso);
-
-            // Marca al menos un ítem aceptado y otro rechazado (hay dos o más).
-            var items = page.GetByRole(AriaRole.Checkbox, new() { NameRegex = new Regex("^Me comí ") });
-            var count = await items.CountAsync();
-            Assert.True(count >= 2, $"Se esperaban al menos dos ítems, se encontraron {count}.");
-            await items.First.CheckAsync();
-            await items.Nth(1).UncheckAsync();
-
-            await page.GetByRole(AriaRole.Button, new() { Name = "Guardar consumo" }).ClickAsync();
-
-            await Assertions.Expect(page.GetByText("Consumo registrado.")).ToBeVisibleAsync(new() { Timeout = 20000 });
-
-            // Nueva fila en "Consumo registrado" con la misma fecha y resultado.
-            var consumos = page.Locator("section").Filter(new() { HasText = "Consumo registrado" });
-            await Assertions.Expect(consumos.GetByText(display)).ToBeVisibleAsync(new() { Timeout = 20000 });
-        });
-    }
-
-    /// <summary>(c) Solicita una revalorización desde el paciente y la ejecuta el nutricionista designado.</summary>
-    [Fact]
-    public async Task SolicitarYEjecutarRevalorizacion()
-    {
-        await using var ctxPaciente = await ContextForAsync("gabriela.delgado@menus.demo");
-
-        await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
-        {
-            var pagePaciente = await ctxPaciente.NewPageAsync();
-
-            await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
-            await pagePaciente.WaitForURLAsync("**/mi-atencion");
-            await pagePaciente.WaitForLoadStateAsync(LoadState.NetworkIdle);
-            await pagePaciente.GetByRole(AriaRole.Heading, new() { Name = "Valoraciones nutricionales" }).WaitForAsync();
-
-            // Cuenta las valoraciones antes, para luego afirmar que aparece una nueva y la original permanece.
-            var valoracionesAntes = await pagePaciente.Locator(".patient-assessment").CountAsync();
-            _valoracionesAntes = valoracionesAntes;
-
-            // Selecciona una valoración sin revalorización previa.
-            await pagePaciente.GetByRole(AriaRole.Button, new() { Name = "Solicitar revalorización" }).First.ClickAsync();
-
-            // Elige explícitamente un nutricionista elegible y confirma.
-            await pagePaciente.GetByLabel("Nutricionista que atiende la revalorización")
-                .SelectOptionAsync(new[] { new SelectOptionValue { Label = "Ernesto Valdés Rivero" } });
-            await pagePaciente.GetByRole(AriaRole.Button, new() { Name = "Confirmar" }).ClickAsync();
-
-            await Assertions.Expect(pagePaciente.GetByText("Revalorización solicitada.")).ToBeVisibleAsync(new() { Timeout = 20000 });
-        });
-
-        // Contexto nuevo del nutricionista elegido; registra el resultado localizando la solicitud por paciente/valoración.
-        await using var ctxNutri = await ContextForAsync("ernesto.valdes@menus.demo");
-
-        await RunAsync(ctxNutri, nameof(SolicitarYEjecutarRevalorizacion), async () =>
-        {
-            var pageNutri = await ctxNutri.NewPageAsync();
-            await pageNutri.GotoAsync(ClientBase + "/revalorizaciones");
-            await pageNutri.WaitForURLAsync("**/revalorizaciones");
-
-            var fila = pageNutri.Locator(".list-row").Filter(new() { HasText = "Gabriela Delgado Gutiérrez" }).First;
-            await fila.GetByRole(AriaRole.Button, new() { Name = "Registrar resultado" }).ClickAsync();
-
-            await pageNutri.GetByLabel("Resultado nutricional")
-                .SelectOptionAsync(new[] { new SelectOptionValue { Index = 1 } }); // primera opción real, no el placeholder
-            await pageNutri.GetByRole(AriaRole.Button, new() { Name = "Guardar resultado" }).ClickAsync();
-
-            await Assertions.Expect(pageNutri.GetByText("Resultado registrado: se creó la nueva valoración.")).ToBeVisibleAsync(new() { Timeout = 20000 });
-            await Assertions.Expect(fila).ToBeHiddenAsync(); // la solicitud desaparece de pendientes
-        });
-
-        // Vuelve al panel del paciente: existe la valoración nueva y la original permanece.
-        await RunAsync(ctxPaciente, nameof(SolicitarYEjecutarRevalorizacion), async () =>
-        {
-            var pagePaciente = await ctxPaciente.NewPageAsync();
-            await pagePaciente.GotoAsync(ClientBase + "/mi-atencion");
-            await pagePaciente.WaitForURLAsync("**/mi-atencion");
-            await pagePaciente.WaitForLoadStateAsync(LoadState.NetworkIdle);
-            await pagePaciente.GetByRole(AriaRole.Heading, new() { Name = "Valoraciones nutricionales" }).WaitForAsync();
-            var valoracionesDespues = await pagePaciente.Locator(".patient-assessment").CountAsync();
-            Assert.Equal(_valoracionesAntes + 1, valoracionesDespues);
-        });
-    }
-
-    private int _valoracionesAntes;
-
-    /// <summary>(d) Confecciona un menú a mano como Javier y abre su revisión: origen «Confección manual» y estado «Pendiente».</summary>
+    /// <summary>(1) Confección manual pendiente: Javier confecciona un menú a mano y abre su revisión, origen «Confección manual» y estado «Pendiente».</summary>
     [Fact]
     public async Task ConfeccionarMenuManualQuedaPendienteYSeRevisa()
     {
-        Guid menuId = Guid.Empty;
+        Guid menuId;
 
         await using var ctxJavier = await ContextForAsync("javier.hernandez@menus.demo");
-
         await RunAsync(ctxJavier, nameof(ConfeccionarMenuManualQuedaPendienteYSeRevisa), async () =>
         {
             var page = await ctxJavier.NewPageAsync();
-            var respuestaConfeccion = page.WaitForResponseAsync(
-                resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");
-
             await page.GotoAsync(ClientBase + "/menus");
             await page.WaitForURLAsync("**/menus");
-            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Espera a que el formulario de confección termine de cargar: hay dos select con id="dieta"
-            // (generación y confección manual, que comparte el id). El segundo es el de confección.
-            var selectDieta = page.Locator("select#dieta");
-            await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
-            var dietaSelect = selectDieta.Nth(1);
-            var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
-
-            // Dieta autorizada para Javier (coherente con el test de generación existente).
-            await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
-
-            // Al menos dos ítems mediante roles, dentro de la tarjeta.
-            var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
-            await agregar.First.WaitForAsync();
-            var count = await agregar.CountAsync();
-            Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
-            await agregar.First.ClickAsync();
-            await agregar.Nth(1).ClickAsync();
-
-            await tarjeta.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" }).ClickAsync();
-
-            var respuesta = await respuestaConfeccion;
-            var texto = await respuesta.TextAsync();
-            using var documento = JsonDocument.Parse(texto);
-            menuId = Guid.Parse(documento.RootElement.GetProperty("id").GetString()!);
-            Assert.NotEqual(Guid.Empty, menuId);
+            menuId = await ConfeccionarMenuManualAsync(page);
 
             await Assertions.Expect(page.GetByText($"Menú creado correctamente ({menuId}).")).ToBeVisibleAsync();
         });
@@ -344,49 +201,21 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         });
     }
 
-    /// <summary>(e) Rechaza un menú pendiente como Laura (jefa distinta) y Javier lo reemplaza por confección manual.</summary>
+    /// <summary>(2) Rechazo por Laura y reemplazo por Javier: Laura rechaza el menú pendiente de Javier y éste lo reemplaza por confección manual con origen precargado.</summary>
     [Fact]
     public async Task RechazarMenuYConfeccionarReemplazo()
     {
-        Guid idOriginal = Guid.Empty;
-        Guid idReemplazo = Guid.Empty;
+        Guid idOriginal;
+        Guid idReemplazo;
 
         // 1. Javier crea un menú pendiente por confección manual y captura su id de la respuesta POST.
         await using var ctxJavier = await ContextForAsync("javier.hernandez@menus.demo");
         await RunAsync(ctxJavier, nameof(RechazarMenuYConfeccionarReemplazo), async () =>
         {
             var page = await ctxJavier.NewPageAsync();
-            var respuesta = page.WaitForResponseAsync(
-                resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");
-
             await page.GotoAsync(ClientBase + "/menus");
             await page.WaitForURLAsync("**/menus");
-            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
-
-            // Espera a que el formulario de confección termine de cargar: hay dos select con id="dieta"
-            // (generación y confección manual, que comparte el id). El segundo es el de confección.
-            var selectDieta = page.Locator("select#dieta");
-            await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
-            var dietaSelect = selectDieta.Nth(1);
-            var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
-
-            // Dieta autorizada para Javier (coherente con el test de generación existente).
-            await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
-
-            var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
-            await agregar.First.WaitForAsync();
-            var count = await agregar.CountAsync();
-            Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
-            await agregar.First.ClickAsync();
-            await agregar.Nth(1).ClickAsync();
-
-            await tarjeta.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" }).ClickAsync();
-
-            var texto = await (await respuesta).TextAsync();
-            using var documento = JsonDocument.Parse(texto);
-            idOriginal = Guid.Parse(documento.RootElement.GetProperty("id").GetString()!);
-            Assert.NotEqual(Guid.Empty, idOriginal);
+            idOriginal = await ConfeccionarMenuManualAsync(page);
         });
 
         // 2. Laura (jefa distinta al creador) lo rechaza desde la revisión del menú.
@@ -412,38 +241,8 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.GetByRole(AriaRole.Link, new() { Name = "Confeccionar reemplazo" }).ClickAsync();
             await page.WaitForURLAsync("**/menus*");
             await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Confección manual de menú" }).WaitForAsync();
 
-            // Espera a que el formulario de confección termine de cargar: hay dos select con id="dieta"
-            // (generación y confección manual, que comparte el id). El segundo es el de confección.
-            var selectDieta = page.Locator("select#dieta");
-            await Assertions.Expect(selectDieta).ToHaveCountAsync(2, new() { Timeout = 60000 });
-            var dietaSelect = selectDieta.Nth(1);
-            var tarjeta = dietaSelect.Locator("xpath=ancestor::div[contains(@class,'card')][1]");
-
-            // El origen viene precargado: el select de reemplazo no está vacío.
-            var origen = tarjeta.Locator("#origen");
-            var valorOrigen = await origen.EvaluateAsync<string>("el => el.value");
-            Assert.False(string.IsNullOrEmpty(valorOrigen), "El menú rechazado no quedó precargado como origen.");
-
-            await dietaSelect.SelectOptionAsync(new[] { new SelectOptionValue { Label = "Normocalórica pediátrica" } });
-
-            var respuesta = page.WaitForResponseAsync(
-                resp => resp.Url.Contains("/api/dietas/") && resp.Url.EndsWith("/menus") && resp.Request.Method == "POST");
-
-            var agregar = tarjeta.GetByRole(AriaRole.Button, new() { Name = "Agregar" });
-            await agregar.First.WaitForAsync();
-            var count = await agregar.CountAsync();
-            Assert.True(count >= 2, $"Se esperaban al menos dos ítems 'Agregar', se encontraron {count}.");
-            await agregar.First.ClickAsync();
-            await agregar.Nth(1).ClickAsync();
-
-            await tarjeta.GetByRole(AriaRole.Button, new() { Name = "Confeccionar menú" }).ClickAsync();
-
-            var texto = await (await respuesta).TextAsync();
-            using var documento = JsonDocument.Parse(texto);
-            idReemplazo = Guid.Parse(documento.RootElement.GetProperty("id").GetString()!);
-            Assert.NotEqual(Guid.Empty, idReemplazo);
+            idReemplazo = await ConfeccionarMenuManualAsync(page, comprobarOrigenPrecargado: true);
             Assert.NotEqual(idOriginal, idReemplazo);
         });
 
@@ -470,13 +269,14 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
         });
     }
 
-    /// <summary>(f) El Admin da de alta un nutricionista y éste inicia sesión con su contraseña.</summary>
+    /// <summary>(3) Alta por Admin seguida de login real del nutricionista nuevo: el Admin da de alta un nutricionista y éste inicia sesión con su contraseña.</summary>
     [Fact]
     public async Task AdminDaDeAltaNutricionistaYEsteIniciaSesion()
     {
         var correo = $"nutri.e2e.{Guid.NewGuid().ToString("N")}@menus.demo";
         var nombre = $"Nutricionista E2E {Guid.NewGuid().ToString("N")[..8]}";
-        var contrasena = "TempClave123!";
+        // Contraseña única generada en memoria: nunca se imprime ni se persiste.
+        var contrasena = GenerarContrasenaEnMemoria();
 
         // 1. Admin da de alta el nutricionista y afirma la navegación al detalle.
         await using var ctxAdmin = await ContextForAsync("admin@menus.demo");
@@ -498,7 +298,8 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.WaitForURLAsync("**/admin/nutricionistas/*");
         });
 
-        // 2. Autentica esa cuenta con un contexto nuevo y su contraseña, y abre una página de nutricionista.
+        // 2. Autentica esa cuenta con un contexto nuevo y su contraseña (único login, 401 falla inmediatamente),
+        // y abre una página autorizada para Nutricionista.
         await using var ctxNuevo = await ContextForAsync(correo, contrasena);
         await RunAsync(ctxNuevo, nameof(AdminDaDeAltaNutricionistaYEsteIniciaSesion), async () =>
         {

@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
-using StackExchange.Redis;
 using Moq;
+using StackExchange.Redis;
 using Xunit;
 using Menus.Infrastructure.Cache;
 

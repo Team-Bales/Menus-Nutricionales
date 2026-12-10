@@ -158,6 +158,29 @@ public sealed class ReportesController(IDespachador despachador) : ControllerBas
     }
 
     // ------------------------------------------------------------
+    // GET /desempeno-menu/menus (#548)
+    // ------------------------------------------------------------
+    /// <summary>
+    /// Devuelve los menús de una dieta con su número de consumos, del más reciente al más antiguo, para que el
+    /// reporte de desempeño (C4) preseleccione uno con datos.
+    /// </summary>
+    /// <param name="dietaId">Identificador de la dieta (requerido).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <response code="200">Menús de la dieta con su número de consumos.</response>
+    /// <response code="401">Sin autenticación.</response>
+    /// <response code="403">El rol no tiene permiso (solo Nutricionista/Admin).</response>
+    /// <response code="404">La dieta no existe.</response>
+    [HttpGet("desempeno-menu/menus")]
+    [ProducesResponseType<IReadOnlyList<MenuConConsumosDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IReadOnlyList<MenuConConsumosDto>> GetMenusConConsumosPorDieta(
+        Guid dietaId,
+        CancellationToken ct = default)
+        => despachador.EnviarAsync(new ListarMenusConConsumosQuery(dietaId), ct);
+
+    // ------------------------------------------------------------
     // C5: GET /comparacion-dietas
     // ------------------------------------------------------------
     /// <summary>

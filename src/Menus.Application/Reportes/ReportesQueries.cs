@@ -82,6 +82,17 @@ public sealed record CompararDietasQuery(
 
 #endregion
 
+#region Menús de una dieta con su número de consumos (#548)
+
+/// <summary>
+/// Lista los menús de una dieta con su conteo de consumos, del más reciente al más antiguo.
+/// </summary>
+/// <param name="DietaId">Identificador de la dieta (requerido).</param>
+/// <returns>Lista de menús con sus consumos (sin paginar).</returns>
+public sealed record ListarMenusConConsumosQuery(Guid DietaId) : IQuery<IReadOnlyList<MenuConConsumosDto>>;
+
+#endregion
+
 #region C6: Correlación nutricional
 
 /// <summary>

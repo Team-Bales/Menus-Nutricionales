@@ -114,6 +114,7 @@ public sealed class AutorizacionEnLaApiTests
         ["GET api/reportes/alimentos-mas-usados"] = NutricionistaOAdmin,
         ["GET api/reportes/dictamenes"] = NutricionistaOAdmin,
         ["GET api/reportes/desempeno-menu"] = NutricionistaOAdmin,
+        ["GET api/reportes/desempeno-menu/menus"] = NutricionistaOAdmin,
         ["GET api/reportes/comparacion-dietas"] = NutricionistaOAdmin,
         ["GET api/reportes/correlacion-nutricional"] = NutricionistaOAdmin,
         ["GET api/salas"] = NutricionistaOAdmin,

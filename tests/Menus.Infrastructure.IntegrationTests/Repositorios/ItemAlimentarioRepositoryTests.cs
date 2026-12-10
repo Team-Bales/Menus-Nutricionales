@@ -53,6 +53,16 @@ public sealed class ItemAlimentarioRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ExisteNombreAsync_colapsa_los_espacios_interiores_del_nombre_buscado()
+    {
+        await _s.AlimentoConAsync(nombre: "Arroz blanco");
+
+        await using var ctx = _fixture.CrearContexto();
+
+        Assert.True(await new ItemAlimentarioRepository(ctx).ExisteNombreAsync("  Arroz   blanco  "));
+    }
+
+    [Fact]
     public async Task GetByIdsAsync_trae_alimentos_y_platos_sin_rastrear_e_ignora_los_que_no_existen()
     {
         var avena = await _s.AlimentoConAsync(nombre: "Avena");

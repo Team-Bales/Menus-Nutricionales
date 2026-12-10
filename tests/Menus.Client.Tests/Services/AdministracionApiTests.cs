@@ -13,6 +13,18 @@ public sealed class AdministracionApiTests
         => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     [Fact]
+    public async Task RetirarRolJefeAsync_envia_DELETE_a_la_ruta_del_nutricionista()
+    {
+        var id = Guid.NewGuid();
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        await Crear(handler).RetirarRolJefeAsync(id);
+
+        Assert.Equal(HttpMethod.Delete, handler.Recibida!.Method);
+        Assert.Equal($"/api/nutricionistas/{id}/rol-jefe", handler.Recibida.RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
     public async Task ListarNutricionistasAsync_usa_la_ruta_paginada_y_el_filtro_de_especialidad()
     {
         var especialidad = Guid.NewGuid();

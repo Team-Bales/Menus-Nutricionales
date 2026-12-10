@@ -128,6 +128,7 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/nutricionistas/{id:guid}/dietas"] = SoloAdmin,
         ["DELETE api/nutricionistas/{id:guid}/dietas/{dietaId:guid}"] = SoloAdmin,
         ["POST api/nutricionistas/{id:guid}/rol-jefe"] = SoloAdmin,
+        ["DELETE api/nutricionistas/{id:guid}/rol-jefe"] = SoloAdmin,
 
         ["POST api/dietas/{dietaId:guid}/menus"] = SoloNutricionista,
         ["POST api/dietas/{dietaId:guid}/menus/generacion-automatica"] = SoloNutricionista,

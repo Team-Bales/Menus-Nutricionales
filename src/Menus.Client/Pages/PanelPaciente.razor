@@ -28,6 +28,12 @@ else
             <div class="eyebrow">Mi atención</div>
             <h1 class="page-title">Mi información nutricional</h1>
             <p class="page-subtitle">Consulta tus menús asignados, consumo registrado y valoraciones.</p>
+            @if (_perfil is not null)
+            {
+                <p class="small text-muted mb-0" id="resumen-paciente">
+                    Sala: @_perfil.Sala.Nombre · Dietas: @(_dietas.Count == 0 ? "Ninguna" : string.Join(", ", _dietas.Select(d => d.Nombre)))
+                </p>
+            }
         </div>
         <div class="page-actions"><BotonExportarPdf /></div>
     </div>
@@ -99,7 +105,7 @@ else
     <div class="row g-4">
         <section class="col-12 col-xl-7" aria-labelledby="consumos"><div class="card h-100"><div class="card-header"><h2 id="consumos" class="h5 mb-0">Consumo registrado</h2></div><div class="card-body p-0">
             @if (_servicios.Count == 0) { <div class="p-4"><EstadoVacio Texto="Sin consumos registrados" Detalle="El historial aparecerá cuando se registre un servicio de menú." /></div> }
-            else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Fecha</th><th>Ítems</th><th class="text-end">Resultado</th></tr></thead><tbody>@foreach (var servicio in _servicios) { <tr><td>@servicio.Fecha.ToString("dd/MM/yyyy")</td><td>@string.Join(", ", servicio.Consumos.Select(c => c.Nombre))</td><td class="text-end"><span class="badge @(servicio.Consumos.All(c => c.Aceptacion) ? "badge-success" : "badge-warning")">@TextoConsumo(servicio)</span></td></tr> }</tbody></table></div> }
+            else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Fecha</th><th>Ítems</th><th class="text-end">Resultado</th></tr></thead><tbody>@foreach (var servicio in _servicios) { var reciente = EsConsumoRecienRegistrado(servicio); <tr class="@(reciente ? "table-success" : null)" id="@(reciente ? "consumo-recien-registrado" : null)"><td>@servicio.Fecha.ToString("dd/MM/yyyy")</td><td>@string.Join(", ", servicio.Consumos.Select(c => c.Nombre))</td><td class="text-end"><span class="badge @(servicio.Consumos.All(c => c.Aceptacion) ? "badge-success" : "badge-warning")">@TextoConsumo(servicio)</span>@if (reciente) { <span class="badge text-bg-success ms-2">Nuevo</span> }</td></tr> }</tbody></table></div> }
         </div></div></section>
         <section class="col-12 col-xl-5" aria-labelledby="valoraciones"><div class="card h-100"><div class="card-header"><h2 id="valoraciones" class="h5 mb-0">Valoraciones nutricionales</h2></div><div class="card-body">
             @if (_valoraciones.Count == 0) { <EstadoVacio Texto="Sin valoraciones todavía" Detalle="Tu equipo nutricional registrará aquí tus resultados clínicos." /> }
@@ -162,6 +168,7 @@ else
     private IReadOnlyList<ServicioDePaciente> _servicios = [];
     private IReadOnlyList<ValoracionDePaciente> _valoraciones = [];
     private IReadOnlyList<DietaInscrita> _dietas = [];
+    private PacienteDetalle? _perfil;
     private IReadOnlyList<NutricionistaElegible> _nutricionistas = [];
     private readonly HashSet<Guid> _solicitadas = [];
     // Las que la API rechazó con 409 porque ya tenían una pendiente (RS-20, #497), con su mensaje
@@ -177,6 +184,7 @@ else
     private bool _cargando = true;
     private bool _cargado;
     private bool _enviando;
+    private (Guid MenuId, DateOnly Fecha)? _consumoRecienRegistrado;
 
     /// <summary>Fecha de "hoy" en UTC, para coincidir con la API. La API trabaja en UTC y las fechas
     /// del input type="date" se interpretan como fechas de calendario sin zona horaria.
@@ -206,7 +214,8 @@ else
         var perfil = Administracion.ObtenerPacienteAsync(_pacienteId);
         await Task.WhenAll(menus, consumos, valoraciones, perfil);
         _menus = await menus;
-        _dietas = (await perfil).Dietas;
+        _perfil = await perfil;
+        _dietas = _perfil.Dietas;
         _servicios = await consumos;
         _valoraciones = await valoraciones;
         await CargarNutricionistas();
@@ -287,11 +296,15 @@ else
         await EnviarAsync(AccionDelPanel.Consumo, menu.Id, async () =>
         {
             await Api.RegistrarConsumoAsync(menu.Id, _pacienteId, _consumo);
+            _consumoRecienRegistrado = (menu.Id, _consumo.Fecha);
             _abierto = null;
             await Cargar();
             MostrarAvisoDeAccion(AccionDelPanel.Consumo, menu.Id, "Consumo registrado.", false);
         });
     }
+
+    private bool EsConsumoRecienRegistrado(ServicioDePaciente servicio)
+        => _consumoRecienRegistrado is { } reciente && servicio.MenuId == reciente.MenuId && servicio.Fecha == reciente.Fecha;
 
     private void AbrirRevalorizacion(ValoracionDePaciente valoracion)
     {

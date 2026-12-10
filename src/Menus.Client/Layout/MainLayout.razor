@@ -16,12 +16,16 @@
             </div>
 
             <div class="topbar-actions">
-                <a class="topbar-user" href="perfil">
-                    <span class="avatar" aria-hidden="true"><Icon Name="user" /></span>
-                    <span class="topbar-user-meta">
-                        <span class="topbar-user-name">Mi cuenta</span>
-                    </span>
-                </a>
+                <AuthorizeView Context="estado">
+                    <Authorized>
+                        <a class="topbar-user" href="@(estado.User.IsInRole(RolesDeUsuario.Paciente) ? "mi-perfil" : "perfil")">
+                            <span class="avatar" aria-hidden="true"><Icon Name="user" /></span>
+                            <span class="topbar-user-meta">
+                                <span class="topbar-user-name">Mi cuenta</span>
+                            </span>
+                        </a>
+                    </Authorized>
+                </AuthorizeView>
             </div>
         </header>
 

@@ -44,6 +44,8 @@ public sealed class PanelPacienteTests : BunitContext
             Assert.Contains("Pollo", cut.Markup);
             Assert.Contains("1/2 aceptados", cut.Markup);
             Assert.Contains("Buena", cut.Markup);
+            Assert.Contains("Sala: Sala 101", cut.Markup);
+            Assert.Contains("Dietas: Dieta basal", cut.Markup);
             Assert.Equal(Paciente, api.PacienteConsultado);
         });
     }
@@ -266,6 +268,8 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.Equal([(Pollo, true), (Arroz, false)], consumo.Items.Select(i => (i.ItemId, i.Aceptacion)).ToList());
         Assert.Empty(cut.FindAll("#formulario-consumo"));
         Assert.Contains(ayer.ToString("dd/MM/yyyy"), cut.Markup);
+        Assert.Contains("consumo-recien-registrado", cut.Markup);
+        Assert.Contains("Nuevo", cut.Find("#consumo-recien-registrado").TextContent);
     }
 
     [Fact]

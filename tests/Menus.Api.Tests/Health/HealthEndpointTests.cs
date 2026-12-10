@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading;
 using Menus.Domain.Abstractions;
 using Menus.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -30,12 +31,24 @@ public sealed class HealthEndpointTests : IAsyncLifetime
     /// <summary>Crea una fábrica con la API entera y PostgreSQL real.</summary>
     private static WebApplicationFactory<Program> CrearFabrica(
         string cadenaPostgres,
-        Action<IServiceCollection>? configura = null)
+        Action<IServiceCollection>? configura = null,
+        bool sinMongo = false,
+        bool sinRedis = false)
         => new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseEnvironment("Production");
                 builder.UseSetting("ConnectionStrings:Postgres", cadenaPostgres);
+                if (sinMongo)
+                {
+                    builder.UseSetting("ConnectionStrings:Mongo", string.Empty);
+                }
+
+                if (sinRedis)
+                {
+                    builder.UseSetting("ConnectionStrings:Redis", string.Empty);
+                }
+
                 builder.UseSetting("Jwt:Key", "clave-de-prueba-de-al-menos-treinta-y-dos-bytes");
                 builder.UseSetting("Jwt:Issuer", "pruebas");
                 builder.UseSetting("Jwt:Audience", "pruebas-api");
@@ -166,6 +179,83 @@ public sealed class HealthEndpointTests : IAsyncLifetime
 
     #endregion
 
+
+    #region Sin cadena de conexión
+
+    [Fact]
+    public async Task Sin_cadena_de_Mongo_construye_la_aplicacion_y_responde_Degraded_200()
+    {
+        // Sin cadena de Mongo se registra el ping nulo: no hay error de resolución y el check de Mongo es Degraded.
+        await using var api = CrearFabrica(
+            _fixture.CadenaSana,
+            servicios =>
+            {
+                var redis = new Mock<IRedisPing>();
+                redis.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+                servicios.AddSingleton<IRedisPing>(redis.Object);
+            },
+            sinMongo: true);
+
+        var (codigo, cuerpo) = await PedirSaludAsync(api);
+
+        Assert.Equal(HttpStatusCode.OK, codigo);
+        Assert.Equal(HealthStatus.Degraded.ToString(), cuerpo);
+        CuerpoSinSecretos(cuerpo);
+    }
+
+    [Fact]
+    public async Task Sin_cadena_de_Redis_construye_la_aplicacion_y_responde_Degraded_200()
+    {
+        // Sin cadena de Redis se registra el ping nulo: no hay error de resolución y el check de Redis es Degraded.
+        await using var api = CrearFabrica(
+            _fixture.CadenaSana,
+            servicios =>
+            {
+                var mongo = new Mock<IMongoPing>();
+                mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+                servicios.AddSingleton<IMongoPing>(mongo.Object);
+            },
+            sinRedis: true);
+
+        var (codigo, cuerpo) = await PedirSaludAsync(api);
+
+        Assert.Equal(HttpStatusCode.OK, codigo);
+        Assert.Equal(HealthStatus.Degraded.ToString(), cuerpo);
+        CuerpoSinSecretos(cuerpo);
+    }
+
+    [Fact]
+    public async Task Mongo_se_recupera_primero_Degraded_luego_Healthy()
+    {
+        var llamadas = 0;
+        var mongo = new Mock<IMongoPing>();
+        mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                var n = Interlocked.Increment(ref llamadas);
+                return Task.FromResult(n > 1);
+            });
+
+        await using var api = CrearFabrica(_fixture.CadenaSana, servicios =>
+        {
+            servicios.AddSingleton<IMongoPing>(mongo.Object);
+            var redis = new Mock<IRedisPing>();
+            redis.Setup(m => m.PingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            servicios.AddSingleton<IRedisPing>(redis.Object);
+        });
+
+        var (codigo1, cuerpo1) = await PedirSaludAsync(api);
+        Assert.Equal(HttpStatusCode.OK, codigo1);
+        Assert.Equal(HealthStatus.Degraded.ToString(), cuerpo1);
+        CuerpoSinSecretos(cuerpo1);
+
+        var (codigo2, cuerpo2) = await PedirSaludAsync(api);
+        Assert.Equal(HttpStatusCode.OK, codigo2);
+        Assert.Equal(HealthStatus.Healthy.ToString(), cuerpo2);
+        CuerpoSinSecretos(cuerpo2);
+    }
+
+    #endregion
     #region Tiempo de espera
 
     [Fact]

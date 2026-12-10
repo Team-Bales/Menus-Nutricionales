@@ -81,8 +81,9 @@ cambios que aplicar.
 Servicios que levanta `docker-compose.yml`: `api` (ASP.NET Core), `client` (Blazor WebAssembly servido por nginx),
 `postgres`, `mongo`, `redis` y `migrator` (uno-shot, aplica las migraciones EF).
 
-**Solo se publica nginx** (puerto 5000), que sirve el cliente y pasa `/api/` a la API. PostgreSQL, MongoDB, Redis y
-la API quedan en la red interna de Docker y no se alcanzan desde fuera del equipo.
+**Solo se publica nginx** (puerto 5000 por defecto, parametrizable con `CLIENT_PORT`), que sirve el cliente y
+pasa `/api/` a la API. La subred de proxy se parametriza con `PROXY_SUBNET` (por defecto `172.28.0.0/24`).
+PostgreSQL, MongoDB, Redis y la API quedan en la red interna de Docker y no se alcanzan desde fuera del equipo.
 
 ### Estado y comprobación de salud
 
@@ -128,7 +129,7 @@ con código `0` sin cambios.
 Para depurar la API o trabajar en el cliente con recarga, se corren los dos con `dotnet run`. Las bases pueden
 seguir en Docker.
 
-1. **Levantar las bases** y aplicar las migraciones:
+1. **Levantar las bases**:
 
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres mongo redis
@@ -137,7 +138,15 @@ seguir en Docker.
    Sirve también un PostgreSQL propio. Mongo y Redis son opcionales: sin sus cadenas de conexión, la API arranca
    sin fichas nutricionales y sin caché.
 
-2. **Correr la API** (se queda en primer plano, en `http://localhost:5119`). Necesita al menos `Jwt__Key` y la
+2. **Ejecutar el migrator** antes de correr la API:
+
+   ```bash
+   docker compose up migrator
+   ```
+
+   Termina con código `0` y es idempotente.
+
+3. **Correr la API** (se queda en primer plano, en `http://localhost:5119`). Necesita al menos `Jwt__Key` y la
    cadena de PostgreSQL. Sin la clave se cae al arrancar con «La clave JWT (Jwt:Key) no está configurada».
 
    ```bash
@@ -219,12 +228,14 @@ curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
 bash /tmp/dotnet-install.sh --channel 10.0 --install-dir "$HOME/.dotnet"
 export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH   # añadir a ~/.bashrc
 dotnet build MenusNutricionales.slnx
-dotnet test MenusNutricionales.slnx --filter "FullyQualifiedName!~IntegrationTests"
+dotnet test MenusNutricionales.slnx --filter "FullyQualifiedName!~IntegrationTests&FullyQualifiedName!~Menus.Api.Tests.Health&FullyQualifiedName!~Menus.E2E.Tests"
 ```
 
-**Nota:** Las pruebas de `tests/Menus.Infrastructure.IntegrationTests` necesitan Docker (Testcontainers) y se
-ejecutan en CI; sin Docker se excluyen con el filtro anterior y la ejecución completa (`dotnet test
-MenusNutricionales.slnx`) falla en ese proyecto.
+**Nota:** Las pruebas de `tests/Menus.Infrastructure.IntegrationTests` (Testcontainers) y de
+`tests/Menus.Api.Tests.Health` (PostgreSQL real con Testcontainers) necesitan Docker y se ejecutan en CI;
+sin Docker se excluyen con el filtro anterior. `tests/Menus.E2E.Tests` (Playwright contra el stack real)
+también corre con Docker en CI. La ejecución completa (`dotnet test MenusNutricionales.slnx`) falla sin Docker
+en esos proyectos.
 
 ### Pruebas E2E (issue #92)
 

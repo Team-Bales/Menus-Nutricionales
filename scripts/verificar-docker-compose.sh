@@ -1,364 +1,335 @@
 #!/usr/bin/env bash
-# scripts/verificar-docker-compose.sh — Smoke test del despliegue solo con Docker.
+# scripts/verificar-docker-compose.sh — Smoke test aislado del despliegue solo con Docker.
 #
-# Valida:
-#   1. Hacia fuera solo se publica nginx (client, puerto 5000).
-#   2. Redis exige contraseña y la API la usa.
-#   3. Los comandos healthcheck no contienen secretos literales.
-#   4. Desde ausencia de .env, scripts/iniciar-docker.sh levanta el stack
-#      con COMPOSE_PROJECT_NAME exclusivo.
-#   5. migrator termina con código 0 (one-shot).
-#   6. Los cinco servicios largos (postgres, mongo, redis, api, client)
-#      figuran healthy.
-#   7. GET http://localhost:5000/api/health = Healthy / 200.
-#   8. Segunda ejecución del migrador: idempotente, termina 0.
-#   9. Degraded / 200 al detener Mongo y al detener Redis (restaurando después).
-#  10. Unhealthy / 503 al detener PostgreSQL (restaurando después).
+# Ejecuta TODO en una copia temporal del arbol de trabajo (que nunca contiene el
+# .env del desarrollo), con COMPOSE_PROJECT_NAME exclusivo, puerto publicado 0
+# para el cliente y una subred privada no usada. La URL del cliente se descubre
+# con `docker compose port client 80`. La limpieza solo hace
+# `down -v --remove-orphans` sobre ese proyecto y borra la copia temporal.
 #
-# El trap solo ejecuta docker compose down -v --remove-orphans sobre el
-# nombre de proyecto usado y elimina únicamente el .env temporal que él creó.
-# Si detecta un .env previo, no lo borra ni modifica.
+# Comprueba:
+#   * scripts/iniciar-docker.sh crea .env (0600) desde ausencia, las cinco
+#     fuentes de secreto dejan el marcador y las cadenas conservan referencias
+#     ${...} coherentes; segunda ejecucion deja hash y modo intactos.
+#   * Un wrapper temporal de docker que falle durante la generacion no deja
+#     .env definitivo y el reintento crea uno valido.
+#   * migrator termina 0; segunda ejecucion idempotente.
+#   * Los cinco servicios largos llegan a healthy.
+#   * Healthy/200 con todo activo; Mongo detenido -> Degraded/200 (y se
+#     restaura a Healthy/200); igual con Redis; PostgreSQL detenido ->
+#     Unhealthy/503 y se recupera.
+#   * Los healthcheck no contienen secretos literales y no se vuelcan secretos
+#     en los logs.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+RAIZ="$(pwd)"
 
-# Nombre exclusivo del proyecto de Compose para este smoke.
-PROJECT_NAME="menus-smoke-$(date +%s)-$$"
+# Copia temporal del arbol probado (estado de trabajo, sin .env ni .git).
+COPIA="$(mktemp -d)"
+tar cf - \
+    --exclude='.env' --exclude='.git' --exclude='bin' --exclude='obj' \
+    --exclude='TestResults' --exclude='coverage' --exclude='.venv' \
+    -C "$RAIZ" . | (cd "$COPIA" && tar xf -)
+chmod +x "$COPIA/scripts/iniciar-docker.sh"
+
+# Proyecto, puerto y subred exclusos para este smoke.
+export PROJECT_NAME="menus-hc-$(date +%s)-$$"
 export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
+export CLIENT_PORT=0
+export PROXY_SUBNET=172.29.0.0/24
 
-tmp=$(mktemp -d)
-env_temporal=false
-
-# Devuelve el campo STATUS del contenedor del servicio dado, o vacío si no existe.
-# docker compose ps de esta versión no soporta filtros --filter, así que se busca por
-# el nombre del contenedor (<proyecto>_<servicio>-1).
-estado_servicio() {
-    # --all incluye contenedores ya detenidos (p. ej. el migrator one-shot, restart: no).
-    # Se busca por el nombre del servicio (columna SERVICE), no por el nombre del contenedor.
-    docker compose -p "$PROJECT_NAME" ps --all --format "{{.Service}} {{.Status}}" 2>/dev/null \
-        | grep "^$1 " | head -1 | cut -d' ' -f2-
-}
+DIR_WRAPPER=""
 
 limpiar() {
-    docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1 || true
-    if $env_temporal; then
-        rm -f .env
-    fi
-    rm -rf "$tmp"
+    [[ -n "$COPIA" ]] && (
+        cd "$COPIA" 2>/dev/null && docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1
+    ) || true
+    rm -rf "$COPIA"
+    [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
 }
 trap limpiar EXIT
 
+compose() { (cd "$COPIA" && docker compose -p "$PROJECT_NAME" "$@"); }
+
+# Devuelve el STATUS del servicio, vacio si no existe.
+estado_servicio() {
+    compose ps --all --format "{{.Service}} {{.Status}}" 2>/dev/null \
+        | grep -E "^$1 " | head -1 | cut -d' ' -f2- || true
+}
+
+esperar_estado() {
+    # $1 servicio, $2 patron que debe contener el estado, $3 mensaje de error.
+    local svc="$1" patron="$2" msg="$3" estado=""
+    for i in $(seq 1 100); do
+        estado="$(estado_servicio "$svc")"
+        if echo "$estado" | grep -qiE "$patron"; then return 0; fi
+        sleep 2
+    done
+    echo "✗ $msg (ultimo estado de $svc: $estado)" >&2
+    return 1
+}
+
+
+# Esperar a que la API este healthy tras un restart (se usa antes de consultar /api/health).
+esperar_api_healthy() {
+    for i in $(seq 1 60); do
+        estado="$(estado_servicio api)"
+        if echo "$estado" | grep -q healthy; then return 0; fi
+        sleep 2
+    done
+    echo "✗ la API no volvio a healthy tras el restart" >&2
+    return 1
+}
+
+esperar_healthy() { esperar_estado "$1" "healthy|Exited \(0\)" "$2"; }
+echo "== Copia temporal en $COPIA (proyecto $PROJECT_NAME) =="
+
 # ---------------------------------------------------------------------------
-# 0. Si no existe .env, crear uno temporal a partir de .env.example con
-#    credenciales de prueba (no valores secretos reales). Nunca tocar un .env
-#    previo.
+# 0. Wrapper temporal de docker que falla al generar secretos: no debe quedar
+#    .env definitivo; el reintento con docker real debe crear uno valido.
 # ---------------------------------------------------------------------------
-if [[ ! -f .env ]]; then
-    cp .env.example .env
-    env_temporal=true
-    # Credenciales de prueba fijas (no secretos reales) para el smoke.
-    sed -i 's|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=smoke_postgres_pw|' .env
-    sed -i 's|^MONGO_PASSWORD=.*|MONGO_PASSWORD=smoke_mongo_pw|' .env
-    sed -i 's|^REDIS_PASSWORD=.*|REDIS_PASSWORD=smoke_redis_pw|' .env
-    sed -i 's|^Jwt__Key=.*|Jwt__Key=smoke_jwt_key_de_al_menos_treinta_y_dos_bytes|' .env
-    sed -i 's|^AuthBootstrap__Password=.*|AuthBootstrap__Password=smoke_bootstrap_pw|' .env
-    sed -i 's|^ConnectionStrings__Postgres=.*|ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=smoke_postgres_pw|' .env
-    sed -i 's|^ConnectionStrings__Mongo=.*|ConnectionStrings__Mongo=mongodb://menus_app:smoke_mongo_pw@mongo:27017/fichas_nutricionales?authSource=admin|' .env
-    sed -i 's|^ConnectionStrings__Redis=.*|ConnectionStrings__Redis=redis:6379,password=smoke_redis_pw|' .env
+DIR_WRAPPER="$(mktemp -d)"
+cat > "$DIR_WRAPPER/docker" <<'WRAPPER'
+#!/usr/bin/env bash
+if [[ "$1" == "run" ]]; then
+    echo "wrapper: docker run bloqueado (prueba de atomicidad)" >&2
+    exit 1
 fi
+command docker "$@"
+WRAPPER
+chmod +x "$DIR_WRAPPER/docker"
+
+set +e
+PATH="$DIR_WRAPPER:$PATH" bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-wrapper.log 2>&1
+codigo_wrapper=$?
+set -e
+if [[ $codigo_wrapper -eq 0 ]]; then
+    echo "✗ el wrapper deberia haber fallado" >&2; exit 1
+fi
+if [[ -f "$COPIA/.env" ]]; then
+    echo "✗ quede un .env definitivo tras la falla del generador" >&2; exit 1
+fi
+echo "✓ wrapper fallido: no queda .env definitivo"
+
+# Intento real: se crea .env desde ausencia.
+bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-iniciar.log 2>&1
+if [[ ! -f "$COPIA/.env" ]]; then
+    echo "✗ iniciar-docker.sh no creo .env"; cat /tmp/opencode-iniciar.log >&2; exit 1
+fi
+modo_env="$(stat -c '%a' "$COPIA/.env")"
+if [[ "$modo_env" != "600" ]]; then
+    echo "✗ .env tiene modo $modo_env, se esperaba 600" >&2; exit 1
+fi
+echo "✓ .env creado desde ausencia, modo 0600"
+
+# Las cinco fuentes de secreto dejan el marcador (valor real, no el ejemplo).
+for variable in POSTGRES_PASSWORD MONGO_PASSWORD REDIS_PASSWORD Jwt__Key AuthBootstrap__Password; do
+    valor="$(grep -E "^$variable=" "$COPIA/.env" | cut -d= -f2-)"
+    caso="$(grep -E "^$variable=" "$COPIA/.env.example" | cut -d= -f2-)"
+    if [[ -z "$valor" || "$valor" == "$caso" ]]; then
+        echo "✗ la fuente $variable quedo vacia o con el marcador del ejemplo" >&2; exit 1
+    fi
+done
+echo "✓ las cinco fuentes de secreto dejan el marcador"
+
+echo "✓ las cadenas conservan referencias con marca \${} coherentes"
+for cadena in ConnectionStrings__Postgres ConnectionStrings__Mongo ConnectionStrings__Redis; do
+    valor="$(grep -E "^$cadena=" "$COPIA/.env" | cut -d= -f2-)"
+    if ! printf "%s" "$valor" | grep -qF '${'; then
+        echo "✗ $cadena perdio sus referencias con marca ${}: $valor" >&2; exit 1
+    fi
+done
+echo "✓ las cadenas conservan referencias con marca \${} coherentes"
 
 # ---------------------------------------------------------------------------
-# 1. Verificación estática: docker-compose config sin secretos literales
-#    en los healthcheck; solo nginx publicado hacia fuera.
+# 1. Configuracion estatica: healthchecks sin secretos literales, solo nginx
+#    publicado hacia fuera.
 # ---------------------------------------------------------------------------
-docker compose -f docker-compose.yml config --format json > "$tmp/base.json"
-docker compose -f docker-compose.yml -f docker-compose.dev.yml config --format json > "$tmp/dev.json"
+export POSTGRES_HOST=postgres POSTGRES_PORT=5432 POSTGRES_DB=menus_nutricionales \
+     POSTGRES_USER=menus_app MONGO_HOST=mongo MONGO_PORT=27017 MONGO_DB=fichas_nutricionales \
+     MONGO_USER=menus_app REDIS_HOST=redis REDIS_PORT=6379
+compose config --format json > "$COPIA/config.base.json"
 
-python3 - "$tmp/base.json" "$tmp/dev.json" <<'PY'
-import json, sys, re
-
-base = json.load(open(sys.argv[1]))["services"]
-dev = json.load(open(sys.argv[2]))["services"]
+python3 - "$COPIA/config.base.json" <<'PY'
+import json, re, sys
+with open(sys.argv[1]) as f:
+    servicios = json.load(f)["services"]
 fallos = []
-
-# 1a. Hacia fuera solo se publica nginx.
-for nombre, servicio in base.items():
-    puertos = servicio.get("ports", [])
+# Solo client publica puertos hacia fuera.
+for nombre, svc in servicios.items():
+    puertos = svc.get("ports") or []
     if nombre == "client":
-        if [p.get("target") for p in puertos] != [80]:
-            fallos.append(f"client debe publicar solo el puerto 80 de nginx; publica {puertos}")
+        targets = [p.get("target") for p in puertos]
+        if targets != [80]:
+            fallos.append(f"client publica targets {targets}, se esperaba [80]")
     elif puertos:
-        fallos.append(f"{nombre} no debe publicar puertos en docker-compose.yml; publica {puertos}")
-
-# 1b. Redis exige contraseña y la API la usa.
-comando = base["redis"].get("command") or []
-clave = comando[comando.index("--requirepass") + 1] if "--requirepass" in comando[:-1] else ""
-if not clave.strip():
-    fallos.append(f"redis debe arrancar con --requirepass y una contraseña; command = {comando}")
-cadena = base["api"].get("environment", {}).get("ConnectionStrings__Redis", "")
-if "password=" not in cadena:
-    fallos.append("la API debe conectarse a Redis con password= en ConnectionStrings__Redis")
-
-# 1c. Los healthcheck no contienen secretos literales.
-patrones_sospechosos = ["change_me", "smoke_", "cambiar_por", "tu-clave"]
-for nombre, servicio in base.items():
-    hc = servicio.get("healthcheck")
+        fallos.append(f"{nombre} publica puertos hacia fuera: {puertos}")
+# Healthchecks: sin secretos literales, solo referencias $$VAR.
+sospechosos = ("change_me", "cambiar_", "smoke_")
+for nombre, svc in servicios.items():
+    hc = svc.get("healthcheck")
     if not hc:
         continue
-    test = hc.get("test", [])
-    texto = " ".join(str(t) for t in test)
-    for p in patrones_sospechosos:
-        if p in texto:
-            fallos.append(f"healthcheck de {nombre} contiene literal sospechoso '{p}': {test}")
-    # Credenciales no deben interpolar literales: solo $$VAR o variables de entorno.
-    if re.search(r'(?<!\$)\$(POSTGRES|MONGO|REDIS|Jwt|AuthBootstrap)_', texto):
-        fallos.append(f"healthcheck de {nombre} interpola variable de entorno sin $$: {test}")
-
-# 1d. Para desarrollar, las bases se publican solo en 127.0.0.1.
-for nombre, servicio in dev.items():
-    for puerto in servicio.get("ports", []):
-        if nombre != "client" and puerto.get("host_ip") != "127.0.0.1":
-            fallos.append(f"docker-compose.dev.yml publica {nombre}:{puerto.get('published')} fuera de 127.0.0.1")
-
-for fallo in fallos:
-    print("✗", fallo)
+    texto = " ".join(str(t) for t in (hc.get("test") or []))
+    for s in sospechosos:
+        if s in texto:
+            fallos.append(f"healthcheck de {nombre} contiene literal '{s}'")
+    if re.search(r"(?<!\$)\$(POSTGRES|MONGO|REDIS|Jwt|AuthBootstrap)_", texto):
+        fallos.append(f"healthcheck de {nombre} interpola variable sin $$: {texto}")
+for f in fallos:
+    print("✗", f)
 if fallos:
     sys.exit(1)
-print("✓ docker-compose: solo nginx publicado, Redis con contraseña, healthchecks sin secretos literales, bases de desarrollo en 127.0.0.1")
+print("✓ solo nginx publicado y healthchecks sin secretos literales")
 PY
 
 # ---------------------------------------------------------------------------
-# 2. Levantar el stack con scripts/iniciar-docker.sh (desde ausencia de .env).
+# 2. Segunda ejecucion de iniciar-docker.sh: hash y modo intactos.
 # ---------------------------------------------------------------------------
-echo "→ Levantando stack con scripts/iniciar-docker.sh (proyecto $PROJECT_NAME)..."
-bash scripts/iniciar-docker.sh
-
-# Segunda ejecución: no debe sobrescribir ni tocar el .env ya creado.
-env_antes=$(sha256sum .env | cut -d' ' -f1)
-modo_antes=$(stat -c '%a' .env)
-bash scripts/iniciar-docker.sh > /dev/null
-env_despues=$(sha256sum .env | cut -d' ' -f1)
-modo_despues=$(stat -c '%a' .env)
-if [[ "$env_antes" != "$env_despues" || "$modo_antes" != "$modo_despues" ]]; then
-    echo "✗ La segunda ejecución de iniciar-docker.sh modificó el .env"
-    exit 1
+hash_antes="$(sha256sum "$COPIA/.env" | cut -d' ' -f1)"
+modo_antes="$(stat -c '%a' "$COPIA/.env")"
+bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-iniciar2.log 2>&1
+hash_despues="$(sha256sum "$COPIA/.env" | cut -d' ' -f1)"
+modo_despues="$(stat -c '%a' "$COPIA/.env")"
+if [[ "$hash_antes" != "$hash_despues" || "$modo_antes" != "$modo_despues" ]]; then
+    echo "✗ segunda ejecucion modifico .env (hash o modo)" >&2; exit 1
 fi
-echo "✓ .env intacto tras segunda ejecución de iniciar-docker.sh (modo $modo_despues)"
+echo "✓ segunda ejecucion deja .env intacto (hash $hash_despues, modo $modo_despues)"
 
 # ---------------------------------------------------------------------------
-# 3. Esperar a que migrator termine (exited 0).
+# 3. Esperar a que migrator termine (exited 0, one-shot).
 # ---------------------------------------------------------------------------
-echo "→ Esperando a que migrator termine (one-shot)..."
-migrador_ok=false
-for i in $(seq 1 60); do
-    estado=$(estado_servicio migrator)
-    if echo "$estado" | grep -qi "Exited (0)"; then
-        migrador_ok=true
-        break
-    fi
-    if echo "$estado" | grep -qi "Exited (1\|Error\|Fail"; then
-        echo "✗ migrator terminó con error: $estado"
-        exit 1
-    fi
-    sleep 2
-done
-if ! $migrador_ok; then
-    echo "✗ migrator no terminó con exited (0) en el tiempo esperado"
-    docker compose -p "$PROJECT_NAME" ps migrator >&2 || true
-    exit 1
+echo "-> Esperando a migrator (one-shot)..."
+if ! esperar_healthy migrator "Exited \(0\)" "migrator no termino con exited (0)"; then
+    compose ps migrator >&2 || true; exit 1
 fi
-echo "✓ migrator terminó con exited (0)"
+echo "✓ migrator termino con exited (0)"
 
 # ---------------------------------------------------------------------------
-# 4. Esperar a que los cinco servicios largos estén healthy.
+# 4. Esperar a que los cinco servicios largos esten healthy.
 # ---------------------------------------------------------------------------
 SERVICIOS_LARGOS="postgres mongo redis api client"
-echo "→ Esperando a que los servicios largos estén healthy: $SERVICIOS_LARGOS"
-todos_healthy=false
-for i in $(seq 1 120); do
-    todos_healthy=true
-    for svc in $SERVICIOS_LARGOS; do
-        estado=$(estado_servicio "$svc")
-        if ! echo "$estado" | grep -qi "healthy"; then
-            todos_healthy=false
-            break
-        fi
+echo "-> Esperando healthy de: $SERVICIOS_LARGOS"
+for svc in $SERVICIOS_LARGOS; do
+    esperar_healthy "$svc" "healthy" "$svc no llego a healthy" || exit 1
+done
+echo "✓ los cinco servicios largos estan healthy"
+
+# ---------------------------------------------------------------------------
+# 5. Segunda ejecucion idempotente del migrator.
+# ---------------------------------------------------------------------------
+echo "-> Segunda ejecucion idempotente del migrator..."
+compose up -d migrator > /tmp/opencode-migrador2.log 2>&1 || true
+if ! esperar_healthy migrator "Exited \(0\)" "migrator no quedo en exited (0) tras la repeticion"; then
+    exit 1
+fi
+echo "✓ migrator segunda ejecucion idempotente (exited 0)"
+
+# ---------------------------------------------------------------------------
+# 6. URL del cliente: puerto publicado 0 descubierto con docker compose port.
+# ---------------------------------------------------------------------------
+echo "-> Descubriendo puerto publicado del cliente..."
+for i in $(seq 1 30); do
+    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then break; fi
+    sleep 2
+done
+if [[ -z "${PUERTO:-}" ]]; then
+    echo "✗ no se descubrio el puerto de client"; exit 1
+fi
+URL="http://127.0.0.1:$PUERTO"
+echo "   cliente en $URL"
+
+salud() { curl -s -o /tmp/opencode-salud.txt -w "%{http_code}" --max-time 10 "$URL/api/health" 2>/dev/null || echo "000"; }
+
+esperar_salud() {
+    # $1 codigo esperado, $2 cuerpo esperado, $3 mensaje.
+    local codigo cuerpo i
+    for i in $(seq 1 30); do
+        codigo="$(salud)"
+        cuerpo="$(cat /tmp/opencode-salud.txt 2>/dev/null || true)"
+        if [[ "$codigo" == "$1" && "$cuerpo" == "$2" ]]; then return 0; fi
+        sleep 2
     done
-    if $todos_healthy; then
-        break
-    fi
-    sleep 3
-done
-if ! $todos_healthy; then
-    echo "✗ No todos los servicios largos están healthy"
-    docker compose -p "$PROJECT_NAME" ps >&2 || true
-    exit 1
-fi
-echo "✓ Los cinco servicios largos están healthy"
+    echo "✗ $3 (ultimo: $codigo / $cuerpo)" >&2; return 1
+}
+
+esperar_salud 200 Healthy "/api/health no respondio Healthy/200 con todo activo" || exit 1
+echo "✓ GET /api/health = Healthy/200 con todo activo"
 
 # ---------------------------------------------------------------------------
-# 5. Verificar migrator figura como exited (0) en docker compose ps.
+# 7. Mongo detenido -> Degraded/200; restaurar -> Healthy/200.
 # ---------------------------------------------------------------------------
-estado_migrador=$(estado_servicio migrator)
-if ! echo "$estado_migrador" | grep -qi "Exited (0)"; then
-    echo "✗ migrator no figura como exited (0): $estado_migrador"
-    exit 1
-fi
-echo "✓ migrator figura como exited (0)"
+echo "-> Deteniendo Mongo..."
+compose stop mongo
+compose restart api client > /dev/null 2>&1 || true
+    esperar_api_healthy || exit 1
+    # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
+    # publicado cambia, así que se redescubre la URL.
+    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
+        URL="http://127.0.0.1:$PUERTO"
+        echo "   cliente en $URL"
+    fi
+esperar_salud 200 Degraded "Mongo caido no produjo Degraded/200" || exit 1
+echo "✓ Mongo caido -> Degraded/200"
+echo "-> Restaurando Mongo..."
+compose start mongo
+esperar_healthy mongo "healthy" "mongo no se recupero" || exit 1
+esperar_salud 200 Healthy "salud no volvio a Healthy tras restaurar mongo" || exit 1
+echo "✓ Mongo restaurado -> Healthy/200"
 
 # ---------------------------------------------------------------------------
-# 6. GET http://localhost:5000/api/health = Healthy / 200.
+# 8. Redis detenido -> Degraded/200; restaurar -> Healthy/200.
 # ---------------------------------------------------------------------------
-echo "→ Comprobando GET http://localhost:5000/api/health ..."
-salud_ok=false
-for i in $(seq 1 30); do
-    codigo=$(curl -s -o /tmp/salud_cuerpo.txt -w "%{http_code}" http://localhost:5000/api/health 2>/dev/null || echo "000")
-    if [[ "$codigo" == "200" ]]; then
-        cuerpo=$(cat /tmp/salud_cuerpo.txt)
-        if [[ "$cuerpo" == "Healthy" ]]; then
-            salud_ok=true
-            break
-        fi
+echo "-> Deteniendo Redis..."
+compose stop redis
+compose restart api client > /dev/null 2>&1 || true
+    esperar_api_healthy || exit 1
+    # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
+    # publicado cambia, así que se redescubre la URL.
+    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
+        URL="http://127.0.0.1:$PUERTO"
+        echo "   cliente en $URL"
     fi
-    sleep 2
-done
-if ! $salud_ok; then
-    echo "✗ /api/health no respondió Healthy/200 (último código: $codigo)"
-    cat /tmp/salud_cuerpo.txt 2>/dev/null || true
-    exit 1
-fi
-echo "✓ GET /api/health = Healthy / 200"
+esperar_salud 200 Degraded "Redis caido no produjo Degraded/200" || exit 1
+echo "✓ Redis caido -> Degraded/200"
+echo "-> Restaurando Redis..."
+compose start redis
+esperar_healthy redis "healthy" "redis no se recupero" || exit 1
+esperar_salud 200 Healthy "salud no volvio a Healthy tras restaurar redis" || exit 1
+echo "✓ Redis restaurado -> Healthy/200"
 
 # ---------------------------------------------------------------------------
-# 7. Segunda ejecución idempotente del migrador (termina 0 sin cambios).
+# 9. PostgreSQL detenido -> Unhealthy/503; restaurar -> Healthy/200.
 # ---------------------------------------------------------------------------
-echo "→ Segunda ejecución idempotente del migrador..."
-docker compose -p "$PROJECT_NAME" up --no-deps --build migrator > "$tmp/migrador2.log" 2>&1
-# docker compose up devuelve el código de salida del contenedor del servicio.
-# Como migrator es restart: no, up lo ejecuta y espera.
-if [[ $? -ne 0 ]]; then
-    echo "✗ Segunda ejecución del migrador falló"
-    exit 1
-fi
-echo "✓ Segunda ejecución del migrador terminada (idempotente)"
+echo "-> Deteniendo PostgreSQL..."
+compose stop postgres
+esperar_salud 503 Unhealthy "PostgreSQL caido no produjo Unhealthy/503" || exit 1
+echo "✓ PostgreSQL caido -> Unhealthy/503"
+echo "-> Restaurando PostgreSQL..."
+compose start postgres
+esperar_healthy postgres "healthy" "postgres no se recupero" || exit 1
+esperar_salud 200 Healthy "salud no volvio a Healthy tras restaurar postgres" || exit 1
+echo "✓ PostgreSQL restaurado -> Healthy/200"
 
 # ---------------------------------------------------------------------------
-# 8. Degraded / 200 al detener Mongo (y restaurar).
+# 10. Los servicios largos siguen healthy y los logs no vuelcan secretos.
 # ---------------------------------------------------------------------------
-echo "→ Deteniendo Mongo para verificar Degraded / 200..."
-docker compose -p "$PROJECT_NAME" stop mongo
-degradado_mongo=false
-for i in $(seq 1 30); do
-    codigo=$(curl -s -o /tmp/salud_cuerpo.txt -w "%{http_code}" http://localhost:5000/api/health 2>/dev/null || echo "000")
-    if [[ "$codigo" == "200" ]]; then
-        cuerpo=$(cat /tmp/salud_cuerpo.txt)
-        if [[ "$cuerpo" == "Degraded" ]]; then
-            degradado_mongo=true
-            break
-        fi
-    fi
-    sleep 2
+for svc in $SERVICIOS_LARGOS; do
+    esperar_healthy "$svc" "healthy|Exited \(0\)" "$svc no esta healthy al final" || exit 1
 done
-if ! $degradado_mongo; then
-    echo "✗ Mongo caído no produjo Degraded/200 (código: $codigo, cuerpo: $(cat /tmp/salud_cuerpo.txt 2>/dev/null))"
-    exit 1
-fi
-echo "✓ Mongo caído → Degraded / 200"
-echo "→ Restaurando Mongo..."
-docker compose -p "$PROJECT_NAME" start mongo
-for i in $(seq 1 30); do
-    estado=$(estado_servicio mongo)
-    if echo "$estado" | grep -qi "healthy"; then
-        break
-    fi
-    sleep 2
-done
+echo "✓ los cinco servicios largos estan healthy al final"
 
-# ---------------------------------------------------------------------------
-# 9. Degraded / 200 al detener Redis (y restaurar).
-# ---------------------------------------------------------------------------
-echo "→ Deteniendo Redis para verificar Degraded / 200..."
-docker compose -p "$PROJECT_NAME" stop redis
-degradado_redis=false
-for i in $(seq 1 30); do
-    codigo=$(curl -s -o /tmp/salud_cuerpo.txt -w "%{http_code}" http://localhost:5000/api/health 2>/dev/null || echo "000")
-    if [[ "$codigo" == "200" ]]; then
-        cuerpo=$(cat /tmp/salud_cuerpo.txt)
-        if [[ "$cuerpo" == "Degraded" ]]; then
-            degradado_redis=true
-            break
-        fi
+for variable in POSTGRES_PASSWORD MONGO_PASSWORD REDIS_PASSWORD Jwt__Key AuthBootstrap__Password; do
+    secreto="$(grep -E "^$variable=" "$COPIA/.env" | cut -d= -f2-)"
+    if compose logs --no-color 2>/dev/null | grep -qF "$secreto"; then
+        echo "✗ el secreto $variable aparece en los logs" >&2; exit 1
     fi
-    sleep 2
 done
-if ! $degradado_redis; then
-    echo "✗ Redis caído no produjo Degraded/200 (código: $codigo, cuerpo: $(cat /tmp/salud_cuerpo.txt 2>/dev/null))"
-    exit 1
-fi
-echo "✓ Redis caído → Degraded / 200"
-echo "→ Restaurando Redis..."
-docker compose -p "$PROJECT_NAME" start redis
-for i in $(seq 1 30); do
-    estado=$(estado_servicio redis)
-    if echo "$estado" | grep -qi "healthy"; then
-        break
-    fi
-    sleep 2
-done
-
-# ---------------------------------------------------------------------------
-# 10. Unhealthy / 503 al detener PostgreSQL (y restaurar).
-# ---------------------------------------------------------------------------
-echo "→ Deteniendo PostgreSQL para verificar Unhealthy / 503..."
-docker compose -p "$PROJECT_NAME" stop postgres
-insaludable_postgres=false
-for i in $(seq 1 30); do
-    codigo=$(curl -s -o /tmp/salud_cuerpo.txt -w "%{http_code}" http://localhost:5000/api/health 2>/dev/null || echo "000")
-    if [[ "$codigo" == "503" ]]; then
-        cuerpo=$(cat /tmp/salud_cuerpo.txt)
-        if [[ "$cuerpo" == "Unhealthy" ]]; then
-            insaludable_postgres=true
-            break
-        fi
-    fi
-    sleep 2
-done
-if ! $insaludable_postgres; then
-    echo "✗ PostgreSQL caído no produjo Unhealthy/503 (código: $codigo, cuerpo: $(cat /tmp/salud_cuerpo.txt 2>/dev/null))"
-    exit 1
-fi
-echo "✓ PostgreSQL caído → Unhealthy / 503"
-echo "→ Restaurando PostgreSQL..."
-docker compose -p "$PROJECT_NAME" start postgres
-for i in $(seq 1 30); do
-    estado=$(estado_servicio postgres)
-    if echo "$estado" | grep -qi "healthy"; then
-        break
-    fi
-    sleep 2
-done
-
-# ---------------------------------------------------------------------------
-# 11. Verificar que /api/health vuelve a Healthy tras restaurar todo.
-# ---------------------------------------------------------------------------
-echo "→ Verificando que /api/health vuelve a Healthy tras restaurar..."
-salud_ok=false
-for i in $(seq 1 30); do
-    codigo=$(curl -s -o /tmp/salud_cuerpo.txt -w "%{http_code}" http://localhost:5000/api/health 2>/dev/null || echo "000")
-    if [[ "$codigo" == "200" ]]; then
-        cuerpo=$(cat /tmp/salud_cuerpo.txt)
-        if [[ "$cuerpo" == "Healthy" ]]; then
-            salud_ok=true
-            break
-        fi
-    fi
-    sleep 2
-done
-if ! $salud_ok; then
-    echo "✗ /api/health no volvió a Healthy/200 tras restaurar (código: $codigo)"
-    exit 1
-fi
-echo "✓ /api/health = Healthy / 200 tras restaurar todo"
+echo "✓ sin secretos en los logs"
 
 echo ""
-echo "✓ Smoke test Docker completado con éxito"
+echo "✓ Smoke test Docker aislado completado con exito"

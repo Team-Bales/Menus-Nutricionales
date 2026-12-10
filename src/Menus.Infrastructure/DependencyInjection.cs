@@ -129,6 +129,8 @@ public static class DependencyInjection
             services.AddScoped<IFichasNutricionales, SinFichasNutricionales>();
             // Y la ficha no se puede leer ni escribir: 503 (#283).
             services.AddSingleton<IAlmacenDeFichas, SinAlmacenDeFichas>();
+            // Ping nulo: sin Mongo el health check de Mongo reporta Degraded sin fallar al resolver.
+            services.AddSingleton<IMongoPing, NullMongoPing>();
         }
 
         // Redis (caché de disponibilidad calórica y valoraciones recientes, ADR-005), solo si hay cadena de
@@ -147,6 +149,8 @@ public static class DependencyInjection
         else
         {
             services.AddSingleton<ICache, CacheNula>();
+            // Ping nulo: sin Redis el health check de Redis reporta Degraded sin fallar al resolver.
+            services.AddSingleton<IRedisPing, NullRedisPing>();
         }
 
         // IA (#323): adaptador OpenAI-compatible y feature flag. Con Habilitada=false no se crea ningún cliente

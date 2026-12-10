@@ -155,7 +155,7 @@ public sealed class FormularioNutricionistaTests : BunitContext
     public void Si_no_cargan_las_especialidades_muestra_el_aviso_y_no_el_formulario()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa
+        Services.AgregarCatalogo(new CatalogoApiFalsa
         {
             ErrorAlCargarNomencladores = new ApiException(HttpStatusCode.InternalServerError, "No se pudieron cargar las especialidades."),
         });
@@ -171,7 +171,7 @@ public sealed class FormularioNutricionistaTests : BunitContext
     {
         var catalogo = new CatalogoApiPendiente();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(catalogo);
+        Services.AgregarCatalogo(catalogo);
 
         var cut = Render<FormularioNutricionista>();
 
@@ -214,7 +214,7 @@ public sealed class FormularioNutricionistaTests : BunitContext
     public void Sin_servidor_al_cargar_las_especialidades_muestra_el_aviso_de_conexion()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { ErrorAlCargarNomencladores = new HttpRequestException("Failed to fetch") });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { ErrorAlCargarNomencladores = new HttpRequestException("Failed to fetch") });
 
         var cut = Render<FormularioNutricionista>();
 
@@ -262,7 +262,7 @@ public sealed class FormularioNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         return api;
     }
 

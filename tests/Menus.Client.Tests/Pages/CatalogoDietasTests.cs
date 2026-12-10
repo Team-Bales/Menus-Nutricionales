@@ -18,7 +18,7 @@ public sealed class CatalogoDietasTests : BunitContext
     [Fact]
     public void Muestra_los_datos_de_la_dieta_y_sus_conteos()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<CatalogoDietas>();
 
@@ -34,7 +34,7 @@ public sealed class CatalogoDietasTests : BunitContext
     public void Filtrar_envia_el_programa_elegido_y_vuelve_a_la_primera_pagina()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoDietas>();
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -54,7 +54,7 @@ public sealed class CatalogoDietasTests : BunitContext
     [Fact]
     public void Ver_detalle_navega_a_la_dieta_elegida()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<CatalogoDietas>();
@@ -70,7 +70,7 @@ public sealed class CatalogoDietasTests : BunitContext
     public void Limpiar_quita_el_filtro_y_recarga_la_primera_pagina()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoDietas>();
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -90,7 +90,7 @@ public sealed class CatalogoDietasTests : BunitContext
     public void Paginacion_avanza_y_retrocede_entre_paginas()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoDietas>();
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -110,7 +110,7 @@ public sealed class CatalogoDietasTests : BunitContext
     [Fact]
     public void Sin_dietas_muestra_el_estado_vacio()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Dietas = [] });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { Dietas = [] });
 
         var cut = Render<CatalogoDietas>();
 
@@ -124,7 +124,7 @@ public sealed class CatalogoDietasTests : BunitContext
         {
             Dietas = [new(Guid.NewGuid(), "Dieta sin programa", Guid.NewGuid(), 0, 0)]
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoDietas>();
 
@@ -138,7 +138,7 @@ public sealed class CatalogoDietasTests : BunitContext
     [Fact]
     public void Error_al_cargar_las_dietas_se_muestra_de_forma_legible()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa
+        Services.AgregarCatalogo(new CatalogoApiFalsa
         {
             ErrorAlCargarDieta = ErrorDePrueba.Conflicto("No se pudieron cargar las dietas.")
         });
@@ -155,7 +155,7 @@ public sealed class CatalogoDietasTests : BunitContext
         {
             ErrorAlCargarNomencladores = ErrorDePrueba.Conflicto("No se pudieron cargar los programas.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoDietas>();
 
@@ -166,7 +166,7 @@ public sealed class CatalogoDietasTests : BunitContext
     [Fact]
     public void El_admin_tiene_el_enlace_a_nueva_dieta()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<CatalogoDietas>();
 

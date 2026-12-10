@@ -13,7 +13,7 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas del componente reutilizable de confección manual de menús (#393).</summary>
 public sealed class ConfeccionarMenuManualTests : BunitContext
 {
-    private void Servicios(IAdministracionApi administracion, ICatalogoApi catalogo, IMenusApi api, bool conEntidad = true)
+    private void Servicios(IAdministracionApi administracion, CatalogoApiFalsa catalogo, IMenusApi api, bool conEntidad = true)
     {
         var claims = new List<Claim> { new(ClaimTypes.Role, RolesDeUsuario.Nutricionista) };
         if (conEntidad)
@@ -24,7 +24,7 @@ public sealed class ConfeccionarMenuManualTests : BunitContext
         var usuario = new ClaimsPrincipal(new ClaimsIdentity(claims, "prueba"));
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoDeAutenticacionFalso(usuario));
         Services.AddSingleton(administracion);
-        Services.AddSingleton(catalogo);
+        Services.AgregarCatalogo(catalogo);
         Services.AddSingleton(api);
     }
 

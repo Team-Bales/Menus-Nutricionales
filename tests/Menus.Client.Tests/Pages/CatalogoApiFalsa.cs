@@ -5,10 +5,10 @@ using Menus.Client.Services;
 namespace Menus.Client.Tests.Pages;
 
 /// <summary>
-/// Falso de <see cref="ICatalogoApi"/> para las pruebas bUnit de las páginas del catálogo (issue #65): datos fijos
+/// Falso de <see cref="INomencladoresApi"/> y demás contratos de recurso para las pruebas bUnit de las páginas del catálogo (issue #65): datos fijos
 /// configurables y errores inyectables, sin levantar servidor.
 /// </summary>
-internal sealed class CatalogoApiFalsa : ICatalogoApi
+internal sealed class CatalogoApiFalsa : INomencladoresApi, IDietasApi, IRestriccionesApi, IAlimentosApi, IPlatosApi, IFichasNutricionalesApi
 {
     public static readonly Guid Grupo = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid Tipo = Guid.Parse("22222222-2222-2222-2222-222222222222");

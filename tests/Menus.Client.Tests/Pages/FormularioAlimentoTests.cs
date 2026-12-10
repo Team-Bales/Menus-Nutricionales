@@ -28,7 +28,7 @@ public sealed class FormularioAlimentoTests : BunitContext
         // RS-02: la API rechazaría el guardado; se avisa antes de que lo intente.
         _autorizacion.SetClaims([new Claim(ClaimsDeSesion.EntidadId, Guid.NewGuid().ToString())]);
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
 
@@ -43,7 +43,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Nuevo_crea_el_alimento_con_la_clasificacion_elegida_y_vuelve_al_listado()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
@@ -68,7 +68,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Nuevo_no_envia_nada_si_falta_elegir_un_grupo()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -84,7 +84,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Editar_precarga_la_clasificacion_del_alimento_y_no_permite_cambiar_el_nombre()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
 
@@ -101,7 +101,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Editar_actualiza_la_clasificacion_y_vuelve_al_listado()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
@@ -122,7 +122,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_guardar()
     {
         var api = new CatalogoApiFalsa { ErrorAlGuardar = ErrorDePrueba.Conflicto("El nombre ya existe.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -142,7 +142,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_cargar_el_alimento()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarAlimento = ErrorDePrueba.Conflicto("No se pudo cargar.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
 
@@ -153,7 +153,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Cancelar_vuelve_al_listado_sin_guardar()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
@@ -169,7 +169,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Muestra_el_estado_de_carga_hasta_que_llegan_los_nomencladores()
     {
         var api = new CatalogoApiPendiente();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
 
@@ -192,7 +192,7 @@ public sealed class FormularioAlimentoTests : BunitContext
                 new JsonObject { ["horno"] = 180 },
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
         cut.WaitForElement("#nombre");
@@ -209,7 +209,7 @@ public sealed class FormularioAlimentoTests : BunitContext
     public void Editar_alimento_no_muestra_ficha_en_alta()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -231,7 +231,7 @@ public sealed class FormularioAlimentoTests : BunitContext
                 new JsonObject { ["horno"] = 180 },
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
         cut.WaitForElement("#nombre");

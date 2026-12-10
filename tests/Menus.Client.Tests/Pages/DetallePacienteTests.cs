@@ -228,7 +228,7 @@ public sealed class DetallePacienteTests : BunitContext
     {
         ComoAdmin();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Dietas = [] });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { Dietas = [] });
         Services.AddSingleton<IMenusApi>(new MenusApiFalsa());
         Services.AddSingleton<IValoracionesApi>(new ValoracionesApiFalsa());
 
@@ -277,7 +277,7 @@ public sealed class DetallePacienteTests : BunitContext
     private void Servicios(AdministracionApiFalsa api, MenusApiFalsa? menus = null, ValoracionesApiFalsa? valoraciones = null)
     {
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.AddSingleton<IMenusApi>(menus ?? new MenusApiFalsa());
         Services.AddSingleton<IValoracionesApi>(valoraciones ?? new ValoracionesApiFalsa());
         // MenusDelPaciente (renderizado por DetallePaciente) depende de TimeProvider desde el #473.

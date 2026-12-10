@@ -2,7 +2,7 @@
     Parámetros: Id del ítem, clase (alimento o plato) y NutricionistaId (descriptor).
     La edición solo está abierta al nutricionista cuya entidad_id coincide con NutricionistaId.
     Lee la ficha tras recibir un Id no vacío; su 404 significa "sin ficha", no ítem inexistente. *@
-@inject ICatalogoApi Api
+@inject IFichasNutricionalesApi Api
 @inject AuthenticationStateProvider Autenticacion
 @using System.Globalization
 @using FichaNutricionalRecord = Menus.Client.Catalogo.FichaNutricional

@@ -4,7 +4,8 @@
    Debajo, su disponibilidad calórica (R1, #395), que se recalcula al cambiar grupos o restricciones. *@
 @page "/catalogo/dietas/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
-@inject ICatalogoApi Api
+@inject IDietasApi Dietas
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>Detalle de dieta</PageTitle>
@@ -127,10 +128,10 @@ else
         _error = null;
         try
         {
-            _grupos = await Api.ListarGruposAsync();
-            _restricciones = await Api.ListarRestriccionesAsync();
-            _programas = await Api.ListarProgramasAsync();
-            _dieta = await Api.ObtenerDietaAsync(Id);
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _restricciones = await Nomencladores.ListarRestriccionesAsync();
+            _programas = await Nomencladores.ListarProgramasAsync();
+            _dieta = await Dietas.ObtenerDietaAsync(Id);
         }
         catch (ApiException ex)
         {
@@ -141,20 +142,20 @@ else
     private async Task AgregarGrupo()
     {
         if (_nuevoGrupo.GrupoNutricionalId == Guid.Empty) { _error = "Selecciona un grupo nutricional."; return; }
-        await CambiarGruposORestricciones(() => Api.AgregarGrupoDietaAsync(Id, _nuevoGrupo));
+        await CambiarGruposORestricciones(() => Dietas.AgregarGrupoDietaAsync(Id, _nuevoGrupo));
         _nuevoGrupo = new();
     }
 
-    private Task QuitarGrupo(Guid grupoId) => CambiarGruposORestricciones(() => Api.QuitarGrupoDietaAsync(Id, grupoId));
+    private Task QuitarGrupo(Guid grupoId) => CambiarGruposORestricciones(() => Dietas.QuitarGrupoDietaAsync(Id, grupoId));
 
     private async Task AgregarRestriccion()
     {
         if (_nuevaRestriccion == Guid.Empty) { _error = "Selecciona una restricción alimentaria."; return; }
-        await CambiarGruposORestricciones(() => Api.AgregarRestriccionDietaAsync(Id, _nuevaRestriccion));
+        await CambiarGruposORestricciones(() => Dietas.AgregarRestriccionDietaAsync(Id, _nuevaRestriccion));
         _nuevaRestriccion = Guid.Empty;
     }
 
-    private Task QuitarRestriccion(Guid restriccionId) => CambiarGruposORestricciones(() => Api.QuitarRestriccionDietaAsync(Id, restriccionId));
+    private Task QuitarRestriccion(Guid restriccionId) => CambiarGruposORestricciones(() => Dietas.QuitarRestriccionDietaAsync(Id, restriccionId));
 
     /// <summary>Aplica el cambio y, si la API lo acepta, pide de nuevo la disponibilidad calórica.</summary>
     private async Task CambiarGruposORestricciones(Func<Task> accion)
@@ -192,7 +193,7 @@ else
         var edicion = _edicion!;
         await EjecutarYRecargar(async () =>
         {
-            await Api.ActualizarDietaAsync(Id, edicion);
+            await Dietas.ActualizarDietaAsync(Id, edicion);
             _edicion = null;
         });
         _guardando = false;
@@ -217,7 +218,7 @@ else
         _error = null;
         try
         {
-            await Api.EliminarDietaAsync(Id);
+            await Dietas.EliminarDietaAsync(Id);
             Navegacion.NavigateTo("/catalogo/dietas");
         }
         catch (ApiException ex)

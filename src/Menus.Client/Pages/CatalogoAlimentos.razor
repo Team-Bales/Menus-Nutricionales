@@ -4,7 +4,8 @@
    Eliminar pide confirmación en la fila siguiente a la del alimento. *@
 @page "/catalogo/alimentos"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
-@inject ICatalogoApi Api
+@inject IAlimentosApi Alimentos
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider Autenticacion
 
@@ -143,9 +144,9 @@ else if (_pagina is not null)
     {
         try
         {
-            _grupos = await Api.ListarGruposAsync();
-            _tipos = await Api.ListarTiposPreparacionAsync();
-            _niveles = await Api.ListarNivelesCaloricosAsync();
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _tipos = await Nomencladores.ListarTiposPreparacionAsync();
+            _niveles = await Nomencladores.ListarNivelesCaloricosAsync();
         }
         catch (ApiException ex)
         {
@@ -164,7 +165,7 @@ else if (_pagina is not null)
         _error = null;
         try
         {
-            _pagina = await Api.ListarAlimentosAsync(_grupo, _tipo, _nivel, page, 10);
+            _pagina = await Alimentos.ListarAlimentosAsync(_grupo, _tipo, _nivel, page, 10);
         }
         catch (ApiException ex)
         {
@@ -204,7 +205,7 @@ else if (_pagina is not null)
         _error = null;
         try
         {
-            await Api.EliminarAlimentoAsync(alimento.Id);
+            await Alimentos.EliminarAlimentoAsync(alimento.Id);
             await CargarPagina(_pagina?.Page ?? 1);
             if (_pagina is { Data.Count: 0, Page: > 1 })
             {

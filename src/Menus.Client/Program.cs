@@ -1,4 +1,5 @@
 using Menus.Client;
+using Menus.Client.Inicio;
 using Menus.Client.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
@@ -39,12 +40,20 @@ builder.Services.AddScoped(sp => ClienteHttpDeApi.Crear(
     new HttpClientHandler(),
     new Uri(apiBaseUrl, UriKind.Absolute)));
 // Clientes tipados de la API que usan las páginas.
-builder.Services.AddScoped<ICatalogoApi, CatalogoApi>();
+builder.Services.AddScoped<INomencladoresApi, NomencladoresApi>();
+builder.Services.AddScoped<IDietasApi, DietasApi>();
+builder.Services.AddScoped<IRestriccionesApi, RestriccionesApi>();
+builder.Services.AddScoped<IAlimentosApi, AlimentosApi>();
+builder.Services.AddScoped<IPlatosApi, PlatosApi>();
+builder.Services.AddScoped<IFichasNutricionalesApi, FichasNutricionalesApi>();
 builder.Services.AddScoped<IAdministracionApi, AdministracionApi>();
 builder.Services.AddScoped<IAutenticacionApi, AutenticacionApi>();
 builder.Services.AddScoped<IReportesApi, ReportesApi>();
 builder.Services.AddScoped<IPanelPacienteApi, PanelPacienteApi>();
 builder.Services.AddScoped<IInicioApi, InicioApi>();
+builder.Services.AddScoped<IPendientesApi, PendientesApi>();
+builder.Services.AddScoped<IAlmacenDeVistos, AlmacenDeVistos>();
+builder.Services.AddScoped<ColaDePendientes>();
 builder.Services.AddScoped<IMenusApi, MenusApi>();
 builder.Services.AddScoped<IAsistenteIAApi, AsistenteIAApi>();
 builder.Services.AddScoped<IValoracionesApi, ValoracionesApi>();

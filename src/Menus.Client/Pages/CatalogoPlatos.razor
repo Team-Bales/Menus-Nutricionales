@@ -5,7 +5,8 @@
    a la del plato. *@
 @page "/catalogo/platos"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
-@inject ICatalogoApi Api
+@inject INomencladoresApi Nomencladores
+@inject IPlatosApi Platos
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider Autenticacion
 
@@ -72,9 +73,9 @@ else if (_pagina is not null)
         _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
-            _grupos = await Api.ListarGruposAsync();
-            _tipos = await Api.ListarTiposPreparacionAsync();
-            _niveles = await Api.ListarNivelesCaloricosAsync();
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _tipos = await Nomencladores.ListarTiposPreparacionAsync();
+            _niveles = await Nomencladores.ListarNivelesCaloricosAsync();
         }
         catch (ApiException ex) { _error = ex.Message; }
         await CargarPagina(1);
@@ -91,7 +92,7 @@ else if (_pagina is not null)
         _error = null;
         try
         {
-            _pagina = await Api.ListarPlatosAsync(_grupo, _tipo, _nivel, page, 10);
+            _pagina = await Platos.ListarPlatosAsync(_grupo, _tipo, _nivel, page, 10);
         }
         catch (ApiException ex)
         {
@@ -117,7 +118,7 @@ else if (_pagina is not null)
         _error = null;
         try
         {
-            await Api.EliminarPlatoAsync(plato.Id);
+            await Platos.EliminarPlatoAsync(plato.Id);
             await CargarPagina(_pagina?.Page ?? 1);
             if (_pagina is { Data.Count: 0, Page: > 1 })
             {

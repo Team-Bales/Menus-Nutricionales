@@ -25,7 +25,7 @@ public sealed class FormularioPlatoTests : BunitContext
     {
         // RS-02: la API rechazaría el guardado; se avisa antes de que lo intente.
         _autorizacion.SetClaims([new Claim(ClaimsDeSesion.EntidadId, Guid.NewGuid().ToString())]);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -39,7 +39,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Nuevo_crea_el_plato_con_la_clasificacion_y_el_ingrediente_elegidos()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
@@ -72,7 +72,7 @@ public sealed class FormularioPlatoTests : BunitContext
     {
         // #516: el aviso salía en inglés («The Cantidad field must be a number.»).
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -98,7 +98,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Agregar_y_quitar_fila_de_ingrediente_cambia_la_cantidad_de_filas()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -116,7 +116,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void No_envia_nada_si_los_ingredientes_tienen_un_alimento_repetido()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -140,7 +140,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Nuevo_con_cantidad_no_numerica_no_crea_el_plato_y_muestra_el_aviso_en_espanol()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -165,7 +165,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Editar_precarga_la_clasificacion_y_no_muestra_ingredientes_iniciales()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -181,7 +181,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Editar_actualiza_la_clasificacion_sin_pedir_ingredientes()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
@@ -201,7 +201,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_cargar_los_alimentos_disponibles()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarAlimento = ErrorDePrueba.Conflicto("No se pudieron cargar los alimentos.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
 
@@ -212,7 +212,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_guardar()
     {
         var api = new CatalogoApiFalsa { ErrorAlGuardar = ErrorDePrueba.Conflicto("No se pudo crear el plato.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
         cut.WaitForElement("#nombre");
@@ -234,7 +234,7 @@ public sealed class FormularioPlatoTests : BunitContext
     public void Muestra_el_estado_de_carga_hasta_que_llegan_los_datos()
     {
         var api = new CatalogoApiPendiente();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<FormularioPlato>(ps => ps.Add(p => p.Id, null));
 

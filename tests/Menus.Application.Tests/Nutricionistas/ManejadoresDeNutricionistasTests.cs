@@ -368,6 +368,24 @@ public sealed class ManejadoresDeNutricionistasTests
     }
 
     [Fact]
+    public async Task RetirarRolJefe_conserva_los_dictamenes_que_el_jefe_registro_antes()
+    {
+        var jefe = _banco.Agregar("Ana", esJefe: true);
+        var dieta = _dietas.Agregar("Dieta renal");
+        _dietas.CrearMenu(dieta.Id);
+        var menu = _dietas.Menus.Single();
+        menu.Aprobar(jefe.Id, DateTime.UtcNow);
+        var handler = new RetirarRolJefeHandler(_banco.NutricionistasRepo, _banco.UnidadDeTrabajo);
+
+        await handler.HandleAsync(new RetirarRolJefeCommand(jefe.Id), CancellationToken.None);
+
+        Assert.False(jefe.EsJefe);
+        Assert.NotNull(menu.Validacion);
+        Assert.Equal(jefe.Id, menu.Validacion!.NutricionistaId);
+        Assert.True(menu.EsFinal);
+    }
+
+    [Fact]
     public async Task RetirarRolJefe_un_nutricionista_que_no_existe_da_404()
     {
         var handler = new RetirarRolJefeHandler(_banco.NutricionistasRepo, _banco.UnidadDeTrabajo);

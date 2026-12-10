@@ -61,7 +61,7 @@ public abstract class ItemAlimentario : Entity<Guid>
         DatoInvalidoException.SiVacio(nombre);
         ExigirCatalogo(tipoPreparacionId, nivelCaloricoId);
 
-        Nombre = nombre;
+        Nombre = NormalizarNombre(nombre);
         GrupoNutricionalId = grupoNutricionalId;
         TipoPreparacionId = tipoPreparacionId;
         NivelCaloricoId = nivelCaloricoId;
@@ -69,7 +69,21 @@ public abstract class ItemAlimentario : Entity<Guid>
     }
 
     /// <summary>Nombre del ítem (no vacío; único entre alimentos y platos, RC-01).</summary>
+    /// <remarks>Se guarda normalizado: sin espacios al principio ni al final y con un solo espacio entre palabras.</remarks>
     public string Nombre { get; }
+
+    /// <summary>
+    /// Normaliza el nombre de un ítem: recorta los extremos y reduce cada racha de espacios (incluidos tabuladores
+    /// y saltos de línea) a un solo espacio.
+    /// </summary>
+    /// <param name="nombre">Nombre tal como llega del formulario o de la API.</param>
+    /// <returns>El nombre normalizado.</returns>
+    /// <exception cref="ArgumentNullException">Si <paramref name="nombre"/> es nulo.</exception>
+    public static string NormalizarNombre(string nombre)
+    {
+        ArgumentNullException.ThrowIfNull(nombre);
+        return string.Join(' ', nombre.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
 
     /// <summary>FK → GrupoNutricional (relación <c>Pertenece</c>).</summary>
     public Guid GrupoNutricionalId { get; private set; }

@@ -6,7 +6,8 @@
 @page "/catalogo/alimentos/nuevo"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/alimentos/{Id:guid}/editar"
-@inject ICatalogoApi Api
+@inject IAlimentosApi Alimentos
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider Autenticacion
 
@@ -104,12 +105,12 @@ else
         _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
-            _grupos = await Api.ListarGruposAsync();
-            _tipos = await Api.ListarTiposPreparacionAsync();
-            _niveles = await Api.ListarNivelesCaloricosAsync();
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _tipos = await Nomencladores.ListarTiposPreparacionAsync();
+            _niveles = await Nomencladores.ListarNivelesCaloricosAsync();
             if (Id is Guid id)
             {
-                var alimento = await Api.ObtenerAlimentoAsync(id);
+                var alimento = await Alimentos.ObtenerAlimentoAsync(id);
                 _formulario.Nombre = alimento.Nombre;
                 _formulario.GrupoNutricionalId = alimento.GrupoNutricionalId;
                 _formulario.TipoPreparacionId = alimento.TipoPreparacionId;
@@ -136,11 +137,11 @@ else
         {
             if (Id is Guid id)
             {
-                await Api.ActualizarAlimentoAsync(id, _formulario);
+                await Alimentos.ActualizarAlimentoAsync(id, _formulario);
             }
             else
             {
-                await Api.CrearAlimentoAsync(_formulario);
+                await Alimentos.CrearAlimentoAsync(_formulario);
             }
 
             Volver();

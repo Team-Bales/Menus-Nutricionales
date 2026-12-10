@@ -21,7 +21,7 @@ public sealed class FichaNutricionalAjustesTests : BunitContext
 
     private IRenderedComponent<FichaComponent> Editar(CatalogoApiFalsa api)
     {
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         AddAuthorization().SetAuthorized("nutricionista@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
             .SetClaims([new Claim("entidad_id", Descriptor.ToString())]);
 

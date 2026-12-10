@@ -51,6 +51,7 @@ public sealed class AutorizacionEnLaApiTests
         ["GET api/health"] = Anonimo,
 
         ["GET api/inicio/resumen"] = Autenticado,
+        ["GET api/inicio/pendientes"] = Autenticado,
 
         ["GET api/alimentos"] = Autenticado,
         ["GET api/alimentos/{id:guid}"] = Autenticado,

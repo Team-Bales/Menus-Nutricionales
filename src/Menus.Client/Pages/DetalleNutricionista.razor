@@ -4,7 +4,8 @@
 @page "/admin/nutricionistas/{Id:guid}"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
 @inject IAdministracionApi Api
-@inject ICatalogoApi Catalogo
+@inject IDietasApi Dietas
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>Detalle de nutricionista</PageTitle>
@@ -39,7 +40,7 @@ else { <EstadoDeCarga Texto="Cargando nutricionista…" /> }
     private async Task Cargar()
     {
         _error = null;
-        try { _especialidades = await Catalogo.ListarEspecialidadesAsync(); _dietas = await Catalogo.ListarTodasLasDietasAsync(); _nutricionista = await Api.ObtenerNutricionistaAsync(Id); }
+        try { _especialidades = await Nomencladores.ListarEspecialidadesAsync(); _dietas = await Dietas.ListarTodasLasDietasAsync(); _nutricionista = await Api.ObtenerNutricionistaAsync(Id); }
         catch (ApiException ex) { _error = ex.Message; }
     }
 

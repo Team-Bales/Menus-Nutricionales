@@ -31,7 +31,7 @@ public sealed class DetalleAlimentoTests : BunitContext
                 new JsonObject { ["horno"] = 180 },
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
 
@@ -49,7 +49,7 @@ public sealed class DetalleAlimentoTests : BunitContext
     public void Muestra_el_error_si_falla_al_cargar_el_alimento()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarAlimento = ErrorDePrueba.Conflicto("No se pudo cargar el alimento.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
 
@@ -59,7 +59,7 @@ public sealed class DetalleAlimentoTests : BunitContext
     [Fact]
     public void Volver_navega_al_listado_de_alimentos()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
@@ -74,7 +74,7 @@ public sealed class DetalleAlimentoTests : BunitContext
     public void El_detalle_del_alimento_pone_su_nombre_en_el_titulo_y_un_guion_si_falta_un_nomenclador()
     {
         AddAuthorization().SetAuthorized("admin@centro.test").SetRoles(RolesDeUsuario.Admin);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Grupos = [] });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { Grupos = [] });
 
         var cut = Render<DetalleAlimento>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.AlimentoId));
 

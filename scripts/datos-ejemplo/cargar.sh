@@ -5,11 +5,15 @@
 # y las migraciones aplicadas (el servicio `migrator` termina 0; ver README).
 # Lee credenciales y bases del archivo de variables (por defecto ../../.env).
 # Variables opcionales:
-#   ENV_FILE    otro archivo de variables (por defecto, ../../.env)
+#   ENV_FILE         otro archivo de variables (por defecto, ../../.env)
+#   CONTENEDOR_POSTGRES   ID/nombre explícito del contenedor de postgres (flujo E2E de run.sh).
+#   CONTENEDOR_MONGO      ID/nombre explícito del contenedor de mongo (flujo E2E de run.sh).
 #
-# No usa nombres fijos de contenedor ni CONTENEDOR_*: resuelve los IDs de los
-# servicios `postgres` y `mongo` con `docker compose ps -q`, de modo que funciona
-# con cualquier COMPOSE_PROJECT_NAME.
+# Si CONTENEDOR_POSTGRES / CONTENEDOR_MONGO están definidos se usan como
+# IDs/nombres explícitos (contrato de scripts/e2e/run.sh). Si no, se resuelve
+# cada servicio con `docker compose --env-file "$ENV_FILE" ps -q postgres|mongo`
+# (flujo normal de Compose). Cada resolución debe producir exactamente un
+# contenedor, de lo contrario falla con un mensaje que no revela secretos.
 set -euo pipefail
 
 CARPETA="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,17 +31,31 @@ MONGO_USER="$(leer MONGO_USER)"
 MONGO_PASSWORD="$(leer MONGO_PASSWORD)"
 MONGO_DB="$(leer MONGO_DB)"
 
-# IDs dinamicos de Compose: sin container_name fijo ni overrides CONTENEDOR_*.
-ID_POSTGRES="$(docker compose --env-file "$ENV_FILE" ps -q postgres)"
-ID_MONGO="$(docker compose --env-file "$ENV_FILE" ps -q mongo)"
-if [[ -z "$ID_POSTGRES" ]]; then
-    echo "No se encontro el contenedor del servicio postgres. Levante el stack con docker compose." >&2
-    exit 1
-fi
-if [[ -z "$ID_MONGO" ]]; then
-    echo "No se encontro el contenedor del servicio mongo. Levante el stack con docker compose." >&2
-    exit 1
-fi
+# Resuelve el contenedor de un servicio: si la variable CONTENEDOR_* está
+# definida se usa como ID/nombre explícito (flujo E2E de run.sh); en caso
+# contrario se resuelve con `docker compose ps -q` (flujo normal de Compose).
+# Cada resolución debe producir exactamente un contenedor.
+resolver_contenedor() {
+    local servicio="$1" variable="$2" id n
+    if [[ -n "${!variable:-}" ]]; then
+        id="${!variable}"
+    else
+        id="$(docker compose --env-file "$ENV_FILE" ps -q "$servicio")"
+    fi
+    if [[ -z "$id" ]]; then
+        echo "No se encontro exactamente un contenedor para el servicio '$servicio'. Levante el stack con docker compose." >&2
+        exit 1
+    fi
+    n="$(printf '%s\n' "$id" | grep -c .)"
+    if [[ "$n" -ne 1 ]]; then
+        echo "Se espero exactamente un contenedor para '$servicio' pero se resolvieron $n." >&2
+        exit 1
+    fi
+    printf '%s\n' "$id"
+}
+
+ID_POSTGRES="$(resolver_contenedor postgres CONTENEDOR_POSTGRES)"
+ID_MONGO="$(resolver_contenedor mongo CONTENEDOR_MONGO)"
 
 echo "PostgreSQL ($ID_POSTGRES, base $POSTGRES_DB)"
 if ! docker exec "$ID_POSTGRES" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc \

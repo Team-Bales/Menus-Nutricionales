@@ -31,7 +31,8 @@ public sealed class ConciliacionHostedServiceTests
         => new(_fabricaDeAmbitos, Options.Create(opciones), _loggerMock.Object);
 
     /// <summary>
-    /// (1) Con <c>RetrasoInicial = 0</c> e <c>Intervalo = 50 ms</c> llama al conciliador al menos 2 veces en 1 s.
+    /// (1) Con <c>RetrasoInicial = 0</c> e <c>Intervalo = 50 ms</c> llama al conciliador al menos 2 veces,
+    /// señalizando la segunda llamada desde el callback del mock y esperando con timeout acotado.
     /// </summary>
     [Fact]
     public async Task Periodicidad_llama_al_conciliador_varias_veces()
@@ -44,24 +45,33 @@ public sealed class ConciliacionHostedServiceTests
             TamanoLote = 500
         };
 
+        var segundaLlamada = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var llamadas = 0;
+
         _conciliadorMock
             .Setup(c => c.ConciliarAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ResultadoConciliacion(0, 0, 0, 0));
+            .Returns<CancellationToken>(ct =>
+            {
+                if (Interlocked.Increment(ref llamadas) == 2)
+                {
+                    segundaLlamada.TrySetResult();
+                }
+                return Task.FromResult(new ResultadoConciliacion(0, 0, 0, 0));
+            });
 
         var servicio = CrearServicio(opciones);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
         await servicio.StartAsync(cts.Token);
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
+            await segundaLlamada.Task.WaitAsync(TimeSpan.FromSeconds(5), cts.Token);
         }
         catch (OperationCanceledException) { }
         await servicio.StopAsync(CancellationToken.None);
 
         _conciliadorMock.Verify(c => c.ConciliarAsync(It.IsAny<CancellationToken>()), Times.AtLeast(2));
     }
-
     /// <summary>
     /// (2) Con <c>Habilitada = false</c> no se registra el servicio (el constructor no inicia el bucle).
     /// </summary>

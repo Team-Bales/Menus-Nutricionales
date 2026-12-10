@@ -51,6 +51,33 @@ public sealed class PanelPacienteTests : BunitContext
     }
 
     [Fact]
+    public void Muestra_ninguna_cuando_el_paciente_no_tiene_dietas()
+    {
+        var api = new PanelPacienteApiFalsa();
+        Servicios(api, administracion: AdministracionConDietas());
+
+        var cut = Render<PanelPacientePage>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Dietas: Ninguna", cut.Markup));
+    }
+
+    [Fact]
+    public void Oculta_el_resumen_mientras_carga_el_perfil()
+    {
+        var pausa = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var administracion = AdministracionConDietas((DietaBasal, "Dieta basal"));
+        administracion.PausaAlObtenerPaciente = pausa;
+        Servicios(new PanelPacienteApiFalsa(), administracion: administracion);
+
+        var cut = Render<PanelPacientePage>();
+
+        Assert.Empty(cut.FindAll("#resumen-paciente"));
+
+        pausa.SetResult();
+        cut.WaitForAssertion(() => Assert.Contains("Sala: Sala", cut.Markup));
+    }
+
+    [Fact]
     public void Sin_entidad_id_avisa_y_no_consulta()
     {
         var api = new PanelPacienteApiFalsa();

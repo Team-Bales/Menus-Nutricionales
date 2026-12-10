@@ -28,12 +28,9 @@ else
             <div class="eyebrow">Mi atención</div>
             <h1 class="page-title">Mi información nutricional</h1>
             <p class="page-subtitle">Consulta tus menús asignados, consumo registrado y valoraciones.</p>
-            @if (_perfil is not null)
-            {
-                <p class="small text-muted mb-0" id="resumen-paciente">
-                    Sala: @_perfil.Sala.Nombre · Dietas: @(_dietas.Count == 0 ? "Ninguna" : string.Join(", ", _dietas.Select(d => d.Nombre)))
-                </p>
-            }
+            <p class="small text-muted mb-0" id="resumen-paciente">
+                Sala: @_perfil!.Sala.Nombre · Dietas: @(_dietas.Count == 0 ? "Ninguna" : string.Join(", ", _dietas.Select(d => d.Nombre)))
+            </p>
         </div>
         <div class="page-actions"><BotonExportarPdf /></div>
     </div>

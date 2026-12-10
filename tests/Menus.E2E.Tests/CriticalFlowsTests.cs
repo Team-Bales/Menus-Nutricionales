@@ -44,8 +44,17 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     {
         Directory.CreateDirectory(StorageDir);
         var storageStatePath = Path.Combine(StorageDir, $"{Guid.NewGuid():N}.json");
-        // actor sembrado (password null): MENUS_E2E_PASSWORD; cuenta creada en la prueba: su contraseña en memoria.
-        var context = await _auth.NewAuthenticatedContextAsync(email, password, storageStatePath);
+        IBrowserContext context;
+        if (password is null)
+        {
+            // Actor sembrado: MENUS_E2E_PASSWORD.
+            context = await _auth.NewAuthenticatedContextAsync(email, storageStatePath);
+        }
+        else
+        {
+            // Cuenta creada en la prueba: su contraseña generada en memoria.
+            context = await _auth.NewAuthenticatedContextAsync(email, password, storageStatePath);
+        }
         // El storageState contiene el JWT: solo se crea para cumplir el requisito de "storageState temporal por actor"
         // y se elimina de inmediato; el JWT viaja en localStorage, no en el archivo.
         try { File.Delete(storageStatePath); } catch { }
@@ -174,7 +183,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     [Fact]
     public async Task ConfeccionarMenuManualQuedaPendienteYSeRevisa()
     {
-        Guid menuId;
+        Guid menuId = Guid.Empty;
 
         await using var ctxJavier = await ContextForAsync("javier.hernandez@menus.demo");
         await RunAsync(ctxJavier, nameof(ConfeccionarMenuManualQuedaPendienteYSeRevisa), async () =>
@@ -205,8 +214,8 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     [Fact]
     public async Task RechazarMenuYConfeccionarReemplazo()
     {
-        Guid idOriginal;
-        Guid idReemplazo;
+        Guid idOriginal = Guid.Empty;
+        Guid idReemplazo = Guid.Empty;
 
         // 1. Javier crea un menú pendiente por confección manual y captura su id de la respuesta POST.
         await using var ctxJavier = await ContextForAsync("javier.hernandez@menus.demo");

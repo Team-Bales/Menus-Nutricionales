@@ -5,7 +5,7 @@
 @page "/admin/pacientes"
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IAdministracionApi Api
-@inject ICatalogoApi Catalogo
+@inject IDietasApi Dietas
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Navegacion
 
@@ -89,7 +89,7 @@ else if (_pagina is not null)
 
                 var propio = await Api.ObtenerNutricionistaAsync(nutricionistaId);
                 var autorizadas = propio.DietasAutorizadas.Select(d => d.DietaId).ToHashSet();
-                _dietas = [.. (await Catalogo.ListarTodasLasDietasAsync()).Where(d => autorizadas.Contains(d.Id))];
+                _dietas = [.. (await Dietas.ListarTodasLasDietasAsync()).Where(d => autorizadas.Contains(d.Id))];
                 if (_dietas.Count == 1)
                 {
                     _dietaId = _dietas[0].Id;
@@ -97,7 +97,7 @@ else if (_pagina is not null)
             }
             else
             {
-                _dietas = await Catalogo.ListarTodasLasDietasAsync();
+                _dietas = await Dietas.ListarTodasLasDietasAsync();
             }
         }
         catch (ApiException ex)

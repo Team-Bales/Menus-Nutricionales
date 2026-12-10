@@ -42,10 +42,12 @@ alternativas consideradas y las consecuencias que implica.
 | [010](ADR-010-capa-de-aplicacion.md) | Capa de aplicación: casos de uso, validación, errores y transacción | Aceptado |
 | [011](ADR-011-autenticacion-jwt-bootstrap.md) | Autenticación — JWT, login, registro y bootstrap de Admin | Aceptado |
 | [012](ADR-012-rs02-composicion-del-plato.md) | RS-02 también alcanza la composición del plato (y, desde el #283, la ficha nutricional) | Aceptado |
-| [013](ADR-013-cliente-catalogo-actor-header-nginx.md) | Cliente Blazor del catálogo: contrato `ICatalogoApi`, cabecera `X-Actor-Id` provisional y proxy Nginx | Aceptado (decisión 2 superada por 016) |
+| [013](ADR-013-cliente-catalogo-actor-header-nginx.md) | Cliente Blazor del catálogo: contrato `ICatalogoApi`, cabecera `X-Actor-Id` provisional y proxy Nginx | Aceptado (decisión 1 superada por 020; decisión 2 superada por 016) |
 | [014](ADR-014-strategy-generacion-automatica-menu.md) | Patrón Strategy para la selección de ítems en la generación automática de menús | Aceptado |
 | [015](ADR-015-ia-generativa.md) | Integración de IA generativa opcional: proveedor OpenAI-compatible y separación por volumen de uso | Aceptado |
 | [016](ADR-016-autenticacion-cliente-blazor.md) | Autenticación en el cliente Blazor: JWT en `localStorage`, cierre de sesión ante 401 y roles alineados con la API | Aceptado (decisión 2 enmendada por 019) |
 | [017](ADR-017-reportes-graficos-y-pdf.md) | Reportes con gráficos SVG y exportación a PDF desde el navegador | Aceptado |
 | [018](ADR-018-confeccion-manual-compatibilidad-advertida.md) | Confección manual de menús: la compatibilidad se advierte, no se bloquea | Propuesto |
 | [019](ADR-019-despachador-como-mediador.md) | El despachador actúa como mediador, no como localizador de servicios | Propuesto |
+| [020](ADR-020-clientes-catalogo-por-recurso.md) | Clientes HTTP del catálogo por recurso y base `ClienteDeCatalogo` | Aceptado |
+| [021](ADR-021-cola-de-pendientes-y-vistos-en-el-cliente.md) | Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente | Aceptado |

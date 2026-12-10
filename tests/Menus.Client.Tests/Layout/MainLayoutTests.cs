@@ -2,6 +2,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Layout;
 using Menus.Client.Services;
+using Menus.Client.Tests.Inicio;
 using Menus.Client.Tests.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,9 @@ namespace Menus.Client.Tests.Layout;
 /// <summary>Pruebas de <see cref="MainLayout"/>: envuelve el contenido con el menú de navegación.</summary>
 public sealed class MainLayoutTests : BunitContext
 {
+    /// <summary>La barra superior lleva la campana de pendientes (#512): hace falta su cola.</summary>
+    public MainLayoutTests() => ServiciosDePendientes.Registrar(Services);
+
     [Fact]
     public void Muestra_el_menu_y_el_contenido_de_la_pagina()
     {

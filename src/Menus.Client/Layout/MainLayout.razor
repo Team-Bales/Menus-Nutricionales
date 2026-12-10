@@ -16,6 +16,7 @@
             </div>
 
             <div class="topbar-actions">
+                <InsigniaDePendientes />
                 <AuthorizeView Context="estado">
                     <Authorized>
                         <a class="topbar-user" href="@(estado.User.IsInRole(RolesDeUsuario.Paciente) ? "mi-perfil" : "perfil")">

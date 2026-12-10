@@ -31,7 +31,7 @@ public sealed class DetallePlatoTests : BunitContext
     {
         // RS-02 y ADR-012: solo quien describió el plato cambia su clasificación o su composición.
         _autorizacion.SetClaims([new Claim(ClaimsDeSesion.EntidadId, Guid.NewGuid().ToString())]);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -47,7 +47,7 @@ public sealed class DetallePlatoTests : BunitContext
     [Fact]
     public void Quien_describio_el_plato_puede_reclasificar_y_cambiar_la_composicion()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -64,7 +64,7 @@ public sealed class DetallePlatoTests : BunitContext
         _autorizacion.SetRoles(RolesDeUsuario.Admin);
         var api = new CatalogoApiFalsa();
         api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [new(CatalogoApiFalsa.AlimentoId, "Avena", 1.5m)] };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -79,7 +79,7 @@ public sealed class DetallePlatoTests : BunitContext
     public void Si_la_api_no_devuelve_el_plato_ni_un_error_muestra_el_aviso_por_defecto()
     {
         var api = new CatalogoApiFalsa { PlatoDetalle = null! };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -91,7 +91,7 @@ public sealed class DetallePlatoTests : BunitContext
     {
         var api = new CatalogoApiFalsa();
         api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [] };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -102,7 +102,7 @@ public sealed class DetallePlatoTests : BunitContext
     [Fact]
     public void Muestra_los_ingredientes_del_plato()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -123,7 +123,7 @@ public sealed class DetallePlatoTests : BunitContext
             CultureInfo.CurrentCulture = new CultureInfo("en-US");
             var api = new CatalogoApiFalsa();
             api.PlatoDetalle = api.PlatoDetalle with { Ingredientes = [new(CatalogoApiFalsa.AlimentoId, "Avena", 0.5m)] };
-            Services.AddSingleton<ICatalogoApi>(api);
+            Services.AgregarCatalogo(api);
 
             var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -150,7 +150,7 @@ public sealed class DetallePlatoTests : BunitContext
         {
             Alimentos = [new(alimentoNuevoId, "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())]
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -174,7 +174,7 @@ public sealed class DetallePlatoTests : BunitContext
         {
             Alimentos = [new(alimentoNuevoId, "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())]
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -196,7 +196,7 @@ public sealed class DetallePlatoTests : BunitContext
     public void Agregar_sin_elegir_alimento_muestra_un_error_y_no_llama_a_la_api()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -215,7 +215,7 @@ public sealed class DetallePlatoTests : BunitContext
         {
             Alimentos = [new(alimentoNuevoId, "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())]
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -239,7 +239,7 @@ public sealed class DetallePlatoTests : BunitContext
             Alimentos = [new(Guid.NewGuid(), "Miel", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid())],
             ErrorAlAgregarIngrediente = ErrorDePrueba.Conflicto("No se pudo agregar el ingrediente.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -255,7 +255,7 @@ public sealed class DetallePlatoTests : BunitContext
     public void Quitar_ingrediente_llama_a_la_api_con_el_plato_y_el_alimento()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -274,7 +274,7 @@ public sealed class DetallePlatoTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_quitar_un_ingrediente()
     {
         var api = new CatalogoApiFalsa { ErrorAlQuitarIngrediente = ErrorDePrueba.Conflicto("No se pudo quitar.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -288,7 +288,7 @@ public sealed class DetallePlatoTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_cargar_el_plato()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarPlato = ErrorDePrueba.Conflicto("No se pudo cargar el plato.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -298,7 +298,7 @@ public sealed class DetallePlatoTests : BunitContext
     [Fact]
     public void Editar_y_volver_navegan_a_las_rutas_correctas()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
@@ -315,7 +315,7 @@ public sealed class DetallePlatoTests : BunitContext
     public void Muestra_el_estado_de_carga_hasta_que_llega_el_plato()
     {
         var api = new CatalogoApiPendiente();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -338,7 +338,7 @@ public sealed class DetallePlatoTests : BunitContext
                 new JsonObject { ["tiempo"] = 30 },
                 null)
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));

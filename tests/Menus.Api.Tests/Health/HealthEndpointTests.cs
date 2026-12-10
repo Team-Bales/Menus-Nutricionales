@@ -1,6 +1,7 @@
 using System.Net;
 using Menus.Domain.Abstractions;
 using Menus.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,7 +39,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
                 builder.UseSetting("Jwt:Key", "clave-de-prueba-de-al-menos-treinta-y-dos-bytes");
                 builder.UseSetting("Jwt:Issuer", "pruebas");
                 builder.UseSetting("Jwt:Audience", "pruebas-api");
-                configura?.Invoke(builder.Services);
+                builder.ConfigureServices(services => configura?.Invoke(services));
             });
 
     /// <summary>Registra los fakes de Mongo y Redis (contrato HTTP del health check) como sanos.</summary>
@@ -172,9 +173,10 @@ public sealed class HealthEndpointTests : IAsyncLifetime
     {
         var mongo = new Mock<IMongoPing>();
         mongo.Setup(m => m.PingAsync(It.IsAny<CancellationToken>()))
-            .Returns(async () =>
+            .Returns(async (CancellationToken ct) =>
             {
-                await Task.Delay(TimeSpan.FromSeconds(5));
+                // Se bloquea 5 s pero responde al token: el check lo cancela a los 3 s.
+                await Task.Delay(TimeSpan.FromSeconds(5), ct);
                 return true;
             });
 
@@ -188,7 +190,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
 
         var (codigo, cuerpo) = await PedirSaludAsync(api);
 
-        // El check de Mongo se corta a los 3 s y se trata como Degraded, nunca 500.
+        // El check de Mongo se corta a los 3 s (respeta el token) y se trata como Degraded, nunca 500.
         Assert.Equal(HttpStatusCode.OK, codigo);
         Assert.Equal(HealthStatus.Degraded.ToString(), cuerpo);
         CuerpoSinSecretos(cuerpo);

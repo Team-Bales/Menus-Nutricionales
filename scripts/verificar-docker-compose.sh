@@ -28,6 +28,17 @@ export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 
 tmp=$(mktemp -d)
 env_temporal=false
+
+# Devuelve el campo STATUS del contenedor del servicio dado, o vacío si no existe.
+# docker compose ps de esta versión no soporta filtros --filter, así que se busca por
+# el nombre del contenedor (<proyecto>_<servicio>-1).
+estado_servicio() {
+    # --all incluye contenedores ya detenidos (p. ej. el migrator one-shot, restart: no).
+    # Se busca por el nombre del servicio (columna SERVICE), no por el nombre del contenedor.
+    docker compose -p "$PROJECT_NAME" ps --all --format "{{.Service}} {{.Status}}" 2>/dev/null \
+        | grep "^$1 " | head -1 | cut -d' ' -f2-
+}
+
 limpiar() {
     docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1 || true
     if $env_temporal; then
@@ -140,7 +151,7 @@ echo "✓ .env intacto tras segunda ejecución de iniciar-docker.sh (modo $modo_
 echo "→ Esperando a que migrator termine (one-shot)..."
 migrador_ok=false
 for i in $(seq 1 60); do
-    estado=$(docker compose -p "$PROJECT_NAME" ps --filter name=migrator --format "{{.Status}}" 2>/dev/null || true)
+    estado=$(estado_servicio migrator)
     if echo "$estado" | grep -qi "Exited (0)"; then
         migrador_ok=true
         break
@@ -167,7 +178,7 @@ todos_healthy=false
 for i in $(seq 1 120); do
     todos_healthy=true
     for svc in $SERVICIOS_LARGOS; do
-        estado=$(docker compose -p "$PROJECT_NAME" ps --filter "name=$svc" --format "{{.Status}}" 2>/dev/null || true)
+        estado=$(estado_servicio "$svc")
         if ! echo "$estado" | grep -qi "healthy"; then
             todos_healthy=false
             break
@@ -188,7 +199,7 @@ echo "✓ Los cinco servicios largos están healthy"
 # ---------------------------------------------------------------------------
 # 5. Verificar migrator figura como exited (0) en docker compose ps.
 # ---------------------------------------------------------------------------
-estado_migrador=$(docker compose -p "$PROJECT_NAME" ps --filter name=migrator --format "{{.Status}}" 2>/dev/null || true)
+estado_migrador=$(estado_servicio migrator)
 if ! echo "$estado_migrador" | grep -qi "Exited (0)"; then
     echo "✗ migrator no figura como exited (0): $estado_migrador"
     exit 1
@@ -227,7 +238,6 @@ docker compose -p "$PROJECT_NAME" up --no-deps --build migrator > "$tmp/migrador
 # Como migrator es restart: no, up lo ejecuta y espera.
 if [[ $? -ne 0 ]]; then
     echo "✗ Segunda ejecución del migrador falló"
-    cat "$tmp/migrador2.log" >&2 || true
     exit 1
 fi
 echo "✓ Segunda ejecución del migrador terminada (idempotente)"
@@ -257,7 +267,7 @@ echo "✓ Mongo caído → Degraded / 200"
 echo "→ Restaurando Mongo..."
 docker compose -p "$PROJECT_NAME" start mongo
 for i in $(seq 1 30); do
-    estado=$(docker compose -p "$PROJECT_NAME" ps --filter "name=mongo" --format "{{.Status}}" 2>/dev/null || true)
+    estado=$(estado_servicio mongo)
     if echo "$estado" | grep -qi "healthy"; then
         break
     fi
@@ -289,7 +299,7 @@ echo "✓ Redis caído → Degraded / 200"
 echo "→ Restaurando Redis..."
 docker compose -p "$PROJECT_NAME" start redis
 for i in $(seq 1 30); do
-    estado=$(docker compose -p "$PROJECT_NAME" ps --filter "name=redis" --format "{{.Status}}" 2>/dev/null || true)
+    estado=$(estado_servicio redis)
     if echo "$estado" | grep -qi "healthy"; then
         break
     fi
@@ -321,7 +331,7 @@ echo "✓ PostgreSQL caído → Unhealthy / 503"
 echo "→ Restaurando PostgreSQL..."
 docker compose -p "$PROJECT_NAME" start postgres
 for i in $(seq 1 30); do
-    estado=$(docker compose -p "$PROJECT_NAME" ps --filter "name=postgres" --format "{{.Status}}" 2>/dev/null || true)
+    estado=$(estado_servicio postgres)
     if echo "$estado" | grep -qi "healthy"; then
         break
     fi

@@ -29,18 +29,37 @@ public sealed class HealthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Obtener(CancellationToken ct)
     {
-        // Las comprobaciones gestionan su propio tiempo de espera (3 s) y nunca se
-        // cancelan por una desconexión del cliente; la respuesta se escribe con un
-        // token nuevo, distinto del que ya pudiera estar cancelado.
-        var reporte = await _salud.CheckHealthAsync(CancellationToken.None);
+        // Las comprobaciones gestionan su propio tiempo de espera (3 s) con un token propio,
+        // nunca cancelado por una desconexión del cliente.
+        HealthStatus estado;
+        try
+        {
+            var reporte = await _salud.CheckHealthAsync(CancellationToken.None);
+            estado = reporte.Status;
+        }
+        catch
+        {
+            // Ninguna excepción debe filtrarse ni producir 500: ante duda, el sistema no está sano.
+            estado = HealthStatus.Unhealthy;
+        }
 
-        var estado = reporte.Status.ToString();
         Response.ContentType = "text/plain";
-        Response.StatusCode = reporte.Status == HealthStatus.Unhealthy
+        Response.StatusCode = estado == HealthStatus.Unhealthy
             ? StatusCodes.Status503ServiceUnavailable
             : StatusCodes.Status200OK;
-        using var escritura = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        await Response.WriteAsync(estado, escritura.Token);
+
+        var texto = estado.ToString();
+        try
+        {
+            // Se escribe con un token nuevo y distinto del que ya pudiera estar cancelado (ct del cliente).
+            using var escritura = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            await Response.WriteAsync(texto, escritura.Token);
+        }
+        catch
+        {
+            // El cliente ya se desconectó: no hay cuerpo que devolver sin fallar.
+        }
+
         return new EmptyResult();
     }
 }

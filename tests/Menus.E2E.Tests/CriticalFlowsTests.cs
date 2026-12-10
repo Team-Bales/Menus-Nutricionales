@@ -300,6 +300,15 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
             await page.GetByRole(AriaRole.Button, new() { Name = "Crear nutricionista" }).ClickAsync();
 
             await page.WaitForURLAsync("**/admin/nutricionistas/*");
+
+            // El nutricionista y su usuario de login se confirman en la misma transacción;
+            // espera a que el detalle del recién creado sea visible (consistencia de lectura
+            // tras escritura, sin Task.Delay y sin reintentar el login).
+            var idCreado = page.Url.Split("/", StringSplitOptions.RemoveEmptyEntries).Last();
+            var paginaAdmin = await ctxAdmin.NewPageAsync();
+            await paginaAdmin.GotoAsync(ClientBase + $"/admin/nutricionistas/{idCreado}");
+            await paginaAdmin.WaitForURLAsync($"**/admin/nutricionistas/{idCreado}");
+            await paginaAdmin.CloseAsync();
         });
 
         // 2. Autentica esa cuenta con un contexto nuevo y su contraseña (único login, 401 falla inmediatamente),

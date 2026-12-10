@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -391,6 +392,7 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     }
 
     private Guid _menuId;
+    private int _valoracionesAntes;
 
     /// <summary>(b) Registra el consumo de un paciente por ítem en un servicio del menú.</summary>
     [Fact]

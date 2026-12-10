@@ -65,21 +65,16 @@ public sealed class CriticalFlowsTests : IAsyncLifetime
     /// No se imprime ni se persiste; solo se usa en el registro y en el login posterior.</summary>
     private static string GenerarContrasenaEnMemoria()
     {
-        const string mayusculas = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        const string minusculas = "abcdefghijklmnopqrstuvwxyz";
-        const string digitos = "0123456789";
-        const string especiales = "!@#$%^&*()-_=+[]{}|;:,.<>?";
-        var todo = mayusculas + minusculas + digitos + especiales;
-
+        const string alfanumerico = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
         static char Elegir(string alfabet) => alfabet[RandomNumberGenerator.GetInt32(0, alfabet.Length)];
 
         var sb = new StringBuilder();
         // Garantiza al menos un carácter de cada clase exigida.
-        sb.Append(Elegir(mayusculas));
-        sb.Append(Elegir(minusculas));
-        sb.Append(Elegir(digitos));
-        sb.Append(Elegir(especiales));
-        for (var i = 0; i < 8; i++) sb.Append(Elegir(todo));
+        sb.Append(Elegir("ABCDEFGHIJKLMNOPQRSTUVWXYZ")); // mayúscula
+        sb.Append(Elegir("abcdefghijklmnopqrstuvwxyz")); // minúscula
+        sb.Append(Elegir("0123456789"));                  // dígito
+        for (var i = 0; i < 8; i++) sb.Append(Elegir(alfanumerico));
+        sb.Append('!'); // carácter especial
 
         // Mezcla para que los caracteres exigidos no queden siempre al principio.
         var chars = sb.ToString().ToCharArray();

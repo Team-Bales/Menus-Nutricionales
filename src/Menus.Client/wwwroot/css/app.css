@@ -264,6 +264,28 @@ hr { border-color: var(--border); opacity: 1; }
 
 .topbar-user:hover { background: var(--ink-100); }
 
+/* Campana de los pendientes (#512): el número va sobre la esquina del icono. */
+.topbar-pendientes { position: relative; }
+
+.topbar-badge {
+    position: absolute;
+    top: 3px;
+    right: 1px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 .3rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--danger, #dc2626);
+    color: #fff;
+    font-family: var(--font-ui);
+    font-size: .65rem;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
 .topbar-user-meta {
     display: flex;
     flex-direction: column;
@@ -1224,6 +1246,12 @@ hr { border-color: var(--border); opacity: 1; }
 }
 
 .list-dot .icon { width: 17px; height: 17px; }
+
+/* Pendiente sin ver (#512): icono acentuado y título más marcado, para distinguirlo de los ya vistos. */
+.pendiente-nuevo .list-dot { background: var(--brand-700); color: #fff; }
+.pendiente-nuevo .list-row-title a { color: var(--ink-900); }
+/* El título se parte en vez de cortarse: en un móvil, «Menú de … por dictaminar» perdería lo que pide. */
+.panel-pendientes .list-row-title { white-space: normal; }
 
 .flow-step {
     display: flex;

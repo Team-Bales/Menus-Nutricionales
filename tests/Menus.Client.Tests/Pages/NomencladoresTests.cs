@@ -225,6 +225,88 @@ public sealed class NomencladoresTests : BunitContext
     }
 
     [Fact]
+    public void Error_RS11_al_excluir_se_muestra_dentro_de_la_tarjeta_y_no_arriba()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        // El error debe aparecer DENTRO de la tarjeta #exclusiones
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+        // Y NO en el aviso general de arriba (que está fuera de #exclusiones)
+        // Buscar el aviso general que está antes de #exclusiones en el markup
+        var markupGeneral = cut.Markup.Substring(0, cut.Markup.IndexOf("id=\"exclusiones\"", StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.DoesNotContain("No se puede excluir", markupGeneral));
+    }
+
+    [Fact]
+    public void Error_de_exclusion_desaparece_al_cambiar_de_grupo_seleccionado()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+
+        // Cambiar a otro grupo (o a "Elige un grupo") limpia el error
+        cut.Find("#grupo-a-excluir").Change(Guid.Empty.ToString());
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones [role=alert]")));
+    }
+
+    [Fact]
+    public void Error_de_exclusion_desaparece_al_excluir_con_exito()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+
+        // Ahora la exclusión tiene éxito
+        api.ErrorAlExcluir = null;
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones [role=alert]")));
+    }
+
+    [Fact]
+    public void Error_de_exclusion_desaparece_al_cambiar_de_restriccion()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+
+        // Cerrar y abrir otra restricción (simulado reiniciando el componente)
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Cerrar").Click();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones")));
+
+        // Abrir de nuevo - el error debe estar limpio
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Grupos excluidos").Click();
+        cut.WaitForElement("#exclusiones");
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones [role=alert]")));
+    }
+
+    [Fact]
     public void Cerrar_oculta_los_grupos_excluidos()
     {
         var (_, cut) = AbrirExclusiones();

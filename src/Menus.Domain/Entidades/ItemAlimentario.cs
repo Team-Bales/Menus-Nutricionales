@@ -72,6 +72,8 @@ public abstract class ItemAlimentario : Entity<Guid>
     /// <remarks>Se guarda normalizado: sin espacios al principio ni al final y con un solo espacio entre palabras.</remarks>
     public string Nombre { get; }
 
+    private static readonly char[] EspaciosAscii = [' ', '\t', '\n', '\r', '\f', '\v'];
+
     /// <summary>
     /// Normaliza el nombre de un ítem: recorta los extremos y reduce cada racha de espacios (incluidos tabuladores
     /// y saltos de línea) a un solo espacio.
@@ -79,10 +81,14 @@ public abstract class ItemAlimentario : Entity<Guid>
     /// <param name="nombre">Nombre tal como llega del formulario o de la API.</param>
     /// <returns>El nombre normalizado.</returns>
     /// <exception cref="ArgumentNullException">Si <paramref name="nombre"/> es nulo.</exception>
+    /// <remarks>
+    /// Solo los espacios ASCII, los mismos que trata el <c>\s</c> de la base (migración y CHECK). Un espacio no
+    /// separable (U+00A0) no se colapsa: así lo que se guarda es lo que la base comprueba.
+    /// </remarks>
     public static string NormalizarNombre(string nombre)
     {
         ArgumentNullException.ThrowIfNull(nombre);
-        return string.Join(' ', nombre.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return string.Join(' ', nombre.Split(EspaciosAscii, StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>FK → GrupoNutricional (relación <c>Pertenece</c>).</summary>

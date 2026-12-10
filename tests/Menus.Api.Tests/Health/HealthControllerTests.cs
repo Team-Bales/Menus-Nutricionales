@@ -1,11 +1,11 @@
-using Menus.Api.Controladores;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
-using System.Threading.Tasks;
 using Xunit;
+using Menus.Api.Controladores;
 
 namespace Menus.Api.Tests.Health;
 

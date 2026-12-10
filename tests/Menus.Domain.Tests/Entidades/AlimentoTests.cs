@@ -33,6 +33,16 @@ public sealed class AlimentoTests
         Assert.Throws<DatoInvalidoException>(() => new Alimento(Guid.NewGuid(), nombre, _grupoId, TipoPreparacion.Entrante.Id, NivelCalorico.Medio.Id, _nutricionistaId));
     }
 
+    [Theory]
+    [InlineData("  Arroz   blanco  ", "Arroz blanco")]
+    [InlineData("Arroz\tblanco\n", "Arroz blanco")]
+    public void Constructor_Normaliza_ElNombre_Sin_Espacios_Sobrantes(string nombre, string esperado)
+    {
+        var alimento = new Alimento(Guid.NewGuid(), nombre, _grupoId, TipoPreparacion.Entrante.Id, NivelCalorico.Medio.Id, _nutricionistaId);
+
+        Assert.Equal(esperado, alimento.Nombre);
+    }
+
     [Fact]
     public void Constructor_TipoPreparacionFueraDelCatalogo_LanzaDatoInvalidoException()
     {

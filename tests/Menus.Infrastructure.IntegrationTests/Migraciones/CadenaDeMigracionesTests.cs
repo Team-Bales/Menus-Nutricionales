@@ -104,6 +104,43 @@ public sealed class CadenaDeMigracionesTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// 1b. La migración de #544 normaliza los nombres existentes y desambigua los que quedan repetidos.
+    /// </summary>
+    [Fact]
+    public async Task La_migracion_normaliza_los_nombres_y_desambigua_los_duplicados()
+    {
+        // Arr: base en la migración anterior, con nombres sin normalizar
+        var migrator = _ctx.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261207163726_AgregarCheckRevalorizacionGeneradaDistinta");
+
+        await using var conn = new NpgsqlConnection(_cadenaBaseVacia);
+        await conn.OpenAsync();
+        var sembrador = new Sembrador(conn);
+        var nutricionistaId = await sembrador.NutricionistaAsync();
+        await sembrador.ItemSinValidarAsync("  Avena  ", "Alimento", nutricionistaId);
+        await sembrador.ItemSinValidarAsync("Arroz  blanco", "Alimento", nutricionistaId);
+        await sembrador.ItemSinValidarAsync("Arroz blanco", "Alimento", nutricionistaId);
+
+        // Act: Up de la migración nueva
+        await _ctx.Database.MigrateAsync();
+
+        // Assert: sin espacios sobrantes y con un sufijo para el duplicado
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT nombre FROM items_alimentarios";
+        await using var reader = await cmd.ExecuteReaderAsync();
+        var nombres = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            nombres.Add(reader.GetString(0));
+        }
+
+        Assert.Equal(3, nombres.Count);
+        Assert.Contains("Avena", nombres);
+        Assert.Contains("Arroz blanco", nombres);
+        Assert.Contains("Arroz blanco (2)", nombres);
+    }
+
+    /// <summary>
     /// 2. Down a InitialCreate quita es_jefe, su trigger y los de RS-07 y RS-15: 25 triggers, 17 funciones.
     /// </summary>
     [Fact]

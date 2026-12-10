@@ -36,6 +36,16 @@ public sealed class PlatoTests
         Assert.Throws<DatoInvalidoException>(() => new Plato(Guid.NewGuid(), nombre, _grupoId, TipoPreparacion.PlatoFuerte.Id, NivelCalorico.Alto.Id, _nutricionistaId));
     }
 
+    [Theory]
+    [InlineData("  Ensalada   César  ", "Ensalada César")]
+    [InlineData("Ensalada\tCésar\n", "Ensalada César")]
+    public void Constructor_Normaliza_ElNombre_Sin_Espacios_Sobrantes(string nombre, string esperado)
+    {
+        var plato = new Plato(Guid.NewGuid(), nombre, _grupoId, TipoPreparacion.Entrante.Id, NivelCalorico.Medio.Id, _nutricionistaId);
+
+        Assert.Equal(esperado, plato.Nombre);
+    }
+
     [Fact]
     public void Constructor_TipoPreparacionFueraDelCatalogo_LanzaDatoInvalidoException()
     {

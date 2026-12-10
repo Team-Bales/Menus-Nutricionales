@@ -139,6 +139,33 @@ public sealed class DetalleNutricionistaTests : BunitContext
     }
 
     [Fact]
+    public async Task Un_doble_clic_al_retirar_jefatura_solo_envia_una_solicitud()
+    {
+        var pausa = new TaskCompletionSource();
+        var api = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+            PausaAlRetirarJefe = pausa,
+        };
+        Services.AddSingleton<IAdministracionApi>(api);
+        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Retirar jefatura", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
+        var confirmar = cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura");
+        confirmar.Click();
+        cut.WaitForAssertion(() => Assert.True(confirmar.HasAttribute("disabled")));
+
+        await cut.InvokeAsync(() => confirmar.TriggerEventAsync("onclick", new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
+        Assert.Equal(1, api.RetirosDeJefatura);
+
+        pausa.SetResult();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Jefe de nutrición", cut.Markup));
+        Assert.Equal(1, api.RetirosDeJefatura);
+    }
+
+    [Fact]
     public void Cancelar_retiro_de_jefatura_conserva_el_cargo_y_no_llama_a_la_api()
     {
         var api = new AdministracionApiFalsa

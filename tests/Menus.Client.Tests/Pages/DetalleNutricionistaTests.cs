@@ -155,7 +155,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
         cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
         var confirmar = cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura");
         confirmar.Click();
-        cut.WaitForAssertion(() => Assert.True(confirmar.HasAttribute("disabled")));
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura").HasAttribute("disabled")));
 
         await cut.InvokeAsync(() => confirmar.TriggerEventAsync("onclick", new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
         Assert.Equal(1, api.RetirosDeJefatura);

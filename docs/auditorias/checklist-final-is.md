@@ -6,8 +6,7 @@
 **SHA auditado (final):** `82413aa030069c7f3bfef049f700b8a16c2791ae`
 **Fecha del SHA:** 2026-12-09 17:41 (-05)
 **Origen:** `origin/main` (merge de PR #542, `refactor/529-dividir-icatalogoapi`)
-**Worktree local:** `/home/lesli/Proyecto/menus-wt96` (creado con `git worktree add -b chore/96-checklist-final-is ... origin/main`; no se tocó el checkout principal)
-**Tarea rastreada:** `menus-i96` (beads, `bd update menus-i96 --claim`)
+**Worktree local:** `<worktree-de-auditoria>` (creado con `git worktree add -b chore/96-checklist-final-is <ruta> origin/main`; no se tocó el checkout principal)
 
 ## Estado global del checklist
 
@@ -29,8 +28,8 @@
 - Fecha: mié 09 dic 2026 17:41:57 -05
 - Rama base: `origin/main`
 - Branch de auditoría: `chore/96-checklist-final-is`
-- Worktree: `/home/lesli/Proyecto/menus-wt96`
-- Trazabilidad: `git fetch -q origin` (exit 0); `git worktree add -b chore/96-checklist-final-is /home/lesli/Proyecto/menus-wt96 origin/main` (exit 0); `bd update menus-i96 --claim` (ok, `IN_PROGRESS`); `graphify update /home/lesli/Proyecto/menus-wt96` (grafo desde `82413aa0`; 11781 nodos, 45455 aristas; `graphify-out/` no se versiona)
+- Worktree: `<worktree-de-auditoria>`
+- Trazabilidad: `git fetch -q origin` (exit 0); `git worktree add -b chore/96-checklist-final-is <ruta> origin/main` (exit 0)
 
 No se usa `origin/chore/96-checklist-final-is` (no existe en el remoto) ni el checkout principal de trabajo. El worktree se borra al cerrar (§11).
 
@@ -86,7 +85,7 @@ ADR-001 (`docs/decisions/ADR-001-clean-architecture.md`, Aceptado): Domain sin c
 | `src/Menus.Infrastructure/Menus.Infrastructure.csproj` | `Menus.Domain`, `Menus.Application` | EF Core, Npgsql, MongoDB, Redis, BCrypt, JwtBearer | CUMPLE (no referencia Api ni Client) |
 | `src/Menus.Api/Menus.Api.csproj` | `Menus.Application`, `Menus.Infrastructure` | Microsoft.AspNetCore.OpenApi | CUMPLE (no referencia Client) |
 
-Dirección de dependencias verificada estáticamente sobre los `.csproj` (y por reflexión de ensamblados cargados en `graphify`): `Domain → ∅`, `Application → Domain`, `Client → ∅ (servidor)`, `Infrastructure → Domain, Application`, `Api → Application, Infrastructure`. Sin referencias ciclíclicas ni capas internas que conozcan externas.
+Dirección de dependencias verificada estáticamente sobre los `.csproj` (y por reflexión de ensamblados cargados): `Domain → ∅`, `Application → Domain`, `Client → ∅ (servidor)`, `Infrastructure → Domain, Application`, `Api → Application, Infrastructure`. Sin referencias ciclíclicas ni capas internas que conozcan externas.
 
 **Guarda automática ausente:** `tests/Menus.Architecture.Tests` no existe en `origin/main` (PR #554, `test/539-dependencia-entre-capas`, cierra #539, ABIERTO). Mientras siga abierto no se copia ni cuenta su código. Se registra falta de guarda automática de dependencias entre capas; el diseño estático cumple ADR-001 pero no está protegido por prueba automatizada en el repo.
 
@@ -134,7 +133,7 @@ gitleaks v8.30.0, binario efímero en `/tmp` (no instalado en el sistema, no se 
 Extraído de `src/Menus.Client/**/*.razor`, `*.cs` y recursos `wwwroot/*.json`: **10.952 cadenas brutas**. Candidatas en lenguaje natural tras filtro (descartar identificadores, URLs, emails, códigos hex, CSS, HTML, tokens técnicos): **6.870**. Frases multi-palabra (texto visible real): **2.030**.
 
 ### 7.2 Herramienta y versión
-Entorno efímero: venv en `/tmp/lt-venv`, Python 3.11, sin tocar el sistema. Diccionario español: `wordfreq` 3.1.1 (lista `es`, 342.072 formas) + `pyspellchecker` 0.7.3 (es). Versión fijada en el entorno efímero; diccionario y excepciones documentados aquí. Revisión manual de términos nutricionales y nombres propios: `menú`, `nutricionista`, `valoración`, `dieta`, `alimento`, `paciente`, `revalorización`, `grupos`, `calorías` — todos en el diccionario español.
+Entorno efímero: venv temporal fuera del repo, Python 3.11, sin tocar el sistema. Diccionario español: `wordfreq` 3.1.1 (lista `es`, 342.072 formas) + `pyspellchecker` 0.7.3 (es). Versión fijada en el entorno efímero; diccionario y excepciones documentados aquí. Revisión manual de términos nutricionales y nombres propios: `menú`, `nutricionista`, `valoración`, `dieta`, `alimento`, `paciente`, `revalorización`, `grupos`, `calorías` — todos en el diccionario español.
 
 ### 7.3 Hallazgos
 27 tokens fuera del diccionario; **todos son código/CSS/URL/inglés técnico o claves de código**, no faltas en cadenas visibles multi-palabra (`muted`, `readonly`, `utensils`, `clipboard`, `descending`, `nowrap`, `oninput`, `typeof`, `nameof`, …). Lista completa en `.opencode-tmp/ortografia-desconocidas.json` (no versionada).
@@ -148,10 +147,10 @@ Casos notables revisados manualmente:
 
 ## 8. Build y tests
 
-Ejecutado en `/home/lesli/Proyecto/menus-wt96` con `DOTNET_ROOT=$HOME/.dotnet`, .NET 10.0.403.
+Ejecutado en el worktree de auditoría con `DOTNET_ROOT=$HOME/.dotnet`, .NET 10.0.403.
 
 - `dotnet build MenusNutricionales.slnx` — **0 errores**, 33 advertencias pre-existentes solo en proyectos de prueba (CS0618 obsolete, CS8602/CS8604 nullable, CS0105 using duplicado). Sin prints de debug, sin TODO/FIXME introducidos.
-- `dotnet test MenusNutricionales.slnx` (resultados contados del log `/tmp/dotnet-test.log`):
+- `dotnet test MenusNutricionales.slnx` (resultados contados del log de la ejecución):
 
 | Ensamblado | Pasados | Fallidos | Saltados | Total |
 |---|---|---|---|---|
@@ -183,7 +182,7 @@ Cuatro de cinco criterios están CUMPLE (patrones, arquitectura estática, secre
 
 - La auditoría entrega **BLOCKED/FALTA**.
 - El documento y el PR usan **`Refs #96` sin `Closes #96`**.
-- Issue/PR dueño del defecto: **issue #535 / PR #550** (Mauricio @Mackandal04), rama `chore/535-levantar-solo-con-docker`.
+- Issue/PR dueño del defecto: **issue #535 / PR #550** (QuiquiMatCom2004, autor de la PR y asignado al issue #535), rama `chore/535-levantar-solo-con-docker`.
 - Nunca se fusiona, cierra ni etiqueta PRs/issues.
 
 La evidencia corresponde al SHA final auditado `82413aa030069c7f3bfef049f700b8a16c2791ae`. Tras cualquier cambio en `origin/main`, la rama se actualiza y se re-ancla la evidencia; si el SHA cambia, se repiten las comprobaciones afectadas (siempre build y tests).

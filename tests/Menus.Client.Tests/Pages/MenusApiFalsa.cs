@@ -31,6 +31,9 @@ internal sealed class MenusApiFalsa : IMenusApi
     /// <summary>Si es verdadero, el listado por dieta devuelve solo la página pedida, como la API.</summary>
     public bool PaginarComoLaApi { get; set; }
 
+    /// <summary>Si se asigna, el listado espera a que se complete: sirve para comprobar que la tabla no desaparece (#519).</summary>
+    public TaskCompletionSource? PausaAlListar { get; set; }
+
     /// <summary>Errores que lanzan las operaciones: una <see cref="ApiException"/> o un fallo de conexión.</summary>
     public Exception? ErrorAlGenerar { get; set; }
     public Exception? ErrorAlListar { get; set; }
@@ -45,6 +48,9 @@ internal sealed class MenusApiFalsa : IMenusApi
     // Reemplazo de un menú rechazado (RF-11, #82).
     public (Guid MenuNuevo, Guid MenuRechazado)? UltimoReemplazo { get; private set; }
     public Exception? ErrorAlReemplazar { get; set; }
+
+    /// <summary>Veces que se llamó a registrar un reemplazo, también las que terminaron en error.</summary>
+    public int ReemplazosIntentados { get; private set; }
 
     public async Task ValidarAsync(Guid menuId, bool aprobado, DictamenFormulario formulario, CancellationToken ct = default)
     {
@@ -65,6 +71,7 @@ internal sealed class MenusApiFalsa : IMenusApi
 
     public async Task RegistrarReemplazoAsync(Guid menuNuevoId, Guid menuRechazadoId, CancellationToken ct = default)
     {
+        ReemplazosIntentados++;
         await Resultado(ErrorAlReemplazar, true);
         UltimoReemplazo = (menuNuevoId, menuRechazadoId);
         Menus = [.. Menus.Select(m => m.Id == menuNuevoId ? m with { ReemplazaA = menuRechazadoId } : m)];
@@ -132,17 +139,46 @@ internal sealed class MenusApiFalsa : IMenusApi
     public SolicitudDeGeneracion? UltimaSolicitud { get; private set; }
     public (Guid DietaId, int Page, int Size)? UltimaConsulta { get; private set; }
     public List<Guid> DetallesPedidos { get; } = [];
+    public List<string> AdvertenciasConfeccion { get; set; } = [];
 
     public Task<Guid> GenerarAutomaticamenteAsync(SolicitudDeGeneracion solicitud, CancellationToken ct = default)
         => Resultado(ErrorAlGenerar, solicitud);
 
-    public Task<Pagina<MenuResumen>> ListarPorDietaAsync(Guid dietaId, int page, int size, CancellationToken ct = default)
+
+    public (Guid DietaId, IReadOnlyList<Guid> ItemIds, Guid? MenuRechazadoId)? UltimaConfeccion { get; private set; }
+    public Exception? ErrorAlConfeccionar { get; set; }
+    public TaskCompletionSource? PausaAlConfeccionar { get; set; }
+    public int Confecciones { get; private set; }
+
+    public async Task<ConfeccionMenuManualResultado> ConfeccionarMenuManualAsync(
+        Guid dietaId,
+        IReadOnlyList<Guid> itemIds,
+        Guid? menuRechazadoId = null,
+        CancellationToken ct = default)
+    {
+        Confecciones++;
+        if (PausaAlConfeccionar is not null)
+        {
+            await PausaAlConfeccionar.Task;
+        }
+
+        await Resultado(ErrorAlConfeccionar, true);
+        UltimaConfeccion = (dietaId, itemIds, menuRechazadoId);
+        return new ConfeccionMenuManualResultado(MenuId, AdvertenciasConfeccion);
+    }
+
+    public async Task<Pagina<MenuResumen>> ListarPorDietaAsync(Guid dietaId, int page, int size, CancellationToken ct = default)
     {
         UltimaConsulta = (dietaId, page, size);
         DietasConsultadas.Add(dietaId);
+        if (PausaAlListar is not null)
+        {
+            await PausaAlListar.Task;
+        }
+
         var total = Total ?? Menus.Count;
         IReadOnlyList<MenuResumen> datos = PaginarComoLaApi ? [.. Menus.Skip((page - 1) * size).Take(size)] : [.. Menus];
-        return Resultado(ErrorAlListar, new Pagina<MenuResumen>(datos, total, page, size));
+        return await Resultado(ErrorAlListar, new Pagina<MenuResumen>(datos, total, page, size));
     }
 
     /// <summary>Si no es nulo, el detalle no responde hasta que se complete: deja ver el estado de carga.</summary>

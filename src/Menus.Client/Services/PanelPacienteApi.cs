@@ -8,6 +8,10 @@ namespace Menus.Client.Services;
 public sealed class PanelPacienteApi(HttpClient http) : IPanelPacienteApi
 {
     /// <inheritdoc/>
+    public Task<IReadOnlyList<NutricionistaElegible>> ListarNutricionistasElegiblesAsync(CancellationToken ct = default)
+        => ObtenerListaAsync<NutricionistaElegible>("api/revalorizaciones/nutricionistas", ct);
+
+    /// <inheritdoc/>
     public Task<IReadOnlyList<MenuDetalle>> ListarMenusAsync(Guid pacienteId, CancellationToken ct = default)
         => ObtenerListaAsync<MenuDetalle>($"api/pacientes/{pacienteId}/menus", ct);
 

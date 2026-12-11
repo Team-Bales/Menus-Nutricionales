@@ -118,7 +118,7 @@ El informe §4 renumeró las reglas de integridad; el código conserva los nombr
 | Antigua | Vigente | Qué es | Objeto de BD | Dónde |
 |---|---|---|---|---|
 | R5-16 | RS-01 | Sin ítems duplicados por nombre normalizado | índice único `ux_items_alimentarios_r5_16_nombre` | `Sql/R5_16_nombre_normalizado.sql` |
-| R5-17 | RS-02 | El nutricionista solo clasifica lo que describió | App (el informe §4 la deja en la capa de aplicación) | — |
+| R5-17 | RS-02 | El nutricionista solo clasifica lo que describió (ampliada a la composición, la ficha y la eliminación, ADR-012) | App (el informe §4 la deja en la capa de aplicación) | — |
 | R6-22 | RS-03 | Creador y revisor autorizados para la dieta | triggers `trg_r6_22_creador` (función `fn_r6_22_creador`, sobre `menus`) y `trg_validacion` (función `fn_validacion`, sobre `validacion`) | `Sql/R6_22_creador_autorizado.sql`, `Sql/R6_22_R7_25_R7_26_validacion.sql` |
 | — (nueva, #189) | RS-03 (parte «jefe») | El revisor tiene `EsJefe = true` | trigger `trg_rs_03` (función `fn_rs_03`) | `Sql/RS_03_revisor_jefe.sql` |
 | R6-23 | RS-04 | El paciente recibe menús de dietas en las que está inscrito | trigger `trg_r6_23` (función `fn_r6_23`) | `Sql/R6_23_paciente_inscrito.sql` |
@@ -139,6 +139,7 @@ El informe §4 renumeró las reglas de integridad; el código conserva los nombr
 | R7-35 | RS-17 | Solo un rechazo origina un menú de reemplazo | trigger `trg_r7_35_r7_36` (función `fn_r7_35_r7_36`) | `Sql/R7_35_R7_36_menu_de_reemplazo.sql` |
 | R7-36 | RS-18 | El reemplazo es de la misma dieta | trigger `trg_r7_35_r7_36` | `Sql/R7_35_R7_36_menu_de_reemplazo.sql` |
 | R7-37 | RS-19 | Un menú no es reemplazo de sí mismo | CHECK `ck_menus_r7_37_validacion_origen` | IC |
+| — (nueva) | RS-20 | A lo sumo una revalorización pendiente por valoración (#497) | índice único parcial `ux_revalorizaciones_rs_20_pendiente_por_valoracion` (`WHERE valoracion_generada_id IS NULL`); antes, el caso de uso. La migración borra primero las pendientes repetidas que dejó el fallo y conserva la más antigua de cada valoración | `Migrations/20261205224243_AgregarRevalorizacionPendienteUnica.cs` |
 
 ---
 

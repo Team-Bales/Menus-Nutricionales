@@ -34,6 +34,30 @@ public sealed class PanelPacienteApiTests
         => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     [Fact]
+    public async Task ListarValoracionesAsync_lee_si_cada_una_tiene_una_revalorizacion_pendiente()
+    {
+        // Así responde GET api/pacientes/{id}/valoraciones desde el #497
+        var conPendiente = Guid.NewGuid();
+        var sinPendiente = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""
+            [
+              { "id": "{{conPendiente}}", "menuId": "{{Guid.NewGuid()}}", "pacienteId": "{{Guid.NewGuid()}}",
+                "nutricionistaId": "{{Guid.NewGuid()}}", "resultado": { "id": "{{Guid.NewGuid()}}", "nombre": "Buena", "valor": 4 },
+                "fechaValoracion": "2026-12-01T10:00:00Z", "nombreNutricionista": "Ana", "nombrePaciente": "Gabriela",
+                "revalorizacionPendiente": true },
+              { "id": "{{sinPendiente}}", "menuId": "{{Guid.NewGuid()}}", "pacienteId": "{{Guid.NewGuid()}}",
+                "nutricionistaId": "{{Guid.NewGuid()}}", "resultado": { "id": "{{Guid.NewGuid()}}", "nombre": "Normal", "valor": 3 },
+                "fechaValoracion": "2026-11-30T10:00:00Z", "nombreNutricionista": "Ana", "nombrePaciente": "Gabriela",
+                "revalorizacionPendiente": false }
+            ]
+            """));
+
+        var valoraciones = await Crear(handler).ListarValoracionesAsync(Guid.NewGuid());
+
+        Assert.Equal([(conPendiente, true), (sinPendiente, false)], valoraciones.Select(v => (v.Id, v.RevalorizacionPendiente)));
+    }
+
+    [Fact]
     public async Task Una_respuesta_null_se_trata_como_lista_vacia()
     {
         var handler = new HandlerFalso(req => Json(req, "null"));
@@ -91,6 +115,34 @@ public sealed class PanelPacienteApiTests
         using var json = JsonDocument.Parse(cuerpo!);
         Assert.Equal(valoracion, json.RootElement.GetProperty("valoracionRevisadaId").GetGuid());
         Assert.Equal(nutricionista, json.RootElement.GetProperty("nutricionistaId").GetGuid());
+    }
+
+    [Fact]
+    public async Task ListarNutricionistasElegiblesAsync_pide_get_nutricionistas_y_deserializa_id_y_nombre()
+    {
+        var nutricionista1 = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var nutricionista2 = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        string? ruta = null;
+        var handler = new HandlerFalso(req =>
+        {
+            ruta = req.RequestUri!.AbsolutePath;
+            return Json(req, """
+                [
+                    { "id": "00000000-0000-0000-0000-000000000001", "nombre": "Ana Ruiz" },
+                    { "id": "00000000-0000-0000-0000-000000000002", "nombre": "Luis Díaz" }
+                ]
+                """);
+        });
+
+        var elegibles = await Crear(handler).ListarNutricionistasElegiblesAsync();
+
+        Assert.Equal("/api/revalorizaciones/nutricionistas", ruta);
+        var lista = Assert.IsType<List<NutricionistaElegible>>(elegibles);
+        Assert.Equal(2, lista.Count);
+        Assert.Equal(nutricionista1, lista[0].Id);
+        Assert.Equal("Ana Ruiz", lista[0].Nombre);
+        Assert.Equal(nutricionista2, lista[1].Id);
+        Assert.Equal("Luis Díaz", lista[1].Nombre);
     }
 
     [Fact]

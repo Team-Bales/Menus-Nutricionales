@@ -24,7 +24,7 @@ public sealed class FormularioDietaTests : BunitContext
     public FormularioDietaTests()
     {
         AddAuthorization().SetAuthorized("admin@centro.test").SetRoles(RolesDeUsuario.Admin);
-        Services.AddSingleton<ICatalogoApi>(_api);
+        Services.AgregarCatalogo(_api);
     }
 
     private IRenderedComponent<FormularioDieta> Render()

@@ -27,10 +27,10 @@ namespace Menus.Application.IA.Orquestacion;
 /// <b>Sin el modelo</b> (<see cref="ExplicarDeterministaAsync"/>): es lo que ve el paciente, y nunca llama al modelo.
 /// </para>
 /// <para>
-/// <b>El caso.</b> El paciente es el de la valoración. Se arma su <see cref="PacienteSnapshot"/> con su edad, su sala y
-/// sus dietas; el consentimiento queda en <see cref="EstadoConsentimientoIA.NoRegistrado"/> hasta el #334. La fecha
-/// de referencia de las fechas relativas es la de la valoración, así que el mismo caso da siempre el mismo texto, y
-/// la caché lo encuentra.
+/// <b>El caso.</b> El paciente es el de la valoración. Se arma su <see cref="PacienteSnapshot"/> con su edad, su sala,
+/// sus dietas y el consentimiento que registró el paciente (#334): sin fecha queda en
+/// <see cref="EstadoConsentimientoIA.NoRegistrado"/>, que se trata como no autorizado. La fecha de referencia de las
+/// fechas relativas es la de la valoración, así que el mismo caso da siempre el mismo texto, y la caché lo encuentra.
 /// </para>
 /// <para>
 /// No se registra ni el prompt ni la respuesta (§3).
@@ -39,6 +39,7 @@ namespace Menus.Application.IA.Orquestacion;
 internal sealed class ExplicadorIA(
     IPacienteRepository pacientes,
     IDietaRepository dietas,
+    ISalaRepository salas,
     IEnumerable<IProveedorDeContexto> proveedores,
     IConstructorDePrompt constructor,
     IAuditorDePrompt auditor,
@@ -241,6 +242,8 @@ internal sealed class ExplicadorIA(
         var paciente = await pacientes.GetByIdAsync(valoracion.PacienteId, ct)
             ?? throw new NoEncontradoException("paciente", valoracion.PacienteId);
         var susDietas = await dietas.GetByIdsAsync([.. paciente.Dietas.Select(d => d.DietaId)], ct);
+        var sala = await salas.GetByIdAsync(paciente.SalaId, ct)
+            ?? throw new NoEncontradoException("sala", paciente.SalaId);
 
         var snapshot = new PacienteSnapshot
         {
@@ -248,7 +251,10 @@ internal sealed class ExplicadorIA(
             Nombre = paciente.Nombre,
             Edad = paciente.Edad,
             SalaId = paciente.SalaId,
-            ConsentimientoIA = EstadoConsentimientoIA.NoRegistrado,
+            SalaNombre = sala.Nombre,
+            ConsentimientoIA = paciente.FechaConsentimientoIA is null
+                ? EstadoConsentimientoIA.NoRegistrado
+                : paciente.ConsentimientoIA ? EstadoConsentimientoIA.Si : EstadoConsentimientoIA.No,
 
             // La dieta no tiene un tipo clínico en el modelo: «dieta» es el tipo genérico que usa el transformador.
             Dietas = susDietas.GroupBy(d => d.Nombre, StringComparer.Ordinal).ToDictionary(g => g.Key, _ => "dieta", StringComparer.Ordinal),

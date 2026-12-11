@@ -45,9 +45,11 @@ internal sealed class GenerarMenuAutomaticamenteHandler(
         var distribucion = DistribucionTiposPreparacion.CrearDesdeTuplas(solicitud.Distribucion);
         var cobertura = CoberturaGruposNutricionales.Crear(solicitud.GruposNutricionalesIds);
 
-        var gruposProhibidos = new HashSet<Guid>(await dietas.GetGruposProhibidosAsync(solicitud.DietaId, ct));
+        var compatibilidad = new CompatibilidadConLaDieta(
+            await dietas.GetGruposProhibidosAsync(solicitud.DietaId, ct),
+            await items.GetGruposDeIngredientesPorPlatoAsync(ct));
         var todosLosItems = await items.ListAsync(ct);
-        var itemsCompatibles = todosLosItems.Where(i => !gruposProhibidos.Contains(i.GrupoNutricionalId)).ToList();
+        var itemsCompatibles = todosLosItems.Where(compatibilidad.EsCompatible).ToList();
 
         var idsSeleccionados = estrategia.SeleccionarItems(itemsCompatibles, distribucion, cobertura, cantidadTotal);
 

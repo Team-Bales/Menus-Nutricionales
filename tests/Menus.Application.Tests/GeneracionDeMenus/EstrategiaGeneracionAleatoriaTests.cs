@@ -1,3 +1,4 @@
+using System.Globalization;
 using Menus.Application.GeneracionDeMenus;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
@@ -123,5 +124,86 @@ public sealed class EstrategiaGeneracionAleatoriaTests
         var seleccionados = _estrategia.SeleccionarItems(disponibles, distribucion, cobertura, cantidad);
 
         Assert.Equal(10, seleccionados.Count);
+    }
+
+    // #423: RS-08 admite que las proporciones sumen entre 0,999 y 1,001 (sin llegar). Sin normalizarlas, el reparto
+    // por resto mayor fallaba con totales grandes: con una suma menor que 1 faltaban más puestos que tipos (500) y con
+    // una mayor sobraban ítems. El tope de 50 de CantidadTotalAlimentos lo vuelve inalcanzable desde la API, pero el
+    // reparto no depende de él.
+    [Theory]
+    [InlineData(3000, "0.4995", "0.4996", 1500, 1500)]
+    [InlineData(3000, "0.5", "0.5009", 1499, 1501)]
+    public void El_reparto_suma_exactamente_el_total_aunque_las_proporciones_no_sumen_1(
+        int total, string primera, string segunda, int esperadaPrimera, int esperadaSegunda)
+    {
+        var distribucion = DistribucionTiposPreparacion.CrearDesdeTuplas(
+            [(TipoPreparacion.Entrante.Id, decimal.Parse(primera, CultureInfo.InvariantCulture)),
+             (TipoPreparacion.PlatoFuerte.Id, decimal.Parse(segunda, CultureInfo.InvariantCulture))]);
+
+        var reparto = EstrategiaGeneracionAleatoria.RepartirPorTipo(distribucion, total);
+
+        Assert.Equal(total, reparto.Sum(r => r.Cantidad));
+        Assert.Equal([esperadaPrimera, esperadaSegunda], reparto.Select(r => r.Cantidad));
+    }
+
+    public static TheoryData<int, decimal[]> RepartosEnElBordeDeLaTolerancia()
+    {
+        decimal[][] distribuciones =
+        [
+            [0.4995m, 0.4996m],
+            [0.5m, 0.5009m],
+            [0.333m, 0.333m, 0.3331m],
+            [0.3337m, 0.3336m, 0.3336m],
+            [0.2497m, 0.2498m, 0.2498m, 0.2498m],
+            [0.2502m, 0.2502m, 0.2502m, 0.2503m],
+            [0.1m, 0.2m, 0.3m, 0.4m],
+            [0.999m, 0.0009m],
+        ];
+        var datos = new TheoryData<int, decimal[]>();
+        foreach (var total in new[] { 1, 2, 3, 7, 10, 33, 50, 999, 1001, 3000, 100_000 })
+        {
+            foreach (var proporciones in distribuciones)
+            {
+                datos.Add(total, proporciones);
+            }
+        }
+
+        return datos;
+    }
+
+    [Theory]
+    [MemberData(nameof(RepartosEnElBordeDeLaTolerancia))]
+    public void El_reparto_suma_el_total_y_cada_tipo_queda_a_menos_de_uno_de_su_cuota(int total, decimal[] proporciones)
+    {
+        TipoPreparacion[] tipos = [TipoPreparacion.Entrante, TipoPreparacion.PlatoFuerte, TipoPreparacion.Postre, TipoPreparacion.Bebida];
+        var distribucion = DistribucionTiposPreparacion.CrearDesdeTuplas(
+            [.. proporciones.Select((p, i) => (tipos[i].Id, p))]);
+        var suma = proporciones.Sum();
+
+        var reparto = EstrategiaGeneracionAleatoria.RepartirPorTipo(distribucion, total);
+
+        Assert.Equal(total, reparto.Sum(r => r.Cantidad));
+        foreach (var (tipoId, cantidad) in reparto)
+        {
+            var cuota = proporciones[Array.FindIndex(tipos, t => t.Id == tipoId)] / suma * total;
+            Assert.True(Math.Abs(cantidad - cuota) < 1m, $"{tipoId}: {cantidad} frente a la cuota {cuota}");
+        }
+    }
+
+    [Fact]
+    public void Con_el_tope_de_50_y_proporciones_en_el_borde_selecciona_exactamente_la_cantidad_pedida()
+    {
+        var entrantes = Enumerable.Range(0, 30).Select(_ => NuevoAlimento(GrupoCereales, TipoPreparacion.Entrante.Id)).ToList();
+        var platosFuertes = Enumerable.Range(0, 30).Select(_ => NuevoAlimento(GrupoCereales, TipoPreparacion.PlatoFuerte.Id)).ToList();
+        IReadOnlyList<ItemAlimentario> disponibles = [.. entrantes, .. platosFuertes];
+
+        var distribucion = DistribucionTiposPreparacion.CrearDesdeTuplas(
+            [(TipoPreparacion.Entrante.Id, 0.4995m), (TipoPreparacion.PlatoFuerte.Id, 0.4996m)]);
+        var cobertura = CoberturaGruposNutricionales.Crear([GrupoCereales]);
+
+        var seleccionados = _estrategia.SeleccionarItems(disponibles, distribucion, cobertura, CantidadTotalAlimentos.Crear(50));
+
+        Assert.Equal(50, seleccionados.Count);
+        Assert.Equal(50, seleccionados.Distinct().Count());
     }
 }

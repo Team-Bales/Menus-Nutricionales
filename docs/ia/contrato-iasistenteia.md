@@ -70,7 +70,7 @@ public sealed record PromptIA(string Sistema, string Usuario);
 - **No se registra el prompt ni la respuesta** (ni en logs ni en la caché de la base); solo la tarea, los bloques
   usados, la latencia y el resultado.
 
-Lo que orquesta el servicio `ExplicadorIA` (#330, en `Menus.Application/IA/Orquestacion/`). Lo llaman `ConsultarIAQuery` (§11.1) y `ObtenerExplicacionQuery` (§11.2). Sus piezas son interfaces de ese mismo espacio de nombres, con versiones provisionales en `Orquestacion/Provisionales/` que cada issue reemplaza sin tocar el orquestador: `IConstructorDePrompt` y `IAuditorDePrompt` (#326), `IGeneradorDeterminista` (#328) e `ICacheDeRespuestasIA` (#329). El modelo responde un JSON con la forma de `RespuestaIADto`; si no lo hace, su texto va a `Resumen` con una advertencia.
+Lo que orquesta el servicio `ExplicadorIA` (#330, en `Menus.Application/IA/Orquestacion/`). Lo llaman `ConsultarIAQuery` (§11.1) y `ObtenerExplicacionQuery` (§11.2). Sus piezas son interfaces de ese mismo espacio de nombres, con versiones provisionales en `Orquestacion/Provisionales/` que cada issue reemplaza sin tocar el orquestador: `IConstructorDePrompt` y `IAuditorDePrompt` (#326), `IGeneradorDeterminista` (#328). La caché (`ICacheDeRespuestasIA`, #329) ya es la definitiva, `CacheDeRespuestasIA`. El modelo responde un JSON con la forma de `RespuestaIADto`; si no lo hace, su texto va a `Resumen` con una advertencia.
 
 ```csharp
 public enum TareaIA { ExplicarAnalisis, SugerirAcciones, GuionParaPaciente }
@@ -185,9 +185,11 @@ clínica, en el soporte de IA.
   revocar; al revocarlo deja de aplicarse desde la siguiente petición (la caché no lo impide, porque su clave es el
   hash del prompt ya construido).
 - La decisión la toma el `TransformadorDePaciente` (§4), con el mismo código para todos los proveedores.
-- **Esto exige un cambio fuera de la línea de IA:** un campo nuevo en `Paciente` (dominio, migración y endpoint) y
-  una pantalla para registrarlo. Es un issue aparte; hasta que exista, todos los pacientes
-  cuentan como «sin consentimiento».
+- **Implementado en #334:** `Paciente` tiene `ConsentimientoIA` (por defecto `false`), `FechaConsentimientoIA` y
+  `RegistradoPorUsuarioId`; un paciente sin fecha cuenta como `NoRegistrado` (equivale a «sin consentimiento»). Se
+  registra y se revoca con `POST`/`DELETE /api/pacientes/{id}/consentimiento-ia` (política `NutricionistaOAdmin`; el
+  nutricionista, solo si atiende al paciente, es decir, si está autorizado en alguna de sus dietas, #478), y se
+  gestiona desde el detalle del paciente en la UI. `ExplicadorIA` arma el `PacienteSnapshot` con el estado real.
 - Además, el prompt nunca se registra (§3). Con **Ollama local** no sale del servidor.
 
 ### 5.3 Transformador de paciente (`TransformadorDePaciente`)
@@ -231,8 +233,17 @@ Fechas se expresan respecto a `FechaReferencia` como «hoy», «hace N días» o
 
 Después de construir el texto y antes de enviarlo, un auditor determinista comprueba que **no contiene**:
 - ningún `Guid`;
-- el **nombre real, la sala y la edad exacta del paciente del caso** (el servidor conoce esos valores y busca la
-  cadena literal; es la comprobación más fuerte porque usa los datos reales);
+- el **nombre completo del paciente del caso en todo el prompt** (sistema, bloques y pregunta). La comparación no
+  distingue mayúsculas ni tildes, pero **la eñe conserva su identidad**: «Peña» no equivale a «pena»;
+- el **nombre o los apellidos sueltos del paciente, solo en la pregunta libre del nutricionista**. Se separan las
+  partes por espacios, guiones y apóstrofos; se ignoran las partículas «de», «la», «del», «los», «las», «y», «von»,
+  «van», «der» y «den», y cada parte restante debe aparecer como palabra completa, no como subcadena. Esta detección
+  **no se aplica a los bloques de datos del sistema** (ítems, dietas, etc.), porque sus nombres clínicos pueden
+  coincidir legítimamente con una parte de un nombre («Arroz blanco» con una paciente «Ana Blanco»). La excepción no
+  reduce la protección del nombre completo, que sigue prohibido en todo el prompt;
+- la **sala del paciente en todo el prompt**, sin distinguir mayúsculas ni tildes y como palabra completa. Los
+  límites admiten separadores no alfanuméricos dentro o al final de su nombre, como paréntesis, corchetes o guiones;
+- la **edad exacta solo en forma «N años»**, para no confundir el número suelto con cifras legítimas de los bloques;
 - ninguna cadena con forma de clave o token (`sk-…`, cabeceras `Authorization`).
 
 Si encuentra algo, **aborta la llamada** con `AsistenteIANoDisponibleException` y deja una advertencia: no envía.
@@ -432,8 +443,8 @@ defecto, los de §4; qué tareas tienen camino determinista, §7. El JSON usa la
 - **Errores:** 401, 403 (paciente que no es el valorado), 404 (la valoración no existe). No hay 503.
 
 **Fuera de este contrato:** límite de peticiones (429), paginación, envío de la respuesta por partes (la respuesta llega
-completa), el consentimiento del paciente (#334) y los reportes (#335). Un bloque nuevo entra por `bloques` sin
-cambiar las rutas.
+completa) y los reportes (#335). El consentimiento del paciente (#334) ya está implementado como dato del paciente
+(§5.2). Un bloque nuevo entra por `bloques` sin cambiar las rutas.
 
 **Para quien implemente:** las rutas y errores de arriba son los criterios de aceptación de #331. Entran en
 `AutorizacionEnLaApiTests` y en `docs/seguridad/matriz-rbac.md`, y se documentan con `ProducesResponseType` como el
@@ -441,6 +452,6 @@ resto de controladores. #332 puede construir el cliente contra datos de prueba c
 
 ## Dependencias fuera de este documento
 
-- **Consentimiento del paciente (§5.2):** campo nuevo en `Paciente`, con su migración, endpoint y pantalla. Es un issue
-  aparte. Hasta que exista, todos los pacientes cuentan como «sin consentimiento».
+- **Consentimiento del paciente (§5.2):** implementado en #334 como campo de `Paciente`, con su migración, los
+  endpoints `POST`/`DELETE /api/pacientes/{id}/consentimiento-ia` y la tarjeta en el detalle del paciente.
 - Los términos de uso (§8.1) son una propuesta: no son asesoría jurídica.

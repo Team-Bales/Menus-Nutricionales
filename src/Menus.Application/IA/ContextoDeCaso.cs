@@ -159,6 +159,13 @@ public sealed record PacienteSnapshot
     public Guid SalaId { get; init; }
 
     /// <summary>
+    /// Nombre de la sala de hospitalización. Solo sirve para que el auditor del prompt lo reconozca y lo bloquee:
+    /// se mantiene fuera del JSON y del <see cref="ToString"/>, y nunca llega al modelo ni a ningún resultado.
+    /// </summary>
+    [JsonIgnore]
+    public string? SalaNombre { get; init; }
+
+    /// <summary>
     /// Fecha de ingreso (opcional).
     /// </summary>
     public DateOnly? FechaIngreso { get; init; }

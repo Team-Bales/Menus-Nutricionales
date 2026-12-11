@@ -283,6 +283,44 @@ public sealed class MenusApiTests
         Assert.Equal("El menú ya tiene dictamen.", error.Message);
     }
 
+
+
+    [Fact]
+    public async Task ConfeccionarMenuManualAsync_envia_los_items_y_el_rechazado_a_la_ruta_de_la_dieta()
+    {
+        var creado = Guid.NewGuid();
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json(req, $$"""{"id":"{{creado}}","advertencias":[]}""");
+        });
+        var itemUno = Guid.NewGuid();
+        var itemDos = Guid.NewGuid();
+        var rechazado = Guid.NewGuid();
+
+        var resultado = await Crear(handler).ConfeccionarMenuManualAsync(Dieta, [itemUno, itemDos], rechazado);
+
+        Assert.Equal(creado, resultado.Id);
+        Assert.Empty(resultado.Advertencias);
+        Assert.Equal(HttpMethod.Post, handler.Recibida!.Method);
+        Assert.Equal($"/api/dietas/{Dieta}/menus", handler.Recibida.RequestUri!.AbsolutePath);
+        using var json = JsonDocument.Parse(cuerpo!);
+        var items = json.RootElement.GetProperty("itemIds").EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+        Assert.Equal(itemUno, items[0].GetGuid());
+        Assert.Equal(itemDos, items[1].GetGuid());
+        Assert.Equal(rechazado, json.RootElement.GetProperty("menuRechazadoId").GetGuid());
+    }
+
+    [Fact]
+    public async Task ConfeccionarMenuManualAsync_envia_menu_rechazado_nulo_cuando_no_se_indica()
+    {
+        var handler = new HandlerFalso(_ => Json(_, """{"id":"00000000-0000-0000-0000-000000000000","advertencias":[]}"""));
+        await Crear(handler).ConfeccionarMenuManualAsync(Dieta, [Guid.NewGuid()], null);
+        Assert.Empty(handler.Recibida!.RequestUri!.Query);
+    }
+
     private static HttpResponseMessage Json(HttpRequestMessage _, string json)
         => new(HttpStatusCode.OK) { Content = JsonContent.Create(JsonDocument.Parse(json).RootElement) };
 

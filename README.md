@@ -71,8 +71,13 @@ Pasos:
 git clone https://github.com/Team-Bales/Menus-Nutricionales.git
 cd Menus-Nutricionales
 cp .env.example .env   # completar valores locales, nunca versionar .env
+openssl rand -base64 48   # copiar el resultado en Jwt__Key, dentro de .env
 docker compose up --build
 ```
+
+La API no arranca con el marcador de ejemplo (`change_me_to_a_long_random_secret_at_least_32_bytes`): hay que
+sustituir `Jwt__Key` en `.env`. En Docker la API toma esa variable solo de `.env`; una exportada en la terminal no
+llega al contenedor.
 
 Servicios que levanta `docker-compose.yml`: `api` (ASP.NET Core), `client` (Blazor WebAssembly servido por nginx), `postgres`, `mongo`, `redis`.
 
@@ -117,7 +122,7 @@ Para depurar la API o trabajar en el cliente con recarga, se corren los dos con 
 2. **Correr la API** (se queda en primer plano, en `http://localhost:5119`). Necesita al menos `Jwt__Key` y la cadena de PostgreSQL. Sin la clave se cae al arrancar con «La clave JWT (Jwt:Key) no está configurada».
 
    ```bash
-   export Jwt__Key="clave-local-de-desarrollo-de-al-menos-32-bytes"
+   export Jwt__Key="$(openssl rand -base64 48)"
    export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"
    # Opcionales:
    # export ConnectionStrings__Mongo="mongodb://menus_app:change_me@localhost:27017/fichas_nutricionales?authSource=admin"
@@ -127,6 +132,16 @@ Para depurar la API o trabajar en el cliente con recarga, se corren los dos con 
    ```
 
    En PowerShell, cada variable se define con `$env:Jwt__Key = "..."`.
+
+   Para no repetir los secretos en cada terminal, se pueden guardar fuera del repositorio con `user-secrets`
+   (la API los lee en `Development`; los nombres usan `:` en lugar de `__`):
+
+   ```bash
+   dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)" --project src/Menus.Api
+   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me" --project src/Menus.Api
+   ```
+
+   Qué es secreto y dónde va en cada entorno: [gestión de secretos](docs/seguridad/gestion-de-secretos.md).
 
 3. **Correr el cliente** en otra terminal:
 
@@ -160,7 +175,7 @@ Para recorrer la aplicación con todos los roles y ejecutar las 6 consultas con 
 scripts/datos-ejemplo/cargar.sh
 ```
 
-Todos los usuarios de ejemplo usan la contraseña `Demo1234!` (por ejemplo, `admin@menus.demo`). Es solo para entornos de demostración.
+Las credenciales de los usuarios de ejemplo están en [`scripts/datos-ejemplo/README.md`](scripts/datos-ejemplo/README.md); son solo para entornos de demostración.
 
 ### Compilar y probar sin `sudo` ni Docker
 
@@ -175,6 +190,33 @@ dotnet test MenusNutricionales.slnx --filter "FullyQualifiedName!~IntegrationTes
 ```
 
 **Nota:** Las pruebas de `tests/Menus.Infrastructure.IntegrationTests` necesitan Docker (Testcontainers) y se ejecutan en CI; sin Docker se excluyen con el filtro anterior y la ejecución completa (`dotnet test MenusNutricionales.slnx`) falla en ese proyecto.
+
+### Pruebas E2E (issue #92)
+
+Las pruebas end-to-end con Playwright .NET cubren los flujos críticos de `#92` (generación y aprobación de menú, registro de consumo, solicitud y ejecución de revalorización) contra la API y el cliente reales, con autenticación y persistencia de verdad.
+
+Requisitos:
+- [Docker](https://docs.docker.com/get-docker/) y Docker Compose.
+- [.NET SDK 10.0](https://dotnet.microsoft.com/download).
+- La variable de entorno `MENUS_E2E_PASSWORD` con la contraseña de los usuarios de prueba (solo para entornos de demostración; opcional: si no se define, `scripts/e2e/run.sh` la toma de la línea «Contraseña de todos» de `scripts/datos-ejemplo/README.md`; su valor nunca se graba en el repositorio ni se menciona aquí).
+
+Único punto de entrada:
+
+```bash
+bash scripts/e2e/run.sh
+```
+
+Qué hace `scripts/e2e/run.sh`:
+1. Exige Docker y levanta PostgreSQL, MongoDB, Redis, API y cliente con `docker compose` (volúmenes nuevos cada ejecución: `down -v --remove-orphans`).
+2. Genera un `.env` temporal con valores de prueba no sensibles y una clave JWT de al menos 32 bytes (nunca se imprime).
+3. Aplica las migraciones con `dotnet ef database update` y carga `scripts/datos-ejemplo/cargar.sh`.
+4. Espera explícitamente (reintentos acotados, sin healthchecks de producción) que la API y `http://localhost:5000` respondan.
+5. Instala/usa Chromium y ejecuta solo `tests/Menus.E2E.Tests`.
+6. Con `trap`, detiene todo con `down -v` aunque falle.
+
+Autenticación: cada escenario inicia sesión por API antes de tocar la UI y usa un `storageState` temporal por actor; ni la contraseña ni los JWT/tokens se escriben en consola, repositorio ni artefactos, y los estados autenticados se eliminan al terminar. Si el JWT expira, se renueva el estado por escenario; los tres casos no se encadenan en una sola sesión.
+
+Evidencia de fallos: trace y captura de pantalla solo se conservan al fallar (no hay vídeo). En CI (`.github/workflows/e2e.yml`), `scripts/e2e/run.sh` se ejecuta en PR y push a `main`, y si falla se suben traces y capturas con retención de 7 días. El secreto `MENUS_E2E_PASSWORD` es opcional: si no está definido, el script lo toma de `scripts/datos-ejemplo/README.md`; en CI se configura como secreto del repositorio.
 
 ## Flujo de trabajo del equipo
 

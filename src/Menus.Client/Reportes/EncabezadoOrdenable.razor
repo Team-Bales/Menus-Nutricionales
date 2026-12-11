@@ -1,0 +1,36 @@
+@* Cabecera de columna ordenable: al pulsarla, la página vuelve a pedir el reporte ordenado por esa columna.
+   El orden lo aplica la API; aquí solo se indica cuál está activo y en qué dirección. *@
+@using Menus.Client.Reportes
+
+<th scope="col" aria-sort="@AriaSort">
+    <button type="button" class="encabezado-ordenable" @onclick="() => OnOrdenar.InvokeAsync(Columna)">
+        <span>@Titulo</span>
+        <span class="orden-indicador" aria-hidden="true">@Indicador</span>
+    </button>
+</th>
+
+@code {
+    /// <summary>Texto de la columna.</summary>
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Nombre de la columna en la API, en camelCase.</summary>
+    [Parameter, EditorRequired]
+    public string Columna { get; set; } = string.Empty;
+
+    /// <summary>Orden actual de la tabla.</summary>
+    [Parameter, EditorRequired]
+    public OrdenDeReporte Orden { get; set; } = new();
+
+    /// <summary>Se invoca con la columna pulsada; la página decide el orden nuevo y recarga.</summary>
+    [Parameter]
+    public EventCallback<string> OnOrdenar { get; set; }
+
+    private bool EsLaColumna => Orden.Columna == Columna;
+
+    private string AriaSort
+        => !EsLaColumna ? "none" : Orden.Direccion == "asc" ? "ascending" : "descending";
+
+    private string Indicador
+        => !EsLaColumna ? "↕" : Orden.Direccion == "asc" ? "▲" : "▼";
+}

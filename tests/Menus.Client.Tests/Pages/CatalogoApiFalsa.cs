@@ -5,10 +5,10 @@ using Menus.Client.Services;
 namespace Menus.Client.Tests.Pages;
 
 /// <summary>
-/// Falso de <see cref="ICatalogoApi"/> para las pruebas bUnit de las páginas del catálogo (issue #65): datos fijos
+/// Falso de <see cref="INomencladoresApi"/> y demás contratos de recurso para las pruebas bUnit de las páginas del catálogo (issue #65): datos fijos
 /// configurables y errores inyectables, sin levantar servidor.
 /// </summary>
-internal sealed class CatalogoApiFalsa : ICatalogoApi
+internal sealed class CatalogoApiFalsa : INomencladoresApi, IDietasApi, IRestriccionesApi, IAlimentosApi, IPlatosApi, IFichasNutricionalesApi
 {
     public static readonly Guid Grupo = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid Tipo = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -20,17 +20,38 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public static readonly Guid Programa = Guid.Parse("88888888-8888-8888-8888-888888888888");
     public static readonly Guid Especialidad = Guid.Parse("99999999-9999-9999-9999-999999999999");
 
+    /// <summary>Nutricionista que describió los ítems de este falso (RS-02).</summary>
+    public static readonly Guid Descriptor = Guid.Parse("dddddddd-0000-0000-0000-000000000001");
+
     public List<Nomenclador> Grupos { get; set; } = [new(Grupo, "Cereales")];
     public List<Nomenclador> Tipos { get; set; } = [new(Tipo, "Plato fuerte")];
     public List<Nomenclador> Niveles { get; set; } = [new(Nivel, "Medio")];
     public List<Nomenclador> Restricciones { get; set; } = [new(Restriccion, "Sin gluten")];
     public List<Nomenclador> Programas { get; set; } = [new(Programa, "Atención primaria")];
     public List<Nomenclador> Especialidades { get; set; } = [new(Especialidad, "Nutrición clínica")];
-    public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid())];
-    public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), 2)];
+    public List<Alimento> Alimentos { get; set; } = [new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Descriptor)];
+    /// <summary>Si es verdadero, el listado de alimentos devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarAlimentos { get; set; }
+
+    /// <summary>Si es verdadero, el listado de platos devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarPlatos { get; set; }
+
+    /// <summary>Si es verdadero, eliminar quita el ítem del listado, como la API.</summary>
+    public bool EliminarDelListado { get; set; }
+
+    /// <summary>Totales que declaran los listados; por defecto coinciden con los datos devueltos.</summary>
+    public int? TotalAlimentos { get; set; }
+    public int? TotalPlatos { get; set; }
+    public int? TotalDietas { get; set; }
+
+    // Si se asignan, el listado espera a que se completen: sirven para comprobar que la tabla no desaparece (#519).
+    public TaskCompletionSource? PausaAlListarAlimentos { get; set; }
+    public TaskCompletionSource? PausaAlListarPlatos { get; set; }
+
+    public List<Plato> Platos { get; set; } = [new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Descriptor, 2)];
     public List<Dieta> Dietas { get; set; } = [new(DietaId, "Dieta basal", Programa, 1, 1)];
-    public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Guid.NewGuid(), [new(AlimentoId, "Avena", 100m)]);
-    public Alimento Alimento { get; set; } = new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Guid.NewGuid());
+    public PlatoDetalle PlatoDetalle { get; set; } = new(PlatoId, "Avena con leche", Grupo, Tipo, Nivel, Descriptor, [new(AlimentoId, "Avena", 100m)]);
+    public Alimento Alimento { get; set; } = new(AlimentoId, "Avena", Grupo, Tipo, Nivel, Descriptor);
     public DietaDetalle DietaDetalle { get; set; } = new(DietaId, "Dieta basal", Programa, [new(Grupo, TipoCobertura.Requerido)], [Restriccion]);
     public Guid IdCreado { get; set; } = Guid.NewGuid();
 
@@ -42,7 +63,7 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public ApiException? ErrorAlEliminar { get; set; }
     public ApiException? ErrorAlAgregarIngrediente { get; set; }
     public ApiException? ErrorAlQuitarIngrediente { get; set; }
-    public ApiException? ErrorAlCargarDieta { get; set; }
+    public Exception? ErrorAlCargarDieta { get; set; }
     public Exception? ErrorDeConexion { get; set; }
     public ApiException? ErrorAlGuardarDieta { get; set; }
     public ApiException? ErrorAlEliminarDieta { get; set; }
@@ -50,7 +71,24 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public ClasificacionFormulario? UltimaClasificacionCreada { get; private set; }
     public (Guid Id, ClasificacionFormulario Formulario)? UltimaActualizacion { get; private set; }
     public Guid? UltimoEliminado { get; private set; }
+    public int Eliminaciones { get; private set; }
+    public TaskCompletionSource? PausaAlEliminar { get; set; }
     public IReadOnlyList<IngredienteFormulario>? UltimosIngredientesCreados { get; private set; }
+
+    // Ficha nutricional (#394).
+    public FichaNutricional? FichaAlimento { get; set; }
+    public FichaNutricional? FichaPlato { get; set; }
+    public ApiException? ErrorAlCargarFichaAlimento { get; set; }
+    public ApiException? ErrorAlCargarFichaPlato { get; set; }
+    public ApiException? ErrorAlGuardarFichaAlimento { get; set; }
+    public ApiException? ErrorAlGuardarFichaPlato { get; set; }
+    /// <summary>Si se indica, el guardado de la ficha de un alimento no termina hasta que se complete.</summary>
+    public TaskCompletionSource? PausaAlGuardarFicha { get; set; }
+    public int GuardadosDeFicha { get; private set; }
+    public (Guid Id, FichaNutricional Ficha)? UltimaFichaAlimentoGuardada { get; private set; }
+    public (Guid Id, FichaNutricional Ficha)? UltimaFichaPlatoGuardada { get; private set; }
+    public Guid? UltimoIdDeFichaAlimentoCargada { get; private set; }
+    public Guid? UltimoIdDeFichaPlatoCargada { get; private set; }
 
     // Guarda (AlimentoId, Cantidad) copiados, no la instancia de IngredienteFormulario: la página reutiliza y
     // reinicia ese mismo objeto después de llamar aquí, así que guardar la referencia vería el valor ya reseteado.
@@ -86,6 +124,23 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     public Dictionary<Guid, List<Nomenclador>> Exclusiones { get; } = [];
     public (Guid Restriccion, Guid Grupo)? UltimaExclusion { get; private set; }
     public (Guid Restriccion, Guid Grupo)? UltimaExclusionQuitada { get; private set; }
+
+    // Disponibilidad calórica de la dieta (R1, #395).
+    public static readonly Guid NivelBajo = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+    public static readonly Guid NivelMedio = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000002");
+    public static readonly Guid NivelAlto = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000003");
+
+    public DisponibilidadCalorica Disponibilidad { get; set; } = new(DietaId,
+    [
+        new(NivelBajo, "Bajo", 20, 6),
+        new(NivelMedio, "Medio", 14, 3),
+        new(NivelAlto, "Alto", 7, 1),
+    ]);
+
+    public Exception? ErrorAlCargarDisponibilidad { get; set; }
+    public TaskCompletionSource? PausaAlCargarDisponibilidad { get; set; }
+    public List<Guid> ConsultasDeDisponibilidad { get; } = [];
+    public int DisponibilidadesEntregadas { get; private set; }
 
     public async Task<Guid> CrearDietaAsync(DietaFormulario dieta, CancellationToken ct = default)
     {
@@ -192,14 +247,39 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
             await PausaAlListarDietas.Task;
         }
 
-        return await Resultado(ErrorAlCargarDieta, new Pagina<Dieta>([.. Dietas], Dietas.Count, page, size));
+        return await Resultado(ErrorAlCargarDieta, new Pagina<Dieta>([.. Dietas], TotalDietas ?? Dietas.Count, page, size));
     }
 
     public Task<IReadOnlyList<Dieta>> ListarTodasLasDietasAsync(CancellationToken ct = default)
-        => Resultado<IReadOnlyList<Dieta>>(ErrorAlCargarDieta, [.. Dietas]);
+        => ListarTodasLasDietasPausado();
+
+    public TaskCompletionSource? PausaAlListarTodasLasDietas { get; set; }
+
+    private async Task<IReadOnlyList<Dieta>> ListarTodasLasDietasPausado()
+    {
+        if (PausaAlListarTodasLasDietas is not null)
+        {
+            await PausaAlListarTodasLasDietas.Task;
+        }
+
+        return await Resultado<IReadOnlyList<Dieta>>(ErrorDeConexion ?? ErrorAlCargarDieta, [.. Dietas]);
+    }
 
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default)
         => Resultado(ErrorAlCargarDieta, DietaDetalle);
+
+    public async Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default)
+    {
+        ConsultasDeDisponibilidad.Add(dietaId);
+        if (PausaAlCargarDisponibilidad is not null)
+        {
+            await PausaAlCargarDisponibilidad.Task;
+        }
+
+        var disponibilidad = await Resultado(ErrorAlCargarDisponibilidad, Disponibilidad with { DietaId = dietaId });
+        DisponibilidadesEntregadas++;
+        return disponibilidad;
+    }
 
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default)
     {
@@ -225,12 +305,22 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlEliminarDieta);
     }
 
-    public Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<Alimento>> ListarAlimentosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaAlimentos = (grupo, tipo, nivel, page, size);
-        return ErrorDeConexion is not null
-            ? Task.FromException<Pagina<Alimento>>(ErrorDeConexion)
-            : Resultado(ErrorAlCargarAlimento, new Pagina<Alimento>([.. Alimentos], Alimentos.Count, page, size));
+        if (PausaAlListarAlimentos is not null)
+        {
+            await PausaAlListarAlimentos.Task;
+        }
+
+        if (ErrorDeConexion is not null)
+        {
+            throw ErrorDeConexion;
+        }
+
+        return await Resultado(ErrorAlCargarAlimento, new Pagina<Alimento>(
+            PaginarAlimentos ? [.. Alimentos.Skip((page - 1) * size).Take(size)] : [.. Alimentos],
+            TotalAlimentos ?? Alimentos.Count, page, size));
     }
 
     public Task<IReadOnlyList<Alimento>> ListarTodosLosAlimentosAsync(CancellationToken ct = default)
@@ -251,16 +341,32 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlGuardar);
     }
 
-    public Task EliminarAlimentoAsync(Guid id, CancellationToken ct = default)
+    public async Task EliminarAlimentoAsync(Guid id, CancellationToken ct = default)
     {
         UltimoEliminado = id;
-        return Resultado(ErrorAlEliminar);
+        Eliminaciones++;
+        if (PausaAlEliminar is not null)
+        {
+            await PausaAlEliminar.Task;
+        }
+
+        await Resultado(ErrorAlEliminar);
+        if (EliminarDelListado)
+        {
+            Alimentos.RemoveAll(a => a.Id == id);
+        }
     }
 
-    public Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<Plato>> ListarPlatosAsync(Guid? grupo, Guid? tipo, Guid? nivel, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaPlatos = (grupo, tipo, nivel, page, size);
-        return Resultado(ErrorAlCargarPlato, new Pagina<Plato>([.. Platos], Platos.Count, page, size));
+        if (PausaAlListarPlatos is not null)
+        {
+            await PausaAlListarPlatos.Task;
+        }
+
+        IReadOnlyList<Plato> pagina = PaginarPlatos ? [.. Platos.Skip((page - 1) * size).Take(size)] : [.. Platos];
+        return await Resultado(ErrorAlCargarPlato, new Pagina<Plato>(pagina, TotalPlatos ?? Platos.Count, page, size));
     }
 
     public Task<PlatoDetalle> ObtenerPlatoAsync(Guid id, CancellationToken ct = default)
@@ -279,10 +385,20 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
         return Resultado(ErrorAlGuardar);
     }
 
-    public Task EliminarPlatoAsync(Guid id, CancellationToken ct = default)
+    public async Task EliminarPlatoAsync(Guid id, CancellationToken ct = default)
     {
         UltimoEliminado = id;
-        return Resultado(ErrorAlEliminar);
+        Eliminaciones++;
+        if (PausaAlEliminar is not null)
+        {
+            await PausaAlEliminar.Task;
+        }
+
+        await Resultado(ErrorAlEliminar);
+        if (EliminarDelListado)
+        {
+            Platos.RemoveAll(p => p.Id == id);
+        }
     }
 
     public Task AgregarIngredienteAsync(Guid platoId, IngredienteFormulario ingrediente, CancellationToken ct = default)
@@ -295,6 +411,59 @@ internal sealed class CatalogoApiFalsa : ICatalogoApi
     {
         UltimoIngredienteQuitado = (platoId, alimentoId);
         return Resultado(ErrorAlQuitarIngrediente);
+    }
+
+    public Task<FichaNutricional?> ObtenerFichaAlimentoAsync(Guid id, CancellationToken ct = default)
+    {
+        UltimoIdDeFichaAlimentoCargada = id;
+        if (ErrorAlCargarFichaAlimento is not null)
+        {
+            return Task.FromException<FichaNutricional?>(ErrorAlCargarFichaAlimento);
+        }
+
+        return Resultado(ErrorAlCargarFichaAlimento, FichaAlimento);
+    }
+
+    public Task<FichaNutricional?> ObtenerFichaPlatoAsync(Guid id, CancellationToken ct = default)
+    {
+        UltimoIdDeFichaPlatoCargada = id;
+        if (ErrorAlCargarFichaPlato is not null)
+        {
+            return Task.FromException<FichaNutricional?>(ErrorAlCargarFichaPlato);
+        }
+
+        return Resultado(ErrorAlCargarFichaPlato, FichaPlato);
+    }
+
+    public Task<FichaNutricional> GuardarFichaAlimentoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)
+    {
+        UltimaFichaAlimentoGuardada = (id, ficha);
+        if (ErrorAlGuardarFichaAlimento is not null)
+        {
+            return Task.FromException<FichaNutricional>(ErrorAlGuardarFichaAlimento);
+        }
+
+        FichaAlimento = ficha;
+        GuardadosDeFicha++;
+        return PausaAlGuardarFicha is { } pausa ? TrasLaPausaAsync(pausa, ficha) : Resultado(ErrorAlGuardarFichaAlimento, ficha);
+    }
+
+    private static async Task<FichaNutricional> TrasLaPausaAsync(TaskCompletionSource pausa, FichaNutricional ficha)
+    {
+        await pausa.Task;
+        return ficha;
+    }
+
+    public Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default)
+    {
+        UltimaFichaPlatoGuardada = (id, ficha);
+        if (ErrorAlGuardarFichaPlato is not null)
+        {
+            return Task.FromException<FichaNutricional>(ErrorAlGuardarFichaPlato);
+        }
+
+        FichaPlato = ficha;
+        return Resultado(ErrorAlGuardarFichaPlato, ficha);
     }
 
     // Cede el hilo de verdad (en vez de Task.FromResult) para que las páginas pasen por su estado "cargando":

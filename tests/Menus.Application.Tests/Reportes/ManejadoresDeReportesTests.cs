@@ -1,5 +1,7 @@
 using Menus.Application.Comun;
 using Menus.Application.Reportes;
+using Menus.Application.Tests.Catalogo;
+using Menus.Domain;
 using Menus.Domain.Excepciones;
 
 namespace Menus.Application.Tests.Reportes;
@@ -10,6 +12,12 @@ public sealed class ManejadoresDeReportesTests
     private readonly BancoDeReportesFalso _banco = new();
     private readonly ConsultasFalsas _consultas = new();
 
+    private static readonly Guid NutricionistaId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly Guid OtraDieta = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+    private IdentidadFalsa Identidad(string rol = RolesUsuario.Admin, Guid? entidadId = null)
+        => new(rol, entidadId ?? Guid.NewGuid());
+
     // ---- C1: ListarMenusAutomaticos ----
 
     [Fact]
@@ -18,16 +26,33 @@ public sealed class ManejadoresDeReportesTests
         var dieta = _banco.AgregarDieta();
         _consultas.MenusAutomaticos = [new MenuAutomaticoDto(Guid.NewGuid(), "Ana", DateTimeOffset.UtcNow, 5, "d", "g")];
 
-        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo);
+        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
         var resultado = await handler.HandleAsync(new ListarMenusAutomaticosQuery(dieta.Id), CancellationToken.None);
 
         Assert.Single(resultado);
     }
 
     [Fact]
-    public async Task C1_DietaInexistente_LanzaNoEncontrado()
+    public async Task C1_DietaExistente_PeroNutricionistaNoAutorizado_LanzaAccesoDenegado()
     {
-        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo);
+        var dieta = _banco.AgregarDieta();
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(OtraDieta); // autorizado en otra dieta, no en esta
+
+        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+
+        var ex = await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.HandleAsync(
+            new ListarMenusAutomaticosQuery(dieta.Id), CancellationToken.None));
+
+        Assert.Equal(Menus.Application.GestionDeMenus.AutorizacionPorDieta.Mensaje, ex.Message);
+    }
+
+    [Fact]
+    public async Task C1_DietaInexistente_LanzaNoEncontradoInclusoParaNutricionistaNoAutorizado()
+    {
+        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, Guid.NewGuid()));
         var id = Guid.NewGuid();
 
         var ex = await Assert.ThrowsAsync<NoEncontradoException>(() => handler.HandleAsync(new ListarMenusAutomaticosQuery(id), CancellationToken.None));
@@ -44,7 +69,7 @@ public sealed class ManejadoresDeReportesTests
         var m2 = new MenuAutomaticoDto(Guid.NewGuid(), "Berta", DateTimeOffset.UtcNow, 3, "b", "h");
         _consultas.MenusAutomaticos = [m1, m2];
 
-        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo);
+        var handler = new ListarMenusAutomaticosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
         var resultado = await handler.HandleAsync(new ListarMenusAutomaticosQuery(dieta.Id, new OrdenDeReporte("creador", "asc")), CancellationToken.None);
 
         Assert.Equal("Ana", resultado[0].Creador);
@@ -59,16 +84,32 @@ public sealed class ManejadoresDeReportesTests
         var dieta = _banco.AgregarDieta();
         _consultas.AlimentosMasUsados = [new AlimentoMasUsadoDto(Guid.NewGuid(), "Arroz", "Medio", "Cereales", 10)];
 
-        var handler = new ListarAlimentosMasUsadosHandler(_consultas, _banco.DietasRepo);
+        var handler = new ListarAlimentosMasUsadosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
         var resultado = await handler.HandleAsync(new ListarAlimentosMasUsadosQuery(dieta.Id, 5), CancellationToken.None);
 
         Assert.Single(resultado);
     }
 
     [Fact]
+    public async Task C2_DietaExistente_PeroNutricionistaNoAutorizado_LanzaAccesoDenegado()
+    {
+        var dieta = _banco.AgregarDieta();
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(OtraDieta);
+
+        var handler = new ListarAlimentosMasUsadosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+
+        var ex = await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.HandleAsync(
+            new ListarAlimentosMasUsadosQuery(dieta.Id, 5), CancellationToken.None));
+
+        Assert.Equal(Menus.Application.GestionDeMenus.AutorizacionPorDieta.Mensaje, ex.Message);
+    }
+
+    [Fact]
     public async Task C2_DietaInexistente_LanzaNoEncontrado()
     {
-        var handler = new ListarAlimentosMasUsadosHandler(_consultas, _banco.DietasRepo);
+        var handler = new ListarAlimentosMasUsadosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
         var id = Guid.NewGuid();
 
         await Assert.ThrowsAsync<NoEncontradoException>(() => handler.HandleAsync(new ListarAlimentosMasUsadosQuery(id), CancellationToken.None));
@@ -105,16 +146,35 @@ public sealed class ManejadoresDeReportesTests
         var menu = _banco.AgregarMenu(Guid.NewGuid(), Guid.NewGuid());
         _consultas.Desempeno = [new DesempenoItemDto(Guid.NewGuid(), "Arroz", "Alimento", "Medio", 10, 8, 2, 0.8m)];
 
-        var handler = new ListarDesempenoMenuHandler(_consultas, _banco.MenusRepo);
+        var handler = new ListarDesempenoMenuHandler(_consultas, _banco.MenusRepo, _banco.NutricionistasRepo, Identidad());
         var resultado = await handler.HandleAsync(new ListarDesempenoMenuQuery(menu.Id), CancellationToken.None);
 
         Assert.Single(resultado);
     }
 
     [Fact]
-    public async Task C4_MenuInexistente_LanzaNoEncontrado()
+    public async Task C4_MenuExistente_PeroNutricionistaNoAutorizado_LanzaAccesoDenegado()
     {
-        var handler = new ListarDesempenoMenuHandler(_consultas, _banco.MenusRepo);
+        var dieta = _banco.AgregarDieta();
+        var menu = _banco.AgregarMenu(dieta.Id, Guid.NewGuid());
+        _consultas.Desempeno = [new DesempenoItemDto(Guid.NewGuid(), "Arroz", "Alimento", "Medio", 10, 8, 2, 0.8m)];
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(OtraDieta);
+
+        var handler = new ListarDesempenoMenuHandler(_consultas, _banco.MenusRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+
+        var ex = await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.HandleAsync(
+            new ListarDesempenoMenuQuery(menu.Id), CancellationToken.None));
+
+        Assert.Equal(Menus.Application.GestionDeMenus.AutorizacionPorDieta.Mensaje, ex.Message);
+    }
+
+    [Fact]
+    public async Task C4_MenuInexistente_LanzaNoEncontradoInclusoParaNutricionistaNoAutorizado()
+    {
+        var handler = new ListarDesempenoMenuHandler(_consultas, _banco.MenusRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, Guid.NewGuid()));
         var id = Guid.NewGuid();
 
         await Assert.ThrowsAsync<NoEncontradoException>(() => handler.HandleAsync(new ListarDesempenoMenuQuery(id), CancellationToken.None));
@@ -131,7 +191,7 @@ public sealed class ManejadoresDeReportesTests
         _consultas.ComparacionNiveles = [new ComparacionPorNivelDto(d1.Id, "D1", "Medio", 5, 50m)];
         _consultas.CriteriosEquilibrio = [new CriteriosEquilibrioDto(d1.Id, "D1", Guid.NewGuid(), "Final", 5, 5, true, true, null, true, null, true, null)];
 
-        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo);
+        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
         var resultado = await handler.HandleAsync(new CompararDietasQuery([d1.Id, d2.Id]), CancellationToken.None);
 
         Assert.Single(resultado.PorGrupo);
@@ -140,12 +200,36 @@ public sealed class ManejadoresDeReportesTests
     }
 
     [Fact]
-    public async Task C5_DietaInexistente_LanzaNoEncontrado()
+    public async Task C5_UnaDeLasDietasSinAutorizacion_LanzaAccesoDenegado()
     {
         var d1 = _banco.AgregarDieta();
-        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo);
+        var d2 = _banco.AgregarDieta();
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(d1.Id); // solo de la primera
 
-        await Assert.ThrowsAsync<NoEncontradoException>(() => handler.HandleAsync(new CompararDietasQuery([d1.Id, Guid.NewGuid()]), CancellationToken.None));
+        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+
+        var ex = await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.HandleAsync(
+            new CompararDietasQuery([d1.Id, d2.Id]), CancellationToken.None));
+
+        Assert.Equal(Menus.Application.GestionDeMenus.AutorizacionPorDieta.Mensaje, ex.Message);
+    }
+
+    [Fact]
+    public async Task C5_DietaInexistente_LanzaNoEncontradoAntesQueAccesoDenegado()
+    {
+        var d1 = _banco.AgregarDieta();
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(d1.Id);
+
+        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+
+        var ex = await Assert.ThrowsAsync<NoEncontradoException>(() => handler.HandleAsync(
+            new CompararDietasQuery([Guid.NewGuid(), d1.Id]), CancellationToken.None));
+
+        Assert.Equal("dieta", ex.Recurso);
     }
 
     [Fact]
@@ -159,7 +243,7 @@ public sealed class ManejadoresDeReportesTests
         _consultas.ComparacionNiveles = [];
         _consultas.CriteriosEquilibrio = [];
 
-        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo);
+        var handler = new CompararDietasHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
         var resultado = await handler.HandleAsync(new CompararDietasQuery([d1.Id, d2.Id], OrdenGrupos: new OrdenDeReporte("grupoNutricional", "asc")), CancellationToken.None);
 
         Assert.Equal("Cereales", resultado.PorGrupo[0].GrupoNutricional);

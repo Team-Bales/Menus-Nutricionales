@@ -1,0 +1,49 @@
+@* Campana de la barra superior con los pendientes sin ver (#512). Solo la ven el nutricionista y el paciente: el
+   Admin no tiene cola. Lleva al inicio, donde está la lista, y se anuncia con su texto para los lectores de pantalla. *@
+@implements IDisposable
+@inject ColaDePendientes Cola
+@inject AuthenticationStateProvider Estado
+
+@if (_aplica)
+{
+    <a class="icon-button topbar-pendientes no-print" href="/" aria-label="@Etiqueta">
+        <Icon Name="bell" />
+        @if (Cola.NoVistos > 0)
+        {
+            <span class="topbar-badge" aria-hidden="true">@Cola.NoVistos</span>
+        }
+    </a>
+}
+
+@code {
+    private bool _aplica;
+
+    // Sin haber podido consultar no se dice que no haya pendientes.
+    private string Etiqueta => (Cola.Cargada, Cola.Error, Cola.NoVistos) switch
+    {
+        (false, _, _) => "Cargando pendientes",
+        (_, not null, _) => "No se pudieron cargar los pendientes",
+        (_, _, 0) => "Sin pendientes por ver",
+        (_, _, 1) => "1 pendiente sin ver",
+        var (_, _, n) => $"{n} pendientes sin ver",
+    };
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        _aplica = usuario.IsInRole(RolesDeUsuario.Nutricionista) || usuario.IsInRole(RolesDeUsuario.Paciente);
+        if (!_aplica)
+        {
+            return;
+        }
+
+        Cola.Cambio += AlCambiar;
+        await Cola.CargarAsync(usuario.FindFirst("sub")?.Value ?? string.Empty);
+    }
+
+    private void AlCambiar() => _ = InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose() => Cola.Cambio -= AlCambiar;
+}

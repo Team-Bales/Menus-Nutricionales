@@ -1,0 +1,107 @@
+@* Panel de pendientes del inicio (#512): lo que espera la atención del nutricionista o del paciente, lo más reciente
+   primero. El Admin no tiene cola. Muestra los cinco primeros y «Ver todas» despliega el resto de los que trae la API.
+   Lo «visto» lo recuerda solo este navegador (ColaDePendientes). *@
+@implements IDisposable
+@inject ColaDePendientes Cola
+@inject AuthenticationStateProvider Estado
+
+@if (_aplica)
+{
+    <section class="panel panel-pendientes mb-4 no-print" aria-labelledby="portada-pendientes">
+        <div class="panel-head">
+            <h2 id="portada-pendientes" class="section-title">Pendientes</h2>
+            @if (Cola.NoVistos > 0)
+            {
+                <button type="button" class="btn btn-link p-0 panel-link" @onclick="Cola.MarcarTodosAsync">Marcar todo como visto</button>
+            }
+        </div>
+        <div class="panel-body">
+            @if (!Cola.Cargada)
+            {
+                <EstadoDeCarga Texto="Cargando pendientes…" />
+            }
+            else if (Cola.Error is not null)
+            {
+                <AvisoDeError Mensaje="@Cola.Error" />
+            }
+            else if (Cola.Datos.Elementos.Count == 0)
+            {
+                <EstadoVacio Texto="No tienes pendientes." />
+            }
+            else
+            {
+                @foreach (var pendiente in Visibles)
+                {
+                    <div class="list-row @(Cola.EstaVisto(pendiente) ? null : "pendiente-nuevo")">
+                        <span class="list-dot"><Icon Name="@IconoDe(pendiente.Tipo)" /></span>
+                        <div class="list-row-main">
+                            <div class="list-row-title">
+                                <a href="@pendiente.Ruta" @onclick="() => Cola.MarcarVistoAsync(pendiente)">@pendiente.Titulo</a>
+                            </div>
+                            <div class="list-row-sub">
+                                @if (!string.IsNullOrWhiteSpace(pendiente.Detalle))
+                                {
+                                    @pendiente.Detalle @:·
+                                }
+                                @pendiente.Fecha.ToLocalTime().ToString("dd/MM/yyyy")
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (Cola.Datos.Elementos.Count > PorDefecto)
+                {
+                    <button type="button" class="btn btn-link p-0 mt-2" @onclick="() => _verTodas = !_verTodas">
+                        @(_verTodas ? "Ver menos" : $"Ver todas ({Cuantas})")
+                    </button>
+                }
+
+                @if (_verTodas && Cola.Datos.Total > Cola.Datos.Elementos.Count)
+                {
+                    <p class="small text-muted mt-2 mb-0">Se muestran los @Cola.Datos.Elementos.Count más recientes de @Cola.Datos.Total.</p>
+                }
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Cuántos pendientes se ven sin desplegar.</summary>
+    private const int PorDefecto = 5;
+
+    /// <summary>Cuántos se despliegan y, si la API recortó la lista, de cuántos.</summary>
+    private string Cuantas => Cola.Datos.Total > Cola.Datos.Elementos.Count
+        ? $"{Cola.Datos.Elementos.Count} de {Cola.Datos.Total}"
+        : $"{Cola.Datos.Total}";
+
+    private bool _aplica;
+    private bool _verTodas;
+
+    private IEnumerable<Pendiente> Visibles => _verTodas ? Cola.Datos.Elementos : Cola.Datos.Elementos.Take(PorDefecto);
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        _aplica = usuario.IsInRole(RolesDeUsuario.Nutricionista) || usuario.IsInRole(RolesDeUsuario.Paciente);
+        if (!_aplica)
+        {
+            return;
+        }
+
+        Cola.Cambio += AlCambiar;
+        await Cola.CargarAsync(usuario.FindFirst("sub")?.Value ?? string.Empty);
+    }
+
+    private void AlCambiar() => _ = InvokeAsync(StateHasChanged);
+
+    private static string IconoDe(string tipo) => tipo switch
+    {
+        "revalorizacion" => "clipboard",
+        "menu-por-dictaminar" => "check",
+        _ => "activity",
+    };
+
+    /// <inheritdoc />
+    public void Dispose() => Cola.Cambio -= AlCambiar;
+}

@@ -15,7 +15,7 @@ public sealed class NutricionistasTests : BunitContext
     public void Listado_muestra_el_nutricionista_su_especialidad_y_las_dietas_autorizadas()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nutricionistas>();
 
@@ -32,7 +32,7 @@ public sealed class NutricionistasTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
 
@@ -46,7 +46,7 @@ public sealed class NutricionistasTests : BunitContext
     public void Ver_detalle_navega_al_nutricionista_elegido()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
@@ -59,7 +59,7 @@ public sealed class NutricionistasTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
 
@@ -88,7 +88,7 @@ public sealed class NutricionistasTests : BunitContext
     {
         var api = new AdministracionApiFalsa { Nutricionistas = [] };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nutricionistas>();
 
@@ -103,7 +103,7 @@ public sealed class NutricionistasTests : BunitContext
             Nutricionistas = [new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", Guid.NewGuid(), false)],
         };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nutricionistas>();
 
@@ -118,7 +118,7 @@ public sealed class NutricionistasTests : BunitContext
             Nutricionistas = [new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true)],
         };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nutricionistas>();
 
@@ -129,7 +129,7 @@ public sealed class NutricionistasTests : BunitContext
     public void Error_al_cargar_se_muestra_de_forma_legible()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa { Error = ErrorDePrueba.Conflicto("No se pudieron cargar los nutricionistas.") });
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nutricionistas>();
 
@@ -141,7 +141,7 @@ public sealed class NutricionistasTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa
+        Services.AgregarCatalogo(new CatalogoApiFalsa
         {
             ErrorAlCargarNomencladores = ErrorDePrueba.Conflicto("No se pudieron cargar las especialidades."),
         });
@@ -156,7 +156,7 @@ public sealed class NutricionistasTests : BunitContext
     public void Nuevo_nutricionista_lleva_al_formulario_de_alta()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<Nutricionistas>();
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));

@@ -82,10 +82,12 @@ public sealed class MiPerfilPacienteTests : BunitContext
     public void Mientras_carga_usa_el_estado_de_carga_compartido()
     {
         ComoPaciente();
-        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
+        var api = new AdministracionApiFalsa { PausaAlObtenerPaciente = new TaskCompletionSource() };
+        Services.AddSingleton<IAdministracionApi>(api);
 
         var cut = Render<MiPerfilPaciente>();
 
         Assert.Contains("loading-state", cut.Markup);
+        api.PausaAlObtenerPaciente.SetResult();
     }
 }

@@ -212,4 +212,95 @@ public sealed class PacienteTests
         Assert.Equal("Ana López", paciente.Nombre);
         Assert.Equal(25, paciente.Edad);
     }
+
+    [Fact]
+    public void PacienteNuevo_NoTieneConsentimientoRegistrado()
+    {
+        // #334: el defecto es «no», y la fecha nula significa «no registrado».
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+
+        Assert.False(paciente.ConsentimientoIA);
+        Assert.Null(paciente.FechaConsentimientoIA);
+        Assert.Null(paciente.RegistradoPorUsuarioId);
+    }
+
+    [Fact]
+    public void RegistrarConsentimientoIA_GuardaFechaYUsuario()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+        var fecha = new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+        var usuario = Guid.NewGuid();
+
+        paciente.RegistrarConsentimientoIA(fecha, usuario);
+
+        Assert.True(paciente.ConsentimientoIA);
+        Assert.Equal(fecha, paciente.FechaConsentimientoIA);
+        Assert.Equal(usuario, paciente.RegistradoPorUsuarioId);
+    }
+
+    [Fact]
+    public void RevocarConsentimientoIA_DejaElConsentimientoEnFalsoYRegistraLaRevocacion()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+        paciente.RegistrarConsentimientoIA(new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc), Guid.NewGuid());
+        var fechaRevocacion = new DateTime(2026, 4, 5, 6, 7, 8, DateTimeKind.Utc);
+        var usuarioQueRevoca = Guid.NewGuid();
+
+        paciente.RevocarConsentimientoIA(fechaRevocacion, usuarioQueRevoca);
+
+        Assert.False(paciente.ConsentimientoIA);
+        Assert.Equal(fechaRevocacion, paciente.FechaConsentimientoIA);
+        Assert.Equal(usuarioQueRevoca, paciente.RegistradoPorUsuarioId);
+    }
+
+    [Fact]
+    public void RegistrarConsentimientoIA_SePuedeVolverARegistrar()
+    {
+        // Es idempotente: actualiza la fecha y el usuario.
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+        paciente.RegistrarConsentimientoIA(new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc), Guid.NewGuid());
+        var fechaNueva = new DateTime(2026, 5, 6, 0, 0, 0, DateTimeKind.Utc);
+        var usuarioNuevo = Guid.NewGuid();
+
+        paciente.RegistrarConsentimientoIA(fechaNueva, usuarioNuevo);
+
+        Assert.True(paciente.ConsentimientoIA);
+        Assert.Equal(fechaNueva, paciente.FechaConsentimientoIA);
+        Assert.Equal(usuarioNuevo, paciente.RegistradoPorUsuarioId);
+    }
+
+    [Fact]
+    public void RegistrarConsentimientoIA_SinFecha_LanzaYNoCambiaNada()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+
+        Assert.Throws<DatoInvalidoException>(() => paciente.RegistrarConsentimientoIA(default, Guid.NewGuid()));
+
+        Assert.False(paciente.ConsentimientoIA);
+        Assert.Null(paciente.FechaConsentimientoIA);
+    }
+
+    [Fact]
+    public void RegistrarConsentimientoIA_SinUsuario_LanzaYNoCambiaNada()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+
+        Assert.Throws<DatoInvalidoException>(() => paciente.RegistrarConsentimientoIA(DateTime.UtcNow, Guid.Empty));
+
+        Assert.False(paciente.ConsentimientoIA);
+        Assert.Null(paciente.FechaConsentimientoIA);
+    }
+
+    [Fact]
+    public void RevocarConsentimientoIA_SinFecha_LanzaYNoCambiaNada()
+    {
+        var paciente = new Paciente(Guid.NewGuid(), "Ana López", 25, _salaId);
+        var usuario = Guid.NewGuid();
+        paciente.RegistrarConsentimientoIA(new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc), usuario);
+
+        Assert.Throws<DatoInvalidoException>(() => paciente.RevocarConsentimientoIA(default, Guid.NewGuid()));
+
+        Assert.True(paciente.ConsentimientoIA);
+        Assert.Equal(usuario, paciente.RegistradoPorUsuarioId);
+    }
 }

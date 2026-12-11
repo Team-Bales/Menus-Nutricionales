@@ -180,4 +180,75 @@ public sealed class OrdenadorDeReportesTests
         Assert.Single(resultado);
         Assert.Equal("Solo", resultado[0].Nombre);
     }
+
+    // ---- Nivel calórico (#472) ----
+
+    private sealed record ConNivel(string Nombre, string NivelCalorico);
+
+    private static readonly IReadOnlyList<ConNivel> Niveles = [
+        new("a", "Medio"),
+        new("b", "Alto"),
+        new("c", "Bajo")
+    ];
+
+    [Fact]
+    public void Nivel_calorico_ascendente_sigue_Bajo_Medio_Alto_y_no_el_orden_alfabetico()
+    {
+        var resultado = Niveles.AplicarOrden(new OrdenDeReporte("nivelCalorico", "asc"));
+
+        Assert.Equal(["Bajo", "Medio", "Alto"], resultado.Select(f => f.NivelCalorico));
+    }
+
+    [Fact]
+    public void Nivel_calorico_descendente_sigue_Alto_Medio_Bajo()
+    {
+        var resultado = Niveles.AplicarOrden(new OrdenDeReporte("nivelCalorico", "desc"));
+
+        Assert.Equal(["Alto", "Medio", "Bajo"], resultado.Select(f => f.NivelCalorico));
+    }
+
+    [Fact]
+    public void Nivel_calorico_desconocido_va_detras_de_los_conocidos_en_ascendente()
+    {
+        IReadOnlyList<ConNivel> datos = [new("a", "Otro"), new("b", "Alto"), new("c", "Bajo")];
+
+        var resultado = datos.AplicarOrden(new OrdenDeReporte("nivelCalorico", "asc"));
+
+        Assert.Equal(["Bajo", "Alto", "Otro"], resultado.Select(f => f.NivelCalorico));
+    }
+
+    [Fact]
+    public void Nivel_calorico_conserva_el_orden_previo_entre_filas_del_mismo_nivel()
+    {
+        IReadOnlyList<ConNivel> datos = [new("x", "Alto"), new("y", "Bajo"), new("z", "Alto"), new("w", "Bajo")];
+
+        var resultado = datos.AplicarOrden(new OrdenDeReporte("nivelCalorico", "asc"));
+
+        Assert.Equal(["y", "w", "x", "z"], resultado.Select(f => f.Nombre));
+    }
+
+    [Fact]
+    public void Nivel_calorico_ordena_igual_las_filas_de_C2_C4_y_C5()
+    {
+        var orden = new OrdenDeReporte("nivelCalorico", "asc");
+        IReadOnlyList<AlimentoMasUsadoDto> c2 = [
+            new(Guid.NewGuid(), "Pan", "Medio", "Cereales", 1),
+            new(Guid.NewGuid(), "Aceite", "Alto", "Grasas", 1),
+            new(Guid.NewGuid(), "Lechuga", "Bajo", "Vegetales", 1)
+        ];
+        IReadOnlyList<DesempenoItemDto> c4 = [
+            new(Guid.NewGuid(), "Pan", "Alimento", "Medio", 1, 1, 0, 1m),
+            new(Guid.NewGuid(), "Aceite", "Alimento", "Alto", 1, 1, 0, 1m),
+            new(Guid.NewGuid(), "Lechuga", "Alimento", "Bajo", 1, 1, 0, 1m)
+        ];
+        IReadOnlyList<ComparacionPorNivelDto> c5 = [
+            new(Guid.NewGuid(), "Dieta", "Medio", 1, 10m),
+            new(Guid.NewGuid(), "Dieta", "Alto", 1, 10m),
+            new(Guid.NewGuid(), "Dieta", "Bajo", 1, 10m)
+        ];
+
+        Assert.Equal(["Bajo", "Medio", "Alto"], c2.AplicarOrden(orden).Select(f => f.NivelCalorico));
+        Assert.Equal(["Bajo", "Medio", "Alto"], c4.AplicarOrden(orden).Select(f => f.NivelCalorico));
+        Assert.Equal(["Bajo", "Medio", "Alto"], c5.AplicarOrden(orden).Select(f => f.NivelCalorico));
+    }
 }

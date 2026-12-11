@@ -4,10 +4,10 @@ using Menus.Client.Services;
 namespace Menus.Client.Tests.Pages;
 
 /// <summary>
-/// Falso de <see cref="ICatalogoApi"/> que deja pendientes las lecturas que necesitan las páginas
+/// Falso de <see cref="INomencladoresApi"/> y demás contratos de recurso que deja pendientes las lecturas que necesitan las páginas
 /// para comprobar su estado de carga. El resto de métodos delegan en <see cref="CatalogoApiFalsa"/>.
 /// </summary>
-internal sealed class CatalogoApiPendiente : ICatalogoApi
+internal sealed class CatalogoApiPendiente : INomencladoresApi, IDietasApi, IRestriccionesApi, IAlimentosApi, IPlatosApi, IFichasNutricionalesApi
 {
     private readonly CatalogoApiFalsa _real = new();
     private readonly TaskCompletionSource<IReadOnlyList<Nomenclador>> _grupos = new();
@@ -64,6 +64,10 @@ internal sealed class CatalogoApiPendiente : ICatalogoApi
 
     /// <inheritdoc/>
     public Task<DietaDetalle> ObtenerDietaAsync(Guid id, CancellationToken ct = default) => _real.ObtenerDietaAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task<DisponibilidadCalorica> ObtenerDisponibilidadCaloricaAsync(Guid dietaId, CancellationToken ct = default)
+        => _real.ObtenerDisponibilidadCaloricaAsync(dietaId, ct);
 
     /// <inheritdoc/>
     public Task AgregarGrupoDietaAsync(Guid dietaId, GrupoCubiertoFormulario grupo, CancellationToken ct = default) => _real.AgregarGrupoDietaAsync(dietaId, grupo, ct);
@@ -133,4 +137,16 @@ internal sealed class CatalogoApiPendiente : ICatalogoApi
 
     /// <inheritdoc/>
     public Task QuitarIngredienteAsync(Guid platoId, Guid alimentoId, CancellationToken ct = default) => _real.QuitarIngredienteAsync(platoId, alimentoId, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional?> ObtenerFichaAlimentoAsync(Guid id, CancellationToken ct = default) => _real.ObtenerFichaAlimentoAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional?> ObtenerFichaPlatoAsync(Guid id, CancellationToken ct = default) => _real.ObtenerFichaPlatoAsync(id, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional> GuardarFichaAlimentoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default) => _real.GuardarFichaAlimentoAsync(id, ficha, ct);
+
+    /// <inheritdoc/>
+    public Task<FichaNutricional> GuardarFichaPlatoAsync(Guid id, FichaNutricional ficha, CancellationToken ct = default) => _real.GuardarFichaPlatoAsync(id, ficha, ct);
 }

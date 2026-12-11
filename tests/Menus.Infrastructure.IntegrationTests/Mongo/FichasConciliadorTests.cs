@@ -286,7 +286,7 @@ public sealed class FichasConciliadorTests : IAsyncLifetime
         Assert.Equal(1, count);
     }
 
-    // ---- Caso 9: Ficha de un ítem borrado con BajaCoordinadaDeItems y fallo simulado en MongoDB (FichaPendiente) ----
+    // ---- Caso 9: Ficha de un ítem borrado y fallo simulado en MongoDB (ficha pendiente) ----
 
     [Fact]
     public async Task Ficha_pendiente_de_baja_coordinada_se_elimina_en_conciliacion()

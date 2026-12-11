@@ -54,4 +54,24 @@ public sealed class ItemAlimentarioRepository : Repository<ItemAlimentario, Guid
 
         return conteos.ToDictionary(c => c.NivelCaloricoId, c => c.Total);
     }
+
+    /// <inheritdoc/>
+    /// <remarks>Una sola consulta: la composición unida a los ítems de sus ingredientes, sin repetir el par.</remarks>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>>> GetGruposDeIngredientesPorPlatoAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var pares = await Context.PlatosIngredientes
+            .AsNoTracking()
+            .Join(
+                Context.ItemsAlimentarios,
+                composicion => composicion.AlimentoId,
+                ingrediente => ingrediente.Id,
+                (composicion, ingrediente) => new { composicion.PlatoId, ingrediente.GrupoNutricionalId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return pares
+            .GroupBy(p => p.PlatoId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<Guid>)[.. g.Select(p => p.GrupoNutricionalId)]);
+    }
 }

@@ -22,7 +22,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Muestra_las_valoraciones_de_la_dieta()
     {
         _valoraciones.DeLaDieta = [ValoracionesApiFalsa.Nueva(Guid.NewGuid(), DateTime.UtcNow)];
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
 
@@ -30,9 +30,87 @@ public sealed class DetalleDietaTests : BunitContext
     }
 
     [Fact]
+    public void Muestra_la_disponibilidad_calorica_de_la_dieta()
+    {
+        var api = new CatalogoApiFalsa();
+        Services.AgregarCatalogo(api);
+
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("#disponibilidad-calorica tbody tr").Count));
+        Assert.Contains("Disponibilidad calórica", cut.Find("#disponibilidad-calorica").TextContent);
+        Assert.Equal([CatalogoApiFalsa.DietaId], api.ConsultasDeDisponibilidad);
+    }
+
+    [Fact]
+    public void Agregar_o_quitar_grupos_y_restricciones_recalcula_la_disponibilidad_sin_recargar()
+    {
+        var grupoNuevo = Guid.NewGuid();
+        var restriccionNueva = Guid.NewGuid();
+        var api = new CatalogoApiFalsa
+        {
+            Grupos = [new(CatalogoApiFalsa.Grupo, "Cereales"), new(grupoNuevo, "Lácteos")],
+            Restricciones = [new(CatalogoApiFalsa.Restriccion, "Sin gluten"), new(restriccionNueva, "Sin lactosa")],
+        };
+        Services.AgregarCatalogo(api);
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+        cut.WaitForAssertion(() => Assert.Equal("20", BancoDelNivelBajo(cut)));
+
+        // Un grupo restringido saca ítems del banco: la API ya devuelve otra cifra.
+        api.Disponibilidad = ConBancoBajo(api, 12);
+        cut.Find("#grupo").Change(grupoNuevo.ToString());
+        cut.Find("#tipo-cobertura").Change(TipoCobertura.Restringido.ToString());
+        cut.Find(".col-sm-2 button").Click();
+        cut.WaitForAssertion(() => Assert.Equal("12", BancoDelNivelBajo(cut)));
+
+        api.Disponibilidad = ConBancoBajo(api, 13);
+        cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Cereales")).QuerySelector("button")!.Click();
+        cut.WaitForAssertion(() => Assert.Equal("13", BancoDelNivelBajo(cut)));
+
+        api.Disponibilidad = ConBancoBajo(api, 9);
+        cut.Find("#restriccion").Change(restriccionNueva.ToString());
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Agregar" && b.ClassList.Contains("btn-primary") && b.ParentElement!.ClassList.Contains("col-auto")).Click();
+        cut.WaitForAssertion(() => Assert.Equal("9", BancoDelNivelBajo(cut)));
+
+        api.Disponibilidad = ConBancoBajo(api, 11);
+        cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Sin gluten")).QuerySelector("button")!.Click();
+        cut.WaitForAssertion(() => Assert.Equal("11", BancoDelNivelBajo(cut)));
+
+        Assert.Equal(5, api.ConsultasDeDisponibilidad.Count);
+    }
+
+    [Fact]
+    public void Un_cambio_que_falla_o_editar_el_nombre_no_vuelven_a_consultar_la_disponibilidad()
+    {
+        var api = new CatalogoApiFalsa { ErrorAlEliminarDieta = ErrorDePrueba.Conflicto("El grupo no puede quitarse.") };
+        Services.AgregarCatalogo(api);
+        var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
+        cut.WaitForAssertion(() => Assert.Equal("20", BancoDelNivelBajo(cut)));
+
+        cut.FindAll("tbody tr").First(f => f.TextContent.Contains("Cereales")).QuerySelector("button")!.Click();
+        cut.WaitForAssertion(() => Assert.Contains("El grupo no puede quitarse.", cut.Markup));
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Trim() == "Editar").Click();
+            cut.Find("#nombre-edicion").Change("Dieta basal nueva");
+        });
+        cut.Find("#formulario-edicion-dieta").Submit();
+        cut.WaitForAssertion(() => Assert.Contains("Dieta basal nueva", cut.Markup));
+
+        Assert.Single(api.ConsultasDeDisponibilidad);
+    }
+
+    private static DisponibilidadCalorica ConBancoBajo(CatalogoApiFalsa api, int banco)
+        => api.Disponibilidad with { PorNivel = [api.Disponibilidad.PorNivel[0] with { ItemsDelBanco = banco }, .. api.Disponibilidad.PorNivel.Skip(1)] };
+
+    private static string BancoDelNivelBajo(IRenderedComponent<DetalleDieta> cut)
+        => cut.FindAll("#disponibilidad-calorica tbody tr")[0].QuerySelectorAll("td")[1].TextContent.Trim();
+
+    [Fact]
     public void Muestra_los_grupos_y_las_restricciones_de_la_dieta()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
 
@@ -52,7 +130,7 @@ public sealed class DetalleDietaTests : BunitContext
         {
             Grupos = [new(grupoNuevo, "Leguminosas")]
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -76,7 +154,7 @@ public sealed class DetalleDietaTests : BunitContext
         {
             ErrorAlEliminarDieta = ErrorDePrueba.Conflicto("El grupo no puede quitarse.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -90,7 +168,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Agregar_sin_elegir_grupo_muestra_el_error_de_validacion()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -109,7 +187,7 @@ public sealed class DetalleDietaTests : BunitContext
         {
             Restricciones = [new(restriccionNueva, "Sin lactosa")]
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -125,7 +203,7 @@ public sealed class DetalleDietaTests : BunitContext
     [Fact]
     public void Error_al_cargar_la_dieta_se_muestra_de_forma_legible()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa
+        Services.AgregarCatalogo(new CatalogoApiFalsa
         {
             ErrorAlCargarDieta = ErrorDePrueba.Conflicto("No se pudo cargar la dieta.")
         });
@@ -147,7 +225,7 @@ public sealed class DetalleDietaTests : BunitContext
                 [new(CatalogoApiFalsa.Grupo, TipoCobertura.Restringido)],
                 [])
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
@@ -159,7 +237,7 @@ public sealed class DetalleDietaTests : BunitContext
     [Fact]
     public void Agregar_sin_elegir_restriccion_muestra_el_error_de_validacion()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
@@ -186,7 +264,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Editar_envia_el_nombre_y_el_programa_y_recarga_el_detalle()
     {
         var api = new CatalogoApiFalsa { Programas = [new(CatalogoApiFalsa.Programa, "Atención primaria"), new(Otro, "Pediatría")] };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var cut = Abrir(this);
 
         cut.WaitForAssertion(() =>
@@ -213,7 +291,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Editar_sin_nombre_avisa_y_no_llama_a_la_api()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var cut = Abrir(this);
         cut.WaitForAssertion(() =>
         {
@@ -231,7 +309,7 @@ public sealed class DetalleDietaTests : BunitContext
     [Fact]
     public void Cancelar_la_edicion_cierra_el_formulario()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Abrir(this);
         cut.WaitForAssertion(() =>
         {
@@ -250,7 +328,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Dar_de_baja_pide_confirmacion_y_vuelve_al_listado()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
         var cut = Abrir(this);
 
@@ -270,7 +348,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Una_dieta_en_uso_no_se_da_de_baja_y_se_explica()
     {
         var api = new CatalogoApiFalsa { ErrorAlDarDeBajaDieta = ErrorDePrueba.Conflicto("La dieta tiene menús generados.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var cut = Abrir(this);
         cut.WaitForAssertion(() =>
         {
@@ -288,7 +366,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Cancelar_la_baja_no_la_envia()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var cut = Abrir(this);
         cut.WaitForAssertion(() =>
         {
@@ -308,7 +386,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Un_doble_envio_de_la_edicion_la_guarda_una_vez()
     {
         var api = new CatalogoApiFalsa { PausaAlActualizarDieta = new TaskCompletionSource() };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var cut = Abrir(this);
         cut.WaitForAssertion(() =>
         {
@@ -328,7 +406,7 @@ public sealed class DetalleDietaTests : BunitContext
     public void Un_doble_clic_en_dar_de_baja_la_envia_una_vez()
     {
         var api = new CatalogoApiFalsa { PausaAlDarDeBaja = new TaskCompletionSource() };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
         var nav = Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
         var cut = Abrir(this);
         cut.WaitForAssertion(() =>

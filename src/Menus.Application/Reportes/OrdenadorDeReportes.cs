@@ -1,11 +1,13 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Reportes;
 
 /// <summary>
 /// Utilidad genérica para ordenar listas en memoria con selectores tipados.
 /// El orden canónico SQL se conserva como desempate gracias a la estabilidad de OrderBy/OrderByDescending.
+/// La columna <c>nivelCalorico</c> sigue el orden del nomenclador (Bajo, Medio, Alto), no el alfabético (#472).
 /// </summary>
 internal static class OrdenadorDeReportes
 {
@@ -31,6 +33,14 @@ internal static class OrdenadorDeReportes
             throw new ArgumentException($"La columna '{orden.Columna}' no existe en el tipo {typeof(T).Name}.");
         }
 
+        if (EsNivelCalorico(propiedad))
+        {
+            Func<T, int> posicion = fila => PosicionDelNivel((string?)propiedad.GetValue(fila));
+            return orden.DireccionNormalizada == "desc"
+                ? [.. datos.OrderByDescending(posicion)]
+                : [.. datos.OrderBy(posicion)];
+        }
+
         var parametro = Expression.Parameter(typeof(T), "x");
         var acceso = Expression.Property(parametro, propiedad);
         var lambda = Expression.Lambda(acceso, parametro);
@@ -49,5 +59,28 @@ internal static class OrdenadorDeReportes
                 Expression.Quote(lambda)));
 
         return [.. resultado];
+    }
+
+    private const string ColumnaNivelCalorico = "NivelCalorico";
+
+    private static bool EsNivelCalorico(PropertyInfo propiedad)
+        => propiedad.PropertyType == typeof(string)
+            && string.Equals(propiedad.Name, ColumnaNivelCalorico, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Posición del nivel en <see cref="NivelCalorico.Todos"/>; un nombre que no es de ningún nivel va detrás de los
+    /// conocidos en el orden ascendente.
+    /// </summary>
+    private static int PosicionDelNivel(string? nombre)
+    {
+        for (var i = 0; i < NivelCalorico.Todos.Count; i++)
+        {
+            if (string.Equals(NivelCalorico.Todos[i].Nombre, nombre, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return NivelCalorico.Todos.Count;
     }
 }

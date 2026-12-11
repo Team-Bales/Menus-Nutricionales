@@ -15,7 +15,7 @@ public sealed class ConciliacionHostedServiceTests
 {
     private readonly Mock<IFichasConciliador> _conciliadorMock;
     private readonly Mock<ILogger<ConciliacionHostedService>> _loggerMock;
-    private readonly IServiceProvider _proveedorServicios;
+    private readonly IServiceScopeFactory _fabricaDeAmbitos;
 
     public ConciliacionHostedServiceTests()
     {
@@ -24,11 +24,11 @@ public sealed class ConciliacionHostedServiceTests
 
         var servicios = new ServiceCollection();
         servicios.AddSingleton(_conciliadorMock.Object);
-        _proveedorServicios = servicios.BuildServiceProvider();
+        _fabricaDeAmbitos = servicios.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
     }
 
     private ConciliacionHostedService CrearServicio(ConciliacionOptions opciones)
-        => new(_proveedorServicios, Options.Create(opciones), _loggerMock.Object);
+        => new(_fabricaDeAmbitos, Options.Create(opciones), _loggerMock.Object);
 
     /// <summary>
     /// (1) Con <c>RetrasoInicial = 0</c> e <c>Intervalo = 50 ms</c> llama al conciliador al menos 2 veces en 1 s.

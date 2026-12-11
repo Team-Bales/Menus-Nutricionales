@@ -1,11 +1,15 @@
 @* Lleva al login a quien entra sin sesión a una página protegida, y recuerda esa
-   página en returnUrl. Lo muestra App.razor; no tiene ruta propia. *@
+   página en returnUrl. Si la sesión terminó porque el token caducó, el login lo avisa (#483).
+   Lo muestra App.razor; no tiene ruta propia. *@
 @inject NavigationManager Navegacion
+@inject ISesionAutenticada Sesion
 
 <p class="text-muted">Redirigiendo al inicio de sesión…</p>
 
 @code {
     // Recuerda la página pedida en returnUrl para volver a ella después de iniciar sesión.
     protected override void OnInitialized()
-        => Navegacion.NavigateTo(RutasDeSesion.LoginVolviendoAqui(Navegacion), replace: true);
+        => Navegacion.NavigateTo(
+            RutasDeSesion.LoginVolviendoAqui(Navegacion, sesionCaducada: Sesion.TomarAvisoDeCaducidad()),
+            replace: true);
 }

@@ -6,6 +6,9 @@ namespace Menus.Client.Services;
 /// <summary>Contrato HTTP del panel clínico que consulta el propio paciente (#88).</summary>
 public interface IPanelPacienteApi
 {
+    /// <summary>Nutricionistas que el paciente puede elegir para pedir una revalorización (<c>GET api/revalorizaciones/nutricionistas</c>, #386).</summary>
+    Task<IReadOnlyList<NutricionistaElegible>> ListarNutricionistasElegiblesAsync(CancellationToken ct = default);
+
     /// <summary>Menús asignados al paciente, con su detalle.</summary>
     Task<IReadOnlyList<MenuDetalle>> ListarMenusAsync(Guid pacienteId, CancellationToken ct = default);
 

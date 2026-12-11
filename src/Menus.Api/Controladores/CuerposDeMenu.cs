@@ -45,3 +45,11 @@ public sealed record ServicioDeMenu(DateOnly Fecha, IReadOnlyList<ConsumoDeItem>
 /// <param name="ItemId">Identificador del alimento o plato.</param>
 /// <param name="Aceptacion"><see langword="true"/> si el paciente lo aceptó; de lo contrario, <see langword="false"/>.</param>
 public sealed record ConsumoDeItem(Guid ItemId, bool Aceptacion);
+
+/// <summary>
+/// Cuerpo de <c>POST /api/dietas/{dietaId}/menus</c>: los ítems del menú manual y, opcionalmente, el menú
+/// rechazado al que reemplaza. La dieta va en la ruta; el nutricionista creador es el actor autenticado.
+/// </summary>
+/// <param name="ItemIds">Ítems (alimentos o platos) que incluye el menú.</param>
+/// <param name="MenuRechazadoId">Menú rechazado al que reemplaza este, si lo hay.</param>
+public sealed record CuerpoDeConfeccionManual(IReadOnlyList<Guid> ItemIds, Guid? MenuRechazadoId);

@@ -252,6 +252,29 @@ public sealed class AsistenteIATests : BunitContext
     }
 
     [Fact]
+    public void La_pagina_de_la_explicacion_ofrece_al_paciente_volver_a_su_atencion_fuera_del_pdf()
+    {
+        AddAuthorization().SetAuthorized("paciente@centro.test").SetRoles(RolesDeUsuario.Paciente);
+
+        var cut = Render<Menus.Client.Pages.ExplicacionDeLaValoracion>(p => p.Add(c => c.Id, ValoracionAnterior));
+
+        cut.WaitForAssertion(() => Assert.Contains("Explicación de prueba.", cut.Markup));
+        var volver = Assert.Single(cut.FindAll("a[href='mi-atencion']"));
+        Assert.Equal("Volver a mi atención", volver.TextContent.Trim());
+        Assert.Contains("no-print", volver.ClassList);
+    }
+
+    [Fact]
+    public void La_pagina_de_la_explicacion_no_ofrece_al_personal_volver_a_la_atencion_del_paciente()
+    {
+        var cut = Render<Menus.Client.Pages.ExplicacionDeLaValoracion>(p => p.Add(c => c.Id, ValoracionAnterior));
+
+        cut.WaitForAssertion(() => Assert.Contains("Explicación de prueba.", cut.Markup));
+        Assert.Empty(cut.FindAll("a[href='mi-atencion']"));
+        Assert.DoesNotContain("Volver a mi atención", cut.Markup);
+    }
+
+    [Fact]
     public void Sin_pacientes_solo_queda_la_opcion_de_elegir()
     {
         _administracion.Pacientes = [];

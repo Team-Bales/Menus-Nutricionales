@@ -26,9 +26,9 @@ public static class TransformadorDePaciente
     /// <param name="paciente">Snapshot del paciente.</param>
     /// <param name="contexto">Contexto del caso para obtener el código opaco y la fecha de referencia.</param>
     /// <param name="kMinimo">Valor mínimo K para generalizar combinaciones raras sin consentimiento. Debe ser >= 2.</param>
-    /// <param name="frecuenciaCombinaciones">Función que devuelve el conteo de pacientes distintos con la misma combinación (rango de edad + tipo + valor clínico). Conteo ausente = 0. Conteo negativo o K < 2 lanza error.</param>
+    /// <param name="frecuenciaCombinaciones">Función que devuelve el conteo de pacientes distintos con la misma combinación (rango de edad + tipo + valor clínico). Conteo ausente = 0. Conteo negativo o K &lt; 2 lanza error.</param>
     /// <returns>Paciente transformado con referencia opaca, rango de edad, datos clínicos, fechas relativas y advertencias.</returns>
-    /// <exception cref="ArgumentException"><paramref name="kMinimo"/> < 2; <paramref name="frecuenciaCombinaciones"/> devuelve conteo negativo.</exception>
+    /// <exception cref="ArgumentException"><paramref name="kMinimo"/> &lt; 2; <paramref name="frecuenciaCombinaciones"/> devuelve conteo negativo.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="paciente"/>, <paramref name="contexto"/> o <paramref name="frecuenciaCombinaciones"/> es nulo.</exception>
     public static PacienteTransformado Transformar(
         PacienteSnapshot paciente,

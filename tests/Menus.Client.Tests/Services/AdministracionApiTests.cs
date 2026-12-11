@@ -121,6 +121,50 @@ public sealed class AdministracionApiTests
     }
 
     [Fact]
+    public async Task Registrar_y_revocar_el_consentimiento_para_la_ia_envian_las_rutas()
+    {
+        var rutas = new List<(HttpMethod Metodo, string Ruta)>();
+        var handler = new HandlerFalso(req =>
+        {
+            rutas.Add((req.Method, req.RequestUri!.AbsolutePath));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var paciente = Guid.NewGuid();
+        var api = Crear(handler);
+
+        await api.RegistrarConsentimientoIAAsync(paciente);
+        await api.RevocarConsentimientoIAAsync(paciente);
+
+        Assert.Equal(
+            [
+                (HttpMethod.Post, $"/api/pacientes/{paciente}/consentimiento-ia"),
+                (HttpMethod.Delete, $"/api/pacientes/{paciente}/consentimiento-ia"),
+            ],
+            rutas);
+    }
+
+    [Fact]
+    public async Task ObtenerPacienteAsync_deserializa_el_consentimiento_para_la_ia()
+    {
+        var paciente = Guid.NewGuid();
+        var sala = Guid.NewGuid();
+        var usuario = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""
+            {"id":"{{paciente}}","nombre":"Luis","edad":45,
+             "sala":{"id":"{{sala}}","nombre":"Sala 101"},"dietas":[],
+             "consentimientoIA":{"otorgado":true,"fecha":"2026-03-04T05:06:07Z","registradoPorUsuarioId":"{{usuario}}","registradoPorEmail":"nutri@centro.test"} }
+            """));
+
+        var detalle = await Crear(handler).ObtenerPacienteAsync(paciente);
+
+        Assert.NotNull(detalle.ConsentimientoIA);
+        Assert.True(detalle.ConsentimientoIA.Otorgado);
+        Assert.Equal(usuario, detalle.ConsentimientoIA.RegistradoPorUsuarioId);
+        Assert.Equal("nutri@centro.test", detalle.ConsentimientoIA.RegistradoPorEmail);
+        Assert.NotNull(detalle.ConsentimientoIA.Fecha);
+    }
+
+    [Fact]
     public async Task Operaciones_de_autorizacion_y_jefatura_envian_las_rutas_correctas()
     {
         var rutas = new List<(HttpMethod Metodo, string Ruta)>();
@@ -168,6 +212,66 @@ public sealed class AdministracionApiTests
         Assert.Equal($"/api/salas/{sala}", solicitudes[1].RequestUri!.AbsolutePath);
         Assert.Equal(HttpMethod.Delete, solicitudes[2].Method);
         Assert.Equal($"/api/salas/{sala}", solicitudes[2].RequestUri!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Actualizar_nutricionista_y_paciente_envian_put_con_sus_datos()
+    {
+        var cuerpos = new List<string>();
+        var solicitudes = new List<HttpRequestMessage>();
+        var handler = new HandlerFalso(req =>
+        {
+            solicitudes.Add(req);
+            cuerpos.Add(req.Content!.ReadAsStringAsync().Result);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var nutricionista = Guid.NewGuid();
+        var paciente = Guid.NewGuid();
+        var especialidad = Guid.NewGuid();
+        var sala = Guid.NewGuid();
+        var api = Crear(handler);
+
+        await api.ActualizarNutricionistaAsync(nutricionista, new NutricionistaEdicionFormulario
+        {
+            Nombre = "Ana Pérez",
+            EspecialidadId = especialidad,
+        });
+        await api.ActualizarPacienteAsync(paciente, new PacienteEdicionFormulario
+        {
+            Nombre = "Luis García",
+            Edad = 70,
+            SalaId = sala,
+        });
+
+        Assert.Equal(HttpMethod.Put, solicitudes[0].Method);
+        Assert.Equal($"/api/nutricionistas/{nutricionista}", solicitudes[0].RequestUri!.AbsolutePath);
+        using var nutricionistaJson = JsonDocument.Parse(cuerpos[0]);
+        Assert.Equal("Ana Pérez", nutricionistaJson.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal(especialidad, nutricionistaJson.RootElement.GetProperty("especialidadId").GetGuid());
+
+        Assert.Equal(HttpMethod.Put, solicitudes[1].Method);
+        Assert.Equal($"/api/pacientes/{paciente}", solicitudes[1].RequestUri!.AbsolutePath);
+        using var pacienteJson = JsonDocument.Parse(cuerpos[1]);
+        Assert.Equal("Luis García", pacienteJson.RootElement.GetProperty("nombre").GetString());
+        Assert.Equal(70, pacienteJson.RootElement.GetProperty("edad").GetInt32());
+        Assert.Equal(sala, pacienteJson.RootElement.GetProperty("salaId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Un_422_al_actualizar_lleva_los_errores_por_campo()
+    {
+        var handler = new HandlerFalso(_ => new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+        {
+            Content = new StringContent(
+                """{"status":422,"detail":"Los datos enviados no son válidos.","errores":{"Nombre":["El nombre es obligatorio."]}}"""),
+        });
+
+        var error = await Assert.ThrowsAsync<ApiException>(
+            () => Crear(handler).ActualizarPacienteAsync(Guid.NewGuid(), new PacienteEdicionFormulario()));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, error.StatusCode);
+        Assert.Equal("Los datos enviados no son válidos.", error.Message);
+        Assert.Equal(["El nombre es obligatorio."], error.Errores["Nombre"]);
     }
 
     [Fact]

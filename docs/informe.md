@@ -94,6 +94,8 @@ Cada día en que un menú asignado se sirve a un paciente queda registrado como 
 | RF-08 | El sistema registra la inscripción de pacientes en dietas. |
 
 > **RF-07 no requiere estructura nueva.** «Atender la misma dieta» es estar autorizado en ella, de modo que los menús visibles para un nutricionista se obtienen recorriendo `Nutricionista` → `Autoriza` → `Dieta` ← `PerteneceDieta` ← `Menú`. Esa autorización delimita lo que puede consultar o crear; para validar se necesita, además, `Nutricionista.EsJefe = verdadero` (RF-06).
+>
+> Desde el #476, RF-07 se cumple también en la API: los reportes C1 (`menus-automaticos`), C2 (`alimentos-mas-usados`), C4 (`desempeno-menu`) y C5 (`comparacion-dietas`) exigen `AutorizacionPorDieta` después del 404 del recurso, y `GET /api/pacientes/{id}/menus`, `/valoraciones` y `/consumos` filtran al nutricionista a las dietas que atiende (lista vacía si ninguna, nunca 403). Solo se restringe al nutricionista: el Admin sigue viendo todo y el paciente conserva su política (solo lo suyo). `C3` (dictámenes, por revisor) y `C6` (correlación, transversal por diseño) no lo exigen.
 
 **Dietas y menús**
 
@@ -189,7 +191,7 @@ Los cuatro criterios pueden incumplirse: ninguno es una restricción que la base
 
 A diferencia de las seis anteriores, estas dos no son reportes que se piden de vez en cuando, sino consultas de fondo que acompañan el trabajo diario. El enunciado no las define, así que el primer paso es precisar qué significan en términos del modelo.
 
-**R1 — Disponibilidad calórica de una dieta.** Para cada nivel calórico, cuántos ítems del banco son compatibles con la dieta y cómo se distribuyen por nivel calórico los ítems de sus menús finales. Un ítem es compatible cuando su grupo nutricional no está prohibido para esa dieta, es decir, cuando no lo excluye ninguna de sus restricciones (`Restringe + Excluye`) ni lo marca como *Restringido* su propia cobertura (`CubreDieta`). Es el dato que un nutricionista consulta antes de confeccionar un menú: con qué cuenta, y en qué franja calórica.
+**R1 — Disponibilidad calórica de una dieta.** Para cada nivel calórico, cuántos ítems del banco son compatibles con la dieta y cómo se distribuyen por nivel calórico los ítems de sus menús finales. Un ítem es compatible cuando su grupo nutricional no está prohibido para esa dieta, es decir, cuando no lo excluye ninguna de sus restricciones (`Restringe + Excluye`) ni lo marca como *Restringido* su propia cobertura (`CubreDieta`). R1 juzga cada ítem por su grupo propio; la generación automática (RF-10) además descarta los platos con algún ingrediente de un grupo prohibido (ver «Alcance de la compatibilidad»), así que R1 puede contar como disponible un plato que la generación no elegirá. Es el dato que un nutricionista consulta antes de confeccionar un menú: con qué cuenta, y en qué franja calórica.
 
 > La disponibilidad se expresa en los tres niveles del nomenclador `NivelCalórico` —bajo, medio y alto—, no en kilocalorías. El modelo relacional no almacena ningún valor energético: los macronutrientes pertenecen a la ficha nutricional (§4.3), cuya estructura es variable y no se presta a agregación. La alternativa de que cada dieta declarase los niveles calóricos que admite, mediante una relación `Dieta`–`NivelCalórico`, se descartó: el enunciado habla de lo que está *disponible* para la dieta, no de un límite que la dieta imponga.
 
@@ -243,6 +245,7 @@ Las restricciones se agrupan por su origen: **clave**, **referenciales**, **domi
   - RS-01 es el índice único de RC-01;
   - RS-09 se cumple por estructura;
   - RS-19 es un `CHECK`;
+  - RS-20 es un índice único parcial, solo sobre las revalorizaciones pendientes; el caso de uso la comprueba antes, para responder con su mensaje;
   - RS-02 y RS-08 quedan en la capa de aplicación: RS-08 la comprueba el dominio al crear el menú, y RS-02 corresponde a los casos de uso.
 - **Ficha nutricional (RM):** en MongoDB, el validador `$jsonSchema` de la colección y un índice único (RM-08). En la capa de aplicación, las comprobaciones al guardar y al borrar una ficha, y una tarea programada de conciliación (RM-10).
 - **Consolidación (RX):** RX-01 es una clave foránea compuesta, y RX-02 es la acción `ON DELETE` de cada clave foránea.
@@ -316,7 +319,7 @@ Las restricciones se agrupan por su origen: **clave**, **referenciales**, **domi
 | RD-07 | `Nombre` es obligatorio y no vacío en `Dieta`, `Nutricionista`, `Paciente`, `Sala` y en los tres nomencladores. |
 | RD-08 | `Nombre` es único dentro de cada nomenclador. |
 | RD-09 | `Edad` se registra como un número entero de años. |
-| RD-10 | `CantidadTotalAlimentos` es un entero estrictamente positivo. |
+| RD-10 | `CantidadTotalAlimentos` es un entero estrictamente positivo. Al generar un menú automáticamente (RF-10) no puede superar 50. |
 | RD-11 | `Proporción` de `Distribuye` está en el intervalo (0, 1]. |
 | RD-12 | `EsAutomático` (menú) y `Aprobado` (validación) son booleanos obligatorios. |
 | RD-13 | `Aceptación` de `Consume` toma exactamente los valores *aceptado* y *rechazado*. |
@@ -361,7 +364,7 @@ Las restricciones semánticas no acotan los valores que se pueden almacenar, sin
 | RS-01 | No existen ítems duplicados: dos ítems, sean alimentos o platos, no tienen el mismo nombre normalizado (RC-01). |
 | RS-02 | Un nutricionista solo clasifica los ítems que él mismo describió. |
 | RS-03 | Un nutricionista solo genera menús de las dietas en las que está autorizado; para validarlos, el revisor debe tener `Nutricionista.EsJefe = verdadero` al registrar el dictamen y estar autorizado para la dieta. Se comprueban ambas condiciones en la misma operación. El cambio de `EsJefe` queda restringido a la administración mediante permisos de la aplicación o de la base de datos; no lo impone el trigger de validación. |
-| RS-04 | Un paciente solo recibe menús de las dietas en las que está inscrito. |
+| RS-04 | Un paciente solo recibe menús de las dietas en las que está inscrito. Tras darse de baja de una dieta, ya no se registran servicios de los menús de esa dieta, incluso días anteriores con retraso; las asignaciones y los servicios ya registrados se conservan (historial intacto). La comprobación ocurre en la capa de aplicación al registrar el servicio (`RegistrarServicioHandler`, antes de llamar a `Menu.RegistrarServicio`): no se guarda fecha de baja (no hay columna ni migración) y esa consecuencia es aceptada a propósito. El trigger de base `trg_r6_23` solo corre al asignar, por lo que RS-04 no se refuerza allí al registrar servicios. |
 | RS-05 | Un nutricionista no valida un menú que él mismo creó. |
 | RS-06 | La fecha de validación no es anterior a la fecha de creación del menú validado. |
 | RS-07 | La parametrización de un menú (`CantidadTotalAlimentos`, `EsAutomático`, `Distribuye`, `CubreMenú`) no cambia después de creado el menú. |
@@ -377,8 +380,11 @@ Las restricciones semánticas no acotan los valores que se pueden almacenar, sin
 | RS-17 | Solo un rechazo origina un menú de reemplazo: la validación de origen no está aprobada. Un menú final no se reemplaza. |
 | RS-18 | El menú de reemplazo es de la misma dieta que el menú rechazado. |
 | RS-19 | Un menú no es reemplazo de sí mismo. |
+| RS-20 | Una valoración tiene a lo sumo una revalorización pendiente, es decir, sin valoración generada. Una vez atendida, puede pedirse otra. |
 
 > **RS-11 restringe la definición de la dieta, no el contenido de sus menús.** Una dieta que exige un grupo y a la vez lo prohíbe es incoherente: ningún menú podría cumplirla. Por eso solo cuenta `Tipo` *Requerido*; un grupo marcado *Restringido* que además esté excluido por una restricción repite la prohibición sin contradecirla. Que un **menú** incluya ítems de un grupo prohibido por su dieta es una cuestión distinta, y no es una restricción: se trata en §4.5.
+
+> **RS-04, consecuencia conocida y aceptada (issue #477).** Tras darse de baja el paciente de una dieta, ya no se registran servicios de los menús de esa dieta, incluso días anteriores con retraso. Por ejemplo: si se da de baja al paciente un viernes, ya no puede registrarse el servicio de un lunes anterior no registrado. No se guarda fecha de baja, por eso no hay forma de distinguir un servicio atrasado de uno corriente; la aplicación simplemente rechaza cualquier registro posterior a la baja (409, regla RS-04). Las asignaciones y los servicios ya registrados se conservan: se conserva el historial. La comprobación está en la capa de aplicación (`RegistrarServicioHandler`, antes de llamar a `Menu.RegistrarServicio`), no en un trigger de base de datos; el trigger `trg_r6_23` solo corre al asignar.
 
 ---
 

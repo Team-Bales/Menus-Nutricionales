@@ -1,0 +1,13 @@
+@* Exportación a PDF: abre el diálogo de impresión del navegador, donde el usuario elige «Guardar como PDF».
+   La hoja de estilos de impresión oculta el menú, la barra superior y los filtros, así que el PDF sale con el
+   título, los gráficos y las tablas del reporte. Sin librerías ni dependencias adicionales. *@
+<button type="button" class="btn btn-outline-secondary no-print" @onclick="Exportar">
+    <Icon Name="clipboard" /> Exportar PDF
+</button>
+
+@code {
+    [Inject]
+    private IJSRuntime Javascript { get; set; } = null!;
+
+    private async Task Exportar() => await Javascript.InvokeVoidAsync("window.print");
+}

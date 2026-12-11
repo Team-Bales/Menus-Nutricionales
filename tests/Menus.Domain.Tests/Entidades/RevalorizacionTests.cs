@@ -54,6 +54,19 @@ public sealed class RevalorizacionTests
     }
 
     [Fact]
+    public void RegistrarValoracionGenerada_MismaValoracionQueLaRevisada_LanzaReglaDeNegocioException()
+    {
+        var valoracionRevisadaId = Guid.NewGuid();
+        var revalorizacion = new Revalorizacion(
+            Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid(), valoracionRevisadaId);
+
+        var ex = Assert.Throws<ReglaDeNegocioException>(
+            () => revalorizacion.RegistrarValoracionGenerada(valoracionRevisadaId));
+
+        Assert.Contains("misma valoración", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Equality_SameId_ReturnsTrue()
     {
         var id = Guid.NewGuid();

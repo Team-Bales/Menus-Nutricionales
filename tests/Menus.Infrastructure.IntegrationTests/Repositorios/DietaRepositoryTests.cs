@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
 using Menus.Domain.Nomenclators;
 using Menus.Infrastructure.IntegrationTests.Fixtures;
@@ -108,6 +109,70 @@ public sealed class DietaRepositoryTests : IAsyncLifetime
 
         Assert.Equal(2, todas.Count);
         Assert.Empty(ctx.ChangeTracker.Entries<Dieta>());
+    }
+
+    [Fact]
+    public async Task BuscarAsync_pagina_por_nombre_y_el_total_no_depende_de_la_pagina()
+    {
+        await using var ctx = _fixture.CrearContexto();
+        var repositorio = new DietaRepository(ctx);
+
+        var primera = await repositorio.BuscarAsync(null, pagina: 1, tamano: 1);
+        var segunda = await repositorio.BuscarAsync(null, pagina: 2, tamano: 1);
+        var tercera = await repositorio.BuscarAsync(null, pagina: 3, tamano: 1);
+
+        Assert.Equal([_dietaOncologicaId], primera.Dietas.Select(d => d.Id));
+        Assert.Equal([_dietaPediatricaId], segunda.Dietas.Select(d => d.Id));
+        Assert.Empty(tercera.Dietas);
+        Assert.Equal([2, 2, 2], new[] { primera.Total, segunda.Total, tercera.Total });
+        Assert.Empty(ctx.ChangeTracker.Entries<Dieta>());
+    }
+
+    [Fact]
+    public async Task BuscarAsync_desempata_por_id_las_dietas_del_mismo_nombre()
+    {
+        Guid[] ids = [.. Enumerable.Range(1, 5).Select(n => Guid.Parse($"aaaaaaaa-0000-0000-0000-00000000000{n}"))];
+
+        // Se insertan al revés para que el orden esperado no coincida con el de inserción.
+        foreach (var id in ids.Reverse())
+        {
+            await using var alta = _fixture.CrearContexto();
+            var dieta = new Dieta(id, "Dieta repetida", ProgramaPediatria);
+            dieta.AgregarGrupo(GrupoCereales, TipoCobertura.Requerido);
+            alta.Add(dieta);
+            await alta.SaveChangesAsync();
+        }
+
+        await using var ctx = _fixture.CrearContexto();
+        var (dietas, _) = await new DietaRepository(ctx).BuscarAsync(ProgramaPediatria, pagina: 1, tamano: 10);
+
+        Assert.Equal(ids, dietas.Where(d => d.Nombre == "Dieta repetida").Select(d => d.Id));
+    }
+
+    [Fact]
+    public async Task BuscarAsync_filtra_por_programa_tambien_el_total()
+    {
+        await using var ctx = _fixture.CrearContexto();
+
+        var (dietas, total) = await new DietaRepository(ctx).BuscarAsync(ProgramaPediatria, pagina: 1, tamano: 10);
+
+        Assert.Equal([_dietaPediatricaId], dietas.Select(d => d.Id));
+        Assert.Equal(1, total);
+    }
+
+    [Fact]
+    public async Task ContarRelacionesAsync_cuenta_grupos_y_restricciones_de_cada_dieta_pedida()
+    {
+        var inexistente = Guid.NewGuid();
+        await using var ctx = _fixture.CrearContexto();
+
+        var conteos = await new DietaRepository(ctx)
+            .ContarRelacionesAsync([_dietaPediatricaId, _dietaOncologicaId, inexistente]);
+
+        Assert.Equal(3, conteos.Count);
+        Assert.Equal(new ConteosDeDieta(1, 1), conteos[_dietaPediatricaId]);
+        Assert.Equal(new ConteosDeDieta(1, 0), conteos[_dietaOncologicaId]);
+        Assert.Equal(new ConteosDeDieta(0, 0), conteos[inexistente]);
     }
 
     [Fact]

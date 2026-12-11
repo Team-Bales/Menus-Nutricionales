@@ -1,0 +1,20 @@
+@* Cabecera que solo aparece al imprimir: identifica el reporte y la fecha de generación en el PDF.
+   En pantalla no se ve, porque el título de la página ya lo muestra. *@
+<div class="solo-impresion">
+    <h1>@Titulo</h1>
+    @if (!string.IsNullOrWhiteSpace(Subtitulo))
+    {
+        <p>@Subtitulo</p>
+    }
+    <p class="text-muted small">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+</div>
+
+@code {
+    /// <summary>Título del reporte tal como aparece en el PDF.</summary>
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Descripción breve del reporte, si la tiene.</summary>
+    [Parameter]
+    public string? Subtitulo { get; set; }
+}

@@ -99,4 +99,24 @@ public sealed class GenerarMenuAutomaticamenteHandlerTests
         Assert.Contains(_estrategia.ItemsRecibidos!, i => i.Id == compatible.Id);
         Assert.DoesNotContain(_estrategia.ItemsRecibidos!, i => i.Id == prohibido.Id);
     }
+
+    [Fact]
+    public async Task No_le_pasa_a_la_estrategia_platos_con_algun_ingrediente_de_un_grupo_prohibido()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        dieta.AgregarGrupo(BancoDeDietasFalso.GrupoFrutas, TipoCobertura.Restringido);
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
+        var arroz = _items.Agregar("Arroz", grupo: BancoDeDietasFalso.GrupoCereales);
+        var manzana = _items.Agregar("Manzana", grupo: BancoDeDietasFalso.GrupoFrutas);
+        var conManzana = _items.AgregarPlato("Arroz con manzana", arroz, manzana); // el plato es de Cereales
+        var soloArroz = _items.AgregarPlato("Arroz blanco", arroz);
+        _estrategia.Resultado = [soloArroz.Id];
+
+        await Handler(nutricionista.Id).HandleAsync(NuevoComando(dieta.Id), CancellationToken.None);
+
+        Assert.Contains(_estrategia.ItemsRecibidos!, i => i.Id == soloArroz.Id);
+        Assert.Contains(_estrategia.ItemsRecibidos!, i => i.Id == arroz.Id);
+        Assert.DoesNotContain(_estrategia.ItemsRecibidos!, i => i.Id == conManzana.Id);
+        Assert.DoesNotContain(_estrategia.ItemsRecibidos!, i => i.Id == manzana.Id);
+    }
 }

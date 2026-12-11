@@ -33,6 +33,19 @@ public sealed class MenusApi(HttpClient http) : IMenusApi
     public Task<Pagina<MenuResumen>> ListarPorDietaAsync(Guid dietaId, int page, int size, CancellationToken ct = default)
         => ObtenerAsync<Pagina<MenuResumen>>($"api/menus?dietaId={dietaId}&page={page}&size={size}", ct);
 
+    /// <inheritdoc/>
+    public async Task<ConfeccionMenuManualResultado> ConfeccionarMenuManualAsync(
+        Guid dietaId,
+        IReadOnlyList<Guid> itemIds,
+        Guid? menuRechazadoId = null,
+        CancellationToken ct = default)
+    {
+        var cuerpo = new ConfeccionarMenuManualSolicitud(itemIds, menuRechazadoId);
+        var ruta = $"api/dietas/{dietaId}/menus";
+        return await EnviarAsync<ConfeccionMenuManualResultado>(HttpMethod.Post, ruta, cuerpo, ct);
+    }
+
+
     /// <inheritdoc />
     public Task<MenuDetalle> ObtenerAsync(Guid id, CancellationToken ct = default)
         => ObtenerAsync<MenuDetalle>($"api/menus/{id}", ct);

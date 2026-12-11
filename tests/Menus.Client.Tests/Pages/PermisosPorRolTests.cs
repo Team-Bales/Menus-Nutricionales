@@ -27,8 +27,17 @@ public sealed class PermisosPorRolTests : BunitContext
     [InlineData(typeof(Nutricionistas), RolesDeUsuario.Admin)]
     [InlineData(typeof(DetalleNutricionista), RolesDeUsuario.Admin)]
     [InlineData(typeof(Salas), RolesDeUsuario.Admin)]
+    [InlineData(typeof(EditarNutricionista), RolesDeUsuario.Admin)]
+    [InlineData(typeof(EditarPaciente), RolesDeUsuario.Admin)]
     [InlineData(typeof(FormularioNutricionista), RolesDeUsuario.Admin)]
     [InlineData(typeof(FormularioPaciente), RolesDeUsuario.Admin)]
+    [InlineData(typeof(PaginaDeReportes), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesMenusAutomaticos), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesAlimentosMasUsados), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesDictamenes), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesDesempenoMenu), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesComparacionDietas), RolesDeUsuario.Personal)]
+    [InlineData(typeof(ReportesCorrelacionNutricional), RolesDeUsuario.Personal)]
     [InlineData(typeof(Pacientes), RolesDeUsuario.Personal)]
     [InlineData(typeof(DetallePaciente), RolesDeUsuario.Personal)]
     [InlineData(typeof(MiPerfilPaciente), RolesDeUsuario.Paciente)]
@@ -44,7 +53,7 @@ public sealed class PermisosPorRolTests : BunitContext
     public void Un_admin_ve_los_alimentos_pero_no_los_botones_de_escritura()
     {
         Entrar(RolesDeUsuario.Admin);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<CatalogoAlimentos>();
 
@@ -57,7 +66,7 @@ public sealed class PermisosPorRolTests : BunitContext
     public void Un_admin_ve_el_detalle_del_plato_y_solo_puede_volver()
     {
         Entrar(RolesDeUsuario.Admin);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetallePlato>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.PlatoId));
 
@@ -72,7 +81,7 @@ public sealed class PermisosPorRolTests : BunitContext
     public void Un_admin_ve_los_platos_sin_editar_ni_eliminar_pero_con_el_detalle()
     {
         Entrar(RolesDeUsuario.Admin);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<CatalogoPlatos>();
 
@@ -86,7 +95,7 @@ public sealed class PermisosPorRolTests : BunitContext
     public void Un_nutricionista_ve_la_dieta_pero_no_puede_cambiar_grupos_ni_restricciones()
     {
         Entrar(RolesDeUsuario.Nutricionista);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.AddSingleton<IValoracionesApi>(new ValoracionesApiFalsa());
 
         var cut = Render<DetalleDieta>(ps => ps.Add(p => p.Id, CatalogoApiFalsa.DietaId));

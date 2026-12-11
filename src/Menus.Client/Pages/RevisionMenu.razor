@@ -10,11 +10,7 @@
 
 <PageTitle>Revisión de menú</PageTitle>
 
-@if (!_esJefe)
-{
-    <AccesoDenegado />
-}
-else if (_menu is null)
+@if (_menu is null)
 {
     @* Sin menú: o se está cargando o no se pudo cargar. *@
     <AvisoDeError Mensaje="@_error" />
@@ -57,7 +53,7 @@ else
                     <div class="table-responsive mb-4"><table class="table align-middle mb-0"><thead><tr><th>Tipo</th><th class="text-end">Proporción</th></tr></thead><tbody>
                         @foreach (var proporcion in _menu.Distribucion)
                         {
-                            <tr><td>@proporcion.Nombre</td><td class="text-end">@proporcion.Proporcion.ToString("P0")</td></tr>
+                            <tr><td>@proporcion.Nombre</td><td class="text-end">@FormatoEsEs.Porcentaje(proporcion.Proporcion)</td></tr>
                         }
                     </tbody></table></div>
 
@@ -90,29 +86,35 @@ else
                             {
                                 <p class="mb-0">Reemplazado por el menú del @reemplazo.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm"), de @reemplazo.Creador.Nombre.</p>
                             }
-                            else if (_candidatos.Count == 0)
-                            {
-                                <p class="text-muted mb-0">No hay menús pendientes de esta dieta para registrarlos como reemplazo.</p>
-                            }
                             else
                             {
-                                <p class="text-muted small">Indica qué menú pendiente de esta dieta se confeccionó en su lugar.</p>
-                                <label class="form-label" for="reemplazo">Menú de reemplazo</label>
-                                <select id="reemplazo" class="form-select" @bind="_reemplazoElegido" disabled="@_enviando">
-                                    <option value="@Guid.Empty">Elige un menú pendiente</option>
-                                    @foreach (var candidato in _candidatos)
+                                <div class="d-grid gap-2 mb-3">
+                                    <a class="btn btn-outline-primary" href="@($"menus?dietaId={_menu.DietaId}&menuRechazadoId={_menu.Id}")">Confeccionar reemplazo</a>
+                                    @if (_candidatos.Count > 0)
                                     {
-                                        <option value="@candidato.Id">@candidato.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @candidato.Creador.Nombre</option>
+                                        <p class="text-muted small mb-2">O indica qué menú pendiente de esta dieta se confeccionó en su lugar.</p>
+                                        <label class="form-label" for="reemplazo">Menú de reemplazo</label>
+                                        <select id="reemplazo" class="form-select" @bind="_reemplazoElegido" disabled="@_enviando">
+                                            <option value="@Guid.Empty">Elige un menú pendiente</option>
+                                            @foreach (var candidato in _candidatos)
+                                            {
+                                                <option value="@candidato.Id">@candidato.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm") · @candidato.Creador.Nombre</option>
+                                            }
+                                        </select>
+                                        <div class="d-grid mt-3">
+                                            <button class="btn btn-primary" disabled="@_enviando" @onclick="RegistrarReemplazo">Registrar reemplazo</button>
+                                        </div>
                                     }
-                                </select>
-                                <div class="d-grid mt-3">
-                                    <button class="btn btn-primary" disabled="@_enviando" @onclick="RegistrarReemplazo">Registrar reemplazo</button>
+                                    else
+                                    {
+                                        <p class="text-muted mb-0">No hay menús pendientes de esta dieta para registrarlos como reemplazo.</p>
+                                    }
                                 </div>
                             }
                         }
                     </div>
                 }
-                else
+                else if (_esJefe)
                 {
                     <div class="card-header"><h2 id="dictamen-menu" class="h5 mb-0">Registrar dictamen</h2></div>
                     <div class="card-body">
@@ -150,10 +152,7 @@ else
     {
         var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
         _esJefe = RolesDeUsuario.EsJefeNutricion(estado.User);
-        if (_esJefe)
-        {
-            await EjecutarAsync(CargarAsync);
-        }
+        await EjecutarAsync(CargarAsync);
     }
 
     /// <summary>

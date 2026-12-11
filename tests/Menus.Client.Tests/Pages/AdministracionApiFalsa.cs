@@ -22,16 +22,37 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public ApiException? ErrorAlListarPacientes { get; set; }
     public ApiException? ErrorAlInscribir { get; set; }
     public ApiException? ErrorAlDesinscribir { get; set; }
+    public ApiException? ErrorAlRegistrarConsentimiento { get; set; }
+    public ApiException? ErrorAlRevocarConsentimiento { get; set; }
+    public int RegistrosDeConsentimiento { get; private set; }
+    public int RevocacionesDeConsentimiento { get; private set; }
     public ApiException? ErrorAlListarNutricionistas { get; set; }
     public ApiException? ErrorAlListarSalas { get; set; }
     public Exception? ErrorDeConexion { get; set; }
+    public Exception? ErrorDeConexionAlListarNutricionistas { get; set; }
     public ApiException? ErrorAlGuardarSala { get; set; }
     public ApiException? ErrorAlEliminarSala { get; set; }
     public (Guid? Especialidad, int Page, int Size)? UltimaConsultaNutricionistas { get; private set; }
+
+    /// <summary>Si es verdadero, el listado de nutricionistas devuelve solo la página pedida, como la API.</summary>
+    public bool PaginarNutricionistasComoLaApi { get; set; }
     public (Guid? Sala, Guid? Dieta, int Page, int Size)? UltimaConsultaPacientes { get; private set; }
+
+    /// <summary>Totales que declaran los listados; por defecto coinciden con los datos devueltos.</summary>
+    public int? TotalNutricionistas { get; set; }
+    public int? TotalPacientes { get; set; }
+
+    // Si se asigna, el listado de nutricionistas espera a que se complete: sirve para comprobar que la tabla no desaparece (#519).
+    public TaskCompletionSource? PausaAlListarNutricionistas { get; set; }
     public Guid? NutricionistaConsultado { get; private set; }
     public Guid? PacienteConsultado { get; private set; }
     public (Guid NutricionistaId, Guid DietaId)? UltimaAutorizacion { get; private set; }
+    public (Guid Id, NutricionistaEdicionFormulario Formulario)? NutricionistaActualizado { get; private set; }
+    public (Guid Id, PacienteEdicionFormulario Formulario)? PacienteActualizado { get; private set; }
+    public ApiException? ErrorAlActualizar { get; set; }
+    public Exception? ErrorDeConexionAlActualizar { get; set; }
+    public TaskCompletionSource? PausaAlActualizar { get; set; }
+    public int Actualizaciones { get; private set; }
     public (Guid NutricionistaId, Guid DietaId)? UltimaRevocacion { get; private set; }
     public (Guid PacienteId, Guid DietaId)? UltimaInscripcion { get; private set; }
     public (Guid PacienteId, Guid DietaId)? UltimaDesinscripcion { get; private set; }
@@ -50,26 +71,63 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public PacienteNuevoFormulario? PacienteRegistrado { get; private set; }
     public int Registros { get; private set; }
 
-    public Task<Pagina<Nutricionista>> ListarNutricionistasAsync(Guid? especialidadId, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<Nutricionista>> ListarNutricionistasAsync(Guid? especialidadId, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaNutricionistas = (especialidadId, page, size);
-        return Resultado(ErrorAlListarNutricionistas ?? Error, new Pagina<Nutricionista>([.. Nutricionistas], Nutricionistas.Count, page, size));
+        if (PausaAlListarNutricionistas is not null)
+        {
+            await PausaAlListarNutricionistas.Task;
+        }
+
+        if (ErrorDeConexionAlListarNutricionistas is not null)
+        {
+            throw ErrorDeConexionAlListarNutricionistas;
+        }
+
+        IReadOnlyList<Nutricionista> datos = PaginarNutricionistasComoLaApi
+            ? [.. Nutricionistas.Skip((page - 1) * size).Take(size)]
+            : [.. Nutricionistas];
+        return await Resultado(ErrorAlListarNutricionistas ?? Error, new Pagina<Nutricionista>(datos, TotalNutricionistas ?? Nutricionistas.Count, page, size));
     }
 
     public Task<Pagina<Paciente>> ListarPacientesAsync(Guid? salaId, Guid? dietaId, int page, int size, CancellationToken ct = default)
     {
         UltimaConsultaPacientes = (salaId, dietaId, page, size);
         var filtrados = Pacientes.Where(p => salaId is null || p.SalaId == salaId).ToList();
-        return Resultado(ErrorAlListarPacientes, new Pagina<Paciente>(filtrados, filtrados.Count, page, size));
+        return ListarPacientesPausado(salaId, dietaId, page, size, filtrados);
+    }
+
+    public TaskCompletionSource? PausaAlListarPacientes { get; set; }
+
+    private async Task<Pagina<Paciente>> ListarPacientesPausado(Guid? salaId, Guid? dietaId, int page, int size, List<Paciente> filtrados)
+    {
+        if (PausaAlListarPacientes is not null)
+        {
+            await PausaAlListarPacientes.Task;
+        }
+
+        return await Resultado(ErrorAlListarPacientes, new Pagina<Paciente>(filtrados, TotalPacientes ?? filtrados.Count, page, size));
     }
 
     public Task<PacienteDetalle> ObtenerPacienteAsync(Guid id, CancellationToken ct = default)
     {
         PacienteConsultado = id;
         var paciente = Pacientes.FirstOrDefault(p => p.Id == id);
-        return Resultado(paciente is null || PacientesSinDetalle.Contains(id)
+        return ObtenerPacientePausado(paciente, paciente is null || PacientesSinDetalle.Contains(id)
             ? DetalleDelPaciente
             : DetalleDelPaciente with { Id = paciente.Id, Nombre = paciente.Nombre, Edad = paciente.Edad });
+    }
+
+    public TaskCompletionSource? PausaAlObtenerPaciente { get; set; }
+
+    private async Task<PacienteDetalle> ObtenerPacientePausado(Paciente? paciente, PacienteDetalle detalle)
+    {
+        if (PausaAlObtenerPaciente is not null)
+        {
+            await PausaAlObtenerPaciente.Task;
+        }
+
+        return await Resultado(paciente is null || PacientesSinDetalle.Contains(paciente.Id) ? DetalleDelPaciente : detalle);
     }
 
     public Task InscribirPacienteEnDietaAsync(Guid pacienteId, Guid dietaId, CancellationToken ct = default)
@@ -84,10 +142,58 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
         return Resultado(ErrorAlDesinscribir);
     }
 
+    public Task RegistrarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default)
+    {
+        RegistrosDeConsentimiento++;
+        if (ErrorAlRegistrarConsentimiento is not null)
+        {
+            return Resultado(ErrorAlRegistrarConsentimiento);
+        }
+
+        DetalleDelPaciente = DetalleDelPaciente with
+        {
+            ConsentimientoIA = new(true, DateTime.UtcNow, Guid.NewGuid(), "nutri@centro.test"),
+        };
+        return Resultado();
+    }
+
+    public Task RevocarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default)
+    {
+        RevocacionesDeConsentimiento++;
+        if (ErrorAlRevocarConsentimiento is not null)
+        {
+            return Resultado(ErrorAlRevocarConsentimiento);
+        }
+
+        DetalleDelPaciente = DetalleDelPaciente with
+        {
+            ConsentimientoIA = new(false, DateTime.UtcNow, Guid.NewGuid(), "nutri@centro.test"),
+        };
+        return Resultado();
+    }
+
     public Task<NutricionistaDetalle> ObtenerNutricionistaAsync(Guid id, CancellationToken ct = default)
     {
         NutricionistaConsultado = id;
         return Resultado(Detalle);
+    }
+
+    public async Task ActualizarNutricionistaAsync(Guid nutricionistaId, NutricionistaEdicionFormulario formulario, CancellationToken ct = default)
+    {
+        Actualizaciones++;
+        NutricionistaActualizado = (nutricionistaId, formulario);
+        if (PausaAlActualizar is not null) { await PausaAlActualizar.Task; }
+        if (ErrorDeConexionAlActualizar is not null) { throw ErrorDeConexionAlActualizar; }
+        await Resultado(ErrorAlActualizar);
+    }
+
+    public async Task ActualizarPacienteAsync(Guid pacienteId, PacienteEdicionFormulario formulario, CancellationToken ct = default)
+    {
+        Actualizaciones++;
+        PacienteActualizado = (pacienteId, formulario);
+        if (PausaAlActualizar is not null) { await PausaAlActualizar.Task; }
+        if (ErrorDeConexionAlActualizar is not null) { throw ErrorDeConexionAlActualizar; }
+        await Resultado(ErrorAlActualizar);
     }
 
     public Task AutorizarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default) { UltimaAutorizacion = (nutricionistaId, dietaId); return Resultado(); }

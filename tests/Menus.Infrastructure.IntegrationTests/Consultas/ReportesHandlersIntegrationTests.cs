@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using Menus.Application.Comun;
 using Menus.Application.Reportes;
+using Menus.Domain;
 using Menus.Domain.Abstractions.Repositories;
+using Menus.Domain.Entidades;
 using Menus.Infrastructure.IntegrationTests.Datos;
 using Menus.Infrastructure.IntegrationTests.Fixtures;
 using Menus.Infrastructure.Persistence;
@@ -30,6 +34,8 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
     private Sembrador _s = null!;
     private LectorDeConsultasInformacionales _lector = null!;
     private IDietaRepository _dietasRepo = null!;
+    private readonly INutricionistaRepository _nutricionistas = new NutricionistasSinRegistro();
+    private readonly IIdentidadAutenticada _identidad = new IdentidadFalsa(RolesUsuario.Admin, null);
     private CompararDietasHandler _handlerC5 = null!;
     private ObtenerCorrelacionNutricionalHandler _handlerC6 = null!;
 
@@ -46,7 +52,7 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
         _s = new Sembrador(_conexion);
         _lector = new LectorDeConsultasInformacionales(_dbContext);
         _dietasRepo = new DietaRepository(_dbContext);
-        _handlerC5 = new CompararDietasHandler(_lector, _dietasRepo);
+        _handlerC5 = new CompararDietasHandler(_lector, _dietasRepo, _nutricionistas, _identidad);
         _handlerC6 = new ObtenerCorrelacionNutricionalHandler(_lector);
     }
 
@@ -222,5 +228,25 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
         var valoracionParaRevalorizar = await _s.ValorarAsync(menu2, paciente2, revisor, resultadoId: Guid.Parse("4077627e-08b1-404a-aeb5-bb64a90538ba")); // Mala
         var valoracionGenerada = await _s.ValorarAsync(menu2, paciente2, revisor, resultadoId: Guid.Parse("138dec6d-8202-4b54-831c-e6fd21508695")); // Excelente
         await _s.RevalorizarAsync(valoracionParaRevalorizar, revisor, valoracionGenerada);
+    }
+
+    /// <summary>Stub que nunca se consulta: la identidad de Admin no activa RF-07 en el handler.</summary>
+    private sealed class NutricionistasSinRegistro : INutricionistaRepository
+    {
+        public Task<Nutricionista?> GetByIdAsync(Guid id, CancellationToken ct) => Task.FromResult<Nutricionista?>(null);
+        public Task<IReadOnlyList<Nutricionista>> ListAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Nutricionista>>([]);
+        public Task AddAsync(Nutricionista entity, CancellationToken ct) => Task.CompletedTask;
+        public void Remove(Nutricionista entity) { }
+        public Task<IReadOnlyList<Nutricionista>> GetByDietaAsync(Guid dietaId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Nutricionista>>([]);
+        public Task<(IReadOnlyList<Nutricionista> Nutricionistas, int Total)> BuscarAsync(
+            Guid? especialidadId, int pagina, int tamano, CancellationToken ct) =>
+            Task.FromResult(((IReadOnlyList<Nutricionista>)new List<Nutricionista>(), 0));
+    }
+
+    private sealed class IdentidadFalsa(string rol, Guid? entidadId) : IIdentidadAutenticada
+    {
+        public Guid UsuarioId { get; } = Guid.NewGuid();
+        public Guid? EntidadId { get; } = entidadId;
+        public string Rol { get; } = rol;
     }
 }

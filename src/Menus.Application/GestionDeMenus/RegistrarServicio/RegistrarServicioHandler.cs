@@ -33,7 +33,8 @@ internal sealed class RegistrarServicioHandler(
     /// <exception cref="NoEncontradoException">Si el menú o el paciente no existen.</exception>
     /// <exception cref="ReglaDeNegocioException">
     /// Si el menú no es final, si no está asignado al paciente, si ya se le sirvió ese día, si un ítem no está en el
-    /// menú o si se repite.
+    /// menú o si se repite; o si el paciente ya no está inscrito en la dieta del menú (RS-04, tras una baja ya no se
+    /// registran servicios de sus menús).
     /// </exception>
     /// <exception cref="DatoInvalidoException">Si el día es futuro o anterior a la aprobación del menú.</exception>
     public async Task<Unidad> HandleAsync(RegistrarServicioCommand solicitud, CancellationToken ct)
@@ -49,8 +50,21 @@ internal sealed class RegistrarServicioHandler(
             ?? throw new NoEncontradoException("menú", solicitud.MenuId);
 
         // Sin esto, un paciente que no existe daría el mismo 409 que uno al que no se le asignó el menú.
-        _ = await pacientes.GetByIdAsync(solicitud.PacienteId, ct)
+        var paciente = await pacientes.GetByIdAsync(solicitud.PacienteId, ct)
             ?? throw new NoEncontradoException("paciente", solicitud.PacienteId);
+
+        // RS-04: un paciente solo recibe menús de las dietas en las que está inscrito. Tras darse de baja de una
+        // dieta, ya no se registran servicios de los menús de esa dieta, ni siquiera días anteriores con retraso;
+        // las asignaciones y los servicios ya registrados se conservan. Se comprueba en la aplicación (no en un
+        // trigger de BD: trg_r6_23 solo corre al asignar), y se aplica tanto al nutricionista como al propio paciente.
+        if (paciente.Dietas.All(d => d.DietaId != menu.DietaId))
+        {
+            throw new ReglaDeNegocioException(
+                "El paciente no está inscrito en la dieta del menú (RS-04): " +
+                "tras darse de baja de una dieta ya no se pueden registrar servicios de sus menús, " +
+                "aunque tenga menús asignados o servicios pendientes por registrar.",
+                "RS-04");
+        }
 
         menu.RegistrarServicio(solicitud.PacienteId, solicitud.Fecha);
         foreach (var consumo in solicitud.Consumos)

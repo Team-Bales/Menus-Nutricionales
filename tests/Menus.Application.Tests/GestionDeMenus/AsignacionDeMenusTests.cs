@@ -4,6 +4,7 @@ using Menus.Application.GestionDeMenus.ListarMenusDePaciente;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Catalogo.Nomencladores;
+using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
@@ -67,8 +68,13 @@ public sealed class AsignacionDeMenusTests
     private AsignarMenuHandler Asignar(Guid? actor = null)
         => new(_banco.MenusRepo, _banco.PacientesRepo, _nutricionistas, _banco.UnidadDeTrabajo, new ActorFalso(actor ?? _creadora.Id));
 
-    private ListarMenusDePacienteHandler Listar()
-        => new(_banco.MenusRepo, _banco.PacientesRepo, _nutricionistas, _nomencladores.GruposRepo, _items.ItemsRepo);
+    private ListarMenusDePacienteHandler Listar(string rol = RolesUsuario.Admin, Guid? entidadId = null) => new(
+        _banco.MenusRepo,
+        _banco.PacientesRepo,
+        _nutricionistas,
+        _nomencladores.GruposRepo,
+        _items.ItemsRepo,
+        new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
 
     // ---- Asignar ----
 

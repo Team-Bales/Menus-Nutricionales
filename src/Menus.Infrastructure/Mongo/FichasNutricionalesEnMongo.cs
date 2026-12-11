@@ -10,7 +10,7 @@ namespace Menus.Infrastructure.Mongo;
 /// </summary>
 /// <remarks>
 /// Cada operación corre después de que el caso de uso confirmó en PostgreSQL. Si MongoDB falla, se registra una
-/// advertencia y no se propaga, igual que en <see cref="BajaCoordinadaDeItems"/>: el cambio relacional ya está hecho,
+/// advertencia y no se propaga: el cambio relacional ya está hecho,
 /// y lo que queda (una ficha huérfana, o un desglose que difiere de la composición) es recuperable.
 /// </remarks>
 /// <param name="fichas">El almacén de fichas, para el borrado.</param>

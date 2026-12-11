@@ -49,6 +49,9 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/auth/registro/paciente"] = SoloAdmin,
         ["GET api/auth/perfil"] = Autenticado,
 
+        ["GET api/inicio/resumen"] = Autenticado,
+        ["GET api/inicio/pendientes"] = Autenticado,
+
         ["GET api/alimentos"] = Autenticado,
         ["GET api/alimentos/{id:guid}"] = Autenticado,
         ["POST api/alimentos"] = SoloNutricionista,
@@ -99,11 +102,13 @@ public sealed class AutorizacionEnLaApiTests
 
         ["GET api/pacientes"] = NutricionistaOAdmin,
         ["GET api/pacientes/{id:guid}"] = PacientePropioOPersonal,
-        ["PUT api/pacientes/{id:guid}"] = NutricionistaOAdmin,
+        ["PUT api/pacientes/{id:guid}"] = SoloAdmin,
         ["POST api/pacientes/{id:guid}/dietas"] = NutricionistaOAdmin,
         ["DELETE api/pacientes/{id:guid}/dietas/{dietaId:guid}"] = SoloAdmin,
         ["GET api/pacientes/{id:guid}/menus"] = PacientePropioOPersonal,
         ["GET api/pacientes/{id:guid}/consumos"] = PacientePropioOPersonal,
+        ["POST api/pacientes/{id:guid}/consentimiento-ia"] = NutricionistaOAdmin,
+        ["DELETE api/pacientes/{id:guid}/consentimiento-ia"] = NutricionistaOAdmin,
 
         ["GET api/reportes/menus-automaticos"] = NutricionistaOAdmin,
         ["GET api/reportes/alimentos-mas-usados"] = NutricionistaOAdmin,
@@ -124,8 +129,9 @@ public sealed class AutorizacionEnLaApiTests
         ["DELETE api/nutricionistas/{id:guid}/dietas/{dietaId:guid}"] = SoloAdmin,
         ["POST api/nutricionistas/{id:guid}/rol-jefe"] = SoloAdmin,
 
+        ["POST api/dietas/{dietaId:guid}/menus"] = SoloNutricionista,
         ["POST api/dietas/{dietaId:guid}/menus/generacion-automatica"] = SoloNutricionista,
-        ["GET api/menus"] = SoloNutricionista,
+        ["GET api/menus"] = NutricionistaOAdmin,
         ["GET api/menus/{id:guid}"] = SoloNutricionista,
         ["POST api/menus/{id:guid}/validar"] = SoloNutricionista,
         ["POST api/menus/{id:guid}/reemplazo"] = SoloNutricionista,
@@ -606,7 +612,8 @@ public sealed class AutorizacionEnLaApiTests
                 "Paciente",
                 30,
                 new SalaDelPacienteDto(Guid.NewGuid(), "Sala 101"),
-                []));
+                [],
+                new ConsentimientoIADto(false, null, null, null)));
         }
     }
 

@@ -10,6 +10,7 @@ using Menus.Application.Valoraciones.RegistrarValoracion;
 using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Nomenclators;
+using RevalorizacionesFalso = Menus.Application.Tests.Revalorizaciones.RevalorizacionesFalso;
 
 namespace Menus.Application.Tests.Valoraciones;
 
@@ -19,11 +20,13 @@ public sealed class ManejadoresDeValoracionesTests
     private readonly BancoDeDietasFalso _banco = new();
     private readonly ValoracionesFalsas _valoraciones;
     private readonly CacheFalsa _cache = new();
+    private readonly RevalorizacionesFalso _revalorizaciones = new();
 
     public ManejadoresDeValoracionesTests() => _valoraciones = new ValoracionesFalsas(_banco);
 
-    private RegistrarValoracionHandler Registrar(Guid nutricionistaId)
-        => new(_banco.MenusRepo, _valoraciones, _banco.UnidadDeTrabajo, new ActorFalso(nutricionistaId), _cache);
+    private RegistrarValoracionHandler Registrar(Guid nutricionistaId, bool autorizado = true)
+        => new(_banco.MenusRepo, _valoraciones, _banco.UnidadDeTrabajo, new ActorFalso(nutricionistaId), _cache,
+            new IdentidadFalsa(RolesUsuario.Nutricionista, nutricionistaId), _banco.NutricionistasRepo);
 
     /// <summary>El detalle, pedido por un nutricionista salvo que se indique otro rol.</summary>
     private ObtenerValoracionHandler Obtener(string rol = RolesUsuario.Nutricionista, Guid? entidadId = null)
@@ -39,10 +42,31 @@ public sealed class ManejadoresDeValoracionesTests
         return valoracion;
     }
 
-    private ListarValoracionesPorDietaHandler ListarPorDieta() => new(_banco.DietasRepo, _valoraciones, Nombres());
+    private ListarValoracionesPorDietaHandler ListarPorDieta(Guid? nutricionistaId = null)
+        => new(_banco.DietasRepo, _valoraciones, Nombres(),
+            new IdentidadFalsa(RolesUsuario.Nutricionista, nutricionistaId ?? Guid.NewGuid()), _banco.NutricionistasRepo);
 
-    private ListarValoracionesPorPacienteHandler ListarPorPaciente()
-        => new(_banco.PacientesRepo, _valoraciones, Nombres(), _cache);
+    /// <summary>El manejador, con la identidad de Admin salvo que la prueba pida otra.</summary>
+    private ListarValoracionesPorPacienteHandler ListarPorPaciente(string rol = RolesUsuario.Admin, Guid? entidadId = null)
+        => new(_banco.PacientesRepo, _banco.MenusRepo, _valoraciones, _revalorizaciones.RevalorizacionesRepo, Nombres(), _cache,
+            _banco.NutricionistasRepo, new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
+
+    /// <summary>Una revalorización de la valoración, pendiente o ya atendida (#497).</summary>
+    private void Revalorizar(ValoracionNutricional valoracion, bool atendida)
+    {
+        if (!_revalorizaciones.Valoraciones.Contains(valoracion))
+        {
+            _revalorizaciones.Valoraciones.Add(valoracion);
+        }
+
+        var revalorizacion = new Revalorizacion(Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid(), valoracion.Id);
+        if (atendida)
+        {
+            revalorizacion.RegistrarValoracionGenerada(Guid.NewGuid());
+        }
+
+        _revalorizaciones.Revalorizaciones.Add(revalorizacion);
+    }
 
     /// <summary>Un nutricionista y un paciente registrados, y una valoración del primero sobre el segundo.</summary>
     private (Nutricionista Nutricionista, Paciente Paciente, ValoracionNutricional Valoracion) ValoracionConNombres(
@@ -77,12 +101,12 @@ public sealed class ManejadoresDeValoracionesTests
     public async Task Registrar_crea_la_valoracion_con_el_actor_como_nutricionista_y_confirma()
     {
         var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
         var paciente = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
         _banco.Pacientes.Add(paciente);
         var menu = NuevoMenuAsignado(dieta.Id, paciente.Id);
-        var nutricionistaId = Guid.NewGuid();
 
-        var creada = await Registrar(nutricionistaId).HandleAsync(
+        var creada = await Registrar(nutricionista.Id).HandleAsync(
             new RegistrarValoracionCommand(menu.Id, paciente.Id, ResultadoNutricional.Buena.Id),
             CancellationToken.None);
 
@@ -90,7 +114,7 @@ public sealed class ManejadoresDeValoracionesTests
         Assert.Equal(creada.Id, valoracion.Id);
         Assert.Equal(menu.Id, valoracion.MenuId);
         Assert.Equal(paciente.Id, valoracion.PacienteId);
-        Assert.Equal(nutricionistaId, valoracion.NutricionistaId);
+        Assert.Equal(nutricionista.Id, valoracion.NutricionistaId);
         Assert.Equal(ResultadoNutricional.Buena.Id, valoracion.ResultadoNutricionalId);
         Assert.Equal(DateTimeKind.Utc, valoracion.FechaValoracion.Kind);
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
@@ -247,6 +271,7 @@ public sealed class ManejadoresDeValoracionesTests
         var menuDeAna = NuevoMenuAsignado(renal.Id, ana.Id, DateTime.UtcNow.AddDays(-10));
         var menuDeBeto = NuevoMenuAsignado(renal.Id, beto.Id, DateTime.UtcNow.AddDays(-9));
         var menuDeOtraDieta = NuevoMenuAsignado(otra.Id, ana.Id, DateTime.UtcNow.AddDays(-8));
+        var nutricionista = _banco.AgregarNutricionista(renal.Id);
 
         var antigua = new ValoracionNutricional(
             Guid.NewGuid(), menuDeAna.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Normal.Id,
@@ -259,7 +284,7 @@ public sealed class ManejadoresDeValoracionesTests
             DateTime.UtcNow);
         _valoraciones.Valoraciones.AddRange([antigua, reciente, deOtraDieta]);
 
-        var resultado = await ListarPorDieta().HandleAsync(new ListarValoracionesPorDietaQuery(renal.Id), CancellationToken.None);
+        var resultado = await ListarPorDieta(nutricionista.Id).HandleAsync(new ListarValoracionesPorDietaQuery(renal.Id), CancellationToken.None);
 
         Assert.Equal([reciente.Id, antigua.Id], resultado.Select(v => v.Id));
     }
@@ -268,9 +293,10 @@ public sealed class ManejadoresDeValoracionesTests
     public async Task ListarPorDieta_incluye_el_nombre_del_nutricionista_y_del_paciente()
     {
         var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
         ValoracionConNombres(dieta.Id);
 
-        var resultado = await ListarPorDieta().HandleAsync(new ListarValoracionesPorDietaQuery(dieta.Id), CancellationToken.None);
+        var resultado = await ListarPorDieta(nutricionista.Id).HandleAsync(new ListarValoracionesPorDietaQuery(dieta.Id), CancellationToken.None);
 
         var valoracion = Assert.Single(resultado);
         Assert.Equal("Lucía Pérez", valoracion.NombreNutricionista);
@@ -335,6 +361,30 @@ public sealed class ManejadoresDeValoracionesTests
     }
 
     [Fact]
+    public async Task ListarPorPaciente_marca_las_que_tienen_una_revalorizacion_pendiente()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var (_, paciente, pendiente) = ValoracionConNombres(dieta.Id);
+        var atendida = new ValoracionNutricional(
+            Guid.NewGuid(), pendiente.MenuId, paciente.Id, pendiente.NutricionistaId, ResultadoNutricional.Normal.Id,
+            DateTime.UtcNow.AddHours(-1));
+        var sinRevalorizar = new ValoracionNutricional(
+            Guid.NewGuid(), pendiente.MenuId, paciente.Id, pendiente.NutricionistaId, ResultadoNutricional.Mala.Id,
+            DateTime.UtcNow.AddHours(-2));
+        _valoraciones.Valoraciones.AddRange([atendida, sinRevalorizar]);
+        Revalorizar(pendiente, atendida: true);
+        Revalorizar(pendiente, atendida: false);
+        Revalorizar(atendida, atendida: true);
+
+        var resultado = await ListarPorPaciente().HandleAsync(
+            new ListarValoracionesPorPacienteQuery(paciente.Id), CancellationToken.None);
+
+        Assert.Equal(
+            [(pendiente.Id, true), (atendida.Id, false), (sinRevalorizar.Id, false)],
+            resultado.Select(v => (v.Id, v.RevalorizacionPendiente)));
+    }
+
+    [Fact]
     public async Task ListarPorPaciente_de_un_paciente_que_no_existe_es_404()
     {
         var id = Guid.NewGuid();
@@ -344,6 +394,123 @@ public sealed class ManejadoresDeValoracionesTests
 
         Assert.Equal("paciente", error.Recurso);
         Assert.Equal(id, error.Id);
+    }
+
+    // ---- RF-07: el nutricionista solo ve las valoraciones de las dietas que atiende ----
+
+    [Fact]
+    public async Task ListarPorPaciente_el_nutricionista_ve_solo_las_de_las_dietas_que_atiende()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var blanda = _banco.Agregar("Dieta blanda");
+        var ana = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(ana);
+        var menuRenal = NuevoMenuAsignado(renal.Id, ana.Id, DateTime.UtcNow.AddDays(-10));
+        var menuBlanda = NuevoMenuAsignado(blanda.Id, ana.Id, DateTime.UtcNow.AddDays(-9));
+        var nutricionista = _banco.AgregarNutricionista(renal.Id); // autorizado solo en renal
+
+        var vRenal = new ValoracionNutricional(
+            Guid.NewGuid(), menuRenal.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Normal.Id,
+            DateTime.UtcNow.AddHours(-2));
+        var vBlanda = new ValoracionNutricional(
+            Guid.NewGuid(), menuBlanda.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id,
+            DateTime.UtcNow.AddHours(-1));
+        _valoraciones.Valoraciones.AddRange([vRenal, vBlanda]);
+
+        var resultado = await ListarPorPaciente(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarValoracionesPorPacienteQuery(ana.Id), CancellationToken.None);
+
+        Assert.Single(resultado);
+        Assert.Equal(vRenal.Id, resultado[0].Id);
+        // Se cachea la lista completa del paciente (igual para todos) y el filtro se aplica después (RNF-01).
+        Assert.Equal(1, _cache.Escrituras);
+        var cacheada = await _cache.ObtenerAsync<List<ValoracionDto>>(
+            CacheDeValoracionesRecientes.Clave(ana.Id), CancellationToken.None);
+        Assert.Equal(2, cacheada!.Count);
+    }
+
+    [Fact]
+    public async Task ListarPorPaciente_el_nutricionista_filtra_la_lista_cacheada_sin_leer_valoraciones()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var blanda = _banco.Agregar("Dieta blanda");
+        var ana = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(ana);
+        var menuRenal = NuevoMenuAsignado(renal.Id, ana.Id, DateTime.UtcNow.AddDays(-10));
+        var menuBlanda = NuevoMenuAsignado(blanda.Id, ana.Id, DateTime.UtcNow.AddDays(-9));
+        var nutricionista = _banco.AgregarNutricionista(renal.Id);
+        var deRenal = new ValoracionDto(Guid.NewGuid(), menuRenal.Id, ana.Id, Guid.NewGuid(),
+            ResultadoNutricionalDto.Desde(ResultadoNutricional.Normal), DateTime.UtcNow, "N", "Ana");
+        var deBlanda = deRenal with { Id = Guid.NewGuid(), MenuId = menuBlanda.Id };
+        await _cache.GuardarAsync(
+            CacheDeValoracionesRecientes.Clave(ana.Id), new List<ValoracionDto> { deBlanda, deRenal }, TimeSpan.FromHours(1));
+
+        var resultado = await ListarPorPaciente(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarValoracionesPorPacienteQuery(ana.Id), CancellationToken.None);
+
+        Assert.Equal([deRenal.Id], resultado.Select(v => v.Id));
+    }
+
+    [Fact]
+    public async Task ListarPorPaciente_el_nutricionista_sin_dietas_obtiene_lista_vacia()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var ana = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(ana);
+        var menuRenal = NuevoMenuAsignado(renal.Id, ana.Id);
+        var nutricionista = _banco.AgregarNutricionista(); // sin dietas autorizadas
+
+        var v = new ValoracionNutricional(
+            Guid.NewGuid(), menuRenal.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Normal.Id, DateTime.UtcNow);
+        _valoraciones.Valoraciones.Add(v);
+
+        var resultado = await ListarPorPaciente(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarValoracionesPorPacienteQuery(ana.Id), CancellationToken.None);
+
+        Assert.Empty(resultado);
+    }
+
+    [Fact]
+    public async Task ListarPorPaciente_el_admin_ve_todas_las_dietas()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var blanda = _banco.Agregar("Dieta blanda");
+        var ana = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(ana);
+        var menuRenal = NuevoMenuAsignado(renal.Id, ana.Id, DateTime.UtcNow.AddDays(-10));
+        var menuBlanda = NuevoMenuAsignado(blanda.Id, ana.Id, DateTime.UtcNow.AddDays(-9));
+        var vRenal = new ValoracionNutricional(
+            Guid.NewGuid(), menuRenal.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Normal.Id,
+            DateTime.UtcNow.AddHours(-2));
+        var vBlanda = new ValoracionNutricional(
+            Guid.NewGuid(), menuBlanda.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Buena.Id,
+            DateTime.UtcNow.AddHours(-1));
+        _valoraciones.Valoraciones.AddRange([vRenal, vBlanda]);
+
+        var resultado = await ListarPorPaciente()
+            .HandleAsync(new ListarValoracionesPorPacienteQuery(ana.Id), CancellationToken.None);
+
+        Assert.Equal([vBlanda.Id, vRenal.Id], resultado.Select(v => v.Id));
+    }
+
+    [Fact]
+    public async Task ListarPorPaciente_una_valoracion_de_un_menu_no_asignado_al_paciente_no_aparece()
+    {
+        var renal = _banco.Agregar("Dieta renal");
+        var ana = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(ana);
+        NuevoMenuAsignado(renal.Id, ana.Id);
+        var menuOtro = NuevoMenuAsignado(renal.Id, Guid.NewGuid()); // asignado a otro paciente
+        var nutricionista = _banco.AgregarNutricionista(renal.Id);
+
+        var v = new ValoracionNutricional(
+            Guid.NewGuid(), menuOtro.Id, ana.Id, Guid.NewGuid(), ResultadoNutricional.Normal.Id, DateTime.UtcNow);
+        _valoraciones.Valoraciones.Add(v);
+
+        var resultado = await ListarPorPaciente(RolesUsuario.Nutricionista, nutricionista.Id)
+            .HandleAsync(new ListarValoracionesPorPacienteQuery(ana.Id), CancellationToken.None);
+
+        Assert.Empty(resultado);
     }
 
     // ---- Caché (#101) ----
@@ -382,15 +549,107 @@ public sealed class ManejadoresDeValoracionesTests
     public async Task Registrar_invalida_la_cache_de_valoraciones_recientes_del_paciente()
     {
         var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
         var paciente = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
         _banco.Pacientes.Add(paciente);
         var menu = NuevoMenuAsignado(dieta.Id, paciente.Id);
         var clave = CacheDeValoracionesRecientes.Clave(paciente.Id);
         await _cache.GuardarAsync(clave, new List<ValoracionDto>(), TimeSpan.FromHours(1));
 
-        await Registrar(Guid.NewGuid()).HandleAsync(
+        await Registrar(nutricionista.Id).HandleAsync(
             new RegistrarValoracionCommand(menu.Id, paciente.Id, ResultadoNutricional.Buena.Id), CancellationToken.None);
 
         Assert.Null(await _cache.ObtenerAsync<List<ValoracionDto>>(clave, CancellationToken.None));
     }
+
+    // ---- RF-07: autorización por dieta en valoraciones ----
+
+    [Fact]
+    public async Task Registrar_exitoso_quando_el_nutricionista_esta_autorizado_para_la_dieta()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
+        var paciente = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(paciente);
+        var menu = NuevoMenuAsignado(dieta.Id, paciente.Id);
+
+        var creada = await Registrar(nutricionista.Id).HandleAsync(
+            new RegistrarValoracionCommand(menu.Id, paciente.Id, ResultadoNutricional.Buena.Id),
+            CancellationToken.None);
+
+        var valoracion = Assert.Single(_valoraciones.Valoraciones);
+        Assert.Equal(nutricionista.Id, valoracion.NutricionistaId);
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Registrar_403_quando_el_nutricionista_no_esta_autorizado_para_la_dieta()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var paciente = new Paciente(Guid.NewGuid(), "Ana", 30, Guid.NewGuid());
+        _banco.Pacientes.Add(paciente);
+        var menu = NuevoMenuAsignado(dieta.Id, paciente.Id);
+        var intruso = Guid.NewGuid(); // no está en el banco de nutricionistas
+
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => Registrar(intruso).HandleAsync(
+            new RegistrarValoracionCommand(menu.Id, paciente.Id, ResultadoNutricional.Buena.Id),
+            CancellationToken.None));
+
+        Assert.Equal(MensajeEsperado, error.Message);
+        Assert.Empty(_valoraciones.Valoraciones);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task ListarPorDieta_exitoso_quando_el_nutricionista_esta_autorizado()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
+        ValoracionConNombres(dieta.Id);
+
+        var resultado = await ListarPorDieta(nutricionista.Id).HandleAsync(
+            new ListarValoracionesPorDietaQuery(dieta.Id), CancellationToken.None);
+
+        Assert.Single(resultado);
+    }
+
+    [Fact]
+    public async Task ListarPorDieta_403_quando_el_nutricionista_no_esta_autorizado()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        ValoracionConNombres(dieta.Id);
+        var intruso = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<AccesoDenegadoException>(() => ListarPorDieta(intruso).HandleAsync(
+            new ListarValoracionesPorDietaQuery(dieta.Id), CancellationToken.None));
+
+        Assert.Equal(MensajeEsperado, error.Message);
+    }
+
+    [Fact]
+    public async Task ListarPorDieta_el_admin_lista_cualquier_dieta()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        ValoracionConNombres(dieta.Id);
+
+        // Admin pasa: el helper solo restringe al nutricionista.
+        var admin = new ListarValoracionesPorDietaHandler(_banco.DietasRepo, _valoraciones, Nombres(),
+            new IdentidadFalsa(RolesUsuario.Admin, null), _banco.NutricionistasRepo);
+        var porAdmin = await admin.HandleAsync(new ListarValoracionesPorDietaQuery(dieta.Id), CancellationToken.None);
+        Assert.Single(porAdmin);
+    }
+
+    [Fact]
+    public async Task ListarPorDieta_dieta_inexistente_devuelve_404_antes_que_403()
+    {
+        var id = Guid.NewGuid();
+        var intruso = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<NoEncontradoException>(() => ListarPorDieta(intruso).HandleAsync(
+            new ListarValoracionesPorDietaQuery(id), CancellationToken.None));
+
+        Assert.Equal("dieta", error.Recurso);
+    }
+
+    private const string MensajeEsperado = "Solo puedes acceder a las dietas en las que estás autorizado.";
 }

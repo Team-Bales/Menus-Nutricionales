@@ -25,8 +25,22 @@ public interface IAdministracionApi
     /// <summary>Retira la inscripción del paciente en una dieta (<c>DELETE api/pacientes/{id}/dietas/{dietaId}</c>).</summary>
     Task DesinscribirPacienteDeDietaAsync(Guid pacienteId, Guid dietaId, CancellationToken ct = default);
 
+    /// <summary>Registra el consentimiento del paciente para el soporte de IA (<c>POST api/pacientes/{id}/consentimiento-ia</c>).</summary>
+    Task RegistrarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default);
+
+    /// <summary>Revoca el consentimiento del paciente para el soporte de IA (<c>DELETE api/pacientes/{id}/consentimiento-ia</c>).</summary>
+    Task RevocarConsentimientoIAAsync(Guid pacienteId, CancellationToken ct = default);
+
     /// <summary>Un nutricionista con sus dietas autorizadas (<c>GET api/nutricionistas/{id}</c>).</summary>
     Task<NutricionistaDetalle> ObtenerNutricionistaAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Cambia el nombre y la especialidad del nutricionista (<c>PUT api/nutricionistas/{id}</c>, solo Admin).</summary>
+    /// <exception cref="ApiException">404 si no existe; 422 con los errores por campo.</exception>
+    Task ActualizarNutricionistaAsync(Guid nutricionistaId, NutricionistaEdicionFormulario formulario, CancellationToken ct = default);
+
+    /// <summary>Cambia el nombre, la edad y la sala del paciente (<c>PUT api/pacientes/{id}</c>, solo Admin).</summary>
+    /// <exception cref="ApiException">404 si no existe; 422 con los errores por campo.</exception>
+    Task ActualizarPacienteAsync(Guid pacienteId, PacienteEdicionFormulario formulario, CancellationToken ct = default);
 
     /// <summary>Autoriza al nutricionista en una dieta (<c>POST api/nutricionistas/{id}/dietas</c>).</summary>
     Task AutorizarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default);

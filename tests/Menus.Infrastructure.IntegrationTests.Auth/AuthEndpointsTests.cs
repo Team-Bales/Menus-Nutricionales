@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
@@ -609,6 +610,50 @@ public sealed class AuthEndpointsTests : IAsyncLifetime
         services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
         services.AddScoped<Menus.Api.Auth.AuthBootstrapService>();
         return services.BuildServiceProvider();
+    }
+
+    [Fact]
+    public async Task ValoracionesDeDieta_autorizada_200_ajena_403_inexistente_404()
+    {
+        // Flujo real con base, API y token de nutricionista: GET /api/dietas/{id}/valoraciones.
+        var nutricionistaId = Guid.NewGuid();
+        var autorizada = Guid.NewGuid();
+        var ajena = Guid.NewGuid();
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            var programa = new ProgramaAtencion(Guid.NewGuid(), $"Programa VF {Guid.NewGuid():N}");
+            var especialidad = new Especialidad(Guid.NewGuid(), $"Especialidad VF {Guid.NewGuid():N}");
+            var grupo = new GrupoNutricional(Guid.NewGuid(), $"Grupo VF {Guid.NewGuid():N}");
+            ctx.ProgramasAtencion.Add(programa);
+            ctx.Especialidades.Add(especialidad);
+            ctx.GruposNutricionales.Add(grupo);
+            foreach (var (id, nombre) in new[] { (autorizada, "autorizada"), (ajena, "ajena") })
+            {
+                var dieta = new Dieta(id, $"Dieta {nombre} {id:N}", programa.Id);
+                dieta.AgregarGrupo(grupo.Id, TipoCobertura.Requerido);
+                ctx.Dietas.Add(dieta);
+            }
+            var nutricionista = new Nutricionista(nutricionistaId, "Nutricionista VF", especialidad.Id);
+            nutricionista.AutorizarDieta(autorizada);
+            ctx.Nutricionistas.Add(nutricionista);
+            await ctx.SaveChangesAsync();
+        }
+
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerarTokenNutricionista(Guid.NewGuid(), nutricionistaId));
+
+        var autorizadaResp = await _client.GetAsync($"/api/dietas/{autorizada}/valoraciones");
+        var ajenaResp = await _client.GetAsync($"/api/dietas/{ajena}/valoraciones");
+        var inexistenteResp = await _client.GetAsync($"/api/dietas/{Guid.NewGuid()}/valoraciones");
+
+        Assert.Equal(HttpStatusCode.OK, autorizadaResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, ajenaResp.StatusCode);
+        Assert.Equal("application/problem+json", ajenaResp.Content.Headers.ContentType!.MediaType);
+        // 404 antes que 403: la dieta no existe aunque el token no esté autorizado para ella.
+        Assert.Equal(HttpStatusCode.NotFound, inexistenteResp.StatusCode);
+        Assert.Equal("application/problem+json", inexistenteResp.Content.Headers.ContentType!.MediaType);
+
+        _client.DefaultRequestHeaders.Authorization = null;
     }
 
     private string Logs() => string.Join(Environment.NewLine, _capturador.Mensajes);

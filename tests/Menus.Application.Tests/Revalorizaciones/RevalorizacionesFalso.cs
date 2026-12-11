@@ -71,6 +71,9 @@ internal sealed class RevalorizacionesFalsoRepo(RevalorizacionesFalso banco) : I
                 .Where(x => x.Valoracion.PacienteId == pacienteId)
                 .Select(x => x.Revalorizacion)
                 .OrderBy(r => r.FechaSolicitud)]);
+
+    public Task<bool> ExistePendienteAsync(Guid valoracionRevisadaId, CancellationToken cancellationToken = default)
+        => Task.FromResult(banco.Revalorizaciones.Any(r => r.ValoracionRevisadaId == valoracionRevisadaId && r.ValoracionGeneradaId == null));
 }
 
 internal sealed class ValoracionesFalsoRepo(RevalorizacionesFalso banco) : IValoracionRepository

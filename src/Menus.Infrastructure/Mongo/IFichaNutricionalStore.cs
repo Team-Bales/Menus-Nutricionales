@@ -3,7 +3,7 @@ namespace Menus.Infrastructure.Mongo;
 /// <summary>Acceso de escritura a la ficha nutricional de un ítem, por su origen en PostgreSQL.</summary>
 /// <remarks>
 /// Interfaz propia (no solo <see cref="MenusMongoContext"/>) para poder sustituirla en pruebas, por ejemplo para
-/// forzar el camino de <see cref="ResultadoBaja.FichaPendiente"/> en <see cref="BajaCoordinadaDeItems"/>.
+/// forzar el camino de falla al eliminar fichas en pruebas de conciliación/borrado.
 /// </remarks>
 public interface IFichaNutricionalStore
 {

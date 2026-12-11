@@ -52,6 +52,14 @@
                     </NavLink>
                 }
 
+                @if (RolesDeUsuario.EsPersonal(estado.User))
+                {
+                    <span class="sidebar-section-label">Reportes</span>
+                    <NavLink class="sidebar-link" href="reportes">
+                        <Icon Name="chart" /> Reportes
+                    </NavLink>
+                }
+
                 @if (estado.User.IsInRole(RolesDeUsuario.Paciente))
                 {
                     <span class="sidebar-section-label">Mi atención</span>

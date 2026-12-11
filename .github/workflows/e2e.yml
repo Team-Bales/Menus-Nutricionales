@@ -1,0 +1,60 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  e2e:
+    name: Pruebas E2E (Playwright)
+    # ubuntu-latest ya resuelve a ubuntu-26.04, que Playwright 1.52.0 no soporta (falla al instalar Chromium).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restaurar dependencias
+        run: dotnet restore tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj
+
+      - name: Compilar proyecto E2E
+        run: dotnet build tests/Menus.E2E.Tests/Menus.E2E.Tests.csproj --no-restore --configuration Release
+
+      - name: Instalar Chromium (Playwright)
+        shell: pwsh
+        run: |
+          # El ps1 que instala navegadores viaja con la salida de compilación del proyecto E2E, junto a
+          # Microsoft.Playwright.dll. El del paquete NuGet (build/) no trae la dll, por eso fallaba.
+          $ps1 = "tests/Menus.E2E.Tests/bin/Release/net10.0/playwright.ps1"
+          if (-not (Test-Path $ps1)) { throw "No se encontró playwright.ps1 generado en la salida de compilación: $ps1" }
+          & $ps1 install --with-deps chromium
+
+      - name: Ejecutar pruebas E2E
+        env:
+          MENUS_E2E_PASSWORD: ${{ secrets.MENUS_E2E_PASSWORD }}
+        run: bash scripts/e2e/run.sh
+
+      - name: Subir evidencias de fallo (traces y capturas)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-evidencias-${{ github.run_number }}
+          retention-days: 7
+          path: |
+            test-results/traces/
+            test-results/screenshots/

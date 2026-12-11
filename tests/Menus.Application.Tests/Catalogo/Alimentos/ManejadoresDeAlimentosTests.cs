@@ -27,8 +27,9 @@ public sealed class ManejadoresDeAlimentosTests
         _banco.AlimentosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo,
         new ActorFalso(actor ?? BancoFalso.Descriptor), _cache);
 
-    private EliminarAlimentoHandler Eliminar() => new(
-        _banco.ItemsRepo, _banco.AlimentosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo, _banco.Fichas, _cache);
+    private EliminarAlimentoHandler Eliminar(Guid? actor = null) => new(
+        _banco.ItemsRepo, _banco.AlimentosRepo, _dietas.DietasRepo, _banco.UnidadDeTrabajo, _banco.Fichas, _cache,
+        new ActorFalso(actor ?? BancoFalso.Descriptor));
 
     // ---- Registrar ----
 
@@ -149,6 +150,34 @@ public sealed class ManejadoresDeAlimentosTests
         Assert.Equal("RR-22", ex.Regla);
         Assert.Single(_banco.Items);
         Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Eliminar_por_otro_nutricionista_lanza_RS02_sin_quitarlo()
+    {
+        var alimento = _banco.Agregar("Avena");
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Eliminar(actor: Guid.NewGuid()).HandleAsync(new EliminarAlimentoCommand(alimento.Id), CancellationToken.None));
+
+        Assert.Equal("RS-02", ex.Regla);
+        Assert.Single(_banco.Items);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+        Assert.Empty(_banco.Fichas.Llamadas);
+    }
+
+    [Fact]
+    public async Task Eliminar_un_alimento_ajeno_en_uso_lanza_RS02_antes_que_el_uso()
+    {
+        // A quien no lo describió no se le cuenta dónde se usa: primero se comprueba que pueda borrarlo.
+        var alimento = _banco.Agregar("Avena");
+        _banco.EnPlatos.Add(alimento.Id);
+        _banco.EnMenus.Add(alimento.Id);
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Eliminar(actor: Guid.NewGuid()).HandleAsync(new EliminarAlimentoCommand(alimento.Id), CancellationToken.None));
+
+        Assert.Equal("RS-02", ex.Regla);
     }
 
     // ---- Consultas ----

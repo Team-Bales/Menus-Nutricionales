@@ -1,10 +1,10 @@
 using System;
 using System.Threading.Tasks;
+using Menus.Infrastructure.Mongo;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Moq;
 using Xunit;
-using Menus.Infrastructure.Mongo;
 
 namespace Menus.Api.Tests.Health;
 

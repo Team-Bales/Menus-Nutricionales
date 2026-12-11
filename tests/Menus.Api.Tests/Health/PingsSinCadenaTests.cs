@@ -1,13 +1,13 @@
 using System;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using MongoDB.Driver;
-using StackExchange.Redis;
 using Menus.Domain.Abstractions;
 using Menus.Infrastructure;
 using Menus.Infrastructure.Cache;
 using Menus.Infrastructure.Mongo;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using MongoDB.Driver;
+using StackExchange.Redis;
 
 namespace Menus.Api.Tests.Health;
 

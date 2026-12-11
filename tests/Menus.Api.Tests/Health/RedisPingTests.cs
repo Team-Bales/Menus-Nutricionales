@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
+using Menus.Infrastructure.Cache;
 using Moq;
 using StackExchange.Redis;
 using Xunit;
-using Menus.Infrastructure.Cache;
 
 namespace Menus.Api.Tests.Health;
 

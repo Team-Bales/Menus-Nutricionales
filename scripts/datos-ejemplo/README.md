@@ -99,9 +99,10 @@ En la aplicación, sección **Reportes**. Con `admin@menus.demo` se ven todas la
    scripts/datos-ejemplo/cargar.sh
    ```
 
-   El script resuelve los IDs de los contenedores con `docker compose --env-file "$ENV_FILE" ps -q postgres|mongo`,
-   por lo que funciona con cualquier `COMPOSE_PROJECT_NAME`; no usa nombres fijos de contenedor ni
-   `CONTENEDOR_POSTGRES`/`CONTENEDOR_MONGO`.
+   El script respeta `CONTENEDOR_POSTGRES` y `CONTENEDOR_MONGO` como IDs/nombres explícitos cuando
+   `scripts/e2e/run.sh` los define (flujo E2E); sin ellos, resuelve exactamente un contenedor por servicio
+   con `docker compose --env-file "$ENV_FILE" ps -q postgres|mongo` (flujo normal de Compose), por lo que
+   funciona con cualquier `COMPOSE_PROJECT_NAME`; no asume nombres fijos de contenedor.
 
 **Sin el script**, a mano:
 

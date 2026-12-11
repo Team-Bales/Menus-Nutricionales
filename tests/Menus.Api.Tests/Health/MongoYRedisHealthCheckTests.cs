@@ -1,10 +1,10 @@
 using System;
 using System.Threading.Tasks;
+using Menus.Api.Health;
+using Menus.Domain.Abstractions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Moq;
 using Xunit;
-using Menus.Api.Health;
-using Menus.Domain.Abstractions;
 
 namespace Menus.Api.Tests.Health;
 

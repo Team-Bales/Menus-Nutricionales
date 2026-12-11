@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using StackExchange.Redis;
 using Menus.Domain.Abstractions;
+using StackExchange.Redis;
 
 namespace Menus.Infrastructure.Cache;
 

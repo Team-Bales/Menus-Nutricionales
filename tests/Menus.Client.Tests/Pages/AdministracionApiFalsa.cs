@@ -57,6 +57,10 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public (Guid PacienteId, Guid DietaId)? UltimaInscripcion { get; private set; }
     public (Guid PacienteId, Guid DietaId)? UltimaDesinscripcion { get; private set; }
     public Guid? UltimoJefe { get; private set; }
+    public Guid? UltimoJefeRetirado { get; private set; }
+    public ApiException? ErrorAlRetirarJefe { get; set; }
+    public TaskCompletionSource? PausaAlRetirarJefe { get; set; }
+    public int RetirosDeJefatura { get; private set; }
     public string? SalaCreada { get; private set; }
     public (Guid Id, string Nombre)? SalaActualizada { get; private set; }
     public Guid? SalaEliminada { get; private set; }
@@ -199,6 +203,20 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public Task AutorizarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default) { UltimaAutorizacion = (nutricionistaId, dietaId); return Resultado(); }
     public Task RevocarDietaAsync(Guid nutricionistaId, Guid dietaId, CancellationToken ct = default) { UltimaRevocacion = (nutricionistaId, dietaId); return Resultado(); }
     public Task AsignarRolJefeAsync(Guid nutricionistaId, CancellationToken ct = default) { UltimoJefe = nutricionistaId; return Resultado(); }
+    public Task RetirarRolJefeAsync(Guid nutricionistaId, CancellationToken ct = default)
+    {
+        RetirosDeJefatura++;
+        return RetirarRolJefePausadoAsync(nutricionistaId);
+    }
+
+    private async Task RetirarRolJefePausadoAsync(Guid nutricionistaId)
+    {
+        if (PausaAlRetirarJefe is not null) { await PausaAlRetirarJefe.Task; }
+        await Resultado(ErrorAlRetirarJefe);
+        UltimoJefeRetirado = nutricionistaId;
+        Detalle = Detalle with { EsJefe = false };
+        Nutricionistas = [.. Nutricionistas.Select(n => n.Id == nutricionistaId ? n with { EsJefe = false } : n)];
+    }
     // Si se asigna, el listado de salas espera a que se complete: sirve para ver el estado de carga.
     public TaskCompletionSource? PausaAlListarSalas { get; set; }
 

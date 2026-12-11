@@ -104,6 +104,80 @@ public sealed class CadenaDeMigracionesTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// 1b. La migración de #544 normaliza los nombres existentes y desambigua los que quedan repetidos.
+    /// </summary>
+    [Fact]
+    public async Task La_migracion_normaliza_los_nombres_y_desambigua_los_duplicados()
+    {
+        // Arr: base en la migración anterior, con nombres sin normalizar
+        var migrator = _ctx.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261207163726_AgregarCheckRevalorizacionGeneradaDistinta");
+
+        await using var conn = new NpgsqlConnection(_cadenaBaseVacia);
+        await conn.OpenAsync();
+        var sembrador = new Sembrador(conn);
+        var nutricionistaId = await sembrador.NutricionistaAsync();
+        await sembrador.ItemSinValidarAsync("  Avena  ", "Alimento", nutricionistaId);
+        await sembrador.ItemSinValidarAsync("Arroz  blanco", "Alimento", nutricionistaId);
+        await sembrador.ItemSinValidarAsync("Arroz blanco", "Alimento", nutricionistaId);
+
+        // Act: Up de la migración nueva
+        await _ctx.Database.MigrateAsync();
+
+        // Assert: sin espacios sobrantes y con un sufijo para el duplicado
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT nombre FROM items_alimentarios";
+        await using var reader = await cmd.ExecuteReaderAsync();
+        var nombres = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            nombres.Add(reader.GetString(0));
+        }
+
+        Assert.Equal(3, nombres.Count);
+        Assert.Contains("Avena", nombres);
+        Assert.Contains("Arroz blanco", nombres);
+        Assert.Contains("Arroz blanco (2)", nombres);
+    }
+
+    /// <summary>
+    /// 1c. La desambiguación no reutiliza un sufijo que ya existe como nombre (#544): con «Arroz blanco (2)» ya en la
+    /// base, el duplicado de «Arroz blanco» toma «Arroz blanco (3)».
+    /// </summary>
+    [Fact]
+    public async Task La_migracion_no_repite_un_sufijo_que_ya_existe_como_nombre()
+    {
+        // Arr: base en la migración anterior, con un nombre que coincide con el primer sufijo posible
+        var migrator = _ctx.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261207163726_AgregarCheckRevalorizacionGeneradaDistinta");
+
+        await using var conn = new NpgsqlConnection(_cadenaBaseVacia);
+        await conn.OpenAsync();
+        var sembrador = new Sembrador(conn);
+        var nutricionistaId = await sembrador.NutricionistaAsync();
+        // Dos nombres distintos antes de normalizar (el índice viejo no los choca), iguales después,
+        // y un tercero que ya ocupa el primer sufijo posible.
+        await sembrador.ItemSinValidarAsync("Arroz blanco", "Alimento", nutricionistaId);
+        await sembrador.ItemSinValidarAsync("Arroz  blanco", "Alimento", nutricionistaId);
+        await sembrador.ItemSinValidarAsync("Arroz blanco (2)", "Alimento", nutricionistaId);
+
+        // Act: Up de la migración nueva (no debe fallar por el índice único)
+        await _ctx.Database.MigrateAsync();
+
+        // Assert: el nombre existente se conserva y el duplicado toma el siguiente sufijo libre
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT nombre FROM items_alimentarios";
+        await using var reader = await cmd.ExecuteReaderAsync();
+        var nombres = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            nombres.Add(reader.GetString(0));
+        }
+
+        Assert.Equal(["Arroz blanco", "Arroz blanco (2)", "Arroz blanco (3)"], nombres.Order());
+    }
+
+    /// <summary>
     /// 2. Down a InitialCreate quita es_jefe, su trigger y los de RS-07 y RS-15: 25 triggers, 17 funciones.
     /// </summary>
     [Fact]

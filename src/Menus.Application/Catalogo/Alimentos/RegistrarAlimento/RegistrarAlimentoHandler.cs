@@ -23,7 +23,7 @@ internal sealed class RegistrarAlimentoHandler(
     public async Task<IdCreadoDto> HandleAsync(RegistrarAlimentoCommand solicitud, CancellationToken ct)
     {
         var nutricionistaId = actor.Id;
-        var nombre = solicitud.Nombre.Trim();
+        var nombre = ItemAlimentario.NormalizarNombre(solicitud.Nombre);
 
         // Se comprueba antes para dar un mensaje claro; el índice único de RC-01 sigue siendo la última barrera
         // (ADR-010, §3), por ejemplo ante dos altas simultáneas.

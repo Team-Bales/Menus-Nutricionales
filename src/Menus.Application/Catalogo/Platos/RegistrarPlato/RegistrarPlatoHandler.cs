@@ -28,7 +28,7 @@ internal sealed class RegistrarPlatoHandler(
     public async Task<IdCreadoDto> HandleAsync(RegistrarPlatoCommand solicitud, CancellationToken ct)
     {
         var nutricionistaId = actor.Id;
-        var nombre = solicitud.Nombre.Trim();
+        var nombre = ItemAlimentario.NormalizarNombre(solicitud.Nombre);
 
         if (await items.ExisteNombreAsync(nombre, ct))
         {

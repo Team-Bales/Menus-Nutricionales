@@ -56,6 +56,30 @@ public sealed class ManejadoresDePlatosTests
     }
 
     [Fact]
+    public async Task Registrar_colapsa_los_espacios_interiores_del_nombre()
+    {
+        var arroz = _banco.Agregar("Arroz");
+
+        await Registrar().HandleAsync(
+            Comando("  Arroz   con   leche  ", new IngredienteDelPlato(arroz.Id, 1m)), CancellationToken.None);
+
+        Assert.Equal("Arroz con leche", Assert.Single(_banco.Items.OfType<Plato>()).Nombre);
+    }
+
+    [Fact]
+    public async Task Registrar_con_espacios_interiores_repetidos_choca_con_el_nombre_existente()
+    {
+        var arroz = _banco.Agregar("Arroz");
+        _banco.AgregarPlato("Arroz con leche", arroz);
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => Registrar().HandleAsync(Comando("Arroz   con   leche", new IngredienteDelPlato(arroz.Id, 1m)), CancellationToken.None));
+
+        Assert.Equal("RC-01", ex.Regla);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
     public async Task Registrar_con_el_nombre_de_un_alimento_lanza_RC01()
     {
         var arroz = _banco.Agregar("Arroz");

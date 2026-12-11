@@ -184,7 +184,7 @@ namespace Menus.Infrastructure.Persistence.Migrations
 
                     b.ToTable("items_alimentarios", null, t =>
                         {
-                            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> ''");
+                            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> '' AND nombre = regexp_replace(btrim(nombre), '\\s+', ' ', 'g')");
 
                             t.HasCheckConstraint("ck_items_alimentarios_r5_19_clase", "clase IN ('Alimento', 'Plato')");
                         });
@@ -1004,7 +1004,7 @@ namespace Menus.Infrastructure.Persistence.Migrations
 
                     b.ToTable(t =>
                         {
-                            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> ''");
+                            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> '' AND nombre = regexp_replace(btrim(nombre), '\\s+', ' ', 'g')");
 
                             t.HasCheckConstraint("ck_items_alimentarios_r5_19_clase", "clase IN ('Alimento', 'Plato')");
                         });
@@ -1018,7 +1018,7 @@ namespace Menus.Infrastructure.Persistence.Migrations
 
                     b.ToTable(t =>
                         {
-                            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> ''");
+                            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> '' AND nombre = regexp_replace(btrim(nombre), '\\s+', ' ', 'g')");
 
                             t.HasCheckConstraint("ck_items_alimentarios_r5_19_clase", "clase IN ('Alimento', 'Plato')");
                         });

@@ -16,4 +16,12 @@ public sealed class EstrategiasDeGeneracionTests
         Assert.Same(_aleatoria, selector.Obtener(EstrategiaDeGeneracion.Aleatoria));
         Assert.Same(_equilibrada, selector.Obtener(EstrategiaDeGeneracion.EquilibradaPorNivelCalorico));
     }
+
+    [Fact]
+    public void Un_valor_desconocido_lanza_argumento_fuera_de_rango()
+    {
+        var selector = new EstrategiasDeGeneracion(_aleatoria, _equilibrada);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => selector.Obtener((EstrategiaDeGeneracion)99));
+    }
 }

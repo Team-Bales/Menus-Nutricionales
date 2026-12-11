@@ -211,6 +211,8 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
         var resultado = await _handlerMenusConConsumos.HandleAsync(new ListarMenusConConsumosQuery(dieta), CancellationToken.None);
 
         Assert.Equal([reciente, intermedio, antiguo], resultado.Select(r => r.MenuId));
+        // La fecha de creación llega de la consulta y es la que ordena: estrictamente decreciente.
+        Assert.True(resultado[0].FechaCreacion > resultado[1].FechaCreacion && resultado[1].FechaCreacion > resultado[2].FechaCreacion);
         Assert.Equal(["Pendiente", "Rechazado", "Final"], resultado.Select(r => r.Estado));
         Assert.All(resultado, r => Assert.Equal(0, r.CantidadDeConsumos));
     }

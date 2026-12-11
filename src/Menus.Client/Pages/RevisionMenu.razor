@@ -7,6 +7,7 @@
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @inject IMenusApi Api
 @inject AuthenticationStateProvider EstadoDeAutenticacion
+@inject IAdministracionApi Administracion
 
 <PageTitle>Revisión de menú</PageTitle>
 
@@ -151,7 +152,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
-        _esJefe = RolesDeUsuario.EsJefeNutricion(estado.User);
+        _esJefe = await JefaturaVigente.ConfirmarAsync(estado.User, Administracion);
         await EjecutarAsync(CargarAsync);
     }
 

@@ -83,6 +83,21 @@ public sealed class ChecksAlimentoPlatoTests : IAsyncLifetime
         Assert.Equal("ck_items_alimentarios_r5_11_nombre", ex.ConstraintName);
     }
 
+    // 4b. RC-01: el nombre guardado es canónico, sin espacios al principio o al final ni repetidos dentro.
+    [Theory]
+    [InlineData("  Arroz ")]
+    [InlineData("Arroz  blanco")]
+    public async Task Ck_items_alimentarios_r5_11_nombre_rechaza_espacios_sobrantes(string nombre)
+    {
+        var nutricionistaId = await _sembrador.NutricionistaAsync();
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(
+            () => _sembrador.ItemSinValidarAsync(nombre, "Alimento", nutricionistaId));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, ex.SqlState);
+        Assert.Equal("ck_items_alimentarios_r5_11_nombre", ex.ConstraintName);
+    }
+
     // 5. RD-17: la clase del ítem es Alimento o Plato (InitialCreate.cs:225).
     [Fact]
     public async Task Ck_items_alimentarios_r5_19_clase_rechaza_una_clase_desconocida()

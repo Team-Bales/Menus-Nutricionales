@@ -86,13 +86,11 @@ En la aplicación, sección **Reportes**. Con `admin@menus.demo` se ven todas la
    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
    ```
 
-2. **Aplicar las migraciones** a la base de PostgreSQL del contenedor (la API no las aplica al arrancar). Con los
-   valores de su `.env`:
+2. **Aplicar las migraciones** con el servicio `migrator` (la API no las aplica al arrancar; termina con código
+   `0` y es idempotente):
 
    ```bash
-   dotnet ef database update \
-     --project src/Menus.Infrastructure --startup-project src/Menus.Infrastructure \
-     --connection "Host=localhost;Port=5432;Database=<POSTGRES_DB>;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>"
+   docker compose up migrator
    ```
 
 3. **Cargar los datos:**
@@ -101,14 +99,20 @@ En la aplicación, sección **Reportes**. Con `admin@menus.demo` se ven todas la
    scripts/datos-ejemplo/cargar.sh
    ```
 
-   El script comprueba que las migraciones estén aplicadas y lee usuarios y bases del `.env`. Si los contenedores se
-   llaman distinto, use `CONTENEDOR_POSTGRES` y `CONTENEDOR_MONGO`.
+   El script respeta `CONTENEDOR_POSTGRES` y `CONTENEDOR_MONGO` como IDs/nombres explícitos cuando
+   `scripts/e2e/run.sh` los define (flujo E2E); sin ellos, resuelve exactamente un contenedor por servicio
+   con `docker compose --env-file "$ENV_FILE" ps -q postgres|mongo` (flujo normal de Compose), por lo que
+   funciona con cualquier `COMPOSE_PROJECT_NAME`; no asume nombres fijos de contenedor.
 
 **Sin el script**, a mano:
 
 ```bash
-docker exec -i menus_postgres psql -v ON_ERROR_STOP=1 -U <POSTGRES_USER> -d <POSTGRES_DB> < scripts/datos-ejemplo/datos-ejemplo.sql
-mongosh "mongodb://<MONGO_USER>:<MONGO_PASSWORD>@localhost:27017/<MONGO_DB>?authSource=admin" --file scripts/datos-ejemplo/fichas-nutricionales.js
+ID_POSTGRES=$(docker compose ps -q postgres)
+ID_MONGO=$(docker compose ps -q mongo)
+docker exec -i "$ID_POSTGRES" psql -v ON_ERROR_STOP=1 -U <POSTGRES_USER> -d <POSTGRES_DB> < scripts/datos-ejemplo/datos-ejemplo.sql
+docker cp scripts/datos-ejemplo/fichas-nutricionales.js "$ID_MONGO:/tmp/fichas-nutricionales.js"
+docker exec "$ID_MONGO" mongosh --quiet "mongodb://<MONGO_USER>:<MONGO_PASSWORD>@localhost:27017/<MONGO_DB>?authSource=admin" --file /tmp/fichas-nutricionales.js
+docker exec "$ID_MONGO" rm -f /tmp/fichas-nutricionales.js
 ```
 
 ### Volver a cargarlos
@@ -118,9 +122,10 @@ mongosh "mongodb://<MONGO_USER>:<MONGO_PASSWORD>@localhost:27017/<MONGO_DB>?auth
 - Para empezar de cero, recree las bases. **Esto borra todos los datos de los volúmenes:**
 
   ```bash
-  docker compose down -v && docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+  docker compose down -v
   ```
 
+  (use el mismo `COMPOSE_PROJECT_NAME` con el que levantó el stack; los nombres de contenedor llevan ese prefijo)
   y repita los pasos 2 y 3.
 
 ## Usuarios

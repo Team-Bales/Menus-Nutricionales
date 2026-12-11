@@ -4,6 +4,8 @@ using Menus.Application.Catalogo.Nomencladores.RestriccionesAlimentarias;
 using Menus.Application.Comun;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Comun;
+using Menus.Domain.Excepciones;
+using Menus.Domain.Nomenclators;
 
 namespace Menus.Application.Tests.Catalogo.Nomencladores;
 
@@ -96,6 +98,60 @@ public sealed class ExclusionesDeRestriccionesTests
             .Validate(new ExcluirGrupoDeRestriccionCommand(Guid.NewGuid(), Guid.Empty));
 
         Assert.Contains(resultado.Errors, e => e.PropertyName == nameof(ExcluirGrupoDeRestriccionCommand.GrupoNutricionalId));
+    }
+
+    // ---- RS-11: no excluir grupo que una dieta exige como Requerido ----
+
+    [Fact]
+    public async Task Excluir_grupo_que_una_dieta_exige_como_requerido_lanza_RS11_con_nombre_y_no_confirma()
+    {
+        var restriccion = _banco.AgregarRestriccion("Sin gluten");
+        var cereales = _banco.AgregarGrupo("Cereales");
+        var dieta = _dietas.Agregar("Dieta basal", grupoRequerido: cereales.Id);
+        dieta.AgregarRestriccion(restriccion.Id);
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Excluir()
+            .HandleAsync(new ExcluirGrupoDeRestriccionCommand(restriccion.Id, cereales.Id), CancellationToken.None));
+
+        Assert.Equal("RS-11", ex.Regla);
+        Assert.Contains("No se puede excluir «Cereales»: lo exige la dieta Dieta basal.", ex.Message);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Excluir_grupo_que_varias_dietas_exigen_como_requerido_lanza_RS11_con_nombres_ordenados_y_no_confirma()
+    {
+        var restriccion = _banco.AgregarRestriccion("Sin gluten");
+        var cereales = _banco.AgregarGrupo("Cereales");
+        var dietaA = _dietas.Agregar("Dieta A", grupoRequerido: cereales.Id);
+        dietaA.AgregarRestriccion(restriccion.Id);
+        var dietaB = _dietas.Agregar("Dieta B", grupoRequerido: cereales.Id);
+        dietaB.AgregarRestriccion(restriccion.Id);
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Excluir()
+            .HandleAsync(new ExcluirGrupoDeRestriccionCommand(restriccion.Id, cereales.Id), CancellationToken.None));
+
+        Assert.Equal("RS-11", ex.Regla);
+        Assert.Contains("No se puede excluir «Cereales»: lo exigen las dietas Dieta A, Dieta B.", ex.Message);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Excluir_grupo_sin_dietas_que_lo_exijan_como_requerido_lo_excluye_y_confirma()
+    {
+        var restriccion = _banco.AgregarRestriccion("Sin gluten");
+        var cereales = _banco.AgregarGrupo("Cereales");
+        var lacteos = _banco.AgregarGrupo("Lácteos");
+        // Dieta que exige Lácteos como Requerido (no Cereales), así que el grupo que se excluye no es Requerido en ella
+        var dieta = _dietas.Agregar("Dieta basal", grupoRequerido: lacteos.Id);
+        dieta.AgregarRestriccion(restriccion.Id);
+        // Añadir el grupo Cereales como Restringido a la misma dieta
+        dieta.AgregarGrupo(cereales.Id, TipoCobertura.Restringido);
+
+        await Excluir().HandleAsync(new ExcluirGrupoDeRestriccionCommand(restriccion.Id, cereales.Id), CancellationToken.None);
+
+        Assert.Equal([cereales.Id], restriccion.GruposExcluidos.Select(e => e.GrupoNutricionalId));
+        Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
     }
 
     // ---- Quitar ----

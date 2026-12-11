@@ -82,6 +82,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | ✓ | ✓ | ✓ | ✓ | Anónimo |
+| `GET /api/health` | ✓ | ✓ | ✓ | ✓ | Anónimo |
 | `POST /api/auth/registro/nutricionista` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/auth/registro/paciente` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/auth/perfil` | — | ✓ | ✓ | ✓ | Autenticado |
@@ -267,6 +268,7 @@ rol desconocido recibe 403.
 | `POST /api/nutricionistas/{id}/dietas` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nutricionistas/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
 
 > `GET /api/nutricionistas/{id}`: cualquier autenticado llega, pero el caso de uso devuelve 403 si no es
 > Admin ni el propio nutricionista (`ObtenerNutricionistaHandler`).

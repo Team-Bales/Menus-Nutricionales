@@ -48,6 +48,7 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/auth/registro/nutricionista"] = SoloAdmin,
         ["POST api/auth/registro/paciente"] = SoloAdmin,
         ["GET api/auth/perfil"] = Autenticado,
+        ["GET api/health"] = Anonimo,
 
         ["GET api/inicio/resumen"] = Autenticado,
         ["GET api/inicio/pendientes"] = Autenticado,
@@ -129,6 +130,7 @@ public sealed class AutorizacionEnLaApiTests
         ["POST api/nutricionistas/{id:guid}/dietas"] = SoloAdmin,
         ["DELETE api/nutricionistas/{id:guid}/dietas/{dietaId:guid}"] = SoloAdmin,
         ["POST api/nutricionistas/{id:guid}/rol-jefe"] = SoloAdmin,
+        ["DELETE api/nutricionistas/{id:guid}/rol-jefe"] = SoloAdmin,
 
         ["POST api/dietas/{dietaId:guid}/menus"] = SoloNutricionista,
         ["POST api/dietas/{dietaId:guid}/menus/generacion-automatica"] = SoloNutricionista,

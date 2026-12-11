@@ -54,9 +54,10 @@ Clean Architecture (Onion) en 4 capas — Dominio, Aplicación, Infraestructura,
   /Menus.Infrastructure.IntegrationTests.Auth   # Testcontainers: necesitan Docker
   /Menus.Api.Tests
   /Menus.Client.Tests
+  /Menus.E2E.Tests                              # Playwright: necesitan el sistema levantado (scripts/e2e/run.sh)
 /docs                      # Informe de la base de datos, ADR (decisions/), IA, seguridad y el informe técnico (plantilla/)
-/scripts                   # verificar-docker-compose.sh y datos-ejemplo/
-docker-compose.yml, docker-compose.dev.yml, .env.example
+/scripts                   # verificar-docker-compose.sh, datos-ejemplo/ y e2e/
+docker-compose.yml, docker-compose.dev.yml, docker-compose.e2e.yml, .env.example
 ```
 
 ## Cómo levantar el sistema
@@ -186,10 +187,10 @@ curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
 bash /tmp/dotnet-install.sh --channel 10.0 --install-dir "$HOME/.dotnet"
 export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH   # añadir a ~/.bashrc
 dotnet build MenusNutricionales.slnx
-dotnet test MenusNutricionales.slnx --filter "FullyQualifiedName!~IntegrationTests"
+dotnet test MenusNutricionales.slnx --filter "FullyQualifiedName!~IntegrationTests&FullyQualifiedName!~Menus.E2E.Tests"
 ```
 
-**Nota:** Las pruebas de `tests/Menus.Infrastructure.IntegrationTests` necesitan Docker (Testcontainers) y se ejecutan en CI; sin Docker se excluyen con el filtro anterior y la ejecución completa (`dotnet test MenusNutricionales.slnx`) falla en ese proyecto.
+**Nota:** Las pruebas de `tests/Menus.Infrastructure.IntegrationTests` necesitan Docker (Testcontainers) y se ejecutan en CI; sin Docker se excluyen con el filtro anterior, el mismo del CI. También excluye `tests/Menus.E2E.Tests`, que necesita el sistema levantado y se ejecuta con `scripts/e2e/run.sh` (ver [Pruebas E2E](#pruebas-e2e-issue-92)). La ejecución completa (`dotnet test MenusNutricionales.slnx`) falla sin Docker en esos proyectos.
 
 ### Pruebas E2E (issue #92)
 

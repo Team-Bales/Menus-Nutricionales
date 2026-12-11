@@ -82,6 +82,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | ✓ | ✓ | ✓ | ✓ | Anónimo |
+| `GET /api/health` | ✓ | ✓ | ✓ | ✓ | Anónimo |
 | `POST /api/auth/registro/nutricionista` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/auth/registro/paciente` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/auth/perfil` | — | ✓ | ✓ | ✓ | Autenticado |

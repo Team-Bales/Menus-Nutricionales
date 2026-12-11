@@ -1,10 +1,11 @@
-# Despliegue (#426, ADR-005, ADR-013): hacia fuera solo se publica nginx (client, puerto 5000), que sirve el cliente y
-# pasa /api/ a la API. PostgreSQL, MongoDB, Redis y la API quedan en la red interna de Docker. Para desarrollar con
-# las bases publicadas en 127.0.0.1, ver docker-compose.dev.yml.
+# Despliegue (#426, ADR-005, ADR-013): hacia fuera solo se publica nginx (el servicio client, puerto 5000 por
+# defecto mediante CLIENT_PORT), que sirve el cliente y pasa /api/ a la API. PostgreSQL, MongoDB, Redis y la
+# API quedan en la red interna de Docker. La subred de proxy se parametriza con PROXY_SUBNET
+# (por defecto 172.28.0.0/24). Para desarrollar con las bases publicadas en 127.0.0.1, ver docker-compose.dev.yml.
+# No se fijan container_name: COMPOSE_PROJECT_NAME aísla stacks.
 services:
   postgres:
     image: postgres:16
-    container_name: menus_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -12,10 +13,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   mongo:
     image: mongo:7
-    container_name: menus_mongo
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
@@ -23,39 +29,81 @@ services:
       MONGO_INITDB_DATABASE: ${MONGO_DB}
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u $$MONGO_INITDB_ROOT_USERNAME -p $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval 'db.runCommand({ping:1}).ok'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   # La caché guarda datos de pacientes (R2): exige contraseña aunque solo sea accesible desde la red interna.
   redis:
     image: redis:7-alpine
-    container_name: menus_redis
     restart: unless-stopped
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env (ver .env.example)}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Migrator: aplica las migraciones EF y termina (ejecución única). No se escala ni se documenta con docker compose run.
+  migrator:
+    build:
+      context: .
+      dockerfile: src/Menus.Api/Dockerfile
+      target: migrator
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: no
+    env_file:
+      - .env
+    command: ["--connection", "${ConnectionStrings__Postgres}"]
 
   api:
     build:
       context: .
       dockerfile: src/Menus.Api/Dockerfile
-    container_name: menus_api
     restart: unless-stopped
+    # Solo espera a que el migrator termine bien: Mongo y Redis son opcionales
+    # para el arranque (salud degradada si faltan, nunca bloquean).
     depends_on:
-      - postgres
-      - mongo
-      - redis
+      migrator:
+        condition: service_completed_successfully
     env_file:
       - .env
     environment:
-      Seguridad__RedesDeProxy__0: "172.28.0.0/24"
+      Seguridad__RedesDeProxy__0: "${PROXY_SUBNET:-172.28.0.0/24}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   client:
     build:
       context: .
       dockerfile: src/Menus.Client/Dockerfile
-    container_name: menus_client
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    # Puerto publicado: 5000 por defecto; el smoke usa 0 (efímero) y descubre
+    # la URL con `docker compose port client 80`.
     ports:
-      - "5000:80"
+      - "${CLIENT_PORT:-5000}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 volumes:
   postgres_data:
@@ -65,4 +113,4 @@ networks:
   default:
     ipam:
       config:
-        - subnet: 172.28.0.0/24
+        - subnet: "${PROXY_SUBNET:-172.28.0.0/24}"

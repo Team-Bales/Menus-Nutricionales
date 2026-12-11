@@ -217,6 +217,19 @@ done
 echo "✓ los cinco servicios largos estan healthy"
 
 # ---------------------------------------------------------------------------
+# 4b. api y client deben correr como usuario no-root (uid != 0).
+# ---------------------------------------------------------------------------
+echo "-> Verificando uid no-root de api y client..."
+for svc in api client; do
+    uid="$(compose exec -T "$svc" id -u 2>/dev/null | tr -d '\r' || true)"
+    if [[ -z "$uid" || "$uid" == "0" ]]; then
+        echo "✗ $svc corre como root (uid: ${uid:-desconocido})" >&2
+        exit 1
+    fi
+    echo "✓ $svc corre con uid=$uid"
+done
+
+# ---------------------------------------------------------------------------
 # 5. Segunda ejecucion idempotente del migrator.
 # ---------------------------------------------------------------------------
 echo "-> Segunda ejecucion idempotente del migrator..."
@@ -294,7 +307,11 @@ compose restart api client > /dev/null 2>&1 || true
         URL="http://127.0.0.1:$PUERTO"
         echo "   cliente en $URL"
     fi
-esperar_salud 200 Degraded "Redis caido no produjo Degraded/200" || exit 1
+if ! esperar_salud 200 Degraded "Redis caido no produjo Degraded/200"; then
+    echo "--- docker compose logs api (ultimas 80 lineas) ---" >&2
+    compose logs --tail 80 api >&2 || true
+    exit 1
+fi
 echo "✓ Redis caido -> Degraded/200"
 echo "-> Restaurando Redis..."
 compose start redis

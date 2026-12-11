@@ -84,6 +84,9 @@ internal sealed class DietasFalsas(BancoDeReportesFalso banco) : IDietaRepositor
     }
 
     public void Remove(Dieta entity) => banco.Dietas.Remove(entity);
+
+    public Task<IReadOnlyList<string>> ListarNombresQueExigenGrupoConRestriccionAsync(Guid restriccionId, Guid grupoId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
 }
 
 internal sealed class NutricionistasFalsos(BancoDeReportesFalso banco) : INutricionistaRepository

@@ -63,6 +63,17 @@ public interface IDietaRepository : IRepository<Dieta, Guid>
     /// <param name="dietaId">Identificador de la dieta.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     Task<IReadOnlyList<Guid>> GetGruposProhibidosAsync(Guid dietaId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Devuelve los nombres de las dietas que declaran la restricción indicada y exigen cubrir el grupo
+    /// nutricional indicado con tipo <c>Requerido</c>. Se usa para comprobar RS-11 antes de excluir un grupo
+    /// de una restricción: si hay alguna, no se puede excluir (informe, RS-11).
+    /// </summary>
+    /// <param name="restriccionId">Identificador de la restricción alimentaria.</param>
+    /// <param name="grupoId">Identificador del grupo nutricional.</param>
+    /// <param name="cancellationToken">Token de cancelación.</param>
+    /// <returns>Nombres de las dietas que cumplen la condición, ordenados alfabéticamente.</returns>
+    Task<IReadOnlyList<string>> ListarNombresQueExigenGrupoConRestriccionAsync(Guid restriccionId, Guid grupoId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Cantidades que el listado de dietas muestra para sus relaciones de cobertura y restricción.</summary>

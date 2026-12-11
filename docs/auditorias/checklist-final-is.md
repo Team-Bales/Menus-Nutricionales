@@ -3,9 +3,9 @@
 **Repositorio:** Team-Bales/Menus-Nutricionales (proyecto `menus`, tipo `equipo`)
 **Issue:** #96 — `chore: checklist final IS — patrones, arquitectura, buenas prácticas`
 **Rama de trabajo:** `chore/96-checklist-final-is`
-**SHA auditado (final):** `82413aa030069c7f3bfef049f700b8a16c2791ae`
-**Fecha del SHA:** 2026-12-09 17:41 (-05)
-**Origen:** `origin/main` (merge de PR #542, `refactor/529-dividir-icatalogoapi`)
+**SHA auditado (final):** `2fd7ab61ce8740771d7a923933b5bcf728776a7f`
+**Fecha del SHA:** 2026-12-11 09:30 (-05)
+**Origen:** `origin/main` (merge de PR #559, `fix/issue-547-rs11-nombra-dietas`)
 **Worktree local:** `<worktree-de-auditoria>` (creado con `git worktree add -b chore/96-checklist-final-is <ruta> origin/main`; no se tocó el checkout principal)
 
 ## Estado global del checklist
@@ -17,21 +17,21 @@
 | (3) Docker Compose funcional, arranque/smoke repetible e idempotente | FALTA |
 | (4) Sin secretos confirmados en archivos rastreados ni historial; ejemplos con marcadores seguros | CUMPLE |
 | (5) Cadenas visibles de la UI sin faltas ortográficas, corpus y excepciones documentados | CUMPLE |
-| Build `dotnet build MenusNutricionales.slnx` | 0 errores |
-| Tests `dotnet test MenusNutricionales.slnx` | Ver §8; 3 E2E fallan solo por entorno |
+| Build (`dotnet build` por proyecto) | 0 errores de compilación; el `.slnx` da 2 NETSDK1226 de entorno (§8) |
+| Tests no E2E (`dotnet test` por proyecto) | 3.894 pasados, 0 fallidos (§8); E2E no re-ejecutados aquí |
 
 **Resultado del checklist: BLOCKED** — porque el criterio (3) Docker está FALTA. Por tanto este documento y su PR usan `Refs #96` (sin `Closes #96`) y enumeran el issue/PR dueño (§10). No se fusiona, cierra ni etiqueta nada.
 
 ## 1. Snapshot del estado integrado auditado
 
-- SHA: `82413aa030069c7f3bfef049f700b8a16c2791ae` (merge commit de PR #542)
-- Fecha: mié 09 dic 2026 17:41:57 -05
+- SHA: `2fd7ab61ce8740771d7a923933b5bcf728776a7f` (merge commit de PR #559)
+- Fecha: vie 11 dic 2026 09:30 -05
 - Rama base: `origin/main`
 - Branch de auditoría: `chore/96-checklist-final-is`
 - Worktree: `<worktree-de-auditoria>`
 - Trazabilidad: `git fetch -q origin` (exit 0); `git worktree add -b chore/96-checklist-final-is <ruta> origin/main` (exit 0)
 
-No se usa `origin/chore/96-checklist-final-is` (no existe en el remoto) ni el checkout principal de trabajo. El worktree se borra al cerrar (§11).
+La rama de esta PR, `chore/96-checklist-final-is`, sí existe en `origin`, pero no es la fuente de la auditoría: el SHA auditado es `origin/main`. Tampoco se usa el checkout principal de trabajo. El worktree se borra al cerrar la auditoría.
 
 ## 2. Matriz CUMPLE / FALTA
 
@@ -113,14 +113,14 @@ Estado Docker: **FALTA**. Se devuelve al carril dueño (issue #535 / PR #550).
 ## 6. Secretos
 
 ### 6.1 Método
-gitleaks v8.30.0, binario efímero en `/tmp` (no instalado en el sistema, no se commitea), ejecutado contra archivos rastreados e historial completo (798 commits, ~17,9 MB) con `--redact`. Revisión adicional de `.env.example`, `.github/workflows/` (build.yml, e2e.yml, pr.yml), `docker-compose.yml` y el documento final.
+gitleaks v8.30.0 en su imagen Docker oficial (no instalado en el sistema), ejecutado con la imagen `zricethezav/gitleaks:v8.30.0` sobre `origin/main` (`git --redact --log-opts=origin/main`): 757 commits, ~32,7 MB, 4 hallazgos (ver §6.2). La cifra anterior (798 commits, ~17,9 MB) no se reproduce. Revisión adicional de `.env.example`, `.github/workflows/` (build.yml, e2e.yml, pr.yml), `docker-compose.yml` y el documento final.
 
 ### 6.2 Resultados
 - Archivos rastreados: 2 hallazgos, ambos en `docs/plantilla/plantilla-informe-tecnico.tex`:
   - L572: `"password": "contrasenaSegura123"` (ejemplo de cuerpo de respuesta de `POST /api/v1/auth/login`, en `lstlisting` de documentación).
   - L575: `"token": "eyJhbGciOiJIUzI1NiIs..."` (mismo ejemplo, token JWT ficticio de ilustración).
   - Clasificación: **falso positivo justificado** — valores inventados de documentación de ejemplo (request/respuesta de API), no credenciales reales ni secretos del sistema; aparecen en una plantilla de informe técnico (LaTeX) como ilustración de formato.
-- Historial completo (798 commits): los mismos 2 hallazgos, commit `bcb24bfa` (2026-11-20, `docs(plantilla): plantilla oficial del informe técnico en LaTeX`).
+- Historial de `origin/main` (757 commits): 4 hallazgos, los mismos dos líneas (L572 y L575) en dos commits: `bcb24bfa` (2026-11-20, `docs(plantilla): plantilla oficial del informe técnico en LaTeX`) y `e47f5bd0` (2026-12-08).
 - `.env.example`: solo marcadores seguros (`change_me`, `change_me_to_a_long_random_secret_at_least_32_bytes`, `cambiar_por_password_seguro_min_8_chars`, `IA__ApiKey=` vacío). Nunca valores reales.
 - Workflows y Compose: sin secretos literales (usan `${VAR}` y `$$VAR`; `REDIS_PASSWORD` con `:?` falla si falta, sin imprimir el valor).
 
@@ -130,43 +130,47 @@ gitleaks v8.30.0, binario efímero en `/tmp` (no instalado en el sistema, no se 
 ## 7. Ortografía de la UI
 
 ### 7.1 Corpus
-Extraído de `src/Menus.Client/**/*.razor`, `*.cs` y recursos `wwwroot/*.json`: **10.952 cadenas brutas**. Candidatas en lenguaje natural tras filtro (descartar identificadores, URLs, emails, códigos hex, CSS, HTML, tokens técnicos): **6.870**. Frases multi-palabra (texto visible real): **2.030**.
+Extraído con el script del anexo B sobre `src/Menus.Client/**/*.razor`, `*.cs` y `wwwroot/**/*.json` de `2fd7ab6`: **6.025 cadenas brutas** (literales entre comillas, texto entre etiquetas y valores JSON), de las que quedan **1.224 palabras distintas** de 4 o más letras tras descartar URLs, correos, CSS/HTML, hexadecimales e identificadores en camelCase. Con el mismo script, `82413aa` da 5.983 y 1.219. Las cifras de la versión anterior de este documento (10.952 y 6.870) no se reproducen con ningún método documentado y se retiran.
 
 ### 7.2 Herramienta y versión
-Entorno efímero: venv temporal fuera del repo, Python 3.11, sin tocar el sistema. Diccionario español: `wordfreq` 3.1.1 (lista `es`, 342.072 formas) + `pyspellchecker` 0.7.3 (es). Versión fijada en el entorno efímero; diccionario y excepciones documentados aquí. Revisión manual de términos nutricionales y nombres propios: `menú`, `nutricionista`, `valoración`, `dieta`, `alimento`, `paciente`, `revalorización`, `grupos`, `calorías` — todos en el diccionario español.
+Entorno efímero: venv temporal fuera del repo, Python 3.14. Diccionario español: `wordfreq==3.1.1` (lista `es`) y `pyspellchecker==0.7.3` (`language='es'`). Una palabra es válida si `zipf_frequency(w, 'es') > 0` o si está en el diccionario de `pyspellchecker`.
 
 ### 7.3 Hallazgos
-27 tokens fuera del diccionario; **todos son código/CSS/URL/inglés técnico o claves de código**, no faltas en cadenas visibles multi-palabra (`muted`, `readonly`, `utensils`, `clipboard`, `descending`, `nowrap`, `oninput`, `typeof`, `nameof`, …). Lista completa en `.opencode-tmp/ortografia-desconocidas.json` (no versionada).
+En `2fd7ab6` salen **27 palabras** fuera del diccionario, las mismas 27 que en `82413aa`: `authorize blazor breadcrumb caloricos clipboard descending deserializada desinscribir desinscrito ienumerable logout muted navbar noopener nowrap oninput ordenable paginada repinten revalorizacion semibold toggler topbar truncate typeof unstyled utensils`.
 
-Casos notables revisados manualmente:
+Todas son código, CSS, URL, inglés técnico o claves de código. Casos revisados a mano:
+- `caloricos`: solo aparece dentro de rutas (`api/nomencladores/niveles-caloricos`), no en texto visible. El texto visible usa «calóricos».
+- `repinten`: solo en un comentario `///` (`ColaDePendientes.cs`), no visible.
 - `revalorizacion` (sin tilde): clave de diccionario de pluralización en `src/Menus.Client/Inicio/Pendientes.cs:L23` y `src/Menus.Client/Pages/Home.razor:L215` — código, no texto visible.
 - `desinscrito` (`src/Menus.Client/Pages/DetallePaciente.razor:L154`, `"Paciente desinscrito de la dieta."`): voz válida del español (RAE), no falta.
-- `ordenable`/`ordenables`/`paginada`/`paginadas`: texto visible multi-palabra; léxico de dominio informático en español aceptado, no faltas ortográficas.
+- `ordenable`/`ordenables`/`paginada`/`paginadas`: léxico de dominio informático aceptado, no faltas ortográficas.
 
-**Criterio ortografía: CUMPLE** — sin faltas en cadenas visibles de la UI; corpus, versión, diccionario y excepciones documentados. No se corrige la UI (fuera de alcance; cualquier falta real dejaría el criterio en FALTA).
+**Criterio ortografía: CUMPLE** — sin faltas en cadenas visibles de la UI. El conteo incluye comentarios XML, así que es una cota superior de candidatas, no el número exacto de cadenas visibles.
 
 ## 8. Build y tests
 
-Ejecutado en el worktree de auditoría con `DOTNET_ROOT=$HOME/.dotnet`, .NET 10.0.403.
+Ejecutado en `2fd7ab6` (worktree de re-auditoría) con el SDK de .NET 10.0.114.
 
-- `dotnet build MenusNutricionales.slnx` — **0 errores**, 33 advertencias pre-existentes solo en proyectos de prueba (CS0618 obsolete, CS8602/CS8604 nullable, CS0105 using duplicado). Sin prints de debug, sin TODO/FIXME introducidos.
-- `dotnet test MenusNutricionales.slnx` (resultados contados del log de la ejecución):
+- `dotnet build` de cada proyecto de `src/` y `tests/`: **compila sin errores**.
+- `dotnet build MenusNutricionales.slnx`: **2 errores NETSDK1226** («no se encontraron los datos del paquete de eliminación Microsoft.AspNetCore.App») en `Menus.Api.Tests`. Es un problema de datos de paquetes del SDK de este equipo, no del código: el proyecto compila por separado y el CI de la PR compila y pasa. No se corrige aquí.
+- `dotnet test` por proyecto con `--filter "FullyQualifiedName!~Menus.E2E.Tests"`:
 
-| Ensamblado | Pasados | Fallidos | Saltados | Total |
-|---|---|---|---|---|
-| Menus.Domain.Tests | 364 | 0 | 0 | 364 |
-| Menus.Client.Tests | 1252 | 0 | 0 | 1252 |
-| Menus.Application.Tests | 1305 | 0 | 0 | 1305 |
-| Menus.Application.Tests.Auth | 12 | 0 | 0 | 12 |
-| Menus.Infrastructure.Tests | 146 | 0 | 0 | 146 |
-| Menus.Infrastructure.IntegrationTests | 339 | 0 | 0 | 339 |
-| Menus.Infrastructure.IntegrationTests.Auth | 25 | 0 | 0 | 25 |
-| Menus.Api.Tests | 406 | 0 | 0 | 406 |
-| Menus.E2E.Tests | 0 | 3 | 0 | 3 |
+| Ensamblado | Pasados | Fallidos | Total |
+|---|---|---|---|
+| Menus.Domain.Tests | 370 | 0 | 370 |
+| Menus.Application.Tests | 1316 | 0 | 1316 |
+| Menus.Application.Tests.Auth | 12 | 0 | 12 |
+| Menus.Client.Tests | 1265 | 0 | 1265 |
+| Menus.Api.Tests | 411 | 0 | 411 |
+| Menus.Infrastructure.Tests | 146 | 0 | 146 |
+| Menus.Infrastructure.IntegrationTests | 349 | 0 | 349 |
+| Menus.Infrastructure.IntegrationTests.Auth | 25 | 0 | 25 |
 
-Total no-E2E: **4.249 pasados, 0 fallidos**. E2E: 3 fallidos, todos en `Menus.E2E.Tests.CriticalFlowsTests` con error en `E2eAuth.get_DemoPassword()` (`tests/Menus.E2E.Tests/E2eAuth.cs:L27`) — requieren `MENUS_E2E_PASSWORD`, Chromium de Playwright y un stack Docker levantado; son fallos de entorno, no defectos de código de este issue. El CI ejecuta E2E con Chromium instalado y el stack del smoke de Docker.
+Total no-E2E: **3.894 pasados, 0 fallidos**. La versión anterior de este documento decía 4.249, cifra que tampoco coincidía con su propia tabla (que suma 3.849).
 
-Evidencia no volcada: no se incluyen volcado de variables de entorno, JWTs, storageState ni contraseñas. Los resultados de tests se citan solo como contados.
+Las pruebas de integración usan Testcontainers y necesitan Docker en el equipo que las ejecuta.
+
+**E2E:** no ejecutados en esta re-auditoría. Requieren `MENUS_E2E_PASSWORD`, Chromium y el stack completo. El job «Pruebas E2E (Playwright)» de la PR pasa en CI.
 
 ## 9. Límites y riesgos
 
@@ -178,11 +182,61 @@ Evidencia no volcada: no se incluyen volcado de variables de entorno, JWTs, stor
 
 ## 10. Conclusión y PR
 
-Cuatro de cinco criterios están CUMPLE (patrones, arquitectura estática, secretos, ortografía) y build/tests pasan (salvo 3 E2E por entorno). El criterio (3) Docker está FALTA porque #550 (cierra #535) no está fusionado y el Compose integrado no permite aislamiento efectivo. Por tanto:
+Cuatro de cinco criterios están CUMPLE (patrones, arquitectura estática, secretos, ortografía) y los tests no E2E pasan (§8). El criterio (3) Docker está FALTA porque #550 (cierra #535) no está fusionado y el Compose integrado no permite aislamiento efectivo. Por tanto:
 
 - La auditoría entrega **BLOCKED/FALTA**.
 - El documento y el PR usan **`Refs #96` sin `Closes #96`**.
 - Issue/PR dueño del defecto: **issue #535 / PR #550** (QuiquiMatCom2004, autor de la PR y asignado al issue #535), rama `chore/535-levantar-solo-con-docker`.
 - Nunca se fusiona, cierra ni etiqueta PRs/issues.
 
-La evidencia corresponde al SHA final auditado `82413aa030069c7f3bfef049f700b8a16c2791ae`. Tras cualquier cambio en `origin/main`, la rama se actualiza y se re-ancla la evidencia; si el SHA cambia, se repiten las comprobaciones afectadas (siempre build y tests).
+La evidencia corresponde al SHA final auditado `2fd7ab61ce8740771d7a923933b5bcf728776a7f`. Tras cualquier cambio en `origin/main`, la rama se actualiza y se re-ancla la evidencia; si el SHA cambia, se repiten las comprobaciones afectadas (siempre build y tests).
+
+## Anexo — método reproducible
+
+**A. Secretos (gitleaks):** desde la raíz del repositorio, con el SHA a auditar en `origin/main`:
+
+```bash
+mkdir -p /tmp/gitleaks-out
+docker run --rm -v "$PWD:/repo:ro" -v /tmp/gitleaks-out:/out -w /repo zricethezav/gitleaks:v8.30.0 \
+  git --redact --no-banner --log-opts="origin/main" --report-format json --report-path /out/gitleaks.json .
+# Los hallazgos quedan en /tmp/gitleaks-out/gitleaks.json. gitleaks sale con código 1 cuando encuentra algo (aquí, 4 hallazgos).
+```
+
+Resultado en `2fd7ab6`: 757 commits, 4 hallazgos (generic-api-key) en `docs/plantilla/plantilla-informe-tecnico.tex`, L572 y L575, en los commits `bcb24bfa` y `e47f5bd0`.
+
+**B. Ortografía:** en un venv temporal fuera del repo (`pip install wordfreq==3.1.1 pyspellchecker==0.7.3`), con el worktree del SHA como argumento:
+
+```python
+import re, os, sys, glob
+from wordfreq import zipf_frequency
+from spellchecker import SpellChecker
+
+root = sys.argv[1]
+cadenas = []
+for pat in ['src/Menus.Client/**/*.razor', 'src/Menus.Client/**/*.cs']:
+    for f in glob.glob(os.path.join(root, pat), recursive=True):
+        t = open(f, encoding='utf-8', errors='ignore').read()
+        cadenas += re.findall(r'"((?:[^"\\\n]|\\.)*)"', t)
+        cadenas += re.findall(r'@"((?:[^"]|"")*)"', t)
+        cadenas += re.findall(r'>([^<>{}@\n][^<>{}\n]{2,})<', t)
+for f in glob.glob(os.path.join(root, 'src/Menus.Client/**/wwwroot/**/*.json'), recursive=True):
+    cadenas += re.findall(r'"([^"]{2,})"', open(f, encoding='utf-8').read())
+
+palabras = set()
+for c in cadenas:
+    if re.search(r'https?://|@|\.(cs|razor|css|js)\b|#[0-9a-fA-F]{3,8}\b|[{};]|class=|style=', c):
+        continue
+    for w in re.findall(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{4,}', c):
+        if re.search(r'[a-z][A-Z]', w):
+            continue
+        palabras.add(w.lower())
+
+sp = SpellChecker(language='es')
+fuera = sorted(w for w in palabras if zipf_frequency(w, 'es') == 0 and w not in sp)
+print(f"cadenas_brutas={len(cadenas)} palabras_distintas={len(palabras)} fuera_diccionario={len(fuera)}")
+print(' '.join(fuera))
+```
+
+Salida en `2fd7ab6`: `cadenas_brutas=6025 palabras_distintas=1224 fuera_diccionario=27`.
+
+**C. Tests:** por proyecto, `dotnet test tests/<Proyecto>/<Proyecto>.csproj --filter "FullyQualifiedName!~Menus.E2E.Tests"`, y se suman los «Superado».

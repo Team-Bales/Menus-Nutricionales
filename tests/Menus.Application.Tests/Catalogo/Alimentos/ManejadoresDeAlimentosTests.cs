@@ -50,6 +50,29 @@ public sealed class ManejadoresDeAlimentosTests
     }
 
     [Fact]
+    public async Task Registrar_colapsa_los_espacios_interiores_del_nombre()
+    {
+        var comando = new RegistrarAlimentoCommand("  Arroz   blanco  ", BancoFalso.GrupoCereales, TipoPreparacion.Entrante.Id, NivelCalorico.Bajo.Id);
+
+        await Registrar().HandleAsync(comando, CancellationToken.None);
+
+        Assert.Equal("Arroz blanco", Assert.Single(_banco.Items).Nombre);
+    }
+
+    [Fact]
+    public async Task Registrar_con_espacios_interiores_repetidos_choca_con_el_nombre_existente()
+    {
+        _banco.Agregar("Arroz blanco");
+        var comando = new RegistrarAlimentoCommand("Arroz   blanco", BancoFalso.GrupoCereales, TipoPreparacion.Entrante.Id, NivelCalorico.Bajo.Id);
+
+        var ex = await Assert.ThrowsAsync<ReglaDeNegocioException>(() => Registrar().HandleAsync(comando, CancellationToken.None));
+
+        Assert.Equal("RC-01", ex.Regla);
+        Assert.Single(_banco.Items);
+        Assert.Equal(0, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
     public async Task Registrar_con_un_nombre_que_ya_existe_salvo_mayusculas_lanza_RC01_sin_confirmar()
     {
         _banco.Agregar("Avena");

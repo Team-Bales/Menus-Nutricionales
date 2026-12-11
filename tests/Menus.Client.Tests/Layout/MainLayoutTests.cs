@@ -34,6 +34,20 @@ public sealed class MainLayoutTests : BunitContext
         Assert.NotNull(cut.Find(".topbar-user .avatar .icon"));
     }
 
+    [Theory]
+    [InlineData("Admin", "perfil")]
+    [InlineData("Paciente", "mi-perfil")]
+    public void El_enlace_de_mi_cuenta_depende_del_rol(string rol, string destino)
+    {
+        Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
+        AddAuthorization().SetAuthorized("usuario@centro.test").SetRoles(rol);
+        RenderFragment body = builder => builder.AddMarkupContent(0, "<p>Contenido</p>");
+
+        var cut = Render<MainLayout>(ps => ps.Add(p => p.Body, body));
+
+        Assert.Equal(destino, cut.Find(".topbar-user").GetAttribute("href"));
+    }
+
     /// <summary>La barra superior debe mostrar la sección que corresponda a la ruta actual.</summary>
     [Theory]
     [InlineData("catalogo/alimentos", "Alimentos")]

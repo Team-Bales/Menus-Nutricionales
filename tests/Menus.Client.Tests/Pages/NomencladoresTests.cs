@@ -138,18 +138,25 @@ public sealed class NomencladoresTests : BunitContext
 
     private static readonly Guid Lacteos = Guid.Parse("11111111-3333-3333-3333-333333333333");
 
-    private (CatalogoApiFalsa Api, IRenderedComponent<Nomencladores> Cut) AbrirExclusiones()
+    private static readonly Guid OtraRestriccion = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
+    /// <summary>Abre los grupos excluidos de la primera restricción; con <paramref name="conDosRestricciones"/> añade una segunda.</summary>
+    private (CatalogoApiFalsa Api, IRenderedComponent<Nomencladores> Cut) AbrirExclusiones(bool conDosRestricciones = false)
     {
         var api = new CatalogoApiFalsa { Grupos = [new(CatalogoApiFalsa.Grupo, "Cereales"), new(Lacteos, "Lácteos")] };
         api.Exclusiones[CatalogoApiFalsa.Restriccion] = [new(CatalogoApiFalsa.Grupo, "Cereales")];
+        if (conDosRestricciones)
+        {
+            api.Restricciones.Add(new(OtraRestriccion, "Sin lactosa"));
+        }
         Services.AgregarCatalogo(api);
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
 
         // Cada clic vuelve a cargar la sección: se hace una vez y se espera, no dentro de WaitForAssertion.
         cut.FindAll("button").Single(b => b.TextContent == "Restricciones alimentarias").Click();
-        cut.WaitForAssertion(() => Assert.NotNull(cut.FindAll("button").SingleOrDefault(b => b.TextContent.Trim() == "Grupos excluidos")));
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Grupos excluidos").Click();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Grupos excluidos"));
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Grupos excluidos").Click();
         cut.WaitForElement("#exclusiones");
         return (api, cut);
     }
@@ -234,13 +241,14 @@ public sealed class NomencladoresTests : BunitContext
         cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
         cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
 
+        const string mensaje = "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.";
+        var tarjeta = cut.Find("#exclusiones");
+
         // El error debe aparecer DENTRO de la tarjeta #exclusiones
-        cut.WaitForAssertion(() => Assert.Contains(
-            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
-        // Y NO en el aviso general de arriba (que está fuera de #exclusiones)
-        // Buscar el aviso general que está antes de #exclusiones en el markup
-        var markupGeneral = cut.Markup.Substring(0, cut.Markup.IndexOf("id=\"exclusiones\"", StringComparison.Ordinal));
-        cut.WaitForAssertion(() => Assert.DoesNotContain("No se puede excluir", markupGeneral));
+        cut.WaitForAssertion(() => Assert.Contains(mensaje, tarjeta.QuerySelector("[role=alert]")!.TextContent));
+        // Y NO en el aviso general de arriba: ninguna alerta fuera de la tarjeta lo contiene
+        var alertasFueraDeLaTarjeta = cut.FindAll("[role=alert]").Where(alerta => !tarjeta.Contains(alerta)).ToList();
+        Assert.DoesNotContain(alertasFueraDeLaTarjeta, alerta => alerta.TextContent.Contains(mensaje));
     }
 
     [Fact]
@@ -286,7 +294,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Error_de_exclusion_desaparece_al_cambiar_de_restriccion()
     {
-        var (api, cut) = AbrirExclusiones();
+        var (api, cut) = AbrirExclusiones(conDosRestricciones: true);
         api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
         cut.WaitForElement("#grupo-a-excluir");
 
@@ -296,14 +304,11 @@ public sealed class NomencladoresTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains(
             "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
 
-        // Cerrar y abrir otra restricción (simulado reiniciando el componente)
-        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Cerrar").Click();
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones")));
+        // Sin cerrar la tarjeta, abrir los grupos excluidos de la SEGUNDA restricción (segundo botón de la tabla)
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Grupos excluidos").ElementAt(1).Click();
 
-        // Abrir de nuevo - el error debe estar limpio
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Grupos excluidos").Click();
-        cut.WaitForElement("#exclusiones");
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones [role=alert]")));
+        cut.WaitForAssertion(() => Assert.Contains("Grupos que excluye «Sin lactosa»", cut.Find("#exclusiones").TextContent));
+        Assert.Empty(cut.FindAll("#exclusiones [role=alert]"));
     }
 
     [Fact]

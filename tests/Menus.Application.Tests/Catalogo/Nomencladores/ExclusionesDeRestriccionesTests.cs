@@ -142,7 +142,7 @@ public sealed class ExclusionesDeRestriccionesTests
         var restriccion = _banco.AgregarRestriccion("Sin gluten");
         var cereales = _banco.AgregarGrupo("Cereales");
         var lacteos = _banco.AgregarGrupo("Lácteos");
-        // Dieta con el grupo como Restringido, no Requerido
+        // Dieta que exige Lácteos como Requerido (no Cereales), así que el grupo que se excluye no es Requerido en ella
         var dieta = _dietas.Agregar("Dieta basal", grupoRequerido: lacteos.Id);
         dieta.AgregarRestriccion(restriccion.Id);
         // Añadir el grupo Cereales como Restringido a la misma dieta

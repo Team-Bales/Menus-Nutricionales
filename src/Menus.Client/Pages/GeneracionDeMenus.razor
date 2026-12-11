@@ -61,6 +61,15 @@ else
                     <InputNumber id="cantidad" class="form-control" @bind-Value="_formulario.CantidadTotalAlimentos" ParsingErrorMessage="La cantidad total tiene que ser un número entero." />
                     <ValidationMessage For="@(() => _formulario.CantidadTotalAlimentos)" />
                 </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="estrategia">Criterio para elegir los ítems</label>
+                    <InputSelect id="estrategia" class="form-select" @bind-Value="_formulario.Estrategia">
+                        @foreach (var (valor, texto) in EstrategiasDeGeneracion.Opciones)
+                        {
+                            <option value="@valor">@texto</option>
+                        }
+                    </InputSelect>
+                </div>
             </div>
 
             <hr class="my-4" />
@@ -278,7 +287,8 @@ else
                 [.. _formulario.Distribucion
                     .Where(d => d.Porcentaje > 0)
                     .Select(d => new ProporcionDeGeneracion(d.TipoPreparacionId, d.Porcentaje / 100m))],
-                [.. _formulario.GruposNutricionalesIds]);
+                [.. _formulario.GruposNutricionalesIds],
+                _formulario.Estrategia);
 
             await ApiDeMenus.GenerarAutomaticamenteAsync(solicitud);
             _aviso = "Menú generado correctamente.";

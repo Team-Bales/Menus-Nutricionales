@@ -87,11 +87,30 @@ public sealed record ProporcionDeGeneracion(Guid TipoPreparacionId, decimal Prop
 /// <param name="CantidadTotalAlimentos">Cantidad total de ítems del menú.</param>
 /// <param name="Distribucion">Proporción por tipo de preparación; debe sumar 1.</param>
 /// <param name="GruposNutricionalesIds">Grupos nutricionales que debe cubrir.</param>
+/// <param name="Estrategia">Criterio para elegir los ítems (<see cref="EstrategiasDeGeneracion"/>).</param>
 public sealed record SolicitudDeGeneracion(
     Guid DietaId,
     int CantidadTotalAlimentos,
     IReadOnlyList<ProporcionDeGeneracion> Distribucion,
-    IReadOnlyList<Guid> GruposNutricionalesIds);
+    IReadOnlyList<Guid> GruposNutricionalesIds,
+    string Estrategia = EstrategiasDeGeneracion.Aleatoria);
+
+/// <summary>Criterios para elegir los ítems de un menú generado; los valores coinciden con la API (#540).</summary>
+public static class EstrategiasDeGeneracion
+{
+    /// <summary>Al azar dentro de cada tipo de preparación (por defecto).</summary>
+    public const string Aleatoria = "Aleatoria";
+
+    /// <summary>Reparte los ítems de cada tipo por igual entre los niveles calóricos.</summary>
+    public const string EquilibradaPorNivelCalorico = "EquilibradaPorNivelCalorico";
+
+    /// <summary>Opciones del selector, con su texto en español.</summary>
+    public static IReadOnlyList<(string Valor, string Texto)> Opciones { get; } =
+    [
+        (Aleatoria, "Al azar"),
+        (EquilibradaPorNivelCalorico, "Equilibrada por nivel calórico"),
+    ];
+}
 
 /// <summary>Una fila del formulario de generación: el porcentaje de un tipo de preparación.</summary>
 public sealed class ProporcionFormulario
@@ -125,6 +144,9 @@ public sealed class GenerarMenuFormulario : IValidatableObject
 
     /// <summary>Grupos nutricionales que debe cubrir el menú.</summary>
     public List<Guid> GruposNutricionalesIds { get; set; } = [];
+
+    /// <summary>Criterio para elegir los ítems (<see cref="EstrategiasDeGeneracion"/>).</summary>
+    public string Estrategia { get; set; } = EstrategiasDeGeneracion.Aleatoria;
 
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

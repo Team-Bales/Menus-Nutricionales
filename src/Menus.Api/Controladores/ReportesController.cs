@@ -164,6 +164,10 @@ public sealed class ReportesController(IDespachador despachador) : ControllerBas
     /// Devuelve los menús de una dieta con su número de consumos, del más reciente al más antiguo, para que el
     /// reporte de desempeño (C4) preseleccione uno con datos.
     /// </summary>
+    /// <remarks>
+    /// No pagina: el selector necesita la lista completa para elegir el más reciente con consumos. Si el número de
+    /// menús por dieta crece mucho, conviene paginar la respuesta (pendiente, fuera de este cambio).
+    /// </remarks>
     /// <param name="dietaId">Identificador de la dieta (requerido).</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <response code="200">Menús de la dieta con su número de consumos.</response>

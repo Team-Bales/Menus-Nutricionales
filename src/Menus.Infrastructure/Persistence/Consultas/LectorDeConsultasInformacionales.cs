@@ -1,4 +1,5 @@
 using Menus.Application.Reportes;
+using Menus.Domain.Entidades;
 using Menus.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -267,9 +268,9 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
     /// <remarks>
     /// No es una consulta del informe (C1 a C6), sino un apoyo del reporte de desempeño (C4) para elegir un menú
     /// con datos; por eso va como SQL directo y no como función de PostgreSQL con su migración. Cuenta los
-    /// consumos igual que C4 (filas de <c>consumo</c> del menú) y deriva el estado como <c>MenuDto</c>: sin
-    /// validación, Pendiente; aprobado, Final; si no, Rechazado. El conteo se convierte a <c>int</c> porque
-    /// <c>count(*)</c> devuelve <c>bigint</c>.
+    /// consumos igual que C4 (filas de <c>consumo</c> del menú). El estado no se calcula en SQL: se deriva en C#
+    /// con <see cref="DerivacionDeEstadoDeMenu"/>, la misma regla que usa el listado de menús. El conteo se convierte a
+    /// <c>int</c> porque <c>count(*)</c> devuelve <c>bigint</c>.
     /// </remarks>
     public async Task<IReadOnlyList<MenuConConsumosDto>> ConsultarMenusConConsumosAsync(Guid dietaId, CancellationToken ct = default)
     {
@@ -277,7 +278,7 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
             SELECT
                 m.id AS "MenuId",
                 m.fecha_creacion AS "FechaCreacion",
-                CASE WHEN v.menu_id IS NULL THEN 'Pendiente' WHEN v.aprobado THEN 'Final' ELSE 'Rechazado' END AS "Estado",
+                v.aprobado AS "Aprobado",
                 (SELECT count(*)::int FROM consumo c WHERE c.menu_id = m.id) AS "CantidadDeConsumos"
             FROM menus m
             LEFT JOIN validacion v ON v.menu_id = m.id
@@ -285,7 +286,22 @@ internal sealed class LectorDeConsultasInformacionales(MenusDbContext dbContext)
             ORDER BY m.fecha_creacion DESC, m.id
             """;
 
-        return await _dbContext.Database.SqlQueryRaw<MenuConConsumosDto>(sql, new NpgsqlParameter("dietaId", dietaId))
+        var filas = await _dbContext.Database.SqlQueryRaw<FilaMenuConConsumos>(sql, new NpgsqlParameter("dietaId", dietaId))
             .ToListAsync(ct);
+
+        return filas
+            .Select(f => new MenuConConsumosDto(
+                f.MenuId,
+                f.FechaCreacion,
+                DerivacionDeEstadoDeMenu.Derivar(f.Aprobado).ToString(),
+                f.CantidadDeConsumos))
+            .ToList();
     }
 }
+
+/// <summary>Fila de la consulta de menús con consumos: el dictamen crudo, sin el estado derivado (#548).</summary>
+internal sealed record FilaMenuConConsumos(
+    Guid MenuId,
+    DateTimeOffset FechaCreacion,
+    bool? Aprobado,
+    int CantidadDeConsumos);

@@ -54,4 +54,25 @@ public sealed class RedisPingTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => ping.PingAsync(CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Ping_que_falla_despues_del_plazo_sigue_devolviendo_falso()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>();
+        var db = new Mock<IDatabase>();
+        multiplexer.Setup(m => m.GetDatabase()).Returns(db.Object);
+        var ping = new TaskCompletionSource<TimeSpan>();
+        db.Setup(d => d.PingAsync()).Returns(ping.Task);
+
+        var comprobacion = new RedisPing(multiplexer.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var resultado = await comprobacion.PingAsync(cts.Token);
+
+        // El fallo llega cuando el check ya devolvió false: debe quedar observado y no afectar al resultado.
+        ping.SetException(new InvalidOperationException("tardio"));
+        await Task.Delay(50);
+
+        Assert.False(resultado);
+    }
 }

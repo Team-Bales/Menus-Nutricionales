@@ -27,6 +27,7 @@ RAIZ="$(pwd)"
 
 # Copia temporal del arbol probado (estado de trabajo, sin .env ni .git).
 COPIA="$(mktemp -d)"
+LOGS="$(mktemp -d)"
 tar cf - \
     --exclude='.env' --exclude='.git' --exclude='bin' --exclude='obj' \
     --exclude='TestResults' --exclude='coverage' --exclude='.venv' \
@@ -45,17 +46,19 @@ limpiar() {
     [[ -n "$COPIA" ]] && (
         cd "$COPIA" 2>/dev/null && docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1
     ) || true
-    rm -rf "$COPIA"
+    rm -rf "$COPIA" "$LOGS"
     [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
 }
 trap limpiar EXIT
 
 compose() { (cd "$COPIA" && docker compose -p "$PROJECT_NAME" "$@"); }
 
-# Devuelve el STATUS del servicio, vacio si no existe.
+# Devuelve el estado del contenedor del servicio (estado, salud y codigo de salida), vacio si no existe.
 estado_servicio() {
-    compose ps --all --format "{{.Service}} {{.Status}}" 2>/dev/null \
-        | grep -E "^$1 " | head -1 | cut -d' ' -f2- || true
+    local id
+    id="$(compose ps -aq "$1" 2>/dev/null | head -1 || true)"
+    [[ -z "$id" ]] && return 0
+    docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}{{if eq .State.Status "exited"}} Exited ({{.State.ExitCode}}){{end}}' "$id" 2>/dev/null || true
 }
 
 esperar_estado() {
@@ -101,7 +104,7 @@ WRAPPER
 chmod +x "$DIR_WRAPPER/docker"
 
 set +e
-PATH="$DIR_WRAPPER:$PATH" bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-wrapper.log 2>&1
+PATH="$DIR_WRAPPER:$PATH" bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/wrapper.log" 2>&1
 codigo_wrapper=$?
 set -e
 if [[ $codigo_wrapper -eq 0 ]]; then
@@ -113,9 +116,9 @@ fi
 echo "✓ wrapper fallido: no queda .env definitivo"
 
 # Intento real: se crea .env desde ausencia.
-bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-iniciar.log 2>&1
+bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/iniciar.log" 2>&1
 if [[ ! -f "$COPIA/.env" ]]; then
-    echo "✗ iniciar-docker.sh no creo .env"; cat /tmp/opencode-iniciar.log >&2; exit 1
+    echo "✗ iniciar-docker.sh no creo .env"; cat "$LOGS/iniciar.log" >&2; exit 1
 fi
 modo_env="$(stat -c '%a' "$COPIA/.env")"
 if [[ "$modo_env" != "600" ]]; then
@@ -189,7 +192,7 @@ PY
 # ---------------------------------------------------------------------------
 hash_antes="$(sha256sum "$COPIA/.env" | cut -d' ' -f1)"
 modo_antes="$(stat -c '%a' "$COPIA/.env")"
-bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-iniciar2.log 2>&1
+bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/iniciar2.log" 2>&1
 hash_despues="$(sha256sum "$COPIA/.env" | cut -d' ' -f1)"
 modo_despues="$(stat -c '%a' "$COPIA/.env")"
 if [[ "$hash_antes" != "$hash_despues" || "$modo_antes" != "$modo_despues" ]]; then
@@ -220,7 +223,7 @@ echo "✓ los cinco servicios largos estan healthy"
 # 5. Segunda ejecucion idempotente del migrator.
 # ---------------------------------------------------------------------------
 echo "-> Segunda ejecucion idempotente del migrator..."
-compose up -d migrator > /tmp/opencode-migrador2.log 2>&1 || true
+compose up -d migrator > "$LOGS/migrador2.log" 2>&1 || true
 if ! esperar_healthy migrator "Exited \(0\)" "migrator no quedo en exited (0) tras la repeticion"; then
     exit 1
 fi
@@ -241,14 +244,14 @@ fi
 URL="http://127.0.0.1:$PUERTO"
 echo "   cliente en $URL"
 
-salud() { curl -s -o /tmp/opencode-salud.txt -w "%{http_code}" --max-time 10 "$URL/api/health" 2>/dev/null || echo "000"; }
+salud() { curl -s -o "$LOGS/salud.txt" -w "%{http_code}" --max-time 10 "$URL/api/health" 2>/dev/null || echo "000"; }
 
 esperar_salud() {
     # $1 codigo esperado, $2 cuerpo esperado, $3 mensaje.
     local codigo cuerpo i
     for i in $(seq 1 30); do
         codigo="$(salud)"
-        cuerpo="$(cat /tmp/opencode-salud.txt 2>/dev/null || true)"
+        cuerpo="$(cat "$LOGS/salud.txt" 2>/dev/null || true)"
         if [[ "$codigo" == "$1" && "$cuerpo" == "$2" ]]; then return 0; fi
         sleep 2
     done

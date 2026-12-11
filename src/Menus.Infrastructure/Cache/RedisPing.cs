@@ -21,6 +21,8 @@ public sealed class RedisPing(IConnectionMultiplexer multiplexer) : IRedisPing
 
         if (completada != ping)
         {
+            // El ping sigue en curso: si falla más tarde, su excepción queda observada y no se pierde sin tratar.
+            _ = ping.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             return false;
         }
 

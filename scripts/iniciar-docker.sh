@@ -27,6 +27,14 @@ aleatorio_docker() {
     docker run --rm "$IMAGEN_ALEATORIA" sh -c 'LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32; echo'
 }
 
+# Estado del contenedor del servicio (estado, salud y codigo de salida), vacio si no existe.
+estado_servicio() {
+    local id
+    id="$(docker compose ps -aq "$1" 2>/dev/null | head -1 || true)"
+    [[ -z "$id" ]] && return 0
+    docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}{{if eq .State.Status "exited"}} Exited ({{.State.ExitCode}}){{end}}' "$id" 2>/dev/null || true
+}
+
 # Si ya hay .env, no se toca: ni se lee, ni se repara, ni se cambia, ni se
 # sobrescribe; se levanta el stack directamente sobre el existente.
 if [[ -f .env ]]; then
@@ -82,7 +90,7 @@ docker compose up --build -d
 # Esperar a que el migrator one-shot termine con exited (0).
 estado_migrador=""
 for i in $(seq 1 60); do
-    estado_migrador="$(docker compose ps --all --format '{{.Service}} {{.Status}}' | grep -E '^migrator ' | head -1 | cut -d' ' -f2- || true)"
+    estado_migrador="$(estado_servicio migrator)"
     if echo "$estado_migrador" | grep -q 'Exited (0)'; then break; fi
     if echo "$estado_migrador" | grep -qiE 'Exited \([1-9]|Error|Fail'; then
         echo "El migrator termino con error: $estado_migrador" >&2
@@ -100,7 +108,7 @@ fi
 for svc in api client; do
     estado=""
     for i in $(seq 1 60); do
-        estado="$(docker compose ps --all --format '{{.Service}} {{.Status}}' | grep -E "^$svc " | head -1 | cut -d' ' -f2- || true)"
+        estado="$(estado_servicio "$svc")"
         if echo "$estado" | grep -q healthy; then break; fi
         sleep 2
     done

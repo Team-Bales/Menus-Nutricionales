@@ -10,7 +10,7 @@ namespace Menus.Infrastructure.Cache;
 public sealed class RedisPing(IConnectionMultiplexer multiplexer) : IRedisPing
 {
     /// <summary>Observa una tarea sin bloquear, absorbiendo su excepcion para evitar TaskScheduler.UnobservedTaskException.</summary>
-    private static async Task Observar(Task t)
+    internal static async Task Observar(Task t)
     {
         try { await t; }
         catch { }

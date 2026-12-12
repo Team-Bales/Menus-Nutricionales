@@ -110,7 +110,9 @@ public sealed class RedisPingTests
         // observable: se ceden quantums hasta que el programador de tareas
         // ejecute la continuacion (bucle con tope por si el entorno fallara).
         for (var i = 0; i < 100; i++)
+        {
             await Task.Yield();
+        }
 
         Assert.True(pingTcs.Task.IsFaulted);
         Assert.Same(ex, pingTcs.Task.Exception!.InnerException);
@@ -137,7 +139,9 @@ public sealed class RedisPingTests
         pingTcs.SetResult(TimeSpan.Zero);
 
         for (var i = 0; i < 100; i++)
+        {
             await Task.Yield();
+        }
 
         Assert.True(pingTcs.Task.IsCompletedSuccessfully);
     }

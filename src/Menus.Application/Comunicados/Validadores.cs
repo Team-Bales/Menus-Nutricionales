@@ -10,12 +10,12 @@ internal static class ReglasDeComunicado
     public static void Titulo<T>(this IRuleBuilderInitial<T, string> regla)
         => regla
             .NotEmpty().WithMessage("El título es obligatorio.")
-            .Must(valor => valor.Trim().Length <= Comunicado.TituloMaximo).WithMessage($"El título no puede exceder {Comunicado.TituloMaximo} caracteres.");
+            .Must(valor => (valor?.Trim().Length ?? 0) <= Comunicado.TituloMaximo).WithMessage($"El título no puede exceder {Comunicado.TituloMaximo} caracteres.");
 
     public static void Texto<T>(this IRuleBuilderInitial<T, string> regla)
         => regla
             .NotEmpty().WithMessage("El texto es obligatorio.")
-            .Must(valor => valor.Trim().Length <= Comunicado.TextoMaximo).WithMessage($"El texto no puede exceder {Comunicado.TextoMaximo} caracteres.");
+            .Must(valor => (valor?.Trim().Length ?? 0) <= Comunicado.TextoMaximo).WithMessage($"El texto no puede exceder {Comunicado.TextoMaximo} caracteres.");
 
     // Por nombre exacto: Enum.TryParse aceptaría también el número.
     public static void Destinatario<T>(this IRuleBuilderInitial<T, string> regla)

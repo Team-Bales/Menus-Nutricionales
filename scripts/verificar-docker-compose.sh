@@ -109,8 +109,24 @@ if [[ -f "$COPIA/.env" ]]; then
 fi
 echo "✓ wrapper fallido: no queda .env definitivo"
 
-# Intento real: se crea .env desde ausencia.
+# Intento real: se crea .env desde ausencia. Si el comando falla, se imprime
+# su log para ver el motivo, sin volcar secretos: solo las últimas 40 líneas y,
+# si el log pudiera contenerlos, sin las líneas que nombren secretos
+# (PASSWORD/Jwt/Key=). iniciar-docker.sh nunca imprime valores generados, así
+# que se respeta la comprobación de "sin secretos en logs" del paso 10.
+set +e
 bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/iniciar.log" 2>&1
+codigo_iniciar=$?
+set -e
+if [[ $codigo_iniciar -ne 0 ]]; then
+    echo "✗ iniciar-docker.sh salio con codigo $codigo_iniciar" >&2
+    if grep -qEi 'PASSWORD|Jwt|Key=' "$LOGS/iniciar.log" 2>/dev/null; then
+        sed -E '/PASSWORD|Jwt__Key|Key=/Id' "$LOGS/iniciar.log" | tail -n 40 >&2
+    else
+        cat "$LOGS/iniciar.log" >&2
+    fi
+    exit 1
+fi
 if [[ ! -f "$COPIA/.env" ]]; then
     echo "✗ iniciar-docker.sh no creo .env"; cat "$LOGS/iniciar.log" >&2; exit 1
 fi

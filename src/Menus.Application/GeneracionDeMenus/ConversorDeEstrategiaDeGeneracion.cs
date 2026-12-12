@@ -6,9 +6,9 @@ namespace Menus.Application.GeneracionDeMenus;
 /// <summary>
 /// Convierte <see cref="EstrategiaDeGeneracion"/> entre su nombre en texto y sus valores numéricos definidos.
 /// Acepta nombres de cadena ("Aleatoria", "EquilibradaPorNivelCalorico") y los enteros ya definidos (0 y 1),
-/// como lo hacía la API antes del conversor global de #540. Rechaza los enteros que no corresponden a un valor
-/// definido (p. ej. 99) para que el enlace del cuerpo falle con 400 en lugar de dejar pasar un valor de enum
-/// indefinido y derivar en un 500 dentro del caso de uso.
+/// como lo hacía la API antes del conversor global de #540. Rechaza los valores que no corresponden a un
+/// valor definido (p. ej. "99" como cadena o 99 como entero) para que el enlace del cuerpo falle con 400 en
+/// lugar de dejar pasar un valor de enum indefinido y derivar en un 500 dentro del caso de uso.
 /// </summary>
 public sealed class ConversorDeEstrategiaDeGeneracion : JsonConverter<EstrategiaDeGeneracion>
 {
@@ -18,7 +18,8 @@ public sealed class ConversorDeEstrategiaDeGeneracion : JsonConverter<Estrategia
         if (reader.TokenType == JsonTokenType.String)
         {
             var texto = reader.GetString();
-            if (Enum.TryParse<EstrategiaDeGeneracion>(texto, ignoreCase: true, out var estrategia))
+            if (Enum.TryParse<EstrategiaDeGeneracion>(texto, ignoreCase: true, out var estrategia)
+                && Enum.IsDefined(typeof(EstrategiaDeGeneracion), estrategia))
             {
                 return estrategia;
             }

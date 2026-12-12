@@ -48,6 +48,9 @@ public sealed class ConversorDeEstrategiaDeGeneracionTests
     [InlineData("1.5")]
     [InlineData("99")]
     [InlineData("-1")]
+    [InlineData("\"99\"")]
+    [InlineData("\"-1\"")]
+    [InlineData("\"2\"")]
     public void Rechaza_valores_invalidos_con_JsonException(string json)
     {
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<EstrategiaDeGeneracion>(json, Opciones));
@@ -68,6 +71,9 @@ public sealed class ConversorDeEstrategiaDeGeneracionTests
     [InlineData("\"Desconocida\"")]
     [InlineData("99")]
     [InlineData("-1")]
+    [InlineData("\"99\"")]
+    [InlineData("\"-1\"")]
+    [InlineData("\"2\"")]
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("true")]

@@ -56,7 +56,7 @@ public sealed class RedisPingTests
     }
 
     [Fact]
-    public async Task Ping_que_falla_despues_del_plazo_no_lanza_no_observado()
+    public async Task Ping_pasado_el_plazo_devuelve_falso_sin_lanzar()
     {
         var multiplexer = new Mock<IConnectionMultiplexer>();
         var db = new Mock<IDatabase>();
@@ -67,27 +67,20 @@ public sealed class RedisPingTests
         var comprobacion = new RedisPing(multiplexer.Object);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
+
+        // Token ya cancelado: Task.WhenAny elige el retraso, asi que PingAsync
+        // devuelve false sin lanzar aunque el ping termine fallando mas tarde.
         var resultado = await comprobacion.PingAsync(cts.Token);
 
-        // El fallo llega cuando el check ya devolvio false: debe quedar observado
-        // (Observar lo atrapa) y no disparar UnobservedTaskException tras el GC.
         Assert.False(resultado);
 
-        bool disparo = false;
-        void Handler(object? sender, UnobservedTaskExceptionEventArgs e) => disparo = true;
-        TaskScheduler.UnobservedTaskException += Handler;
-        try
-        {
-            ping.SetException(new InvalidOperationException("tardio"));
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-        }
-        finally
-        {
-            TaskScheduler.UnobservedTaskException -= Handler;
-        }
-
-        Assert.False(disparo, "la excepcion tardia quedo sin observar");
+        // Nota: no es verificable de forma determinista que la excepcion tardia
+        // del ping quede "sin observar" (TaskScheduler.UnobservedTaskException):
+        // para invocar ping.SetException hay que mantener viva la
+        // TaskCompletionSource (y con ella la tarea), de modo que el GC nunca la
+        // finaliza y el evento no se dispara con ni sin _ = Observar(ping). Ese
+        // comportamiento se documenta en el cuerpo de la PR; esta prueba solo
+        // cubre que PingAsync devuelve false sin lanzar pasado el plazo.
     }
+
 }

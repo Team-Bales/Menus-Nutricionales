@@ -26,3 +26,7 @@ La prensa interna necesita publicar avisos dentro de la aplicación sin correo e
 
 - Cambiar los límites de título/texto obliga a tocar dominio, validadores y formulario del cliente.
 - La lista de administración trae vigentes y retirados sin paginar; si el número de comunicados crece mucho, habrá que acotarla.
+
+## Limitaciones conocidas
+
+- **Edición sin control de concurrencia.** `EditarComunicado` no usa ningún token de concurrencia (la tabla `comunicados` no tiene columna de versión): si dos administradores editan el mismo comunicado al mismo tiempo, se aplica la última escritura y no se devuelve un `409` de conflicto. Queda como seguimiento; el `409` de retirar un comunicado ya retirado está anotado en `docs/seguridad/matriz-rbac.md` (relacionado con #504).

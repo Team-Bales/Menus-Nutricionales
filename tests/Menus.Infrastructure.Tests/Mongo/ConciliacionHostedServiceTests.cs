@@ -196,7 +196,7 @@ public sealed class ConciliacionHostedServiceTests
             .Setup(l => l.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("iniciada")),
+                It.Is<It.IsAnyType>((v, t) => $"{v}".Contains("iniciada")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()))
             .Callback(new InvocationAction(_ => arranco.TrySetResult()));
@@ -220,7 +220,7 @@ public sealed class ConciliacionHostedServiceTests
             l => l.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("cancelada durante el retraso inicial")),
+                It.Is<It.IsAnyType>((v, t) => $"{v}".Contains("cancelada durante el retraso inicial")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
@@ -285,7 +285,7 @@ public sealed class ConciliacionHostedServiceTests
             l => l.Log(
                 LogLevel.Information,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("cancelada por token de parada")),
+                It.Is<It.IsAnyType>((v, t) => $"{v}".Contains("cancelada por token de parada")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);

@@ -75,7 +75,7 @@ public static class DependencyInjection
 
     /// <summary>
     /// Registra los proveedores de contexto <see cref="IProveedorDeContexto"/> por reflexión desde
-    /// <see cref="Menus.Application"/> (solo este ensamblado). Usa <see cref="ServiceCollectionDescriptorExtensions.TryAddEnumerable"/>
+    /// <see cref="Menus.Application"/> (solo este ensamblado). Usa <see cref="ServiceCollectionDescriptorExtensions.TryAddEnumerable(IServiceCollection, ServiceDescriptor)"/>
     /// con lifetime <see cref="ServiceLifetime.Scoped"/> por tipo, de modo que dos llamadas no duplican registros.
     /// No valida unicidad de <see cref="IProveedorDeContexto.Fuente"/> instanciando proveedores durante el registro.
     /// </summary>

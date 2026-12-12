@@ -24,7 +24,9 @@ internal sealed class SalaConfiguration : IEntityTypeConfiguration<Sala>
             .HasMaxLength(100)
             .IsRequired();
 
-        // Sin UNIQUE en la base: el nombre único de la sala (#72) lo comprueban los casos de uso al crear y al renombrar;
-        // en la base solo se exige en los nomencladores (RD-08; #12, §6.1)
+        // #72: el nombre de la sala se comprueba como no duplicado en la aplicación (RegistrarSala y ActualizarSala:
+        // trim + comparación sin distinguir mayúsculas). No hay `UNIQUE` en la base ni garantía transaccional entre
+        // la comprobación y el guardado, así que bajo concurrencia podrían crearse dos salas con el mismo nombre;
+        // la base solo exige nombre no vacío (ck_salas_r6_15_nombre) y, en nomencladores, RD-08 (#12, §6.1).
     }
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Menus.Api.Actor;
 using Menus.Api.Auth;
 using Menus.Api.Cors;
@@ -34,12 +33,12 @@ builder.Services.AddHostedService<RegistroDeTerminosIAHostedService>();
 // Capa de aplicación (ADR-010): controladores, errores como ProblemDetails y quién actúa.
 // Sin el [Required] implícito de los tipos no anulables, un campo vacío o ausente llega a FluentValidation y
 // responde 422 con el formato del ADR-010 (§3), en lugar de un 400 de MVC con otro formato.
-// Las estrategias de generación se envían y reciben siempre por su nombre en texto (#540). Un entero fuera de
-// rango (p. ej. 99) no es una estrategia válida: se rechaza al enlazar el cuerpo y la API responde 400 en vez de
-// dejarlo llegar como un valor de enum indefinido, que derivaría en ArgumentOutOfRangeException y, por tanto, 500.
-builder.Services.AddControllers(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
-    .AddJsonOptions(opciones => opciones.JsonSerializerOptions.Converters.Add(
-        new JsonStringEnumConverter(allowIntegerValues: false)));
+// Sin conversor global de enums: viajan como enteros, el contrato que espera el cliente Blazor
+// (JsonSerializerDefaults.Web, sin conversor de enums). Así TipoCobertura llega como "tipo":0/1 en las peticiones
+// (POST api/dietas/{id}/grupos, Grupos[].Tipo al crear) y se devuelve numérico en las respuestas (GrupoCubiertoDto,
+// DietaDto). Solo EstrategiaDeGeneracion rechaza los enteros fuera de rango (99 → 400), a través de su propio
+// conversor en el tipo; ningún otro enum cambia de serialización.
+builder.Services.AddControllers(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 
 // Entrada malformada (JSON roto, cuerpo JSON vacío, tipo incorrecto): 400 con un mensaje genérico. No se reutiliza el
 // ProblemDetails de MVC porque detalla el error de enlace y el nombre del tipo, información que no hace falta

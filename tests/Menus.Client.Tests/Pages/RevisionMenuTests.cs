@@ -202,7 +202,10 @@ public sealed class RevisionMenuTests : BunitContext
         var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
 
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("No se pudo confirmar su jefatura", cut.Find(".alert-warning").TextContent));
         Assert.Empty(cut.FindAll("#observaciones"));
+        Assert.Empty(cut.FindAll("button.btn-primary"));
+        Assert.Equal(0, api.Dictamenes);
     }
 
     [Fact]

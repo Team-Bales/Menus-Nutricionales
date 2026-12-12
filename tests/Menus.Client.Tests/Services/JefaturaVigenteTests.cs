@@ -60,7 +60,7 @@ public sealed class JefaturaVigenteTests
     }
 
     [Fact]
-    public async Task Si_la_consulta_falla_devuelve_falso()
+    public async Task Si_la_consulta_falla_devuelve_null_no_se_pudo_comprobar()
     {
         var administracion = new AdministracionApiFalsa
         {
@@ -69,7 +69,22 @@ public sealed class JefaturaVigenteTests
 
         var esJefe = await JefaturaVigente.ConfirmarAsync(Usuario(jefe: true, entidad: AdministracionApiFalsa.NutricionistaId), administracion);
 
-        Assert.False(esJefe);
+        Assert.Null(esJefe);
+        Assert.Equal(AdministracionApiFalsa.NutricionistaId, administracion.NutricionistaConsultado);
+    }
+
+    [Fact]
+    public async Task Una_consulta_cancelada_se_propaga_en_lugar_de_tragarse()
+    {
+        var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var administracion = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+        };
+
+        var ex = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            JefaturaVigente.ConfirmarAsync(Usuario(jefe: true, entidad: AdministracionApiFalsa.NutricionistaId), administracion, cts.Token));
     }
 
     private static ClaimsPrincipal Usuario(bool jefe, Guid? entidad)

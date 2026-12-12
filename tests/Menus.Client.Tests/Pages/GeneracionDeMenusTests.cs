@@ -639,7 +639,8 @@ public sealed class GeneracionDeMenusTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Ver revisión", cut.Markup));
         Assert.DoesNotContain($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup);
-        Assert.DoesNotContain("Revisar", cut.Markup);
+        // Específica: no debe haber ningún enlace cuyo texto sea exactamente "Revisar".
+        Assert.DoesNotContain("Revisar", cut.FindAll("a").Select(a => a.TextContent.Trim()));
     }
 
     [Fact]

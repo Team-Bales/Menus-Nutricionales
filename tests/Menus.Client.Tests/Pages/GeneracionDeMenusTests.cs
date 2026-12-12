@@ -299,7 +299,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
-    public void Generar_omite_los_tipos_con_porcentaje_cero()
+    public async Task Generar_omite_los_tipos_con_porcentaje_cero()
     {
         var tipos = new List<Nomenclador>
         {
@@ -314,12 +314,12 @@ public sealed class GeneracionDeMenusTests : BunitContext
 
         // InvokeAsync: cada cambio republica el render; sin envolver, el siguiente Find/Change
         // puede disparar contra un manejador ya retirado (UnknownEventHandlerIdException intermitente).
-        cut.InvokeAsync(() => cut.Find("#cantidad").Change("20"));
-        cut.InvokeAsync(() => cut.Find("#porcentaje-0").Change("25"));
-        cut.InvokeAsync(() => cut.Find("#porcentaje-1").Change("50"));
-        cut.InvokeAsync(() => cut.Find("#porcentaje-2").Change("25"));
-        cut.InvokeAsync(() => cut.Find("#grupo-0").Change(true));
-        cut.InvokeAsync(() => cut.Find("form").Submit());
+        await cut.InvokeAsync(() => cut.Find("#cantidad").Change("20"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-0").Change("25"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-1").Change("50"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-2").Change("25"));
+        await cut.InvokeAsync(() => cut.Find("#grupo-0").Change(true));
+        await cut.InvokeAsync(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() =>
         {

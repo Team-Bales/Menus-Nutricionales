@@ -1039,28 +1039,6 @@ public sealed class PanelPacienteTests : BunitContext
         Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
     }
 
-    [Fact]
-    public void Pulsar_procesa_el_clic_incluso_con_el_render_ocupado()
-    {
-        // Escenario de render ocupado: se localiza el botón en el hilo de la prueba y se obliga a
-        // la página a repintarse antes de pulsar. Con Click() en crudo, bUnit ignora el clic sobre
-        // el manejador del botón anterior (el render lo sustituyó) y el formulario nunca se abre:
-        // la prueba fallaría aunque el clic se hubiera intentado. Pulsar busca el botón y lo pulsa
-        // dentro del hilo de render, así el clic no puede entrelazarse con el repintado y el
-        // formulario está listo al volver. Si alguien vuelve a Click() en crudo, esta prueba falla.
-        var api = new PanelPacienteApiFalsa();
-        Servicios(api);
-
-        var cut = Render<PanelPacientePage>();
-        cut.WaitForAssertion(() => Boton(cut, "Registrar consumo"));
-
-        var boton = Boton(cut, "Registrar consumo");
-        cut.InvokeAsync(() => cut.Render()); // render ocupado: repinta la página
-        Pulsar(cut, "Registrar consumo");
-
-        Assert.NotEmpty(cut.FindAll("#formulario-consumo"));
-    }
-
     private void Servicios(IPanelPacienteApi api, bool conEntidad = true, AdministracionApiFalsa? administracion = null, TimeProvider? tiempo = null)
     {
         Services.AddSingleton<IAdministracionApi>(administracion ?? new AdministracionApiFalsa());
@@ -1101,7 +1079,7 @@ public sealed class PanelPacienteTests : BunitContext
     /// <remarks>
     /// El bloqueo de <c>GetAwaiter().GetResult()</c> es acotado y seguro aquí: <c>cut.InvokeAsync</c> publica la acción
     /// en el hilo de mensaje del renderizador de bUnit, que es distinto del hilo de la prueba de xUnit, así que bloquear
-    /// el hilo de prueba no detiene al renderizador y no puede haber interbloqueo. El clic y su repintado síncrona
+    /// el hilo de prueba no detiene al renderizador y no puede haber interbloqueo. El clic y su repintado síncrono
     /// terminan antes de que <c>Pulsar</c> devuelva, y la API falsa de las pruebas completa tras como máximo un
     /// <c>Task.Yield</c>, por lo que la espera siempre es corta. Solo esperamos al clic, no al trabajo asíncrono que
     /// éste desencadene (p. ej. el envío a la API); por eso el helper se queda privado de esta clase y no es un

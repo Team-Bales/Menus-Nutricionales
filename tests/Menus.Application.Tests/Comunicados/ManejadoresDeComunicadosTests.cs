@@ -58,12 +58,15 @@ public sealed class ManejadoresDeComunicadosTests
     public async Task Recientes_devuelve_solo_los_N_mas_recientes_vigentes_del_rol()
     {
         _banco.Agregar("Viejo", haceDias: 10);
+        _banco.Agregar("Medio", haceDias: 5);
         _banco.Agregar("Retirado", haceDias: 1, retirado: true);
-        _banco.Agregar("Nuevo");
+        _banco.Agregar("Nuevo", haceDias: 1);
 
         var lista = await Vigentes(RolesUsuario.Paciente, recientes: 2);
 
-        Assert.Equal(["Nuevo", "Viejo"], lista.Select(c => c.Titulo));
+        // 3 vigentes, pide 2: se trunca y queda fuera el más antiguo (Viejo); orden descendente.
+        Assert.Equal(["Nuevo", "Medio"], lista.Select(c => c.Titulo));
+        Assert.DoesNotContain("Viejo", lista.Select(c => c.Titulo));
     }
 
     [Fact]

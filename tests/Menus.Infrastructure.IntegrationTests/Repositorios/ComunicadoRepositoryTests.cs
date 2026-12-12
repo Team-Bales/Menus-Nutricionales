@@ -66,6 +66,7 @@ public sealed class ComunicadoRepositoryTests : IAsyncLifetime
     public async Task ListarVigentesAsync_con_cantidad_devuelve_los_N_mas_recientes_sin_retirados_ni_otros_destinatarios()
     {
         await GuardarAsync("Viejo", DestinatarioDeComunicado.Todos, haceDias: 10);
+        await GuardarAsync("Medio", DestinatarioDeComunicado.Todos, haceDias: 7);
         await GuardarAsync("Retirado", DestinatarioDeComunicado.Todos, retirado: true, haceDias: 1);
         await GuardarAsync("Solo pacientes", DestinatarioDeComunicado.Pacientes, haceDias: 5);
         await GuardarAsync("Reciente", DestinatarioDeComunicado.Todos, haceDias: 2);
@@ -74,7 +75,10 @@ public sealed class ComunicadoRepositoryTests : IAsyncLifetime
         var lista = await new ComunicadoRepository(ctx)
             .ListarVigentesAsync([DestinatarioDeComunicado.Todos], cantidad: 2);
 
-        Assert.Equal(["Reciente", "Viejo"], lista.Select(c => c.Titulo));
+        // 3 vigentes de Todos, pide 2: sobra el más antiguo (Viejo) y el orden es descendente por fecha_publicacion.
+        // Sin el .Take(2) del repositorio devolvería los 3 vigentes, así que esta prueba fallaría sin él.
+        Assert.Equal(["Reciente", "Medio"], lista.Select(c => c.Titulo));
+        Assert.DoesNotContain("Viejo", lista.Select(c => c.Titulo));
     }
 
     [Fact]

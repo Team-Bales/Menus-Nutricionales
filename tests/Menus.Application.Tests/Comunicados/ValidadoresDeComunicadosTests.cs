@@ -86,4 +86,23 @@ public sealed class ValidadoresDeComunicadosTests
         var solicitud = new EditarComunicadoCommand(Guid.NewGuid(), "Aviso", "   ", "Todos");
         Assert.Equal(["Texto"], Campos(new EditarComunicadoValidator(), solicitud));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Listar_recientes_cero_o_negativo_falla_en_Recientes(int? recientes)
+    {
+        var solicitud = new ListarComunicadosQuery(recientes);
+        Assert.Equal(["Recientes"], Campos(new ListarComunicadosValidator(), solicitud));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void Listar_recientes_nulo_o_positivo_no_tiene_errores(int? recientes)
+    {
+        var solicitud = new ListarComunicadosQuery(recientes);
+        Assert.Empty(Campos(new ListarComunicadosValidator(), solicitud));
+    }
 }

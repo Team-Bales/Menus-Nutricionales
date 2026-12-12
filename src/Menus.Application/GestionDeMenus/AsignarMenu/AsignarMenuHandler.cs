@@ -40,7 +40,8 @@ internal sealed class AsignarMenuHandler(
         if (nutricionista is null || nutricionista.DietasAutorizadas.All(a => a.DietaId != menu.DietaId))
         {
             throw new ReglaDeNegocioException(
-                $"El nutricionista {actor.Id} no está autorizado para la dieta del menú, así que no puede asignarlo.");
+                $"El nutricionista {actor.Id} no está autorizado para la dieta del menú, así que no puede asignarlo.",
+                "RS-03");
         }
 
         var paciente = await pacientes.GetByIdAsync(solicitud.PacienteId, ct)

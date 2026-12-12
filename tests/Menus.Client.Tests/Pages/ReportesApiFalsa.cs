@@ -33,7 +33,13 @@ internal sealed class ReportesApiFalsa : IReportesApi
         [new(AlimentoId, "Avena", "Alimento", "Ana Pérez", 5, 2, 0.4m, "Dieta basal")],
         [new(Guid.NewGuid(), Guid.NewGuid(), "Luis Gómez", "Sala 101", "Dieta basal", 4, 3.5m, 0.5m)]);
 
+    public List<MenuConConsumos> MenusConConsumos { get; set; } =
+        [new(MenuId, new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero), "Final", 5)];
+
     public Exception? Error { get; set; }
+
+    /// <summary>Error que lanza solo la lista de menús con consumos, para no afectar a los demás reportes.</summary>
+    public Exception? ErrorAlListarMenus { get; set; }
 
     public (Guid DietaId, OrdenDeReporte Orden)? UltimaConsultaMenus { get; private set; }
     public (Guid DietaId, int Top, OrdenDeReporte Orden)? UltimaConsultaAlimentos { get; private set; }
@@ -41,6 +47,7 @@ internal sealed class ReportesApiFalsa : IReportesApi
     public (Guid MenuId, OrdenDeReporte Orden)? UltimaConsultaDesempeno { get; private set; }
     public (IReadOnlyList<Guid> Dietas, bool SoloFinales, OrdenDeReporte Grupos, OrdenDeReporte Niveles, OrdenDeReporte Criterios)? UltimaComparacion { get; private set; }
     public (DateTimeOffset? Desde, DateTimeOffset? Hasta, int Minimo, OrdenDeReporte Correlaciones, OrdenDeReporte Rechazos, OrdenDeReporte Revalorizaciones)? UltimaCorrelacion { get; private set; }
+    public Guid? UltimaConsultaMenusConConsumos { get; private set; }
 
     /// <summary>Veces que se consultó el reporte de alimentos más usados.</summary>
     public int ConsultasDeAlimentos { get; private set; }
@@ -97,6 +104,14 @@ internal sealed class ReportesApiFalsa : IReportesApi
         UltimaCorrelacion = (desde, hasta, minimoConsumos, correlaciones, rechazos, revalorizaciones);
         ConsultasDeCorrelacion++;
         return Resultado(Correlacion);
+    }
+
+    public Task<IReadOnlyList<MenuConConsumos>> MenusConConsumosPorDietaAsync(Guid dietaId, CancellationToken ct = default)
+    {
+        UltimaConsultaMenusConConsumos = dietaId;
+        return ErrorAlListarMenus is null
+            ? Resultado<IReadOnlyList<MenuConConsumos>>([.. MenusConConsumos])
+            : Task.FromException<IReadOnlyList<MenuConConsumos>>(ErrorAlListarMenus);
     }
 
     private async Task<T> Resultado<T>(T valor)

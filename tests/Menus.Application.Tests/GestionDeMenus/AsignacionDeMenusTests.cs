@@ -140,7 +140,7 @@ public sealed class AsignacionDeMenusTests
     }
 
     [Fact]
-    public async Task Asignar_sin_estar_autorizado_para_la_dieta_lanza_regla_de_negocio()
+    public async Task Asignar_sin_estar_autorizado_para_la_dieta_lanza_RS03()
     {
         var menu = NuevoMenu();
         var deOtraDieta = _nutricionistas.Agregar("Carla", esJefe: false, Guid.NewGuid());
@@ -149,6 +149,7 @@ public sealed class AsignacionDeMenusTests
             () => Asignar(deOtraDieta.Id).HandleAsync(new AsignarMenuCommand(menu.Id, _paciente.Id), CancellationToken.None));
 
         Assert.Contains("no está autorizado para la dieta del menú", error.Message);
+        Assert.Equal("RS-03", error.Regla);
         Assert.Empty(menu.Asignaciones);
     }
 
@@ -157,8 +158,10 @@ public sealed class AsignacionDeMenusTests
     {
         var menu = NuevoMenu();
 
-        await Assert.ThrowsAsync<ReglaDeNegocioException>(
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
             () => Asignar(Guid.NewGuid()).HandleAsync(new AsignarMenuCommand(menu.Id, _paciente.Id), CancellationToken.None));
+
+        Assert.Equal("RS-03", error.Regla);
     }
 
     [Fact]

@@ -179,6 +179,7 @@ internal sealed class AdministracionApiFalsa : IAdministracionApi
     public Task<NutricionistaDetalle> ObtenerNutricionistaAsync(Guid id, CancellationToken ct = default)
     {
         NutricionistaConsultado = id;
+        ct.ThrowIfCancellationRequested();
         return Resultado(Detalle);
     }
 

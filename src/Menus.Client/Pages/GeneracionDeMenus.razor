@@ -137,12 +137,10 @@ else
                                     @* El jefe de nutrición revisa los menús pendientes (#82); la API vuelve a comprobar que pueda. *@
                                     @if (fila.Menu.Estado == "Pendiente")
                                     {
-                                        <AuthorizeView Context="sesion">
-                                            @if (RolesDeUsuario.EsJefeNutricion(sesion.User))
-                                            {
-                                                <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Revisar</a>
-                                            }
-                                        </AuthorizeView>
+                                        @if (_esJefe)
+                                        {
+                                            <a class="d-block small" href="@($"menus/{fila.Menu.Id}/revision")">Revisar</a>
+                                        }
                                     }
                                     else if (fila.Menu.Estado is "Final" or "Rechazado")
                                     {
@@ -183,6 +181,7 @@ else
 
     private IReadOnlyList<Dieta> _dietas = [];
     private bool _hayDietas;
+    private bool _esJefe;
     private IReadOnlyList<Nomenclador> _tipos = [];
     private IReadOnlyList<Nomenclador> _grupos = [];
     private IReadOnlyList<FilaDeMenu> _filas = [];
@@ -198,16 +197,15 @@ else
     /// Dietas para las que está autorizado el nutricionista de la sesión, según su detalle en la API. Sin
     /// identificador en la sesión no hay ninguna.
     /// </summary>
-    private async Task<IReadOnlySet<Guid>> DietasAutorizadasAsync()
+    private async Task<NutricionistaDetalle?> NutricionistaDeLaSesionAsync()
     {
         var usuario = (await Estado.GetAuthenticationStateAsync()).User;
         if (!Guid.TryParse(usuario.FindFirst("entidad_id")?.Value, out var nutricionistaId))
         {
-            return new HashSet<Guid>();
+            return null;
         }
 
-        var detalle = await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
-        return detalle.DietasAutorizadas.Select(d => d.DietaId).ToHashSet();
+        return await Administracion.ObtenerNutricionistaAsync(nutricionistaId);
     }
 
     /// <summary>
@@ -221,11 +219,14 @@ else
             var dietas = Dietas.ListarTodasLasDietasAsync();
             var tipos = Nomencladores.ListarTiposPreparacionAsync();
             var grupos = Nomencladores.ListarGruposAsync();
-            var autorizadas = DietasAutorizadasAsync();
-            await Task.WhenAll(dietas, tipos, grupos, autorizadas);
+            var nutricionista = NutricionistaDeLaSesionAsync();
+            await Task.WhenAll(dietas, tipos, grupos, nutricionista);
 
+            // La jefatura se lee de la base, no del token: si se retiró después de iniciar sesión, no se ofrece revisar (#558).
+            var autorizadas = nutricionista.Result?.DietasAutorizadas.Select(d => d.DietaId).ToHashSet() ?? [];
+            _esJefe = nutricionista.Result?.EsJefe ?? false;
             _hayDietas = dietas.Result.Count > 0;
-            _dietas = [.. dietas.Result.Where(d => autorizadas.Result.Contains(d.Id))];
+            _dietas = [.. dietas.Result.Where(d => autorizadas.Contains(d.Id))];
             _tipos = tipos.Result;
             _grupos = grupos.Result;
             if (_dietas.Count > 0)

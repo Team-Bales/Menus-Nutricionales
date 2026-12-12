@@ -592,7 +592,10 @@ public sealed class GeneracionDeMenusTests : BunitContext
             .SetClaims(
                 new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
                 new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
-        Servicios();
+        Servicios(administracion: new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, [new(CatalogoApiFalsa.DietaId)]),
+        });
 
         var cut = Render<GeneracionDeMenus>();
 
@@ -619,6 +622,27 @@ public sealed class GeneracionDeMenusTests : BunitContext
             Assert.Contains("Ver revisión", cut.Markup);
             Assert.DoesNotContain("Revisar", cut.Markup);
         });
+    }
+
+    [Fact]
+    public void Un_jefe_retirado_no_ve_el_enlace_revisar_aunque_el_token_lo_diga()
+    {
+        AddAuthorization().SetAuthorized("jefa@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(
+                new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
+                new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+        var administracion = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, [new(CatalogoApiFalsa.DietaId)]),
+        };
+        Servicios(administracion: administracion);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Ver revisión", cut.Markup));
+        Assert.DoesNotContain($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup);
+        // Específica: no debe haber ningún enlace cuyo texto sea exactamente "Revisar".
+        Assert.DoesNotContain("Revisar", cut.FindAll("a").Select(a => a.TextContent.Trim()));
     }
 
     [Fact]

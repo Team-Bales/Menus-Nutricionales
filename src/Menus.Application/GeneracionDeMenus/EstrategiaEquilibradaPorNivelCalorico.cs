@@ -8,6 +8,9 @@ namespace Menus.Application.GeneracionDeMenus;
 /// niveles calóricos (#540): elige un ítem de cada nivel por turno, en orden al azar, en vez de al azar sobre todos.
 /// Los parámetros de generación (distribución, cobertura y cantidad) se aplican igual que en
 /// <see cref="EstrategiaGeneracionAleatoria"/>, a través de <see cref="SeleccionPorTipo"/>.
+/// <para>El bucle común (<see cref="SeleccionPorTipo"/>) satisface primero la cobertura: los ítems de los grupos que
+/// el menú debe cubrir se eligen antes que los demás. El equilibrio (intercalar por nivel calórico) solo decide el
+/// orden dentro de cada grupo de prioridad, así que la cobertura prevalece sobre el equilibrio.</para>
 /// </summary>
 public sealed class EstrategiaEquilibradaPorNivelCalorico : IEstrategiaGeneracionMenu
 {

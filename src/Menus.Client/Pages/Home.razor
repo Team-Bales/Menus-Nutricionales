@@ -48,6 +48,7 @@ else if (_metricas.Count > 0)
 }
 
 <PendientesDeInicioPanel />
+<NovedadesDelInicio />
 
 @* Accesos rápidos: los mismos enlaces, secciones y criterios de rol que el menú lateral (NavMenu), como tarjetas.
    Pacientes es del personal y Menús solo del nutricionista (#388). *@
@@ -97,6 +98,7 @@ else if (_metricas.Count > 0)
                     @AccesoRapido("admin/nomencladores", "folder", "Nomencladores", "Grupos, restricciones, programas y especialidades")
                     @AccesoRapido("admin/nutricionistas", "users", "Nutricionistas", "Profesionales y dietas autorizadas")
                     @AccesoRapido("admin/salas", "hospital", "Salas", "Salas y pacientes asignados")
+                    @AccesoRapido("admin/comunicados", "info", "Comunicados", "Novedades que se ven al entrar")
                 </div>
             </section>
         }

@@ -6,6 +6,7 @@ using Menus.Client.Inicio;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Tests.Inicio;
+using Menus.Client.Tests.Prensa;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,11 +17,16 @@ namespace Menus.Client.Tests.Pages;
 /// </summary>
 public sealed class HomeTests : BunitContext
 {
-    public HomeTests() => ServiciosDePendientes.Registrar(Services);
+    /// <summary>El inicio muestra las novedades (#513) y la barra superior lleva la campana de pendientes (#512): hacen falta su API y su cola.</summary>
+    public HomeTests()
+    {
+        Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+        ServiciosDePendientes.Registrar(Services);
+    }
 
     private static readonly string[] EnlacesDelCatalogo = ["catalogo/alimentos", "catalogo/platos", "catalogo/dietas"];
 
-    private static readonly string[] EnlacesDeAdministracion = ["admin/nomencladores", "admin/nutricionistas", "admin/salas"];
+    private static readonly string[] EnlacesDeAdministracion = ["admin/nomencladores", "admin/nutricionistas", "admin/salas", "admin/comunicados"];
 
     private static readonly string[] EnlacesDeReportes =
     [
@@ -315,7 +321,7 @@ public sealed class HomeTests : BunitContext
     }
 
     [Theory]
-    [InlineData(RolesDeUsuario.Admin, 14)]
+    [InlineData(RolesDeUsuario.Admin, 15)]
     [InlineData(RolesDeUsuario.Nutricionista, 13)]
     [InlineData(RolesDeUsuario.Paciente, 1)]
     public void Los_accesos_rapidos_son_tarjetas_con_icono_segun_el_rol(string rol, int tarjetas)

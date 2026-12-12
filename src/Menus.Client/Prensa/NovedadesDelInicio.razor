@@ -1,0 +1,61 @@
+@* Novedades del inicio (#513): los tres comunicados más recientes dirigidos al rol, con enlace a la lista completa.
+   Si falla, el resto del inicio sigue visible. *@
+@inject IComunicadosApi Api
+
+<section class="panel mb-4 no-print" aria-labelledby="portada-novedades">
+    <div class="panel-head">
+        <h2 id="portada-novedades" class="section-title">Novedades</h2>
+        @if (_comunicados.Count > 0)
+        {
+            <a class="panel-link" href="comunicados">Ver todos</a>
+        }
+    </div>
+    <div class="panel-body">
+        @if (_cargando)
+        {
+            <EstadoDeCarga Texto="Cargando novedades…" />
+        }
+        else if (_error is not null)
+        {
+            <AvisoDeError Mensaje="@_error" />
+        }
+        else if (_comunicados.Count == 0)
+        {
+            <EstadoVacio Texto="No hay novedades." />
+        }
+        else
+        {
+            @foreach (var comunicado in _comunicados)
+            {
+                <article class="comunicado">
+                    <TextoDeComunicado Comunicado="comunicado" />
+                </article>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    private const int EnElInicio = 3;
+
+    private IReadOnlyList<Comunicado> _comunicados = [];
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _comunicados = await Api.VigentesAsync(EnElInicio);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

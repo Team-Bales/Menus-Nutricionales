@@ -1,0 +1,62 @@
+@* Todos los comunicados vigentes dirigidos al rol (/comunicados, #513). *@
+@page "/comunicados"
+@attribute [Authorize]
+@inject IComunicadosApi Api
+
+<PageTitle>Comunicados</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Comunicados</h1>
+        <p class="page-subtitle">Novedades del centro, de la más reciente a la más antigua.</p>
+    </div>
+</div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando comunicados…" />
+}
+else if (_error is not null)
+{
+    <AvisoDeError Mensaje="@_error" />
+}
+else if (_comunicados.Count == 0)
+{
+    <EstadoVacio Texto="No hay comunicados." />
+}
+else
+{
+    <div class="panel">
+        <div class="panel-body">
+            @foreach (var comunicado in _comunicados)
+            {
+                <article class="comunicado">
+                    <TextoDeComunicado Comunicado="comunicado" />
+                </article>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Comunicado> _comunicados = [];
+    private bool _cargando = true;
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _comunicados = await Api.VigentesAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+}

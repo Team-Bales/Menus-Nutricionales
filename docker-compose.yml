@@ -63,6 +63,7 @@ services:
     restart: no
     env_file:
       - .env
+    command: ["--connection", "${ConnectionStrings__Postgres}"]
     environment:
       ConnectionStrings__Postgres: "${ConnectionStrings__Postgres:?Falta ConnectionStrings__Postgres en .env (ver .env.example)}"
 

@@ -1,3 +1,6 @@
+using System;
+using System.Net;
+using System.Threading.Tasks;
 using Menus.Application.Catalogo;
 using Menus.Application.Catalogo.Fichas;
 using Menus.Application.Comun;
@@ -99,6 +102,9 @@ public static class DependencyInjection
                 url.DatabaseName ?? throw new InvalidOperationException(
                     "La cadena de conexión de MongoDB (ConnectionStrings:Mongo) no indica la base de datos.")));
 
+            // Ping de salud para el endpoint /api/health.
+            services.AddSingleton<IMongoPing>(sp => new MongoPing(sp.GetRequiredService<IMongoClient>()));
+
             // Baja coordinada de alimentos y platos (RM-09): solo tiene sentido si hay ficha que borrar.
             services.AddScoped<IFichaNutricionalStore, FichaNutricionalStore>();
 
@@ -126,6 +132,8 @@ public static class DependencyInjection
             services.AddScoped<IFichasNutricionales, SinFichasNutricionales>();
             // Y la ficha no se puede leer ni escribir: 503 (#283).
             services.AddSingleton<IAlmacenDeFichas, SinAlmacenDeFichas>();
+            // Ping nulo: sin Mongo el health check de Mongo reporta Degraded sin fallar al resolver.
+            services.AddSingleton<IMongoPing, NullMongoPing>();
         }
 
         // Redis (caché de disponibilidad calórica y valoraciones recientes, ADR-005), solo si hay cadena de
@@ -137,10 +145,15 @@ public static class DependencyInjection
             opcionesRedis.AbortOnConnectFail = false;
             services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(opcionesRedis));
             services.AddSingleton<ICache, RedisCache>();
+
+            // Ping de salud para el endpoint /api/health.
+            services.AddSingleton<IRedisPing>(sp => new RedisPing(sp.GetRequiredService<IConnectionMultiplexer>()));
         }
         else
         {
             services.AddSingleton<ICache, CacheNula>();
+            // Ping nulo: sin Redis el health check de Redis reporta Degraded sin fallar al resolver.
+            services.AddSingleton<IRedisPing, NullRedisPing>();
         }
 
         // IA (#323): adaptador OpenAI-compatible y feature flag. Con Habilitada=false no se crea ningún cliente

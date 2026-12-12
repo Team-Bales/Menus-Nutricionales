@@ -125,6 +125,36 @@ internal sealed class ListarDesempenoMenuHandler(
 
 #endregion
 
+#region ListarMenusConConsumosHandler (#548)
+
+/// <summary>
+/// Maneja <see cref="ListarMenusConConsumosQuery"/>: menús de una dieta con su número de consumos, para el selector
+/// del reporte de desempeño (C4). Comprueba que la dieta existe (IDietaRepository) y aplica RF-07 como C1 y C2.
+/// </summary>
+internal sealed class ListarMenusConConsumosHandler(
+    IConsultasInformacionales consultas,
+    IDietaRepository dietas,
+    INutricionistaRepository nutricionistas,
+    IIdentidadAutenticada identidad)
+    : IHandler<ListarMenusConConsumosQuery, IReadOnlyList<MenuConConsumosDto>>
+{
+    public async Task<IReadOnlyList<MenuConConsumosDto>> HandleAsync(ListarMenusConConsumosQuery solicitud, CancellationToken ct)
+    {
+        // Verificar existencia de la dieta
+        if (await dietas.GetByIdAsync(solicitud.DietaId, ct) is null)
+        {
+            throw new NoEncontradoException("dieta", solicitud.DietaId);
+        }
+
+        // RF-07: un nutricionista solo consulta los menús de las dietas que atiende; 404 de la dieta antes que 403.
+        await AutorizacionPorDieta.ComprobarAsync(identidad, nutricionistas, solicitud.DietaId, ct);
+
+        return await consultas.ConsultarMenusConConsumosAsync(solicitud.DietaId, ct);
+    }
+}
+
+#endregion
+
 #region C5: CompararDietasHandler
 
 /// <summary>

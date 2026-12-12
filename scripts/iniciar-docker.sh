@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# scripts/iniciar-docker.sh — Única orden documentada de arranque del sistema.
+#
+# Requisitos: Git, Docker y un shell. No necesita .NET SDK.
+#
+# Si no existe .env, lo crea a partir de .env.example en un archivo temporal
+# de mktemp (modo 0600, en la raíz del repositorio), genera dentro de Docker
+# las cinco credenciales fuente (POSTGRES_PASSWORD, MONGO_PASSWORD,
+# REDIS_PASSWORD, Jwt__Key, AuthBootstrap__Password), las sustituye solo en esas
+# variables, valida que queden completas y publica el archivo con mv de forma
+# atómica al final. Las cadenas de conexión conservan sus referencias ${...} y
+# ninguna contraseña se duplica. Nunca lee, repara, cambia ni sobrescribe un
+# .env existente, y nunca imprime los valores generados. Un trap elimina el
+# temporal ante cualquier error. Luego ejecuta el stack completo con
+# `docker compose up --build -d` (levantar api/client por separado reactivaría
+# el depends_on del migrator one-shot y fallaría).
+# La imagen para generar secretos queda fijada por digest verificado: alpine 3.20.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+IMAGEN_ALEATORIA="alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc"
+
+# Genera un secreto alfanumérico de 32 caracteres dentro de la imagen fijada.
+aleatorio_docker() {
+    docker run --rm "$IMAGEN_ALEATORIA" sh -c 'LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32; echo'
+}
+
+# Si ya hay .env, no se toca: ni se lee, ni se repara, ni se cambia, ni se
+# sobrescribe; se levanta el stack directamente sobre el existente.
+if [[ -f .env ]]; then
+    echo ".env ya existe: no se regenera; se levanta el stack sobre el existente."
+    docker compose up --build -d
+    exit 0
+fi
+
+tmp=""
+limpiar() {
+    [[ -n "$tmp" ]] && rm -f "$tmp" || true
+}
+trap limpiar EXIT
+
+# Genera primero los cinco secretos dentro de Docker.
+POSTGRES_PASSWORD=$(aleatorio_docker)
+MONGO_PASSWORD=$(aleatorio_docker)
+REDIS_PASSWORD=$(aleatorio_docker)
+JWT_KEY=$(aleatorio_docker)
+AUTH_BOOTSTRAP_PASSWORD=$(aleatorio_docker)
+
+# Copia el ejemplo en un temporal con modo 0600 y sustituye solo las cinco
+# variables fuente. Las cadenas de conexión dejan sus referencias ${...}.
+tmp=$(mktemp .env.temporal.XXXXXX)
+chmod 600 "$tmp"
+cp .env.example "$tmp"
+
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$POSTGRES_PASSWORD|" "$tmp"
+sed -i "s|^MONGO_PASSWORD=.*|MONGO_PASSWORD=$MONGO_PASSWORD|" "$tmp"
+sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$REDIS_PASSWORD|" "$tmp"
+sed -i "s|^Jwt__Key=.*|Jwt__Key=$JWT_KEY|" "$tmp"
+sed -i "s|^AuthBootstrap__Password=.*|AuthBootstrap__Password=$AUTH_BOOTSTRAP_PASSWORD|" "$tmp"
+
+# Valida que las cinco fuentes quedaron completas.
+for variable in POSTGRES_PASSWORD MONGO_PASSWORD REDIS_PASSWORD Jwt__Key AuthBootstrap__Password; do
+    valor="$(grep -E "^$variable=" "$tmp" | cut -d= -f2-)"
+    if [[ -z "$valor" ]]; then
+        echo "El secreto $variable no quedo completo en el .env temporal" >&2
+        exit 1
+    fi
+done
+
+# Publica de forma atomica solo al final y sin errores.
+mv "$tmp" .env
+tmp=""
+
+echo ".env creado (modo 0600) a partir de .env.example; se levanta el stack."
+# Se levanta todo el proyecto junto: el migrator one-shot aplica las migraciones
+# y termina (codigo 0, idempotente); api y client quedan levantados. Levantar
+# api/client por separado reactivaria el depends_on del migrator y fallaría.
+docker compose up --build -d
+
+# Esperar a que el migrator one-shot termine con exited (0).
+estado_migrador=""
+for i in $(seq 1 60); do
+    estado_migrador="$(docker compose ps --all --format '{{.Service}} {{.Status}}' | grep -E '^migrator ' | head -1 | cut -d' ' -f2- || true)"
+    if echo "$estado_migrador" | grep -q 'Exited (0)'; then break; fi
+    if echo "$estado_migrador" | grep -qiE 'Exited \([1-9]|Error|Fail'; then
+        echo "El migrator termino con error: $estado_migrador" >&2
+        docker compose logs --no-color migrator --tail 20 >&2 || true
+        exit 1
+    fi
+    sleep 2
+done
+if ! echo "$estado_migrador" | grep -q 'Exited (0)'; then
+    echo "El migrator no termino con exited (0): $estado_migrador" >&2
+    exit 1
+fi
+
+# Esperar a que api y client estén healthy.
+for svc in api client; do
+    estado=""
+    for i in $(seq 1 60); do
+        estado="$(docker compose ps --all --format '{{.Service}} {{.Status}}' | grep -E "^$svc " | head -1 | cut -d' ' -f2- || true)"
+        if echo "$estado" | grep -q healthy; then break; fi
+        sleep 2
+    done
+    if ! echo "$estado" | grep -q healthy; then
+        echo "El servicio $svc no llego a healthy: $estado" >&2
+        exit 1
+    fi
+done
+
+echo "Stack levantado: migrator exited (0), api y client healthy."

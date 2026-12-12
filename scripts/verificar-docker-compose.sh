@@ -51,7 +51,6 @@ export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 export CLIENT_PORT=0
 export PROXY_SUBNET=172.29.0.0/24
 
-
 compose() { (cd "$COPIA" && docker compose -p "$PROJECT_NAME" "$@"); }
 
 source "$(dirname "$0")/estado-servicio.sh"

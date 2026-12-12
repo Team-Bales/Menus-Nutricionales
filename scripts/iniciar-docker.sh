@@ -28,6 +28,7 @@ aleatorio_docker() {
 }
 
 source "$(dirname "$0")/estado-servicio.sh"
+
 # Si ya hay .env, no se toca: ni se lee, ni se repara, ni se cambia, ni se
 # sobrescribe; se levanta el stack directamente sobre el existente.
 if [[ -f .env ]]; then

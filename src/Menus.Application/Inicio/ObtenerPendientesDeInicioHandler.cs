@@ -5,12 +5,13 @@ namespace Menus.Application.Inicio;
 
 /// <summary>
 /// Devuelve la cola de pendientes que corresponde al rol de la sesión (#512): el nutricionista, lo que le piden y lo
-/// que pasa en sus dietas (RF-07); el paciente, las valoraciones nuevas suyas; el Admin no tiene cola. Los pendientes
+/// que pasa en sus dietas (RF-07); el paciente, las valoraciones nuevas suyas; el Admin, lo que le falta al catálogo (pacientes sin dieta, nutricionistas sin dietas y dietas sin menús). Los pendientes
 /// se calculan de lo que ya existe, sin guardar notificaciones: «visto» lo recuerda solo el cliente.
 /// </summary>
 internal sealed class ObtenerPendientesDeInicioHandler(
     PendientesDeNutricionista nutricionista,
     PendientesDePaciente paciente,
+    PendientesDeAdmin admin,
     IIdentidadAutenticada identidad) : IHandler<ObtenerPendientesDeInicioQuery, PendientesDeInicioDto>
 {
     /// <summary>Cuántos pendientes como máximo se devuelven; el total sigue contando todos.</summary>
@@ -24,7 +25,7 @@ internal sealed class ObtenerPendientesDeInicioHandler(
     {
         var pendientes = identidad.Rol switch
         {
-            RolesUsuario.Admin => [],
+            RolesUsuario.Admin => await admin.CalcularAsync(ct),
             RolesUsuario.Nutricionista => await nutricionista.CalcularAsync(identidad.EntidadId, ct),
             RolesUsuario.Paciente => await paciente.CalcularAsync(identidad.EntidadId, ct),
             _ => throw new AccesoDenegadoException("Tu rol no tiene cola de pendientes."),

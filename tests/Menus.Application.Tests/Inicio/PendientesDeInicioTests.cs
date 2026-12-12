@@ -28,6 +28,7 @@ public sealed class PendientesDeInicioTests
                 _banco.NutricionistasRepo, _revalorizaciones.RevalorizacionesRepo, _valoraciones, _banco.MenusRepo,
                 _banco.DietasRepo, nombres),
             new PendientesDePaciente(_valoraciones, nombres),
+            new PendientesDeAdmin(_banco.PacientesRepo, _banco.NutricionistasRepo, _banco.DietasRepo, _banco.MenusRepo),
             new IdentidadFalsa(rol, entidadId));
         return handler.HandleAsync(new ObtenerPendientesDeInicioQuery(), CancellationToken.None);
     }
@@ -71,12 +72,59 @@ public sealed class PendientesDeInicioTests
     // ---- Admin ----
 
     [Fact]
-    public async Task El_admin_no_tiene_cola()
+    public async Task El_admin_sin_nada_que_atender_no_tiene_cola()
     {
+        var dieta = _banco.Agregar("Dieta renal");
+        var paciente = NuevoPaciente();
+        paciente.InscribirDieta(dieta.Id);
+        _banco.AgregarNutricionista(dieta.Id);
+        NuevoMenu(dieta.Id);
+
         var resumen = await Pedir(RolesUsuario.Admin);
 
         Assert.Equal(0, resumen.Total);
         Assert.Empty(resumen.Elementos);
+    }
+
+    [Fact]
+    public async Task El_admin_ve_los_pacientes_sin_dieta_con_su_nombre()
+    {
+        var ana = NuevoPaciente("Ana Gómez");
+
+        var resumen = await Pedir(RolesUsuario.Admin);
+
+        var pendiente = Assert.Single(resumen.Elementos);
+        Assert.Equal(TiposDePendiente.PacienteSinDieta, pendiente.Tipo);
+        Assert.Equal(ana.Id, pendiente.Id);
+        Assert.Contains("Ana Gómez", pendiente.Titulo);
+    }
+
+    [Fact]
+    public async Task El_admin_ve_los_nutricionistas_sin_dietas_autorizadas()
+    {
+        var sin = _banco.AgregarNutricionista();
+
+        var resumen = await Pedir(RolesUsuario.Admin);
+
+        var pendiente = Assert.Single(resumen.Elementos);
+        Assert.Equal(TiposDePendiente.NutricionistaSinDietas, pendiente.Tipo);
+        Assert.Equal(sin.Id, pendiente.Id);
+        Assert.Contains(sin.Nombre, pendiente.Titulo);
+    }
+
+    [Fact]
+    public async Task El_admin_ve_las_dietas_sin_menus()
+    {
+        var sinMenus = _banco.Agregar("Dieta hiposódica");
+        var conMenus = _banco.Agregar("Dieta renal");
+        NuevoMenu(conMenus.Id);
+
+        var resumen = await Pedir(RolesUsuario.Admin);
+
+        var pendiente = Assert.Single(resumen.Elementos);
+        Assert.Equal(TiposDePendiente.DietaSinMenus, pendiente.Tipo);
+        Assert.Equal(sinMenus.Id, pendiente.Id);
+        Assert.Contains("Dieta hiposódica", pendiente.Titulo);
     }
 
     // ---- Nutricionista ----

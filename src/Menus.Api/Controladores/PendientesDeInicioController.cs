@@ -16,7 +16,7 @@ public sealed class PendientesDeInicioController(IDespachador despachador) : Con
 {
     /// <summary>Lo que espera la atención de quien entra: lo más reciente primero, con un máximo de elementos.</summary>
     /// <param name="ct">Token de cancelación.</param>
-    /// <response code="200">El total de pendientes y los más recientes. El Admin no tiene cola: recibe la lista vacía.</response>
+    /// <response code="200">El total de pendientes y los más recientes. El Admin recibe lo que le falta al catálogo: pacientes sin dieta, nutricionistas sin dietas autorizadas y dietas sin menús.</response>
     /// <response code="401">Sin sesión o con el token caducado.</response>
     [HttpGet]
     [Authorize]

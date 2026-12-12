@@ -24,6 +24,12 @@ public sealed record Pendiente(string Tipo, Guid Id, Guid? ReferenciaId, string 
         "menu-por-dictaminar" => $"menus/{Id}/revision",
         "valoracion-de-paciente" => $"admin/pacientes/{ReferenciaId}",
         "valoracion-propia" => "mi-atencion",
+        "paciente-sin-dieta" => $"admin/pacientes/{Id}",
+        "nutricionista-sin-dietas" => $"admin/nutricionistas/{Id}",
+        "dieta-sin-menus" => $"catalogo/dietas/{Id}",
         _ => string.Empty,
     };
+
+    /// <summary>Si <see cref="Fecha"/> es de verdad la del suceso; los pendientes del Admin se fechan al calcularlos y no la muestran.</summary>
+    public bool TieneFecha => Tipo is not ("paciente-sin-dieta" or "nutricionista-sin-dietas" or "dieta-sin-menus");
 }

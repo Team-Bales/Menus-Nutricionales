@@ -83,4 +83,63 @@ public sealed class RedisPingTests
         // cubre que PingAsync devuelve false sin lanzar pasado el plazo.
     }
 
+    [Fact]
+    public async Task Ping_pasado_el_plazo_ping_falla_despues_devolver_falso_observa_la_excepcion()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>();
+        var db = new Mock<IDatabase>();
+        multiplexer.Setup(m => m.GetDatabase()).Returns(db.Object);
+        var pingTcs = new TaskCompletionSource<TimeSpan>();
+        db.Setup(d => d.PingAsync()).Returns(pingTcs.Task);
+
+        var comprobacion = new RedisPing(multiplexer.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel(); // el retraso gana al instante: PingAsync devuelve false sin esperar al ping
+
+        var resultado = await comprobacion.PingAsync(cts.Token);
+        Assert.False(resultado);
+
+        // El ping falla DESPUES de que PingAsync ya devolvio false. Observar
+        // (lanzado y olvidado dentro de PingAsync) esta pendiente en `await t`:
+        // la excepcion debe llegar al catch y absorberse sin propagar.
+        var ex = new InvalidOperationException("Redis no alcanzable tras el plazo");
+        pingTcs.SetException(ex);
+
+        // Espera acotada a que la continuacion de Observar ejecute el catch.
+        // Observar es privado y su tarea se descarta, asi que no hay bandera
+        // observable: se ceden quantums hasta que el programador de tareas
+        // ejecute la continuacion (bucle con tope por si el entorno fallara).
+        for (var i = 0; i < 100; i++)
+            await Task.Yield();
+
+        Assert.True(pingTcs.Task.IsFaulted);
+        Assert.Same(ex, pingTcs.Task.Exception!.InnerException);
+    }
+
+    [Fact]
+    public async Task Ping_pasado_el_plazo_ping_completa_bien_no_lanza()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>();
+        var db = new Mock<IDatabase>();
+        multiplexer.Setup(m => m.GetDatabase()).Returns(db.Object);
+        var pingTcs = new TaskCompletionSource<TimeSpan>();
+        db.Setup(d => d.PingAsync()).Returns(pingTcs.Task);
+
+        var comprobacion = new RedisPing(multiplexer.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel(); // el retraso gana al instante: PingAsync devuelve false sin esperar al ping
+
+        var resultado = await comprobacion.PingAsync(cts.Token);
+        Assert.False(resultado);
+
+        // El ping completa correctamente DESPUES del plazo: Observar llega al
+        // `await t` sin excepcion y finaliza normalmente (rama sin catch).
+        pingTcs.SetResult(TimeSpan.Zero);
+
+        for (var i = 0; i < 100; i++)
+            await Task.Yield();
+
+        Assert.True(pingTcs.Task.IsCompletedSuccessfully);
+    }
+
 }

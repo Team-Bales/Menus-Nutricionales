@@ -100,8 +100,12 @@ services:
     # la URL con `docker compose port client 80`.
     ports:
       - "${CLIENT_PORT:-5000}:80"
+    # nginx escucha solo IPv4 (`listen 80` sin `listen [::]:80`); busybox wget
+    # puede resolver `localhost` a ::1 y fallar contra IPv6, dejando al client
+    # permanentemente unhealthy. Se apunta a 127.0.0.1 (IPv4) para que el
+    # healthcheck llegue a nginx y devuelva 200 (GET / -> index.html).
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:80/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5

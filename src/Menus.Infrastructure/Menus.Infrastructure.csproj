@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Menus.Domain\Menus.Domain.csproj" />
@@ -45,6 +45,10 @@
     <!-- #283: la conversión entre la ficha y el documento se prueba sin MongoDB. -->
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Menus.Infrastructure.Tests</_Parameter1>
+    </AssemblyAttribute>
+    <!-- #564: Menus.Api.Tests llama directamente a RedisPing.Observar (interno). -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>Menus.Api.Tests</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
 

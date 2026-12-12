@@ -27,6 +27,18 @@ RAIZ="$(pwd)"
 
 # Copia temporal del arbol probado (estado de trabajo, sin .env ni .git).
 COPIA="$(mktemp -d)"
+LOGS="$(mktemp -d)"
+DIR_WRAPPER=""
+
+limpiar() {
+    [[ -n "$COPIA" ]] && (
+        cd "$COPIA" 2>/dev/null && docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1
+    ) || true
+    rm -rf "$COPIA" "$LOGS"
+    [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
+}
+
+trap limpiar EXIT
 tar cf - \
     --exclude='.env' --exclude='.git' --exclude='bin' --exclude='obj' \
     --exclude='TestResults' --exclude='coverage' --exclude='.venv' \
@@ -39,24 +51,9 @@ export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 export CLIENT_PORT=0
 export PROXY_SUBNET=172.29.0.0/24
 
-DIR_WRAPPER=""
-
-limpiar() {
-    [[ -n "$COPIA" ]] && (
-        cd "$COPIA" 2>/dev/null && docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1
-    ) || true
-    rm -rf "$COPIA"
-    [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
-}
-trap limpiar EXIT
-
 compose() { (cd "$COPIA" && docker compose -p "$PROJECT_NAME" "$@"); }
 
-# Devuelve el STATUS del servicio, vacio si no existe.
-estado_servicio() {
-    compose ps --all --format "{{.Service}} {{.Status}}" 2>/dev/null \
-        | grep -E "^$1 " | head -1 | cut -d' ' -f2- || true
-}
+source "$(dirname "$0")/estado-servicio.sh"
 
 esperar_estado() {
     # $1 servicio, $2 patron que debe contener el estado, $3 mensaje de error.
@@ -75,7 +72,7 @@ esperar_estado() {
 esperar_api_healthy() {
     for i in $(seq 1 60); do
         estado="$(estado_servicio api)"
-        if echo "$estado" | grep -q healthy; then return 0; fi
+        if echo "$estado" | grep -qE '^running healthy$'; then return 0; fi
         sleep 2
     done
     echo "✗ la API no volvio a healthy tras el restart" >&2
@@ -101,7 +98,7 @@ WRAPPER
 chmod +x "$DIR_WRAPPER/docker"
 
 set +e
-PATH="$DIR_WRAPPER:$PATH" bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-wrapper.log 2>&1
+PATH="$DIR_WRAPPER:$PATH" bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/wrapper.log" 2>&1
 codigo_wrapper=$?
 set -e
 if [[ $codigo_wrapper -eq 0 ]]; then
@@ -112,10 +109,26 @@ if [[ -f "$COPIA/.env" ]]; then
 fi
 echo "✓ wrapper fallido: no queda .env definitivo"
 
-# Intento real: se crea .env desde ausencia.
-bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-iniciar.log 2>&1
+# Intento real: se crea .env desde ausencia. Si el comando falla, se imprime
+# su log para ver el motivo, sin volcar secretos: solo las últimas 40 líneas y,
+# si el log pudiera contenerlos, sin las líneas que nombren secretos
+# (PASSWORD/Jwt/Key=). iniciar-docker.sh nunca imprime valores generados, así
+# que se respeta la comprobación de "sin secretos en logs" del paso 10.
+set +e
+bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/iniciar.log" 2>&1
+codigo_iniciar=$?
+set -e
+if [[ $codigo_iniciar -ne 0 ]]; then
+    echo "✗ iniciar-docker.sh salio con codigo $codigo_iniciar" >&2
+    if grep -qEi 'PASSWORD|Jwt|Key=' "$LOGS/iniciar.log" 2>/dev/null; then
+        sed -E '/PASSWORD|Jwt__Key|Key=/Id' "$LOGS/iniciar.log" | tail -n 40 >&2
+    else
+        cat "$LOGS/iniciar.log" >&2
+    fi
+    exit 1
+fi
 if [[ ! -f "$COPIA/.env" ]]; then
-    echo "✗ iniciar-docker.sh no creo .env"; cat /tmp/opencode-iniciar.log >&2; exit 1
+    echo "✗ iniciar-docker.sh no creo .env"; cat "$LOGS/iniciar.log" >&2; exit 1
 fi
 modo_env="$(stat -c '%a' "$COPIA/.env")"
 if [[ "$modo_env" != "600" ]]; then
@@ -189,7 +202,7 @@ PY
 # ---------------------------------------------------------------------------
 hash_antes="$(sha256sum "$COPIA/.env" | cut -d' ' -f1)"
 modo_antes="$(stat -c '%a' "$COPIA/.env")"
-bash "$COPIA/scripts/iniciar-docker.sh" > /tmp/opencode-iniciar2.log 2>&1
+bash "$COPIA/scripts/iniciar-docker.sh" > "$LOGS/iniciar2.log" 2>&1
 hash_despues="$(sha256sum "$COPIA/.env" | cut -d' ' -f1)"
 modo_despues="$(stat -c '%a' "$COPIA/.env")"
 if [[ "$hash_antes" != "$hash_despues" || "$modo_antes" != "$modo_despues" ]]; then
@@ -220,7 +233,7 @@ echo "✓ los cinco servicios largos estan healthy"
 # 5. Segunda ejecucion idempotente del migrator.
 # ---------------------------------------------------------------------------
 echo "-> Segunda ejecucion idempotente del migrator..."
-compose up -d migrator > /tmp/opencode-migrador2.log 2>&1 || true
+compose up -d migrator > "$LOGS/migrador2.log" 2>&1 || true
 if ! esperar_healthy migrator "Exited \(0\)" "migrator no quedo en exited (0) tras la repeticion"; then
     exit 1
 fi
@@ -241,17 +254,31 @@ fi
 URL="http://127.0.0.1:$PUERTO"
 echo "   cliente en $URL"
 
-salud() { curl -s -o /tmp/opencode-salud.txt -w "%{http_code}" --max-time 10 "$URL/api/health" 2>/dev/null || echo "000"; }
+salud() { curl -s -o "$LOGS/salud.txt" -w "%{http_code}" --max-time 10 "$URL/api/health" 2>/dev/null || echo "000"; }
 
 esperar_salud() {
     # $1 codigo esperado, $2 cuerpo esperado, $3 mensaje.
     local codigo cuerpo i
     for i in $(seq 1 30); do
         codigo="$(salud)"
-        cuerpo="$(cat /tmp/opencode-salud.txt 2>/dev/null || true)"
+        cuerpo="$(cat "$LOGS/salud.txt" 2>/dev/null || true)"
         if [[ "$codigo" == "$1" && "$cuerpo" == "$2" ]]; then return 0; fi
         sleep 2
     done
+    # Diagnostico del fallo: nginx del client resuelve `api` una vez al arrancar y
+    # guarda la IP; si el cliente se levanto mientras la API reiniciaba, puede
+    # tener una IP caduca y devolver 502 para siempre aunque la API este healthy.
+    {
+        echo "diagnostico: resolucion de api desde el client (getent hosts / nslookup):"
+        compose exec -T client getent hosts api 2>/dev/null || compose exec -T client nslookup api 2>/dev/null || true
+        api_id="$(compose ps -aq api 2>/dev/null | head -1 || true)"
+        if [[ -n "$api_id" ]]; then
+            echo "diagnostico: IP actual del contenedor api (docker inspect):"
+            docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$api_id" 2>/dev/null || true
+        fi
+        echo "diagnostico: ultimas 40 lineas de compose logs client (sin secretos):"
+        compose logs --no-color client 2>/dev/null | sed -E '/PASSWORD|Jwt__Key|Key=/Id' | tail -n 40 || true
+    } >&2
     echo "✗ $3 (ultimo: $codigo / $cuerpo)" >&2; return 1
 }
 
@@ -263,15 +290,17 @@ echo "✓ GET /api/health = Healthy/200 con todo activo"
 # ---------------------------------------------------------------------------
 echo "-> Deteniendo Mongo..."
 compose stop mongo
-compose restart api client > /dev/null 2>&1 || true
-    esperar_api_healthy || exit 1
-    # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
-    # publicado cambia, así que se redescubre la URL.
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
-    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
-        URL="http://127.0.0.1:$PUERTO"
-        echo "   cliente en $URL"
-    fi
+compose restart api > /dev/null 2>&1 || true
+esperar_api_healthy || exit 1
+compose restart client > /dev/null 2>&1 || true
+esperar_estado client '^running healthy$' "el cliente no volvio a running healthy" || exit 1
+# El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
+# publicado cambia, así que se redescubre la URL.
+PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
+    URL="http://127.0.0.1:$PUERTO"
+    echo "   cliente en $URL"
+fi
 esperar_salud 200 Degraded "Mongo caido no produjo Degraded/200" || exit 1
 echo "✓ Mongo caido -> Degraded/200"
 echo "-> Restaurando Mongo..."
@@ -285,15 +314,17 @@ echo "✓ Mongo restaurado -> Healthy/200"
 # ---------------------------------------------------------------------------
 echo "-> Deteniendo Redis..."
 compose stop redis
-compose restart api client > /dev/null 2>&1 || true
-    esperar_api_healthy || exit 1
-    # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
-    # publicado cambia, así que se redescubre la URL.
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
-    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
-        URL="http://127.0.0.1:$PUERTO"
-        echo "   cliente en $URL"
-    fi
+compose restart api > /dev/null 2>&1 || true
+esperar_api_healthy || exit 1
+compose restart client > /dev/null 2>&1 || true
+esperar_estado client '^running healthy$' "el cliente no volvio a running healthy" || exit 1
+# El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
+# publicado cambia, así que se redescubre la URL.
+PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
+    URL="http://127.0.0.1:$PUERTO"
+    echo "   cliente en $URL"
+fi
 esperar_salud 200 Degraded "Redis caido no produjo Degraded/200" || exit 1
 echo "✓ Redis caido -> Degraded/200"
 echo "-> Restaurando Redis..."

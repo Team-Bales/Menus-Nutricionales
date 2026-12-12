@@ -21,11 +21,16 @@ internal sealed class ItemAlimentarioConfiguration : IEntityTypeConfiguration<It
         // espacio de identificadores y de nombres (RC-01). El costo es que una FK no puede apuntar a una sola
         // subclase, por eso RS-12 es un trigger. La clase es deducible (un plato es el ítem que tiene composición,
         // RK-03 y RS-12); se guarda como discriminador, y esas dos reglas la mantienen coherente.
-        // RD-04: nombre no vacío. RK-12 y RD-17: todo ítem es de exactamente una clase (especialización total y
-        // disjunta); que no la cambie (RS-13) lo comprueba Persistence/Sql/R5_19_clase_del_item.sql.
+        // RD-04: el nombre no está en blanco y se guarda canónico: sin espacios en los extremos ni rachas de
+        // espacios interiores (RC-01). Así el índice único sobre lower(btrim(nombre)) compara lo mismo que el
+        // nombre normalizado que escriben el dominio y los casos de uso.
+        // RK-12 y RD-17: todo ítem es de exactamente una clase (especialización total y disjunta); que no la cambie
+        // (RS-13) lo comprueba Persistence/Sql/R5_19_clase_del_item.sql.
         builder.ToTable("items_alimentarios", t =>
         {
-            t.HasCheckConstraint("ck_items_alimentarios_r5_11_nombre", "btrim(nombre) <> ''");
+            t.HasCheckConstraint(
+                "ck_items_alimentarios_r5_11_nombre",
+                "btrim(nombre) <> '' AND nombre = regexp_replace(btrim(nombre), '\\s+', ' ', 'g')");
             t.HasCheckConstraint("ck_items_alimentarios_r5_19_clase", "clase IN ('Alimento', 'Plato')");
         });
 

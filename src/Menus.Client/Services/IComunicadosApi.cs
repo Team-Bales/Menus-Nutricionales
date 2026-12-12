@@ -8,7 +8,8 @@ public interface IComunicadosApi
     /// <summary>Los vigentes dirigidos al rol de la sesión (<c>GET api/comunicados</c>).</summary>
     /// <param name="ct">Token de cancelación.</param>
     /// <exception cref="ApiException">La API respondió con un error.</exception>
-    Task<IReadOnlyList<Comunicado>> VigentesAsync(CancellationToken ct = default);
+    /// <param name="recientes">Cuántos de los más recientes devolver; si es nulo, todos.</param>
+    Task<IReadOnlyList<Comunicado>> VigentesAsync(int? recientes = null, CancellationToken ct = default);
 
     /// <summary>Todos, retirados incluidos; solo el Admin (<c>GET api/comunicados/todos</c>).</summary>
     /// <param name="ct">Token de cancelación.</param>

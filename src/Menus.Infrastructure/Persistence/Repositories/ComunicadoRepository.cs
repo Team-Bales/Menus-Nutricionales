@@ -14,8 +14,17 @@ public sealed class ComunicadoRepository : Repository<Comunicado, Guid>, IComuni
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<Comunicado>> ListarVigentesAsync(
-        IReadOnlyCollection<DestinatarioDeComunicado> destinatarios, CancellationToken cancellationToken = default)
-        => await Context.Comunicados
-            .Where(c => c.FechaRetiro == null && destinatarios.Contains(c.Destinatario))
-            .ToListAsync(cancellationToken);
+        IReadOnlyCollection<DestinatarioDeComunicado> destinatarios, int? cantidad = null,
+        CancellationToken cancellationToken = default)
+    {
+        var consulta = Context.Comunicados
+            .Where(c => c.FechaRetiro == null && destinatarios.Contains(c.Destinatario));
+
+        if (cantidad is { } n && n > 0)
+        {
+            consulta = consulta.OrderByDescending(c => c.FechaPublicacion).Take(n);
+        }
+
+        return await consulta.ToListAsync(cancellationToken);
+    }
 }

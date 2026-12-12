@@ -30,9 +30,20 @@ internal sealed class BancoDeComunicadosFalso : IComunicadoRepository, IUsuarioR
     }
 
     public Task<IReadOnlyList<Comunicado>> ListarVigentesAsync(
-        IReadOnlyCollection<DestinatarioDeComunicado> destinatarios, CancellationToken cancellationToken = default)
-        => Task.FromResult<IReadOnlyList<Comunicado>>(
-            [.. Comunicados.Where(c => c.EstaVigente && destinatarios.Contains(c.Destinatario))]);
+        IReadOnlyCollection<DestinatarioDeComunicado> destinatarios, int? cantidad = null,
+        CancellationToken cancellationToken = default)
+    {
+        var resultado = Comunicados
+            .Where(c => c.EstaVigente && destinatarios.Contains(c.Destinatario))
+            .OrderByDescending(c => c.FechaPublicacion)
+            .ToList();
+        if (cantidad is { } n && n > 0)
+        {
+            resultado = resultado.Take(n).ToList();
+        }
+
+        return Task.FromResult<IReadOnlyList<Comunicado>>(resultado);
+    }
 
     Task<Comunicado?> Menus.Domain.Abstractions.IRepository<Comunicado, Guid>.GetByIdAsync(Guid id, CancellationToken cancellationToken)
         => Task.FromResult(Comunicados.Find(c => c.Id == id));

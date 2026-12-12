@@ -78,6 +78,9 @@ namespace Menus.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FechaPublicacion")
+                        .HasDatabaseName("IX_comunicados_fecha_publicacion");
+
                     b.HasIndex("PublicadoPor");
 
                     b.ToTable("comunicados", null, t =>

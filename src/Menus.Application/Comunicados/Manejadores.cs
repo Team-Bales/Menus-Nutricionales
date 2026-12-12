@@ -17,7 +17,7 @@ internal sealed class ListarComunicadosHandler(IComunicadoRepository comunicados
             throw new AccesoDenegadoException("Tu rol no recibe comunicados.");
         }
 
-        var vigentes = await comunicados.ListarVigentesAsync(destinatarios, ct);
+        var vigentes = await comunicados.ListarVigentesAsync(destinatarios, solicitud.Recientes, ct);
         return [.. vigentes.OrderByDescending(c => c.FechaPublicacion).Select(c => ComunicadoDto.Desde(c))];
     }
 }

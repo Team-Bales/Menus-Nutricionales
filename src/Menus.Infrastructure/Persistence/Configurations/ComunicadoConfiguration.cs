@@ -37,6 +37,9 @@ internal sealed class ComunicadoConfiguration : IEntityTypeConfiguration<Comunic
 
         builder.Property(c => c.PublicadoPor).HasColumnName("publicado_por");
 
+        // Ordenar por fecha de publicación es la consulta habitual del inicio (3 más recientes): índice para soportarla.
+        builder.HasIndex(c => c.FechaPublicacion).HasDatabaseName("IX_comunicados_fecha_publicacion");
+
         builder.Property(c => c.FechaPublicacion)
             .HasColumnName("fecha_publicacion")
             .HasColumnType("timestamp with time zone");

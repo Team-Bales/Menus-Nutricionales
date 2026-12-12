@@ -3,7 +3,8 @@ using Menus.Application.Comun;
 namespace Menus.Application.Comunicados;
 
 /// <summary>Los comunicados vigentes dirigidos al rol de la sesión, del más reciente al más antiguo (#513).</summary>
-public sealed record ListarComunicadosQuery : IQuery<IReadOnlyList<ComunicadoDto>>;
+/// <param name="Recientes">Cuántos de los más recientes devolver; si es nulo, todos.</param>
+public sealed record ListarComunicadosQuery(int? Recientes = null) : IQuery<IReadOnlyList<ComunicadoDto>>;
 
 /// <summary>Todos los comunicados, retirados incluidos, para administrarlos (#513).</summary>
 public sealed record ListarTodosLosComunicadosQuery : IQuery<IReadOnlyList<ComunicadoDto>>;

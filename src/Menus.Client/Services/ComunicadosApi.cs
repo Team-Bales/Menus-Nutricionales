@@ -9,10 +9,11 @@ public sealed class ComunicadosApi(HttpClient http) : IComunicadosApi
     private const string Ruta = "api/comunicados";
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<Comunicado>> VigentesAsync(CancellationToken ct = default) => ListarAsync(Ruta, ct);
+    public Task<IReadOnlyList<Comunicado>> VigentesAsync(int? recientes = null, CancellationToken ct = default)
+        => ListarAsync(Ruta, recientes, ct);
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<Comunicado>> TodosAsync(CancellationToken ct = default) => ListarAsync($"{Ruta}/todos", ct);
+    public Task<IReadOnlyList<Comunicado>> TodosAsync(CancellationToken ct = default) => ListarAsync($"{Ruta}/todos", null, ct);
 
     /// <inheritdoc/>
     public Task PublicarAsync(ComunicadoFormulario formulario, CancellationToken ct = default)
@@ -26,9 +27,10 @@ public sealed class ComunicadosApi(HttpClient http) : IComunicadosApi
     public Task RetirarAsync(Guid id, CancellationToken ct = default)
         => EnviarAsync(HttpMethod.Delete, $"{Ruta}/{id}", null, ct);
 
-    private async Task<IReadOnlyList<Comunicado>> ListarAsync(string ruta, CancellationToken ct)
+    private async Task<IReadOnlyList<Comunicado>> ListarAsync(string ruta, int? recientes = null, CancellationToken ct = default)
     {
-        using var response = await http.GetAsync(ruta, ct);
+        var uri = recientes is { } n && n > 0 ? $"{ruta}?recientes={n}" : ruta;
+        using var response = await http.GetAsync(uri, ct);
         await RespuestasDeApi.LanzarSiErrorAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<List<Comunicado>>(cancellationToken: ct) ?? [];
     }

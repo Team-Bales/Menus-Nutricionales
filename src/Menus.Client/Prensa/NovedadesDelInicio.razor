@@ -25,7 +25,7 @@
         }
         else
         {
-            @foreach (var comunicado in _comunicados.Take(EnElInicio))
+            @foreach (var comunicado in _comunicados)
             {
                 <article class="comunicado">
                     <TextoDeComunicado Comunicado="comunicado" />
@@ -47,7 +47,7 @@
     {
         try
         {
-            _comunicados = await Api.VigentesAsync();
+            _comunicados = await Api.VigentesAsync(EnElInicio);
         }
         catch (ApiException ex)
         {

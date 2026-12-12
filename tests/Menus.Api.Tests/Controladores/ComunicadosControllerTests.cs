@@ -18,7 +18,7 @@ public sealed class ComunicadosControllerTests
         IReadOnlyList<ComunicadoDto> lista = [];
         _despachador.Resultado = lista;
 
-        var respuesta = await Controlador.Listar(CancellationToken.None);
+        var respuesta = await Controlador.Listar(ct: CancellationToken.None);
 
         Assert.Same(lista, respuesta);
         Assert.Equal(new ListarComunicadosQuery(), _despachador.Recibida);

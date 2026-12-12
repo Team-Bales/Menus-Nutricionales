@@ -27,7 +27,16 @@ internal sealed class ComunicadosApiFalsa : IComunicadosApi
     /// <summary>El último formulario enviado.</summary>
     public ComunicadoFormulario? Enviado { get; private set; }
 
-    public Task<IReadOnlyList<Comunicado>> VigentesAsync(CancellationToken ct = default) => ListarAsync("vigentes");
+    public async Task<IReadOnlyList<Comunicado>> VigentesAsync(int? recientes = null, CancellationToken ct = default)
+    {
+        var lista = await ListarAsync("vigentes");
+        if (recientes is { } n && n > 0)
+        {
+            lista = [.. lista.OrderByDescending(c => c.FechaPublicacion).Take(n)];
+        }
+
+        return lista;
+    }
 
     public Task<IReadOnlyList<Comunicado>> TodosAsync(CancellationToken ct = default) => ListarAsync("todos");
 

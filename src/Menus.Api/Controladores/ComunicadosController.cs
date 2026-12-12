@@ -22,8 +22,9 @@ public sealed class ComunicadosController(IDespachador despachador) : Controller
     [Authorize]
     [ProducesResponseType<IReadOnlyList<ComunicadoDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    public Task<IReadOnlyList<ComunicadoDto>> Listar(CancellationToken ct)
-        => despachador.EnviarAsync(new ListarComunicadosQuery(), ct);
+    /// <param name="recientes">Cuántos de los más recientes devolver (usado en el inicio); si se omite, todos.</param>
+    public Task<IReadOnlyList<ComunicadoDto>> Listar(int? recientes = null, CancellationToken ct = default)
+        => despachador.EnviarAsync(new ListarComunicadosQuery(recientes), ct);
 
     /// <summary>Todos los comunicados, retirados incluidos.</summary>
     /// <response code="200">Los comunicados.</response>

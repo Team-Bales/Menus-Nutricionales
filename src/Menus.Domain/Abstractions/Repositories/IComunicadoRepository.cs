@@ -7,7 +7,9 @@ public interface IComunicadoRepository : IRepository<Comunicado, Guid>
 {
     /// <summary>Los comunicados sin retirar dirigidos a alguno de esos destinatarios.</summary>
     /// <param name="destinatarios">Destinatarios que interesan.</param>
+    /// <param name="cantidad">Cuantos devolver como máximo, de los más recientes; si es nulo, todos.</param>
     /// <param name="cancellationToken">Token de cancelación.</param>
     Task<IReadOnlyList<Comunicado>> ListarVigentesAsync(
-        IReadOnlyCollection<DestinatarioDeComunicado> destinatarios, CancellationToken cancellationToken = default);
+        IReadOnlyCollection<DestinatarioDeComunicado> destinatarios, int? cantidad = null,
+        CancellationToken cancellationToken = default);
 }

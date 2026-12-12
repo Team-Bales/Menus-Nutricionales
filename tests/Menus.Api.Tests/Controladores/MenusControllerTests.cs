@@ -67,6 +67,19 @@ public sealed class MenusControllerTests
     }
 
     [Fact]
+    public async Task GenerarAutomaticamente_sin_grupos_no_lanza_y_arma_el_comando_con_una_lista_vacia()
+    {
+        // Igual que Distribucion: el binder puede dejar los grupos en null y el validador decide después.
+        var cuerpo = new CuerpoDeGeneracionAutomatica(10, [new ProporcionPorTipoDePreparacion(Guid.NewGuid(), 1m)], null!);
+        _despachador.Resultado = new IdCreadoDto(Guid.NewGuid());
+
+        await Controlador.GenerarAutomaticamente(Guid.NewGuid(), cuerpo, CancellationToken.None);
+
+        var comando = Assert.IsType<GenerarMenuAutomaticamenteCommand>(_despachador.Recibida);
+        Assert.Empty(comando.GruposNutricionalesIds);
+    }
+
+    [Fact]
     public async Task Listar_arma_la_consulta_con_la_dieta_el_estado_y_la_paginacion()
     {
         var pagina = new ResultadoPaginado<MenuDto>([], 0, 2, 5);

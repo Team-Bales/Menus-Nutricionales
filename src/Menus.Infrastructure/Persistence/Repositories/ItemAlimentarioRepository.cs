@@ -16,13 +16,14 @@ public sealed class ItemAlimentarioRepository : Repository<ItemAlimentario, Guid
     /// <remarks>
     /// Compara <c>lower(btrim(nombre))</c>, la misma expresión del índice único de RC-01
     /// (<c>Persistence/Sql/R5_16_nombre_normalizado.sql</c>): la consulta y la base dicen lo mismo, y la consulta usa
-    /// el índice. Por eso la columna va con <see cref="string.ToLower()"/>, que Npgsql traduce a <c>lower</c>;
+    /// el índice. El nombre recibido se normaliza igual que al guardarlo (sin espacios sobrantes, #544), y la columna
+    /// va con <see cref="string.ToLower()"/>, que Npgsql traduce a <c>lower</c>;
     /// <see cref="string.ToLowerInvariant"/> no tiene traducción.
     /// </remarks>
     public Task<bool> ExisteNombreAsync(string nombre, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(nombre);
-        var normalizado = nombre.Trim().ToLowerInvariant();
+        var normalizado = ItemAlimentario.NormalizarNombre(nombre).ToLowerInvariant();
 
         return Context.ItemsAlimentarios.AnyAsync(i => i.Nombre.Trim().ToLower() == normalizado, cancellationToken);
     }

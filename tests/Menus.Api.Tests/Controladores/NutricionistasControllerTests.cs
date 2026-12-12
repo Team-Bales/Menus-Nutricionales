@@ -6,6 +6,7 @@ using Menus.Application.Nutricionistas.AsignarRolJefe;
 using Menus.Application.Nutricionistas.AutorizarDieta;
 using Menus.Application.Nutricionistas.ListarNutricionistas;
 using Menus.Application.Nutricionistas.ObtenerNutricionista;
+using Menus.Application.Nutricionistas.RetirarRolJefe;
 using Menus.Application.Nutricionistas.RevocarDieta;
 using Microsoft.AspNetCore.Mvc;
 
@@ -106,6 +107,18 @@ public sealed class NutricionistasControllerTests
 
         Assert.IsType<NoContentResult>(respuesta);
         Assert.Equal(new AsignarRolJefeCommand(id), _despachador.Recibida);
+    }
+
+    [Fact]
+    public async Task RetirarRolJefe_arma_el_comando_con_el_id_de_la_ruta_y_responde_204()
+    {
+        var id = Guid.NewGuid();
+        _despachador.Resultado = Unidad.Valor;
+
+        var respuesta = await Controlador.RetirarRolJefe(id, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(respuesta);
+        Assert.Equal(new RetirarRolJefeCommand(id), _despachador.Recibida);
     }
 
     /// <summary>Guarda la solicitud recibida y devuelve el resultado preparado.</summary>

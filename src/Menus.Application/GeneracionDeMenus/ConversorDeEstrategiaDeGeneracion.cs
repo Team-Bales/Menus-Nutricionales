@@ -17,7 +17,7 @@ public sealed class ConversorDeEstrategiaDeGeneracion : JsonConverter<Estrategia
     {
         if (reader.TokenType == JsonTokenType.String)
         {
-            var texto = reader.GetString() ?? string.Empty;
+            var texto = reader.GetString();
             if (Enum.TryParse<EstrategiaDeGeneracion>(texto, ignoreCase: true, out var estrategia))
             {
                 return estrategia;

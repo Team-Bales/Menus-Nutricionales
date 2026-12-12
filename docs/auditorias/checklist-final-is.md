@@ -95,7 +95,7 @@ Dirección de dependencias verificada estáticamente sobre los `.csproj` (y por 
 
 `docker-compose.yml` (estado integrado, no se modifica):
 - `container_name` fijo en los 5 servicios: `menus_postgres`, `menus_mongo`, `menus_redis`, `menus_api`, `menus_client` → bloquea aislamiento con `COMPOSE_PROJECT_NAME`.
-- Puerto fijo publicado: `client` → `5000:80`.
+- Puerto publicado: `client` → `${CLIENT_PORT:-5000}:8080` (nginx sin root escucha en 8080).
 - Red interna fija: subnet `172.28.0.0/24` (`networks.default.ipam`).
 - Volúmenes con nombre fijo: `postgres_data`, `mongo_data` (sin prefijo de proyecto).
 - `redis` arranca con `--requirepass "${REDIS_PASSWORD:?...}"`; `env_file: .env` en `api`.

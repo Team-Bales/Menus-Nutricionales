@@ -65,7 +65,8 @@ public sealed class MenusController(IDespachador despachador) : ControllerBase
             dietaId,
             cuerpo.CantidadTotalAlimentos,
             distribucion,
-            cuerpo.GruposNutricionalesIds ?? []);
+            cuerpo.GruposNutricionalesIds ?? [],
+            cuerpo.Estrategia);
 
         var creado = await despachador.EnviarAsync(comando, ct);
         return Created($"/api/menus/{creado.Id}", creado);

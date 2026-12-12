@@ -44,6 +44,35 @@ public sealed class GeneracionDeMenusTests : BunitContext
         });
     }
 
+    [Fact]
+    public void Generar_envia_la_estrategia_elegida()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        CompletarFormulario(cut);
+        cut.Find("#estrategia").Change(EstrategiasDeGeneracion.EquilibradaPorNivelCalorico);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            EstrategiasDeGeneracion.EquilibradaPorNivelCalorico, Assert.IsType<SolicitudDeGeneracion>(api.UltimaSolicitud).Estrategia));
+    }
+
+    [Fact]
+    public void Por_defecto_la_estrategia_es_la_aleatoria()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        CompletarFormulario(cut);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            EstrategiasDeGeneracion.Aleatoria, Assert.IsType<SolicitudDeGeneracion>(api.UltimaSolicitud).Estrategia));
+    }
+
     [Theory]
     [InlineData("#cantidad", "abc", "La cantidad total tiene que ser un número entero.")]
     [InlineData("#cantidad", "", "La cantidad total tiene que ser un número entero.")]

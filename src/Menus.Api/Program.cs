@@ -33,6 +33,11 @@ builder.Services.AddHostedService<RegistroDeTerminosIAHostedService>();
 // Capa de aplicación (ADR-010): controladores, errores como ProblemDetails y quién actúa.
 // Sin el [Required] implícito de los tipos no anulables, un campo vacío o ausente llega a FluentValidation y
 // responde 422 con el formato del ADR-010 (§3), en lugar de un 400 de MVC con otro formato.
+// Sin conversor global de enums: viajan como enteros, el contrato que espera el cliente Blazor
+// (JsonSerializerDefaults.Web, sin conversor de enums). Así TipoCobertura llega como "tipo":0/1 en las peticiones
+// (POST api/dietas/{id}/grupos, Grupos[].Tipo al crear) y se devuelve numérico en las respuestas (GrupoCubiertoDto,
+// DietaDto). Solo EstrategiaDeGeneracion rechaza los enteros fuera de rango (99 → 400), a través de su propio
+// conversor en el tipo; ningún otro enum cambia de serialización.
 builder.Services.AddControllers(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 
 // Entrada malformada (JSON roto, cuerpo JSON vacío, tipo incorrecto): 400 con un mensaje genérico. No se reutiliza el

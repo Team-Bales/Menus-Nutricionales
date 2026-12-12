@@ -54,7 +54,9 @@ public static class DependencyInjection
 
         // Estrategia de generación automática de menús (patrón Strategy, #98; checklist #96). Se registra aparte
         // porque no implementa IHandler<,>: el caso de uso la recibe inyectada, no la crea.
-        services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
+        services.AddScoped<EstrategiaGeneracionAleatoria>();
+        services.AddScoped<EstrategiaEquilibradaPorNivelCalorico>();
+        services.AddScoped<IEstrategiasDeGeneracion, EstrategiasDeGeneracion>();
         services.AddScoped<NombresDeValoraciones>();
 
         // Métricas del inicio por rol (#511): las recibe inyectadas ObtenerResumenDeInicioHandler.

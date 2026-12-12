@@ -27,6 +27,8 @@ aleatorio_docker() {
     docker run --rm "$IMAGEN_ALEATORIA" sh -c 'LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32; echo'
 }
 
+source "$(dirname "$0")/estado-servicio.sh"
+
 # Si ya hay .env, no se toca: ni se lee, ni se repara, ni se cambia, ni se
 # sobrescribe; se levanta el stack directamente sobre el existente.
 if [[ -f .env ]]; then
@@ -82,7 +84,7 @@ docker compose up --build -d
 # Esperar a que el migrator one-shot termine con exited (0).
 estado_migrador=""
 for i in $(seq 1 60); do
-    estado_migrador="$(docker compose ps --all --format '{{.Service}} {{.Status}}' | grep -E '^migrator ' | head -1 | cut -d' ' -f2- || true)"
+    estado_migrador="$(estado_servicio migrator)"
     if echo "$estado_migrador" | grep -q 'Exited (0)'; then break; fi
     if echo "$estado_migrador" | grep -qiE 'Exited \([1-9]|Error|Fail'; then
         echo "El migrator termino con error: $estado_migrador" >&2
@@ -100,12 +102,19 @@ fi
 for svc in api client; do
     estado=""
     for i in $(seq 1 60); do
-        estado="$(docker compose ps --all --format '{{.Service}} {{.Status}}' | grep -E "^$svc " | head -1 | cut -d' ' -f2- || true)"
-        if echo "$estado" | grep -q healthy; then break; fi
+        estado="$(estado_servicio "$svc")"
+        if echo "$estado" | grep -qE '^running healthy$'; then break; fi
         sleep 2
     done
-    if ! echo "$estado" | grep -q healthy; then
+    if ! echo "$estado" | grep -qE '^running healthy$'; then
         echo "El servicio $svc no llego a healthy: $estado" >&2
+        id_svc="$(docker compose ps -aq "$svc" 2>/dev/null || true)"
+        if [[ -n "$id_svc" ]]; then
+            echo "--- docker inspect State.Health de $svc ---" >&2
+            docker inspect --format '{{json .State.Health}}' $id_svc >&2 || true
+        fi
+        echo "--- docker compose logs (tail 30) de $svc ---" >&2
+        docker compose logs --no-color --tail 30 "$svc" >&2 || true
         exit 1
     fi
 done

@@ -63,7 +63,8 @@ services:
     restart: no
     env_file:
       - .env
-    command: ["--connection", "${ConnectionStrings__Postgres}"]
+    environment:
+      ConnectionStrings__Postgres: "${ConnectionStrings__Postgres:?Falta ConnectionStrings__Postgres en .env (ver .env.example)}"
 
   api:
     build:
@@ -98,8 +99,12 @@ services:
     # la URL con `docker compose port client 8080`.
     ports:
       - "${CLIENT_PORT:-5000}:8080"
+    # nginx escucha solo IPv4 (`listen 8080` sin `listen [::]:8080`); busybox wget
+    # puede resolver `localhost` a ::1 y fallar contra IPv6, dejando al client
+    # permanentemente unhealthy. Se apunta a 127.0.0.1 (IPv4) para que el
+    # healthcheck llegue a nginx y devuelva 200 (GET / -> index.html).
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5

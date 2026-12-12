@@ -6,6 +6,7 @@ using Menus.Client.Layout;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Tests.Inicio;
+using Menus.Client.Tests.Prensa;
 using Menus.Client.Tests.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -18,8 +19,12 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de las pantallas de inicio y cierre de sesión (issue #75).</summary>
 public sealed class AutenticacionPagesTests : BunitContext
 {
-    /// <summary>La barra superior lleva la campana de pendientes (#512): hace falta su cola.</summary>
-    public AutenticacionPagesTests() => ServiciosDePendientes.Registrar(Services);
+    /// <summary>El inicio muestra las novedades (#513) y la barra superior lleva la campana de pendientes (#512): hacen falta su API y su cola.</summary>
+    public AutenticacionPagesTests()
+    {
+        Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+        ServiciosDePendientes.Registrar(Services);
+    }
 
     [Fact]
     public void Login_con_credenciales_validas_guarda_el_token_y_vuelve_al_inicio()

@@ -1,5 +1,6 @@
 using Menus.Api.Controladores;
 using Menus.Application.Comun;
+using Menus.Application.GeneracionDeMenus;
 using Menus.Application.GeneracionDeMenus.GenerarMenuAutomaticamente;
 using Menus.Application.GestionDeMenus;
 using Menus.Application.GestionDeMenus.AsignarMenu;
@@ -49,6 +50,32 @@ public sealed class MenusControllerTests
         Assert.Equal(10, comando.CantidadTotalAlimentos);
         Assert.Equal([(tipoId, 1m)], comando.Distribucion);
         Assert.Equal([grupoId], comando.GruposNutricionalesIds);
+    }
+
+    [Fact]
+    public async Task GenerarAutomaticamente_pasa_la_estrategia_elegida_al_comando()
+    {
+        _despachador.Resultado = new IdCreadoDto(Guid.NewGuid());
+        var cuerpo = new CuerpoDeGeneracionAutomatica(
+            10, [new ProporcionPorTipoDePreparacion(Guid.NewGuid(), 1m)], [Guid.NewGuid()],
+            EstrategiaDeGeneracion.EquilibradaPorNivelCalorico);
+
+        await Controlador.GenerarAutomaticamente(Guid.NewGuid(), cuerpo, CancellationToken.None);
+
+        var comando = Assert.IsType<GenerarMenuAutomaticamenteCommand>(_despachador.Recibida);
+        Assert.Equal(EstrategiaDeGeneracion.EquilibradaPorNivelCalorico, comando.Estrategia);
+    }
+
+    [Fact]
+    public async Task GenerarAutomaticamente_sin_estrategia_usa_la_aleatoria()
+    {
+        _despachador.Resultado = new IdCreadoDto(Guid.NewGuid());
+        var cuerpo = new CuerpoDeGeneracionAutomatica(10, [new ProporcionPorTipoDePreparacion(Guid.NewGuid(), 1m)], [Guid.NewGuid()]);
+
+        await Controlador.GenerarAutomaticamente(Guid.NewGuid(), cuerpo, CancellationToken.None);
+
+        var comando = Assert.IsType<GenerarMenuAutomaticamenteCommand>(_despachador.Recibida);
+        Assert.Equal(EstrategiaDeGeneracion.Aleatoria, comando.Estrategia);
     }
 
     [Fact]

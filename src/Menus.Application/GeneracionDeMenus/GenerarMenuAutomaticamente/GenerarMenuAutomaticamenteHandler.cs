@@ -18,7 +18,7 @@ internal sealed class GenerarMenuAutomaticamenteHandler(
     INutricionistaRepository nutricionistas,
     IUnitOfWork unidadDeTrabajo,
     IActorActual actor,
-    IEstrategiaGeneracionMenu estrategia) : IHandler<GenerarMenuAutomaticamenteCommand, IdCreadoDto>
+    IEstrategiasDeGeneracion estrategias) : IHandler<GenerarMenuAutomaticamenteCommand, IdCreadoDto>
 {
     /// <exception cref="NoEncontradoException">Si la dieta no existe, o si el actor no es un nutricionista existente.</exception>
     /// <exception cref="ReglaDeNegocioException">
@@ -51,7 +51,8 @@ internal sealed class GenerarMenuAutomaticamenteHandler(
         var todosLosItems = await items.ListAsync(ct);
         var itemsCompatibles = todosLosItems.Where(compatibilidad.EsCompatible).ToList();
 
-        var idsSeleccionados = estrategia.SeleccionarItems(itemsCompatibles, distribucion, cobertura, cantidadTotal);
+        var idsSeleccionados = estrategias.Obtener(solicitud.Estrategia)
+            .SeleccionarItems(itemsCompatibles, distribucion, cobertura, cantidadTotal);
 
         var menu = new Menu(
             Guid.NewGuid(),

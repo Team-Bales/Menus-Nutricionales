@@ -30,6 +30,15 @@ public sealed class UsuarioRepository : Repository<Usuario, Guid>, IUsuarioRepos
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<Usuario>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default)
+        => await Set
+            .AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc/>
     public override async Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await Set

@@ -1,0 +1,11 @@
+@* Título, fecha y cuerpo de un comunicado (#513), igual en el inicio, en la lista y en la administración. El cuerpo
+   respeta los saltos de línea y Razor lo escapa: nunca se interpreta como HTML. *@
+
+<h3 class="comunicado-titulo">@Comunicado.Titulo</h3>
+<p class="comunicado-fecha">@Comunicado.FechaPublicacion.ToLocalTime().ToString("dd/MM/yyyy")</p>
+<p class="comunicado-texto">@Comunicado.Texto</p>
+
+@code {
+    /// <summary>El comunicado que se muestra.</summary>
+    [Parameter, EditorRequired] public Comunicado Comunicado { get; set; } = default!;
+}

@@ -54,4 +54,41 @@ public sealed class RedisPingTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => ping.PingAsync(CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Ping_pasado_el_plazo_devuelve_falso_sin_lanzar()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>();
+        var db = new Mock<IDatabase>();
+        multiplexer.Setup(m => m.GetDatabase()).Returns(db.Object);
+        var ping = new TaskCompletionSource<TimeSpan>();
+        db.Setup(d => d.PingAsync()).Returns(ping.Task);
+
+        var comprobacion = new RedisPing(multiplexer.Object);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        // Token ya cancelado: Task.WhenAny elige el retraso, asi que PingAsync
+        // devuelve false sin lanzar aunque el ping termine fallando mas tarde.
+        var resultado = await comprobacion.PingAsync(cts.Token);
+
+        Assert.False(resultado);
+    }
+
+    [Fact]
+    public async Task Observar_tarea_fallida_no_lanza_excepcion()
+    {
+        var fallida = Task.FromException(new InvalidOperationException("Redis no alcanzable tras el plazo"));
+
+        // Observar absorbe la excepcion de la tarea fallida: no propaga.
+        await RedisPing.Observar(fallida);
+    }
+
+    [Fact]
+    public async Task Observar_tarea_completada_termina_bien()
+    {
+        var completada = Task.CompletedTask;
+
+        await RedisPing.Observar(completada);
+    }
 }

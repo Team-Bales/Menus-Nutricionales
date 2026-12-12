@@ -44,6 +44,35 @@ public sealed class GeneracionDeMenusTests : BunitContext
         });
     }
 
+    [Fact]
+    public void Generar_envia_la_estrategia_elegida()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        CompletarFormulario(cut);
+        cut.Find("#estrategia").Change(EstrategiasDeGeneracion.EquilibradaPorNivelCalorico);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            EstrategiasDeGeneracion.EquilibradaPorNivelCalorico, Assert.IsType<SolicitudDeGeneracion>(api.UltimaSolicitud).Estrategia));
+    }
+
+    [Fact]
+    public void Por_defecto_la_estrategia_es_la_aleatoria()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        CompletarFormulario(cut);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            EstrategiasDeGeneracion.Aleatoria, Assert.IsType<SolicitudDeGeneracion>(api.UltimaSolicitud).Estrategia));
+    }
+
     [Theory]
     [InlineData("#cantidad", "abc", "La cantidad total tiene que ser un número entero.")]
     [InlineData("#cantidad", "", "La cantidad total tiene que ser un número entero.")]
@@ -299,7 +328,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
-    public void Generar_omite_los_tipos_con_porcentaje_cero()
+    public async Task Generar_omite_los_tipos_con_porcentaje_cero()
     {
         var tipos = new List<Nomenclador>
         {
@@ -312,12 +341,14 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var cut = Render<GeneracionDeMenus>();
         cut.WaitForElement("#porcentaje-3");
 
-        cut.Find("#cantidad").Change("20");
-        cut.Find("#porcentaje-0").Change("25");
-        cut.Find("#porcentaje-1").Change("50");
-        cut.Find("#porcentaje-2").Change("25");
-        cut.Find("#grupo-0").Change(true);
-        cut.Find("form").Submit();
+        // InvokeAsync: cada cambio republica el render; sin envolver, el siguiente Find/Change
+        // puede disparar contra un manejador ya retirado (UnknownEventHandlerIdException intermitente).
+        await cut.InvokeAsync(() => cut.Find("#cantidad").Change("20"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-0").Change("25"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-1").Change("50"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-2").Change("25"));
+        await cut.InvokeAsync(() => cut.Find("#grupo-0").Change(true));
+        await cut.InvokeAsync(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() =>
         {
@@ -590,7 +621,10 @@ public sealed class GeneracionDeMenusTests : BunitContext
             .SetClaims(
                 new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
                 new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
-        Servicios();
+        Servicios(administracion: new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, [new(CatalogoApiFalsa.DietaId)]),
+        });
 
         var cut = Render<GeneracionDeMenus>();
 
@@ -617,6 +651,27 @@ public sealed class GeneracionDeMenusTests : BunitContext
             Assert.Contains("Ver revisión", cut.Markup);
             Assert.DoesNotContain("Revisar", cut.Markup);
         });
+    }
+
+    [Fact]
+    public void Un_jefe_retirado_no_ve_el_enlace_revisar_aunque_el_token_lo_diga()
+    {
+        AddAuthorization().SetAuthorized("jefa@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(
+                new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
+                new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+        var administracion = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, [new(CatalogoApiFalsa.DietaId)]),
+        };
+        Servicios(administracion: administracion);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Ver revisión", cut.Markup));
+        Assert.DoesNotContain($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup);
+        // Específica: no debe haber ningún enlace cuyo texto sea exactamente "Revisar".
+        Assert.DoesNotContain("Revisar", cut.FindAll("a").Select(a => a.TextContent.Trim()));
     }
 
     [Fact]

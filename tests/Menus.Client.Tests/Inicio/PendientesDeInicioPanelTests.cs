@@ -190,6 +190,21 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Se muestran los 6 más recientes de 60.", cut.Markup));
     }
 
+    [Theory]
+    [InlineData("paciente-sin-dieta", "users")]
+    [InlineData("nutricionista-sin-dietas", "users")]
+    [InlineData("dieta-sin-menus", "clipboard")]
+    [InlineData("valoracion-propia", "activity")]
+    public void Cada_pendiente_del_admin_lleva_su_icono(string tipo, string icono)
+    {
+        _api.Resultado = new(1, [Nuevo("Algo por atender", tipo)]);
+
+        var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        Assert.Equal(icono, cut.FindComponents<Menus.Client.Shared.Icon>().Single().Instance.Name);
+    }
+
     [Fact]
     public void Un_menu_por_dictaminar_lleva_su_icono_y_enlaza_a_la_revision()
     {

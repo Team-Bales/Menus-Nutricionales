@@ -68,6 +68,17 @@ public sealed class HomeTests : BunitContext
     }
 
     [Fact]
+    public void Un_usuario_sin_rol_conocido_ve_una_cabecera_generica()
+    {
+        var cut = RenderComo("alguien@centro.test", "Otro");
+
+        var cabecera = cut.Find(".dashboard-hero-copy").TextContent;
+        Assert.Contains("Panel de trabajo", cabecera);
+        Assert.Contains("Gestión de menús nutricionales.", cabecera);
+        Assert.Contains("alguien@centro.test", cabecera);
+    }
+
+    [Fact]
     public void El_paciente_tiene_acciones_directas_hacia_su_atencion()
     {
         var cut = RenderComo("paciente@centro.test", RolesDeUsuario.Paciente);

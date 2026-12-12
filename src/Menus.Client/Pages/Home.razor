@@ -18,7 +18,7 @@
             <div class="dashboard-hero-copy">
                 <span class="eyebrow">@EtiquetaDeRol(estado.User)</span>
                 <h1>Menús nutricionales</h1>
-                <p>Hola, <strong>@estado.User.Identity?.Name</strong>. @ResumenDeRol(estado.User)</p>
+                <p>Hola, <strong>@estado.User.Identity!.Name</strong>. @ResumenDeRol(estado.User)</p>
             </div>
         </div>
     </Authorized>

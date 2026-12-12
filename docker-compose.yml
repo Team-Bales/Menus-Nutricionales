@@ -63,6 +63,8 @@ services:
     restart: no
     env_file:
       - .env
+    environment:
+      ConnectionStrings__Postgres: "${ConnectionStrings__Postgres:?Falta ConnectionStrings__Postgres en .env (ver .env.example)}"
 
   api:
     build:

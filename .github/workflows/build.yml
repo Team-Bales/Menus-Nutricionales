@@ -32,17 +32,45 @@ jobs:
       - name: Restaurar dependencias
         run: dotnet restore MenusNutricionales.slnx
 
+      - name: Restaurar herramientas de .NET
+        run: dotnet tool restore
+
       - name: Verificar formato de código
         run: dotnet format MenusNutricionales.slnx --verify-no-changes
 
       - name: Compilar (Release)
         run: dotnet build MenusNutricionales.slnx --no-restore --configuration Release
 
+      # SonarCloud analiza C# con el escáner de MSBuild (#537): «begin» antes de la compilación que analiza y «end»
+      # después de las pruebas, para que reciba el código, la cobertura y los resultados. Este escáner no lee
+      # sonar-project.properties, así que las exclusiones van aquí. No corre con Dependabot, que no tiene el secreto.
+      - name: SonarCloud · inicio del análisis
+        if: github.actor != 'dependabot[bot]'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"Team-Bales_Menus-Nutricionales" \
+            /o:"team-bales" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.exclusions="**/bin/**,**/obj/**,**/Migrations/**" \
+            /d:sonar.coverage.exclusions="src/Menus.Client/Program.cs" \
+            /d:sonar.cs.opencover.reportsPaths="coverage/*/coverage.opencover.xml" \
+            /d:sonar.cs.vstest.reportsPaths="coverage/*.trx"
+
+      # Los avisos del compilador ya los gobierna la compilación de arriba. Esta es la que ve el escáner: sin
+      # incremental, para que los analizadores corran sobre todo, y sin tratar avisos como errores, para que los
+      # hallazgos de Sonar no rompan el build (se juzgan en el quality gate).
+      - name: Compilar para el análisis de SonarCloud
+        if: github.actor != 'dependabot[bot]'
+        run: dotnet build MenusNutricionales.slnx --no-restore --configuration Release --no-incremental -p:TreatWarningsAsErrors=false
+
       # Falla si el modelo de EF cambió sin regenerar la migración: así el esquema que crea la migración no se
       # vuelve a quedar atrás del código, como pasó antes de regenerar InitialCreate. No necesita base de datos.
       - name: Verificar que la migración refleja el modelo
         run: |
-          dotnet tool restore
           dotnet ef migrations has-pending-model-changes \
             --project src/Menus.Infrastructure \
             --startup-project src/Menus.Infrastructure \
@@ -130,12 +158,12 @@ jobs:
           flags: backend
           fail_ci_if_error: false
 
-      - name: SonarCloud Scan
-        uses: SonarSource/sonarcloud-github-action@v5
+      - name: SonarCloud · fin del análisis
         if: github.actor != 'dependabot[bot]'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
   docker:
     name: Docker · API

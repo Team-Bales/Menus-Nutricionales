@@ -265,6 +265,20 @@ esperar_salud() {
         if [[ "$codigo" == "$1" && "$cuerpo" == "$2" ]]; then return 0; fi
         sleep 2
     done
+    # Diagnostico del fallo: nginx del client resuelve `api` una vez al arrancar y
+    # guarda la IP; si el cliente se levanto mientras la API reiniciaba, puede
+    # tener una IP caduca y devolver 502 para siempre aunque la API este healthy.
+    {
+        echo "diagnostico: resolucion de api desde el client (getent hosts / nslookup):"
+        compose exec -T client getent hosts api 2>/dev/null || compose exec -T client nslookup api 2>/dev/null || true
+        api_id="$(compose ps -aq api 2>/dev/null | head -1 || true)"
+        if [[ -n "$api_id" ]]; then
+            echo "diagnostico: IP actual del contenedor api (docker inspect):"
+            docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$api_id" 2>/dev/null || true
+        fi
+        echo "diagnostico: ultimas 40 lineas de compose logs client (sin secretos):"
+        compose logs --no-color client 2>/dev/null | sed -E '/PASSWORD|Jwt__Key|Key=/Id' | tail -n 40 || true
+    } >&2
     echo "✗ $3 (ultimo: $codigo / $cuerpo)" >&2; return 1
 }
 
@@ -276,13 +290,15 @@ echo "✓ GET /api/health = Healthy/200 con todo activo"
 # ---------------------------------------------------------------------------
 echo "-> Deteniendo Mongo..."
 compose stop mongo
-compose restart api client > /dev/null 2>&1 || true
-    esperar_api_healthy || exit 1
-    # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
-    # publicado cambia, así que se redescubre la URL.
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
-    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
-        URL="http://127.0.0.1:$PUERTO"
+compose restart api > /dev/null 2>&1 || true
+esperar_api_healthy || exit 1
+compose restart client > /dev/null 2>&1 || true
+esperar_estado client '^running healthy$' "el cliente no volvio a running healthy" || exit 1
+# El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
+# publicado cambia, así que se redescubre la URL.
+PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
+    URL="http://127.0.0.1:$PUERTO"
         echo "   cliente en $URL"
     fi
 esperar_salud 200 Degraded "Mongo caido no produjo Degraded/200" || exit 1
@@ -298,13 +314,15 @@ echo "✓ Mongo restaurado -> Healthy/200"
 # ---------------------------------------------------------------------------
 echo "-> Deteniendo Redis..."
 compose stop redis
-compose restart api client > /dev/null 2>&1 || true
-    esperar_api_healthy || exit 1
-    # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
-    # publicado cambia, así que se redescubre la URL.
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
-    if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
-        URL="http://127.0.0.1:$PUERTO"
+compose restart api > /dev/null 2>&1 || true
+esperar_api_healthy || exit 1
+compose restart client > /dev/null 2>&1 || true
+esperar_estado client '^running healthy$' "el cliente no volvio a running healthy" || exit 1
+# El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
+# publicado cambia, así que se redescubre la URL.
+PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
+    URL="http://127.0.0.1:$PUERTO"
         echo "   cliente en $URL"
     fi
 esperar_salud 200 Degraded "Redis caido no produjo Degraded/200" || exit 1

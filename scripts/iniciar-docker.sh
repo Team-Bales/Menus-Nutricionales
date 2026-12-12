@@ -27,16 +27,7 @@ aleatorio_docker() {
     docker run --rm "$IMAGEN_ALEATORIA" sh -c 'LC_ALL=C tr -dc "A-Za-z0-9" < /dev/urandom | head -c 32; echo'
 }
 
-# Estado del contenedor del servicio (estado, salud y codigo de salida), vacio si no existe.
-estado_servicio() {
-    local id
-    id="$(docker compose ps -aq "$1" 2>/dev/null | head -1 || true)"
-    [[ -z "$id" ]] && return 0
-    docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}{{if eq .State.Status "exited"}} Exited ({{.State.ExitCode}}){{end}}' "$id" 2>/dev/null || true
-}
-
-# Si ya hay .env, no se toca: ni se lee, ni se repara, ni se cambia, ni se
-# sobrescribe; se levanta el stack directamente sobre el existente.
+source "$(dirname "$0")/estado-servicio.sh"
 if [[ -f .env ]]; then
     echo ".env ya existe: no se regenera; se levanta el stack sobre el existente."
     docker compose up --build -d
@@ -109,10 +100,10 @@ for svc in api client; do
     estado=""
     for i in $(seq 1 60); do
         estado="$(estado_servicio "$svc")"
-        if echo "$estado" | grep -q healthy; then break; fi
+        if echo "$estado" | grep -qE '^running healthy\$'; then break; fi
         sleep 2
     done
-    if ! echo "$estado" | grep -q healthy; then
+    if ! echo "$estado" | grep -qE '^running healthy\$'; then
         echo "El servicio $svc no llego a healthy: $estado" >&2
         exit 1
     fi

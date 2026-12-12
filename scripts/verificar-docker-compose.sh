@@ -28,6 +28,7 @@ RAIZ="$(pwd)"
 # Copia temporal del arbol probado (estado de trabajo, sin .env ni .git).
 COPIA="$(mktemp -d)"
 LOGS="$(mktemp -d)"
+trap limpiar EXIT
 tar cf - \
     --exclude='.env' --exclude='.git' --exclude='bin' --exclude='obj' \
     --exclude='TestResults' --exclude='coverage' --exclude='.venv' \
@@ -49,17 +50,10 @@ limpiar() {
     rm -rf "$COPIA" "$LOGS"
     [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
 }
-trap limpiar EXIT
 
 compose() { (cd "$COPIA" && docker compose -p "$PROJECT_NAME" "$@"); }
 
-# Devuelve el estado del contenedor del servicio (estado, salud y codigo de salida), vacio si no existe.
-estado_servicio() {
-    local id
-    id="$(compose ps -aq "$1" 2>/dev/null | head -1 || true)"
-    [[ -z "$id" ]] && return 0
-    docker inspect --format '{{.State.Status}}{{if .State.Health}} {{.State.Health.Status}}{{end}}{{if eq .State.Status "exited"}} Exited ({{.State.ExitCode}}){{end}}' "$id" 2>/dev/null || true
-}
+source "$(dirname "$0")/estado-servicio.sh"
 
 esperar_estado() {
     # $1 servicio, $2 patron que debe contener el estado, $3 mensaje de error.

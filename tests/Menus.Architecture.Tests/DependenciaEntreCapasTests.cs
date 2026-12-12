@@ -79,9 +79,21 @@ public sealed class DependenciaEntreCapasTests
     }
 
     [Fact]
+    public void La_infraestructura_solo_declara_referencias_a_dominio_y_aplicacion()
+    {
+        Assert.Equal([Capas.Domain, Capas.Application], Capas.ProyectosReferenciados(Capas.Infrastructure));
+    }
+
+    [Fact]
     public void La_api_no_usa_el_cliente()
     {
         Assert.Empty(Capas.Infracciones(Capas.EnsambladosUsados(Capas.Api), [Capas.Client]));
+    }
+
+    [Fact]
+    public void La_api_solo_declara_referencias_a_aplicacion_e_infraestructura()
+    {
+        Assert.Equal([Capas.Application, Capas.Infrastructure], Capas.ProyectosReferenciados(Capas.Api));
     }
 
     // ---- El detector mismo ----

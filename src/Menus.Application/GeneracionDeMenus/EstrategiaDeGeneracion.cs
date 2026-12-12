@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 namespace Menus.Application.GeneracionDeMenus;
 
 /// <summary>Criterio con el que se eligen los ítems de un menú generado automáticamente (#540).</summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum EstrategiaDeGeneracion
 {
     /// <summary>Al azar dentro de cada tipo de preparación (la estrategia por defecto).</summary>

@@ -32,9 +32,13 @@ RUN dotnet ef migrations bundle \
 ENTRYPOINT ["/app/bundle"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# El UID del usuario `app` del image base no se propaga entre stages; se
+# redeclara aquí para poder referenciarlo en USER.
+ARG APP_UID=1654
 # Cliente HTTP mínimo para el healthcheck de la API (curl).
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .
 EXPOSE 8080
+USER $APP_UID
 ENTRYPOINT ["dotnet", "Menus.Api.dll"]

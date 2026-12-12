@@ -4,7 +4,7 @@
 # Ejecuta TODO en una copia temporal del arbol de trabajo (que nunca contiene el
 # .env del desarrollo), con COMPOSE_PROJECT_NAME exclusivo, puerto publicado 0
 # para el cliente y una subred privada no usada. La URL del cliente se descubre
-# con `docker compose port client 80`. La limpieza solo hace
+# con `docker compose port client 8080`. La limpieza solo hace
 # `down -v --remove-orphans` sobre ese proyecto y borra la copia temporal.
 #
 # Comprueba:
@@ -174,8 +174,8 @@ for nombre, svc in servicios.items():
     puertos = svc.get("ports") or []
     if nombre == "client":
         targets = [p.get("target") for p in puertos]
-        if targets != [80]:
-            fallos.append(f"client publica targets {targets}, se esperaba [80]")
+        if targets != [8080]:
+            fallos.append(f"client publica targets {targets}, se esperaba [8080]")
     elif puertos:
         fallos.append(f"{nombre} publica puertos hacia fuera: {puertos}")
 # Healthchecks: sin secretos literales, solo referencias $$VAR.
@@ -230,6 +230,19 @@ done
 echo "✓ los cinco servicios largos estan healthy"
 
 # ---------------------------------------------------------------------------
+# 4b. api y client deben correr como usuario no-root (uid != 0).
+# ---------------------------------------------------------------------------
+echo "-> Verificando uid no-root de api y client..."
+for svc in api client; do
+    uid="$(compose exec -T "$svc" id -u 2>/dev/null | tr -d '\r' || true)"
+    if [[ -z "$uid" || "$uid" == "0" ]]; then
+        echo "✗ $svc corre como root (uid: ${uid:-desconocido})" >&2
+        exit 1
+    fi
+    echo "✓ $svc corre con uid=$uid"
+done
+
+# ---------------------------------------------------------------------------
 # 5. Segunda ejecucion idempotente del migrator.
 # ---------------------------------------------------------------------------
 echo "-> Segunda ejecucion idempotente del migrator..."
@@ -244,7 +257,7 @@ echo "✓ migrator segunda ejecucion idempotente (exited 0)"
 # ---------------------------------------------------------------------------
 echo "-> Descubriendo puerto publicado del cliente..."
 for i in $(seq 1 30); do
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    PUERTO="$(compose port client 8080 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
     if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then break; fi
     sleep 2
 done
@@ -296,7 +309,7 @@ compose restart client > /dev/null 2>&1 || true
 esperar_estado client '^running healthy$' "el cliente no volvio a running healthy" || exit 1
 # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
 # publicado cambia, así que se redescubre la URL.
-PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+PUERTO="$(compose port client 8080 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
 if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
     URL="http://127.0.0.1:$PUERTO"
     echo "   cliente en $URL"
@@ -320,12 +333,16 @@ compose restart client > /dev/null 2>&1 || true
 esperar_estado client '^running healthy$' "el cliente no volvio a running healthy" || exit 1
 # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
 # publicado cambia, así que se redescubre la URL.
-PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+PUERTO="$(compose port client 8080 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
 if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
     URL="http://127.0.0.1:$PUERTO"
     echo "   cliente en $URL"
 fi
-esperar_salud 200 Degraded "Redis caido no produjo Degraded/200" || exit 1
+if ! esperar_salud 200 Degraded "Redis caido no produjo Degraded/200"; then
+    echo "--- docker compose logs api (ultimas 80 lineas) ---" >&2
+    compose logs --tail 80 api >&2 || true
+    exit 1
+fi
 echo "✓ Redis caido -> Degraded/200"
 echo "-> Restaurando Redis..."
 compose start redis

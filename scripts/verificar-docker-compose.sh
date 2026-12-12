@@ -28,6 +28,16 @@ RAIZ="$(pwd)"
 # Copia temporal del arbol probado (estado de trabajo, sin .env ni .git).
 COPIA="$(mktemp -d)"
 LOGS="$(mktemp -d)"
+DIR_WRAPPER=""
+
+limpiar() {
+    [[ -n "$COPIA" ]] && (
+        cd "$COPIA" 2>/dev/null && docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1
+    ) || true
+    rm -rf "$COPIA" "$LOGS"
+    [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
+}
+
 trap limpiar EXIT
 tar cf - \
     --exclude='.env' --exclude='.git' --exclude='bin' --exclude='obj' \
@@ -41,15 +51,6 @@ export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 export CLIENT_PORT=0
 export PROXY_SUBNET=172.29.0.0/24
 
-DIR_WRAPPER=""
-
-limpiar() {
-    [[ -n "$COPIA" ]] && (
-        cd "$COPIA" 2>/dev/null && docker compose -p "$PROJECT_NAME" down -v --remove-orphans > /dev/null 2>&1
-    ) || true
-    rm -rf "$COPIA" "$LOGS"
-    [[ -n "$DIR_WRAPPER" ]] && rm -rf "$DIR_WRAPPER"
-}
 
 compose() { (cd "$COPIA" && docker compose -p "$PROJECT_NAME" "$@"); }
 
@@ -299,8 +300,8 @@ esperar_estado client '^running healthy$' "el cliente no volvio a running health
 PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
 if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
     URL="http://127.0.0.1:$PUERTO"
-        echo "   cliente en $URL"
-    fi
+    echo "   cliente en $URL"
+fi
 esperar_salud 200 Degraded "Mongo caido no produjo Degraded/200" || exit 1
 echo "✓ Mongo caido -> Degraded/200"
 echo "-> Restaurando Mongo..."
@@ -323,8 +324,8 @@ esperar_estado client '^running healthy$' "el cliente no volvio a running health
 PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
 if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
     URL="http://127.0.0.1:$PUERTO"
-        echo "   cliente en $URL"
-    fi
+    echo "   cliente en $URL"
+fi
 esperar_salud 200 Degraded "Redis caido no produjo Degraded/200" || exit 1
 echo "✓ Redis caido -> Degraded/200"
 echo "-> Restaurando Redis..."

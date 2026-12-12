@@ -24,6 +24,16 @@ internal static class ReglasDeComunicado
             .WithMessage("El destinatario debe ser Todos, Personal o Pacientes.");
 }
 
+/// <summary>Forma de la entrada de <see cref="ListarComunicadosQuery"/> (ADR-010, §3).</summary>
+internal sealed class ListarComunicadosValidator : AbstractValidator<ListarComunicadosQuery>
+{
+    public ListarComunicadosValidator()
+    {
+        // nulo = sin límite; cero o negativo no es un "número de recientes" válido.
+        RuleFor(q => q.Recientes).GreaterThan(0).WithMessage("Recientes tiene que ser mayor que cero.");
+    }
+}
+
 internal sealed class PublicarComunicadoValidator : AbstractValidator<PublicarComunicadoCommand>
 {
     public PublicarComunicadoValidator()

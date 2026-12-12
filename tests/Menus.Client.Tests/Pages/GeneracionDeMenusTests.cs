@@ -502,7 +502,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var menus = menusApi ?? new MenusApiFalsa();
         var catalogoApi = catalogo ?? new CatalogoApiFalsa();
         Services.AddSingleton<IMenusApi>(menus);
-        Services.AddSingleton<ICatalogoApi>(catalogoApi);
+        Services.AgregarCatalogo(catalogoApi);
         Services.AddSingleton<IAdministracionApi>(administracion ?? new AdministracionApiFalsa());
         return (menus, catalogoApi);
     }

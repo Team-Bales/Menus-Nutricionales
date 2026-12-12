@@ -16,7 +16,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
 
@@ -30,7 +30,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa { Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, []) };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Autorizar dieta", cut.Markup));
 
@@ -44,7 +44,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void Autorizar_sin_dieta_muestra_la_validacion()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup));
 
@@ -62,7 +62,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     {
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Designar jefe", cut.Markup));
 
@@ -75,7 +75,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void El_admin_ve_el_enlace_para_editar()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Editar", cut.Markup));
 
@@ -88,7 +88,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
     public void Volver_navega_al_listado()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
         cut.WaitForAssertion(() => Assert.Contains("Volver a nutricionistas", cut.Markup));
@@ -104,7 +104,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
             Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
         };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
 
@@ -116,10 +116,103 @@ public sealed class DetalleNutricionistaTests : BunitContext
     }
 
     [Fact]
+    public void Retirar_jefatura_pide_confirmacion_y_recarga_el_detalle()
+    {
+        var api = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+        };
+        Services.AddSingleton<IAdministracionApi>(api);
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Retirar jefatura", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
+        cut.WaitForAssertion(() => Assert.Contains("sus validaciones anteriores se conservarán", cut.Markup));
+        cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(AdministracionApiFalsa.NutricionistaId, api.UltimoJefeRetirado);
+            Assert.DoesNotContain("Jefe de nutrición", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public async Task Un_doble_clic_al_retirar_jefatura_solo_envia_una_solicitud()
+    {
+        var pausa = new TaskCompletionSource();
+        var api = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+            PausaAlRetirarJefe = pausa,
+        };
+        Services.AddSingleton<IAdministracionApi>(api);
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Retirar jefatura", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
+        var confirmar = cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura");
+        confirmar.Click();
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura").HasAttribute("disabled")));
+
+        await cut.InvokeAsync(() => confirmar.TriggerEventAsync("onclick", new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
+        Assert.Equal(1, api.RetirosDeJefatura);
+
+        pausa.SetResult();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Jefe de nutrición", cut.Markup));
+        Assert.Equal(1, api.RetirosDeJefatura);
+    }
+
+    [Fact]
+    public void Cancelar_retiro_de_jefatura_conserva_el_cargo_y_no_llama_a_la_api()
+    {
+        var api = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+        };
+        Services.AddSingleton<IAdministracionApi>(api);
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Retirar jefatura", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
+        cut.FindAll("button").Single(b => b.TextContent == "No, conservarla").Click();
+
+        Assert.Null(api.UltimoJefeRetirado);
+        Assert.Contains("Jefe de nutrición", cut.Markup);
+        Assert.DoesNotContain("Sí, retirar jefatura", cut.Markup);
+    }
+
+    [Fact]
+    public void Error_al_retirar_jefatura_se_muestra_y_permite_reintentar()
+    {
+        var api = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, []),
+            ErrorAlRetirarJefe = ErrorDePrueba.Conflicto("No se pudo retirar la jefatura."),
+        };
+        Services.AddSingleton<IAdministracionApi>(api);
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
+        var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
+        cut.WaitForAssertion(() => Assert.Contains("Retirar jefatura", cut.Markup));
+
+        cut.FindAll("button").Single(b => b.TextContent == "Retirar jefatura").Click();
+        cut.FindAll("button").Single(b => b.TextContent == "Sí, retirar jefatura").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("No se pudo retirar la jefatura.", cut.Markup);
+            Assert.Contains("Sí, retirar jefatura", cut.Markup);
+        });
+    }
+
+    [Fact]
     public void Error_al_cargar_se_muestra_de_forma_legible()
     {
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa { Error = ErrorDePrueba.Conflicto("No se pudo cargar el nutricionista.") });
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
 
@@ -134,7 +227,7 @@ public sealed class DetalleNutricionistaTests : BunitContext
             Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", Guid.NewGuid(), false, [new(Guid.NewGuid())]),
         };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<DetalleNutricionista>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.NutricionistaId));
 

@@ -64,6 +64,10 @@ public sealed class AdministracionApi(HttpClient http) : IAdministracionApi
         => EnviarSinContenidoAsync(HttpMethod.Post, $"api/nutricionistas/{nutricionistaId}/rol-jefe", null, ct);
 
     /// <inheritdoc />
+    public Task RetirarRolJefeAsync(Guid nutricionistaId, CancellationToken ct = default)
+        => EnviarSinContenidoAsync(HttpMethod.Delete, $"api/nutricionistas/{nutricionistaId}/rol-jefe", null, ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<Sala>> ListarSalasAsync(CancellationToken ct = default)
         => ObtenerListaAsync<Sala>("api/salas", ct);
 

@@ -8,8 +8,7 @@
 @using System.Security.Claims
 @attribute [Authorize(Roles = RolesDeUsuario.Personal)]
 @inject IReportesApi Api
-@inject ICatalogoApi Catalogo
-@inject IMenusApi Menus
+@inject IDietasApi Dietas
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
 
@@ -50,7 +49,7 @@
                 <select id="menu" class="form-select" @bind="_menuId" @bind:after="CargarAsync">
                     @foreach (var menu in _menus)
                     {
-                        <option value="@menu.Id">@EtiquetaDeMenu(menu)</option>
+                        <option value="@menu.MenuId">@EtiquetaDeMenu(menu)</option>
                     }
                 </select>
             </div>
@@ -146,7 +145,7 @@ else if (_filas is not null)
 
 @code {
     private IReadOnlyList<Dieta> _dietas = [];
-    private IReadOnlyList<MenuResumen> _menus = [];
+    private IReadOnlyList<MenuConConsumos> _menus = [];
     private IReadOnlyList<DesempenoItem>? _filas;
     private IReadOnlyList<BarraDeGrafico> _barras = [];
     private IReadOnlyList<TasaDeNivel> _porNivel = [];
@@ -164,7 +163,7 @@ else if (_filas is not null)
         var hayDietas = false;
         try
         {
-            var todas = await Catalogo.ListarTodasLasDietasAsync();
+            var todas = await Dietas.ListarTodasLasDietasAsync();
             hayDietas = todas.Count > 0;
             _dietas = usuario.IsInRole(RolesDeUsuario.Admin) ? todas : await SoloLasAutorizadasAsync(usuario, todas);
         }
@@ -216,8 +215,12 @@ else if (_filas is not null)
         _sinConsumos = 0;
         try
         {
-            _menus = await TodasLasPaginas.JuntarAsync((pagina, tamano) => Menus.ListarPorDietaAsync(dietaId, pagina, tamano));
-            _menuId = _menus.Count == 0 ? null : _menus[0].Id;
+            _menus = await Api.MenusConConsumosPorDietaAsync(dietaId);
+            // #548: el más reciente suele no tener consumos y el reporte saldría vacío; se preselecciona el más
+            // reciente con consumos y, si ninguno tiene, el más reciente (la lista llega de más reciente a más antiguo).
+            _menuId = _menus.Count == 0
+                ? null
+                : _menus.FirstOrDefault(m => m.CantidadDeConsumos > 0)?.MenuId ?? _menus[0].MenuId;
         }
         catch (ApiException ex)
         {
@@ -291,6 +294,13 @@ else if (_filas is not null)
         return CargarAsync();
     }
 
-    private static string EtiquetaDeMenu(MenuResumen menu)
-        => $"Menú del {menu.FechaCreacion:dd/MM/yyyy HH:mm} ({menu.Estado})";
+    private static string EtiquetaDeMenu(MenuConConsumos menu)
+    {
+        var etiqueta = $"Menú del {menu.FechaCreacion:dd/MM/yyyy HH:mm} ({menu.Estado})";
+        if (menu.CantidadDeConsumos == 0)
+        {
+            etiqueta += " (sin consumos)";
+        }
+        return etiqueta;
+    }
 }

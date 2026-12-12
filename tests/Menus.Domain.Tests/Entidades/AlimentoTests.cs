@@ -10,6 +10,24 @@ public sealed class AlimentoTests
     private readonly Guid _nutricionistaId = Guid.NewGuid();
 
     [Fact]
+    public void Constructor_normaliza_tabuladores_y_saltos_de_linea_como_espacios()
+    {
+        var alimento = new Alimento(Guid.NewGuid(), "\tArroz\r\n  blanco\t", _grupoId, TipoPreparacion.Postre.Id, NivelCalorico.Bajo.Id, _nutricionistaId);
+
+        Assert.Equal("Arroz blanco", alimento.Nombre);
+    }
+
+    [Fact]
+    public void Constructor_no_colapsa_espacios_no_ascii_que_la_base_no_reconoce()
+    {
+        // La migración y el CHECK solo tratan como espacio el ASCII; el espacio no separable (U+00A0) se deja tal cual,
+        // para que lo que se guarda coincida con lo que la base comprueba.
+        var alimento = new Alimento(Guid.NewGuid(), "Arroz\u00A0blanco", _grupoId, TipoPreparacion.Postre.Id, NivelCalorico.Bajo.Id, _nutricionistaId);
+
+        Assert.Equal("Arroz\u00A0blanco", alimento.Nombre);
+    }
+
+    [Fact]
     public void Constructor_ValidArgs_SetsProperties()
     {
         var id = Guid.NewGuid();
@@ -31,6 +49,16 @@ public sealed class AlimentoTests
     public void Constructor_NombreVacio_LanzaDatoInvalidoException(string nombre)
     {
         Assert.Throws<DatoInvalidoException>(() => new Alimento(Guid.NewGuid(), nombre, _grupoId, TipoPreparacion.Entrante.Id, NivelCalorico.Medio.Id, _nutricionistaId));
+    }
+
+    [Theory]
+    [InlineData("  Arroz   blanco  ", "Arroz blanco")]
+    [InlineData("Arroz\tblanco\n", "Arroz blanco")]
+    public void Constructor_Normaliza_ElNombre_Sin_Espacios_Sobrantes(string nombre, string esperado)
+    {
+        var alimento = new Alimento(Guid.NewGuid(), nombre, _grupoId, TipoPreparacion.Entrante.Id, NivelCalorico.Medio.Id, _nutricionistaId);
+
+        Assert.Equal(esperado, alimento.Nombre);
     }
 
     [Fact]

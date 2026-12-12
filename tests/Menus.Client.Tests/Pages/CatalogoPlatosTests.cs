@@ -28,7 +28,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Filtrar_pide_la_pagina_con_los_filtros_elegidos()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -48,7 +48,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Limpiar_filtros_los_resetea_y_recarga_la_primera_pagina()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -70,7 +70,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Paginacion_anterior_y_siguiente_cambian_de_pagina()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -91,7 +91,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Un_error_al_cargar_los_nomencladores_no_impide_ver_la_pagina_de_platos()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarNomencladores = ErrorDePrueba.Conflicto("No se pudieron cargar los nomencladores.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
 
@@ -101,7 +101,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     [Fact]
     public void Nuevo_detalle_y_editar_navegan_a_las_rutas_correctas()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = Render<CatalogoPlatos>();
@@ -125,7 +125,7 @@ public sealed class CatalogoPlatosTests : BunitContext
         api.Platos = [.. Enumerable.Range(1, 21).Select(i => new Plato(
             Guid.NewGuid(), $"Plato {i}", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo,
             CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor, 1))];
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Plato 1", cut.Markup));
@@ -155,7 +155,7 @@ public sealed class CatalogoPlatosTests : BunitContext
         // En una página larga, un aviso arriba quedaría fuera de la vista de quien pulsó en las últimas filas.
         var api = new CatalogoApiFalsa();
         api.Platos.Add(new(Guid.NewGuid(), "Sopa", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, CatalogoApiFalsa.Descriptor, 1));
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Sopa", cut.Markup));
@@ -174,7 +174,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     {
         // El botón se deshabilita, pero un segundo clic puede llegar antes de que el navegador lo repinte.
         var api = new CatalogoApiFalsa { PausaAlEliminar = new TaskCompletionSource() };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -193,7 +193,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Eliminar_pide_confirmacion_y_solo_borra_al_confirmar()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -213,12 +213,22 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Conservarlo_cierra_la_confirmacion_sin_borrar()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
 
         cut.Find("button.btn-outline-danger").Click();
+
+        // La confirmación se renderiza tras el clic; se espera a que esté visible
+        // (estado observable) antes de buscar el botón "No, conservarlo".
+        cut.WaitForAssertion(() =>
+        {
+            var confirmar = cut.Find("#confirmar-eliminar");
+            Assert.Contains("¿Eliminar el plato «Avena con leche»?", confirmar.TextContent);
+            Assert.Contains(cut.FindAll("#confirmar-eliminar button"), b => b.TextContent.Trim() == "No, conservarlo");
+        });
+
         Boton(cut, "No, conservarlo").Click();
 
         Assert.Empty(cut.FindAll("#confirmar-eliminar"));
@@ -231,7 +241,7 @@ public sealed class CatalogoPlatosTests : BunitContext
         // RS-02 (ADR-012): la API rechaza editar o eliminar un plato ajeno, así que no se ofrece.
         var api = new CatalogoApiFalsa();
         api.Platos.Add(new(Guid.NewGuid(), "Sopa", CatalogoApiFalsa.Grupo, CatalogoApiFalsa.Tipo, CatalogoApiFalsa.Nivel, Guid.NewGuid(), 1));
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Sopa", cut.Markup));
@@ -247,7 +257,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_eliminar()
     {
         var api = new CatalogoApiFalsa { ErrorAlEliminar = ErrorDePrueba.Conflicto("El plato está asignado a un menú.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
@@ -263,7 +273,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Muestra_el_error_de_la_api_si_falla_al_cargar_los_platos()
     {
         var api = new CatalogoApiFalsa { ErrorAlCargarPlato = ErrorDePrueba.Conflicto("No se pudieron cargar los platos.") };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
 
@@ -274,7 +284,7 @@ public sealed class CatalogoPlatosTests : BunitContext
     public void Sin_resultados_muestra_la_fila_vacia()
     {
         var api = new CatalogoApiFalsa { Platos = [] };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<CatalogoPlatos>();
 

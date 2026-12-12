@@ -485,6 +485,9 @@ public sealed class IAEndpointsIntegracionTests
         public Task<IReadOnlyList<Guid>> GetGruposProhibidosAsync(Guid dietaId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Guid>>([]);
 
+        public Task<IReadOnlyList<string>> ListarNombresQueExigenGrupoConRestriccionAsync(Guid restriccionId, Guid grupoId, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<string>>([]);
+
         public Task AddAsync(Dieta entidad, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task UpdateAsync(Dieta entidad, CancellationToken ct = default) => Task.CompletedTask;

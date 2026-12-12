@@ -2,6 +2,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Menus.Client.Layout;
 using Menus.Client.Services;
+using Menus.Client.Tests.Inicio;
 using Menus.Client.Tests.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,9 @@ namespace Menus.Client.Tests.Layout;
 /// <summary>Pruebas de <see cref="MainLayout"/>: envuelve el contenido con el menú de navegación.</summary>
 public sealed class MainLayoutTests : BunitContext
 {
+    /// <summary>La barra superior lleva la campana de pendientes (#512): hace falta su cola.</summary>
+    public MainLayoutTests() => ServiciosDePendientes.Registrar(Services);
+
     [Fact]
     public void Muestra_el_menu_y_el_contenido_de_la_pagina()
     {
@@ -28,6 +32,20 @@ public sealed class MainLayoutTests : BunitContext
         Assert.DoesNotContain("Gestión nutricional", cut.Markup);
         Assert.DoesNotContain(">MU<", cut.Markup);
         Assert.NotNull(cut.Find(".topbar-user .avatar .icon"));
+    }
+
+    [Theory]
+    [InlineData("Admin", "perfil")]
+    [InlineData("Paciente", "mi-perfil")]
+    public void El_enlace_de_mi_cuenta_depende_del_rol(string rol, string destino)
+    {
+        Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
+        AddAuthorization().SetAuthorized("usuario@centro.test").SetRoles(rol);
+        RenderFragment body = builder => builder.AddMarkupContent(0, "<p>Contenido</p>");
+
+        var cut = Render<MainLayout>(ps => ps.Add(p => p.Body, body));
+
+        Assert.Equal(destino, cut.Find(".topbar-user").GetAttribute("href"));
     }
 
     /// <summary>La barra superior debe mostrar la sección que corresponda a la ruta actual.</summary>

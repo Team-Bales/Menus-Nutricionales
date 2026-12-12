@@ -82,6 +82,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | ✓ | ✓ | ✓ | ✓ | Anónimo |
+| `GET /api/health` | ✓ | ✓ | ✓ | ✓ | Anónimo |
 | `POST /api/auth/registro/nutricionista` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/auth/registro/paciente` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/auth/perfil` | — | ✓ | ✓ | ✓ | Autenticado |
@@ -91,10 +92,20 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `GET /api/inicio/resumen` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/inicio/pendientes` | — | ✓ | ✓ | ✓ | Autenticado |
 
-Cualquier usuario con sesión lo pide, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
+El **resumen** lo pide cualquier usuario con sesión, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
 El Nutricionista, las de las dietas en las que está autorizado (RF-07); el jefe de nutrición suma los menús por
 dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 403.
+
+Los **pendientes** también los pide cualquier usuario con sesión, y cada rol recibe solo los suyos (#512). El Nutricionista, las
+revalorizaciones que le pidieron y las valoraciones nuevas de las dietas en las que está autorizado (RF-07); el jefe de
+nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin no tiene cola. Un
+rol desconocido recibe 403.
+
+> «Jefe de nutrición» es `Nutricionista.EsJefe = verdadero` (RD-18, informe §2.1): es el permiso de revisión de RS-03,
+> no un rol ni un permiso aparte. La autorización por dieta (RF-07) delimita **qué** menús puede dictaminar; `EsJefe`
+> decide **si** puede dictaminarlos. Lo aplican igual `ValidarMenuHandler` y `PendientesDeNutricionista` (#512, ADR-021).
 
 ### Alimentos
 
@@ -257,6 +268,7 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 | `POST /api/nutricionistas/{id}/dietas` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nutricionistas/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
 
 > `GET /api/nutricionistas/{id}`: cualquier autenticado llega, pero el caso de uso devuelve 403 si no es
 > Admin ni el propio nutricionista (`ObtenerNutricionistaHandler`).
@@ -313,12 +325,13 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 | `GET /api/reportes/alimentos-mas-usados` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/dictamenes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/desempeno-menu` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `GET /api/reportes/desempeno-menu/menus` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/comparacion-dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/correlacion-nutricional` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 
 > Los reportes son de solo lectura y no modifican estado; su acceso se restringe a roles con visión analítica (Nutricionista/Admin).
 >
-> RF-07 (#410) también se aplica a `menus-automaticos`, `alimentos-mas-usados`, `desempeno-menu` y `comparacion-dietas`: un
+> RF-07 (#410) también se aplica a `menus-automaticos`, `alimentos-mas-usados`, `desempeno-menu`, `desempeno-menu/menus` y `comparacion-dietas`: un
 > nutricionista solo consulta las dietas que atiende, la existencia del recurso se comprueba primero (404 antes que 403),
 > y el Admin sigue viendo todo. `dictamenes` (C3, por revisor) y `correlacion-nutricional` (C6, transversal) no lo
 > exigen: `dictamenes` se deja a decisión del revisor y `correlacion-nutricional` cruza todas las dietas por diseño.
@@ -331,7 +344,8 @@ Algunas reglas de autorización dependen de los datos y viven en los casos de us
 | Regla | Caso de uso | Descripción |
 |---|---|---|
 | RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. |
-| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. |
+| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe (`EsJefe`). |
+| RS-03 | `PendientesDeNutricionista` | Los menús sin dictamen de las dietas autorizadas solo entran en la cola del inicio si `EsJefe` es verdadero (#512): el mismo permiso de revisión de RS-03, con la autorización por dieta como filtro de alcance. |
 | RS-05 | `ValidarMenuHandler` | Un nutricionista no valida un menú que él mismo creó. |
 | RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. |
 | — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. |

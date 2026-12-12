@@ -56,7 +56,7 @@ public sealed class RedisPingTests
     }
 
     [Fact]
-    public async Task Ping_que_falla_despues_del_plazo_sigue_devolviendo_falso()
+    public async Task Ping_que_falla_despues_del_plazo_no_lanza_no_observado()
     {
         var multiplexer = new Mock<IConnectionMultiplexer>();
         var db = new Mock<IDatabase>();
@@ -69,10 +69,25 @@ public sealed class RedisPingTests
         cts.Cancel();
         var resultado = await comprobacion.PingAsync(cts.Token);
 
-        // El fallo llega cuando el check ya devolvió false: debe quedar observado y no afectar al resultado.
-        ping.SetException(new InvalidOperationException("tardio"));
-        await Task.Delay(50);
-
+        // El fallo llega cuando el check ya devolvio false: debe quedar observado
+        // (Observar lo atrapa) y no disparar UnobservedTaskException tras el GC.
         Assert.False(resultado);
+
+        bool disparo = false;
+        void Handler(object? sender, UnobservedTaskExceptionEventArgs e) => disparo = true;
+        TaskScheduler.UnobservedTaskException += Handler;
+        try
+        {
+            ping.SetException(new InvalidOperationException("tardio"));
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Handler;
+        }
+
+        Assert.False(disparo, "la excepcion tardia quedo sin observar");
     }
 }

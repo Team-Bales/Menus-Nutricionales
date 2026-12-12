@@ -9,6 +9,13 @@ namespace Menus.Infrastructure.Cache;
 /// <summary>Comprueba que Redis esté reachable usando el multiplexer registrado.</summary>
 public sealed class RedisPing(IConnectionMultiplexer multiplexer) : IRedisPing
 {
+    /// <summary>Observa una tarea sin bloquear, absorbiendo su excepcion para evitar TaskScheduler.UnobservedTaskException.</summary>
+    private static async Task Observar(Task t)
+    {
+        try { await t; }
+        catch { }
+    }
+
     /// <inheritdoc/>
     public async Task<bool> PingAsync(CancellationToken ct)
     {
@@ -22,7 +29,7 @@ public sealed class RedisPing(IConnectionMultiplexer multiplexer) : IRedisPing
         if (completada != ping)
         {
             // El ping sigue en curso: si falla más tarde, su excepción queda observada y no se pierde sin tratar.
-            _ = ping.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            _ = Observar(ping);
             return false;
         }
 

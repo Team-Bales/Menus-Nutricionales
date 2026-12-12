@@ -39,4 +39,7 @@ public interface IReportesApi
         OrdenDeReporte rechazos,
         OrdenDeReporte revalorizaciones,
         CancellationToken ct = default);
+
+    /// <summary>Menús de una dieta con su conteo de consumos (<c>GET api/reportes/desempeno-menu/menus</c>).</summary>
+    Task<IReadOnlyList<MenuConConsumos>> MenusConConsumosPorDietaAsync(Guid dietaId, CancellationToken ct = default);
 }

@@ -144,8 +144,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Verificar docker-compose (solo nginx publicado y Redis con contraseña)
+      - name: Smoke test completo del stack Docker (construye, levanta, valida healthchecks y /api/health)
         run: scripts/verificar-docker-compose.sh
-
-      - name: Construir imagen API
-        run: docker build -f src/Menus.Api/Dockerfile -t menus-api:ci .

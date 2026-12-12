@@ -392,7 +392,7 @@ defecto, los de §4; qué tareas tienen camino determinista, §7. El JSON usa la
 
 ### 11.1 `POST /api/ia/consultas`: el nutricionista pide una tarea de IA
 
-- **Autorización:** `Politicas.SoloNutricionista`. Un paciente o el Admin reciben 403; sin token, 401.
+- **Autorización:** `Politicas.SoloNutricionista`. Un paciente o el Admin reciben 403; sin token, 401. Además, un nutricionista solo consulta casos de las dietas en las que está autorizado (RF-07): si no lo está en la dieta del menú de la valoración, 403.
 - **Cuerpo:**
 
 ```json
@@ -430,8 +430,8 @@ defecto, los de §4; qué tareas tienen camino determinista, §7. El JSON usa la
 | Código | Cuándo |
 |---|---|
 | 401 | Sin token |
-| 403 | El rol no es nutricionista |
-| 404 | La valoración no existe |
+| 403 | El rol no es nutricionista, o el nutricionista no está autorizado en la dieta del menú de la valoración (RF-07) |
+| 404 | La valoración no existe, o no existe su menú (el 404 va antes que el 403 de RF-07) |
 | 422 | Entrada inválida (tarea, bloque, pregunta) |
 | 503 | `SugerirAcciones` o `GuionParaPaciente` con la IA apagada, caída o descartada (§7: no hay determinista). El `detail` es un mensaje claro para mostrar al nutricionista, p. ej. «La IA no está disponible ahora». `ExplicarAnalisis` **no** da 503: cae al determinista y responde 200 con `generadoPorIA: false` |
 

@@ -1,6 +1,6 @@
 # ADR-018: Confección manual de menús: la compatibilidad se advierte, no se bloquea
 
-**Estado:** Propuesto (pendiente de confirmación del equipo, ver «Decisión abierta»)
+**Estado:** Aceptado (confirmado por el equipo el 2026-12-09)
 **Fecha:** 2026-12-03 (#393)
 
 ## Contexto
@@ -14,15 +14,15 @@ RF-11 pide que el nutricionista arme un menú eligiendo los ítems a mano y, si 
 3. El vínculo con el menú rechazado se registra **en el mismo manejador** con `Menu.RegistrarComoReemplazo` y un único `CommitAsync` (RS-17/18/19, RK-15), sin despachar `RegistrarReemplazoHandler`: así el menú y su vínculo se crean o fallan juntos.
 4. Los parámetros automáticos (`CantidadTotalAlimentos`, distribución, cobertura de grupos) se **derivan de los ítems elegidos**; el cliente no los envía.
 
-## Decisión abierta
+## Decisión sobre bloquear
 
-El issue pide ítems compatibles; aquí solo se advierte. Si el equipo decide **bloquear** (409/422) los ítems de grupos prohibidos, el cambio es local: el manejador pasa a rechazar cuando el evaluador devuelva advertencias de grupo prohibido (las de ficha o de restricciones seguirían siendo informativas). Mientras no se confirme, rige lo descrito arriba.
+El issue pide ítems compatibles; aquí solo se advierte. El equipo confirmó que **no se bloquea**. Si más adelante decide **bloquear** (409/422) los ítems de grupos prohibidos, el cambio es local: el manejador pasa a rechazar cuando el evaluador devuelva advertencias de grupo prohibido (las de ficha o de restricciones seguirían siendo informativas). Mientras no cambie esa decisión, rige lo descrito arriba.
 
 ## Alternativas consideradas
 
 | Alternativa | Razón de descarte |
 |---|---|
-| Bloquear la creación si hay un ítem de grupo prohibido | El informe §4.5 no lo impone y el dictamen RF-12 existe para eso; queda como decisión abierta para el equipo |
+| Bloquear la creación si hay un ítem de grupo prohibido | El informe §4.5 no lo impone y el dictamen RF-12 existe para eso; el equipo lo descartó al confirmar este ADR |
 | Inventar un mapa restricción→alérgeno en #393 | §4.5 lo define como configuración; inventarlo aquí daría falsas garantías clínicas |
 | Reutilizar `RegistrarReemplazoHandler` tras crear el menú | Dos transacciones: podría quedar un menú creado sin vínculo |
 

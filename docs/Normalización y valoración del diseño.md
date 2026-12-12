@@ -371,7 +371,7 @@ Observaciones:
 
 - **`Revalorización` se mantiene con `PacienteId` como redundancia controlada** (opción A del §2.3). Se declara como la única excepción a la 3FN, con R7-29 y el trigger asociado como garantía de consistencia.
 - **El estado final de un menú se deriva de su validación más reciente**, la de mayor `FechaValidación` con `Aprobado` verdadero (submodelo #7, §4). No se almacena ninguna columna de estado.
-- **Los identificadores son surrogados y los nombres de las entidades no son únicos**; la unicidad de nombre solo se exige en los nomencladores (R6-16), lo que evita que un cambio de nombre tenga que propagarse.
+- **Los identificadores son surrogados y los nombres de las entidades no son únicos**; la unicidad de nombre solo se exige en los nomencladores (R6-16), salvo el de la sala (#72), que comprueba la aplicación y no la base, lo que evita que un cambio de nombre tenga que propagarse.
 - **La política de borrado es R11-02**: `RESTRICT` en todas las claves foráneas y `CASCADE` solo desde un dueño hacia sus propias filas.
 
 ### 6.2 Puntos abiertos

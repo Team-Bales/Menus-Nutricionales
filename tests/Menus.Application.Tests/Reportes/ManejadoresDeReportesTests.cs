@@ -282,6 +282,71 @@ public sealed class ManejadoresDeReportesTests
         Assert.Equal("DietaA", resultado.Correlaciones[0].Dieta);
         Assert.Equal("DietaB", resultado.Correlaciones[1].Dieta);
     }
+
+    // ---- Menús de una dieta con su número de consumos (#548) ----
+
+    [Fact]
+    public async Task MenusConConsumos_DietaExistente_DevuelveLasFilasDelPuertoConSusConteosYEnSuOrden()
+    {
+        var dieta = _banco.AgregarDieta();
+        var reciente = new MenuConConsumosDto(Guid.NewGuid(), DateTimeOffset.UtcNow, "Pendiente", 0);
+        var antiguo = new MenuConConsumosDto(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(-1), "Final", 5);
+        _consultas.MenusConConsumos = [reciente, antiguo];
+
+        var handler = new ListarMenusConConsumosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo, Identidad());
+        var resultado = await handler.HandleAsync(new ListarMenusConConsumosQuery(dieta.Id), CancellationToken.None);
+
+        // Sin orden pedido se conserva el canónico de la consulta: del más reciente al más antiguo.
+        Assert.Equal([reciente, antiguo], resultado);
+        Assert.Equal(dieta.Id, _consultas.DietaPedida);
+    }
+
+    [Fact]
+    public async Task MenusConConsumos_NutricionistaQueAtiendeLaDieta_LaConsulta()
+    {
+        var dieta = _banco.AgregarDieta();
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(dieta.Id);
+        _consultas.MenusConConsumos = [new MenuConConsumosDto(Guid.NewGuid(), DateTimeOffset.UtcNow, "Final", 5)];
+
+        var handler = new ListarMenusConConsumosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+        var resultado = await handler.HandleAsync(new ListarMenusConConsumosQuery(dieta.Id), CancellationToken.None);
+
+        Assert.Single(resultado);
+    }
+
+    [Fact]
+    public async Task MenusConConsumos_NutricionistaQueNoAtiendeLaDieta_LanzaAccesoDenegadoSinConsultar()
+    {
+        var dieta = _banco.AgregarDieta();
+        var nutricionista = _banco.AgregarNutricionista();
+        nutricionista.AutorizarDieta(OtraDieta); // autorizado en otra dieta, no en esta
+
+        var handler = new ListarMenusConConsumosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, nutricionista.Id));
+
+        var ex = await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.HandleAsync(
+            new ListarMenusConConsumosQuery(dieta.Id), CancellationToken.None));
+
+        Assert.Equal(Menus.Application.GestionDeMenus.AutorizacionPorDieta.Mensaje, ex.Message);
+        Assert.Null(_consultas.DietaPedida);
+    }
+
+    [Fact]
+    public async Task MenusConConsumos_DietaInexistente_LanzaNoEncontradoAntesQueAccesoDenegado()
+    {
+        // RF-07: un nutricionista que no atiende nada recibe 404 si la dieta no existe, no 403.
+        var handler = new ListarMenusConConsumosHandler(_consultas, _banco.DietasRepo, _banco.NutricionistasRepo,
+            Identidad(RolesUsuario.Nutricionista, Guid.NewGuid()));
+        var id = Guid.NewGuid();
+
+        var ex = await Assert.ThrowsAsync<NoEncontradoException>(() => handler.HandleAsync(new ListarMenusConConsumosQuery(id), CancellationToken.None));
+
+        Assert.Equal("dieta", ex.Recurso);
+        Assert.Equal(id, ex.Id);
+        Assert.Null(_consultas.DietaPedida);
+    }
 }
 
 /// <summary>Puerto falso para las consultas informacionales.</summary>
@@ -297,6 +362,7 @@ internal sealed class ConsultasFalsas : IConsultasInformacionales
     public IReadOnlyList<CorrelacionPorDietaDto> Correlaciones { get; set; } = [];
     public IReadOnlyList<ItemMasRechazadoDto> ItemsRechazados { get; set; } = [];
     public IReadOnlyList<RevalorizadoDto> Revalorizaciones { get; set; } = [];
+    public IReadOnlyList<MenuConConsumosDto> MenusConConsumos { get; set; } = [];
 
     public Task<IReadOnlyList<MenuAutomaticoDto>> ConsultarMenusAutomaticosAsync(Guid dietaId, CancellationToken ct = default)
         => Task.FromResult(MenusAutomaticos);
@@ -327,4 +393,13 @@ internal sealed class ConsultasFalsas : IConsultasInformacionales
 
     public Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default)
         => Task.FromResult(Revalorizaciones);
+
+    /// <summary>Dieta con la que se llamó a la consulta de menús con consumos; null si no se llamó.</summary>
+    public Guid? DietaPedida { get; private set; }
+
+    public Task<IReadOnlyList<MenuConConsumosDto>> ConsultarMenusConConsumosAsync(Guid dietaId, CancellationToken ct = default)
+    {
+        DietaPedida = dietaId;
+        return Task.FromResult(MenusConConsumos);
+    }
 }

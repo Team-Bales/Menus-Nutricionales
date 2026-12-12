@@ -19,10 +19,11 @@ using Xunit;
 namespace Menus.Infrastructure.IntegrationTests.Consultas;
 
 /// <summary>
-/// Pruebas de integración de los manejadores C5 (<see cref="CompararDietasHandler"/>) y C6
-/// (<see cref="ObtenerCorrelacionNutricionalHandler"/>) contra PostgreSQL real usando el
+/// Pruebas de integración de los manejadores C5 (<see cref="CompararDietasHandler"/>), C6
+/// (<see cref="ObtenerCorrelacionNutricionalHandler"/>) y de los menús con consumos del reporte de desempeño
+/// (<see cref="ListarMenusConConsumosHandler"/>, #548) contra PostgreSQL real usando el
 /// <see cref="LectorDeConsultasInformacionales"/> real.
-/// Verifican que los handlers ejecutan sus tres consultas secuencialmente sin
+/// Verifican que los handlers ejecutan sus consultas sin
 /// <see cref="InvalidOperationException"/> por uso concurrente del <see cref="MenusDbContext"/>.
 /// </summary>
 [Collection("PostgreSQL")]
@@ -38,6 +39,7 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
     private readonly IIdentidadAutenticada _identidad = new IdentidadFalsa(RolesUsuario.Admin, null);
     private CompararDietasHandler _handlerC5 = null!;
     private ObtenerCorrelacionNutricionalHandler _handlerC6 = null!;
+    private ListarMenusConConsumosHandler _handlerMenusConConsumos = null!;
 
     public ReportesHandlersIntegrationTests(PostgresFixture fixture)
     {
@@ -54,6 +56,7 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
         _dietasRepo = new DietaRepository(_dbContext);
         _handlerC5 = new CompararDietasHandler(_lector, _dietasRepo, _nutricionistas, _identidad);
         _handlerC6 = new ObtenerCorrelacionNutricionalHandler(_lector);
+        _handlerMenusConConsumos = new ListarMenusConConsumosHandler(_lector, _dietasRepo, _nutricionistas, _identidad);
     }
 
     public async Task DisposeAsync() => await _dbContext.DisposeAsync();
@@ -165,6 +168,68 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
     }
 
     // ---------------------------------------------------------------------------------------------------------
+    // Menús de una dieta con su número de consumos (#548)
+    // ---------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task MenusConConsumos_CuentaLosConsumosDeCadaMenuYDaCeroALosQueNoTienen()
+    {
+        // El escenario base deja un menú final con dos consumos (un ítem aceptado y otro rechazado).
+        var (dieta, creador, revisor, menuConsumido) = await EscenarioBaseConMenusAsync("MCC-A");
+        var cereal = await _s.AlimentoConAsync(grupoId: Sembrador.GrupoCerealesId, nivelId: Sembrador.NivelBajo);
+        var sinConsumos = await MenuEnFechaAsync(dieta, creador, DateTime.UtcNow.AddHours(-1), cereal);
+        await _s.ValidarAsync(sinConsumos, revisor, aprobado: true);
+
+        // Un menú de otra dieta con consumos no debe aparecer.
+        var (_, _, _, menuDeOtraDieta) = await EscenarioBaseConMenusAsync("MCC-A2");
+
+        var resultado = await _handlerMenusConConsumos.HandleAsync(new ListarMenusConConsumosQuery(dieta), CancellationToken.None);
+
+        Assert.Equal(2, resultado.Count);
+        Assert.Equal(2, resultado.Single(r => r.MenuId == menuConsumido).CantidadDeConsumos);
+        Assert.Equal(0, resultado.Single(r => r.MenuId == sinConsumos).CantidadDeConsumos);
+        Assert.DoesNotContain(resultado, r => r.MenuId == menuDeOtraDieta);
+    }
+
+    [Fact]
+    public async Task MenusConConsumos_OrdenaDelMasRecienteAlMasAntiguoYDerivaElEstado()
+    {
+        var dieta = await _s.DietaAsync();
+        var creador = await _s.NutricionistaAsync();
+        var revisor = await _s.NutricionistaAsync(esJefe: true);
+        await _s.AutorizarParaDietaAsync(creador, dieta);
+        await _s.AutorizarParaDietaAsync(revisor, dieta);
+        var cereal = await _s.AlimentoConAsync(grupoId: Sembrador.GrupoCerealesId, nivelId: Sembrador.NivelMedioId);
+
+        var ahora = DateTime.UtcNow;
+        var antiguo = await MenuEnFechaAsync(dieta, creador, ahora.AddDays(-3), cereal);
+        var reciente = await MenuEnFechaAsync(dieta, creador, ahora.AddDays(-1), cereal);
+        var intermedio = await MenuEnFechaAsync(dieta, creador, ahora.AddDays(-2), cereal);
+        await _s.ValidarAsync(antiguo, revisor, aprobado: true);
+        await _s.ValidarAsync(intermedio, revisor, aprobado: false, observaciones: "Rechazado en la prueba");
+
+        var resultado = await _handlerMenusConConsumos.HandleAsync(new ListarMenusConConsumosQuery(dieta), CancellationToken.None);
+
+        Assert.Equal([reciente, intermedio, antiguo], resultado.Select(r => r.MenuId));
+        // La fecha de creación llega de la consulta y es la que ordena: estrictamente decreciente.
+        Assert.True(resultado[0].FechaCreacion > resultado[1].FechaCreacion && resultado[1].FechaCreacion > resultado[2].FechaCreacion);
+        Assert.Equal(["Pendiente", "Rechazado", "Final"], resultado.Select(r => r.Estado));
+        Assert.All(resultado, r => Assert.Equal(0, r.CantidadDeConsumos));
+    }
+
+    [Fact]
+    public async Task MenusConConsumos_DietaInexistente_LanzaNoEncontrado()
+    {
+        var dietaInexistente = Guid.NewGuid();
+
+        var ex = await Assert.ThrowsAsync<Menus.Application.Comun.NoEncontradoException>(
+            () => _handlerMenusConConsumos.HandleAsync(new ListarMenusConConsumosQuery(dietaInexistente), CancellationToken.None));
+
+        Assert.Equal("dieta", ex.Recurso);
+        Assert.Equal(dietaInexistente, ex.Id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------------------------------
 
@@ -199,6 +264,18 @@ public sealed class ReportesHandlersIntegrationTests : IAsyncLifetime
         await _s.ValorarAsync(menu, paciente, revisor);
 
         return (dieta, creador, revisor, menu);
+    }
+
+    /// <summary>
+    /// Inserta un menú de la dieta con la fecha de creación indicada y un ítem incluido, para fijar el orden sin
+    /// depender del reloj entre inserciones.
+    /// </summary>
+    private async Task<Guid> MenuEnFechaAsync(Guid dieta, Guid creador, DateTime fechaCreacion, Guid item)
+    {
+        var menu = await _s.MenuConParametrosAsync(dieta, creador, fechaCreacion, 1, false,
+            [(Sembrador.TipoPlatoFuerteId, 1.0m)], [Sembrador.GrupoCerealesId]);
+        await _s.IncluirEnMenuAsync(menu, item);
+        return menu;
     }
 
     private async Task SembrarDatosParaC6Async()

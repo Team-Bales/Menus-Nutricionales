@@ -82,6 +82,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | ✓ | ✓ | ✓ | ✓ | Anónimo |
+| `GET /api/health` | ✓ | ✓ | ✓ | ✓ | Anónimo |
 | `POST /api/auth/registro/nutricionista` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/auth/registro/paciente` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/auth/perfil` | — | ✓ | ✓ | ✓ | Autenticado |
@@ -324,12 +325,13 @@ rol desconocido recibe 403.
 | `GET /api/reportes/alimentos-mas-usados` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/dictamenes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/desempeno-menu` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `GET /api/reportes/desempeno-menu/menus` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/comparacion-dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/correlacion-nutricional` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 
 > Los reportes son de solo lectura y no modifican estado; su acceso se restringe a roles con visión analítica (Nutricionista/Admin).
 >
-> RF-07 (#410) también se aplica a `menus-automaticos`, `alimentos-mas-usados`, `desempeno-menu` y `comparacion-dietas`: un
+> RF-07 (#410) también se aplica a `menus-automaticos`, `alimentos-mas-usados`, `desempeno-menu`, `desempeno-menu/menus` y `comparacion-dietas`: un
 > nutricionista solo consulta las dietas que atiende, la existencia del recurso se comprueba primero (404 antes que 403),
 > y el Admin sigue viendo todo. `dictamenes` (C3, por revisor) y `correlacion-nutricional` (C6, transversal) no lo
 > exigen: `dictamenes` se deja a decisión del revisor y `correlacion-nutricional` cruza todas las dietas por diseño.

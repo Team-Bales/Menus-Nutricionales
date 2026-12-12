@@ -72,7 +72,7 @@ esperar_estado() {
 esperar_api_healthy() {
     for i in $(seq 1 60); do
         estado="$(estado_servicio api)"
-        if echo "$estado" | grep -q healthy; then return 0; fi
+        if echo "$estado" | grep -qE '^running healthy$'; then return 0; fi
         sleep 2
     done
     echo "✗ la API no volvio a healthy tras el restart" >&2

@@ -107,6 +107,13 @@ for svc in api client; do
     done
     if ! echo "$estado" | grep -qE '^running healthy$'; then
         echo "El servicio $svc no llego a healthy: $estado" >&2
+        id_svc="$(docker compose ps -aq "$svc" 2>/dev/null || true)"
+        if [[ -n "$id_svc" ]]; then
+            echo "--- docker inspect State.Health de $svc ---" >&2
+            docker inspect --format '{{json .State.Health}}' $id_svc >&2 || true
+        fi
+        echo "--- docker compose logs (tail 30) de $svc ---" >&2
+        docker compose logs --no-color --tail 30 "$svc" >&2 || true
         exit 1
     fi
 done

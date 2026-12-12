@@ -25,6 +25,18 @@ public sealed class ComunicadosControllerTests
     }
 
     [Fact]
+    public async Task Listar_con_recientes_envia_ese_valor_a_la_consulta()
+    {
+        IReadOnlyList<ComunicadoDto> lista = [];
+        _despachador.Resultado = lista;
+
+        var respuesta = await Controlador.Listar(recientes: 3, ct: CancellationToken.None);
+
+        Assert.Same(lista, respuesta);
+        Assert.Equal(new ListarComunicadosQuery(3), _despachador.Recibida);
+    }
+
+    [Fact]
     public async Task ListarTodos_pide_la_lista_de_administracion()
     {
         IReadOnlyList<ComunicadoDto> lista = [];

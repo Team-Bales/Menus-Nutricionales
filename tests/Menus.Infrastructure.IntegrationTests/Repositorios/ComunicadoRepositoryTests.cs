@@ -32,12 +32,13 @@ public sealed class ComunicadoRepositoryTests : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     private async Task<Comunicado> GuardarAsync(
-        string titulo, DestinatarioDeComunicado destinatario, bool retirado = false)
+        string titulo, DestinatarioDeComunicado destinatario, bool retirado = false, int haceDias = 0)
     {
-        var comunicado = new Comunicado(Guid.NewGuid(), titulo, "Texto", destinatario, _admin, DateTime.UtcNow);
+        var comunicado = new Comunicado(
+            Guid.NewGuid(), titulo, "Texto", destinatario, _admin, DateTime.UtcNow.AddDays(-haceDias));
         if (retirado)
         {
-            comunicado.Retirar(DateTime.UtcNow);
+            comunicado.Retirar(DateTime.UtcNow.AddDays(-haceDias));
         }
 
         await using var ctx = _fixture.CrearContexto();
@@ -59,6 +60,21 @@ public sealed class ComunicadoRepositoryTests : IAsyncLifetime
             .ListarVigentesAsync([DestinatarioDeComunicado.Todos, DestinatarioDeComunicado.Pacientes]);
 
         Assert.Equal(["Pacientes", "Todos"], lista.Select(c => c.Titulo).Order());
+    }
+
+    [Fact]
+    public async Task ListarVigentesAsync_con_cantidad_devuelve_los_N_mas_recientes_sin_retirados_ni_otros_destinatarios()
+    {
+        await GuardarAsync("Viejo", DestinatarioDeComunicado.Todos, haceDias: 10);
+        await GuardarAsync("Retirado", DestinatarioDeComunicado.Todos, retirado: true, haceDias: 1);
+        await GuardarAsync("Solo pacientes", DestinatarioDeComunicado.Pacientes, haceDias: 5);
+        await GuardarAsync("Reciente", DestinatarioDeComunicado.Todos, haceDias: 2);
+
+        await using var ctx = _fixture.CrearContexto();
+        var lista = await new ComunicadoRepository(ctx)
+            .ListarVigentesAsync([DestinatarioDeComunicado.Todos], cantidad: 2);
+
+        Assert.Equal(["Reciente", "Viejo"], lista.Select(c => c.Titulo));
     }
 
     [Fact]

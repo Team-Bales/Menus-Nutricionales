@@ -55,6 +55,34 @@ public sealed class ComunicadosEnLaApiTests
         Assert.Null(editar.Recibida);
     }
 
+    [Fact]
+    public async Task Listar_con_recientes_3_llega_al_caso_de_uso()
+    {
+        var listar = new ListarFalso();
+        await using var api = Api(s => s.AddScoped<IHandler<ListarComunicadosQuery, IReadOnlyList<ComunicadoDto>>>(_ => listar));
+        var cliente = api.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Admin, Guid.NewGuid()));
+
+        using var respuesta = await cliente.GetAsync("/api/comunicados?recientes=3");
+
+        respuesta.EnsureSuccessStatusCode();
+        Assert.Equal(new ListarComunicadosQuery(3), listar.Recibida);
+    }
+
+    [Fact]
+    public async Task Listar_con_recientes_cero_responde_422_sin_llegar_al_caso_de_uso()
+    {
+        var listar = new ListarFalso();
+        await using var api = Api(s => s.AddScoped<IHandler<ListarComunicadosQuery, IReadOnlyList<ComunicadoDto>>>(_ => listar));
+        var cliente = api.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiEnMemoria.Token(RolesUsuario.Admin, Guid.NewGuid()));
+
+        using var respuesta = await cliente.GetAsync("/api/comunicados?recientes=0");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, respuesta.StatusCode);
+        Assert.Null(listar.Recibida);
+    }
+
     private static Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> Api(Action<IServiceCollection> servicios)
         => ApiEnMemoria.Crear().WithWebHostBuilder(builder => builder.ConfigureTestServices(servicios));
 
@@ -92,6 +120,18 @@ public sealed class ComunicadosEnLaApiTests
         {
             Recibida = solicitud;
             return Task.FromResult(Unidad.Valor);
+        }
+    }
+
+    /// <summary>Guarda la consulta recibida; el validador debe impedir que se le llame con <c>recientes</c> inválido.</summary>
+    private sealed class ListarFalso : IHandler<ListarComunicadosQuery, IReadOnlyList<ComunicadoDto>>
+    {
+        public ListarComunicadosQuery? Recibida { get; private set; }
+
+        public Task<IReadOnlyList<ComunicadoDto>> HandleAsync(ListarComunicadosQuery solicitud, CancellationToken ct)
+        {
+            Recibida = solicitud;
+            return Task.FromResult<IReadOnlyList<ComunicadoDto>>([]);
         }
     }
 }

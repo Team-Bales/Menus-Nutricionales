@@ -12,9 +12,9 @@ public sealed class ManejadoresDeComunicadosTests
 {
     private readonly BancoDeComunicadosFalso _banco = new();
 
-    private Task<IReadOnlyList<ComunicadoDto>> Vigentes(string rol)
+    private Task<IReadOnlyList<ComunicadoDto>> Vigentes(string rol, int? recientes = null)
         => new ListarComunicadosHandler(_banco, new IdentidadFalsa(rol, null))
-            .HandleAsync(new ListarComunicadosQuery(), CancellationToken.None);
+            .HandleAsync(new ListarComunicadosQuery(recientes), CancellationToken.None);
 
     private Task<IReadOnlyList<ComunicadoDto>> Todos()
         => new ListarTodosLosComunicadosHandler(_banco, _banco)
@@ -52,6 +52,18 @@ public sealed class ManejadoresDeComunicadosTests
         Assert.All(lista, c => Assert.Null(c.PublicadoPor));
         Assert.Equal("Texto de Nuevo", lista[0].Texto);
         Assert.Equal("Todos", lista[0].Destinatario);
+    }
+
+    [Fact]
+    public async Task Recientes_devuelve_solo_los_N_mas_recientes_vigentes_del_rol()
+    {
+        _banco.Agregar("Viejo", haceDias: 10);
+        _banco.Agregar("Retirado", haceDias: 1, retirado: true);
+        _banco.Agregar("Nuevo");
+
+        var lista = await Vigentes(RolesUsuario.Paciente, recientes: 2);
+
+        Assert.Equal(["Nuevo", "Viejo"], lista.Select(c => c.Titulo));
     }
 
     [Fact]

@@ -16,13 +16,16 @@ namespace Menus.Api.Controladores;
 public sealed class ComunicadosController(IDespachador despachador) : ControllerBase
 {
     /// <summary>Los comunicados vigentes dirigidos al rol de la sesión, del más reciente al más antiguo.</summary>
+    /// <param name="recientes">Cuántos de los más recientes devolver (usado en el inicio); si se omite, todos.</param>
+    /// <param name="ct">Token de cancelación.</param>
     /// <response code="200">Los comunicados.</response>
     /// <response code="401">No autenticado.</response>
+    /// <response code="422"><paramref name="recientes"/> tiene que ser mayor que cero cuando se indica.</response>
     [HttpGet]
     [Authorize]
     [ProducesResponseType<IReadOnlyList<ComunicadoDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    /// <param name="recientes">Cuántos de los más recientes devolver (usado en el inicio); si se omite, todos.</param>
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public Task<IReadOnlyList<ComunicadoDto>> Listar(int? recientes = null, CancellationToken ct = default)
         => despachador.EnviarAsync(new ListarComunicadosQuery(recientes), ct);
 

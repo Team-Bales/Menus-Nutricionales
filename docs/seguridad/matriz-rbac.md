@@ -246,7 +246,8 @@ rol desconocido recibe 403.
 | `DELETE /api/comunicados/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 
 `GET /api/comunicados` devuelve solo los vigentes dirigidos al rol (#513): los de «Todos» y, además, los de «Personal»
-al Nutricionista y al Admin, o los de «Pacientes» al Paciente. `DELETE` retira el comunicado sin borrarlo.
+al Nutricionista y al Admin, o los de «Pacientes» al Paciente. `?recientes=N` devuelve solo los `N` más recientes; `N`
+tiene que ser mayor que cero, si no la API responde `422`. `DELETE` retira el comunicado sin borrarlo.
 
 > **Respuestas:** `PUT` y `DELETE` responden `409` («El comunicado ya está retirado», sin código de error en el cuerpo) cuando el comunicado ya tiene fecha de retiro. No existe `GET /api/comunicados/{id}`; se lee mediante el listado filtrado.
 

@@ -857,67 +857,82 @@ Ningún secreto real se versiona: el repositorio solo contiene marcadores en \te
 
 \section{Gestión de Riesgos}
 
-Los riesgos salen del proyecto tal como está: el plazo de entrega, la coordinación entre ramas, la dependencia de pocas personas, los datos de pacientes y la IA, los secretos, las dependencias y el despliegue. La probabilidad y el impacto se expresan como Baja, Media o Alta y son una estimación del equipo, no una medición. Los responsables corresponden al área que cada persona llevó en los issues del proyecto.
+Esta sección reúne los riesgos latentes del proyecto: los de gestión, los de seguridad de los datos y los de operación. La probabilidad y el impacto se expresan como Baja, Media o Alta y son una estimación del equipo, no una medición. Cuando un riesgo admite una forma de explotación, se describe; en los riesgos de gestión no aplica.
 
 \subsection{Identificación de riesgos}
 
 {\small\setlength{\tabcolsep}{3pt}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{6.9cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{3.9cm}@{}}
-\caption{Riesgos identificados}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\caption{Riesgos latentes}
 \label{tab:riesgos}\\
 \toprule
-\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Responsable} \\
+\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Posible explotación} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Responsable} \\
+\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Posible explotación} \\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-R001 & No llegar a la entrega del 17 de diciembre de 2026 con todas las secciones del informe redactadas y revisadas. & Alta & Alto & Enrique Alejandro Gonzalez Moreira \\
-R002 & Conflictos y dependencias entre PR: varias ramas editan la misma plantilla LaTeX y algunos PR dependen de otros (la documentación del despliegue, del propio despliegue). & Media & Medio & Heily Rodriguez Rodriguez \\
-R003 & Concentración del conocimiento en pocas personas y baja de integrantes: un miembro dejó el equipo y los commits se concentran en pocas cuentas. & Media & Medio & Enrique Alejandro Gonzalez Moreira \\
-R004 & Fuga de datos de pacientes hacia un proveedor de IA externo. & Baja & Alto & Enrique Alejandro Gonzalez Moreira \\
-R005 & La IA no responde a tiempo: sin GPU, un modelo local supera los 30 s del cliente y los 60 s de nginx y la consulta cae a la explicación automática. & Alta & Bajo & Enrique Alejandro Gonzalez Moreira \\
-R006 & Exposición de secretos (claves de proveedores, contraseñas) en el repositorio o en un equipo. & Media & Alto & Ernesto Javier Govea Varona \\
-R007 & Dependencias con vulnerabilidades conocidas. & Media & Medio & Enrique Gonzalez Gonzalez \\
-R008 & El despliegue con HTTPS no se pueda mostrar desde internet: solo se verificó por Tailscale y un equipo doméstico tras CGNAT no recibe conexiones entrantes. & Media & Medio & Enrique Alejandro Gonzalez Moreira \\
-R009 & Respuesta inmediata (RNF-01) sin medir: puede incumplirse con carga real. & Media & Medio & Ernesto Alejandro Soler Choong \\
-R010 & Pérdida de datos por no haber copias de seguridad automáticas. & Baja & Alto & Heily Rodriguez Rodriguez \\
+\multicolumn{5}{@{}l}{\textit{Gestión}} \\
+R001 & No llegar a la entrega del 17 de diciembre de 2026 con todas las secciones del informe redactadas y revisadas. & Alta & Alto & No aplica. \\
+R002 & Conflictos y dependencias entre PR: varias ramas editan la misma plantilla LaTeX y algunos PR dependen de otros. & Media & Medio & No aplica. \\
+R003 & Conocimiento concentrado en pocas personas y baja de integrantes: un miembro dejó el equipo. & Media & Medio & No aplica. \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Datos y seguridad}} \\
+R004 & Fuga de datos de pacientes hacia un proveedor de IA externo. & Baja & Alto & Un operador activa un proveedor externo y declara que la retención está desactivada sin que sea cierto; el sistema no puede comprobarlo. Lo que se envía son métricas anonimizadas, no el registro del paciente. \\
+R005 & Exposición de secretos (contraseñas, claves de proveedores y la clave JWT). & Media & Alto & Quien lea el \texttt{.env} del servidor obtiene todas las credenciales. Con la clave JWT podría firmar tokens con cualquier rol. \\
+R006 & Los datos de salud no se cifran en reposo. & Baja & Alto & Quien acceda al disco o a los volúmenes de Docker del servidor (una copia del volumen o el acceso al equipo) lee los datos en claro. \\
+R007 & Un token robado no se puede revocar y vive en \texttt{localStorage}. & Baja & Medio & Un XSS en el cliente leería el token y lo usaría hasta que caduque (15 minutos). No se conoce ningún XSS: Blazor escapa por defecto y no se usa \texttt{MarkupString} con datos de usuario (ADR-016). \\
+R008 & Autenticación débil frente a intentos masivos. & Media & Medio & Relleno de credenciales o fuerza bruta repartida entre varias IP: el límite es de 60 intentos por minuto por IP, no hay bloqueo de cuenta ni segundo factor y la única regla de contraseña es tener 8 caracteres. \\
+R009 & Dependencias con vulnerabilidades conocidas. & Media & Medio & Explotar una vulnerabilidad publicada de un paquete transitivo antes de que se actualice; el análisis de dependencias es manual. \\
+R010 & Sin auditoría centralizada de accesos y cambios. & Media & Bajo & Un uso indebido con credenciales legítimas sería difícil de reconstruir: solo las validaciones de menús y los consentimientos guardan quién y cuándo. \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Operación}} \\
+R011 & La IA no responde a tiempo: sin GPU, un modelo local supera los 30 s del cliente y los 60 s de nginx y la consulta cae a la explicación automática. & Alta & Bajo & Un nutricionista autenticado podría encadenar consultas de IA lentas: solo el inicio de sesión tiene límite de peticiones. \\
+R012 & El despliegue con HTTPS no se puede mostrar desde internet: solo se verificó por Tailscale y un equipo doméstico tras CGNAT no recibe conexiones entrantes. Además, el certificado es autofirmado. & Media & Medio & Quien acostumbre a aceptar la advertencia del navegador no notaría un certificado falso presentado por un atacante en la red. Se evita importando la CA del servidor y comprobando su huella. \\
+R013 & La respuesta inmediata (RNF-01) no se ha medido y fuera del inicio de sesión no hay límite de peticiones. & Media & Medio & Ráfagas de peticiones a las consultas recurrentes con claves nuevas obligarían a calcular contra PostgreSQL. \\
+R014 & Pérdida de datos: no hay copias de seguridad automáticas. & Baja & Alto & Borrar el volumen de datos, por error o por quien tenga acceso al servidor, no se puede deshacer sin una copia. \\
 \end{longtable}
 }
 
 \subsection{Planes de mitigación}
 
-Cada riesgo tiene una mitigación preventiva, que reduce su probabilidad o su impacto, y una contingencia, que se ejecuta si ocurre.
+La mitigación vigente es lo que el sistema ya hace. La contingencia es el procedimiento si el riesgo se materializa. La última columna dice cómo se tratarían en versiones futuras; \textbf{son propuestas del equipo y hoy ninguna tiene un issue abierto}.
 
 {\small\setlength{\tabcolsep}{3pt}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{6.5cm}@{}}
-\caption{Mitigación y contingencia}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\caption{Mitigación vigente, contingencia y versiones futuras}
 \label{tab:mitigacion}\\
 \toprule
-\textbf{ID} & \textbf{Mitigación (preventiva)} & \textbf{Contingencia} \\
+\textbf{ID} & \textbf{Mitigación vigente} & \textbf{Contingencia} & \textbf{Versiones futuras (propuesta)} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{ID} & \textbf{Mitigación (preventiva)} & \textbf{Contingencia} \\
+\textbf{ID} & \textbf{Mitigación vigente} & \textbf{Contingencia} & \textbf{Versiones futuras (propuesta)} \\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-R001 & Orden de fusión de los PR acordado, trabajo por secciones en ramas separadas, y prioridad para lo que exige el enunciado y la lista de comprobación de IS (\#96). & Entregar cada sección con sus limitaciones declaradas en lugar de omitirla. \\
-R002 & Cada issue toca solo sus secciones; el orden de fusión consta en la descripción de los PR; \texttt{main} exige al menos 1 aprobación. & Resolver el conflicto con \texttt{rebase} sobre \texttt{main}, sección por sección. \\
-R003 & Decisiones registradas en los ADR de \texttt{docs/\allowbreak{}decisions/}, documentación en \texttt{docs/} y revisión cruzada de cada PR, que deja a otra persona con el contexto. & Reasignar los issues del integrante que sale y apoyarse en los ADR y en la matriz de trazabilidad (§4). \\
-R004 & IA apagada por defecto; anonimización en el servidor, consentimiento para combinaciones poco frecuentes, términos de uso del proveedor externo y proveedor local posible (ADR-015). Límite: la desactivación de la retención es una declaración, no se comprueba. & Desactivar la IA (\texttt{IA\_\allowbreak{}\_\allowbreak{}Habilitada=false}) y rotar la clave del proveedor; el análisis nutricional sigue con la explicación determinista. \\
-R005 & Explicación determinista como alternativa cuando falla la IA; proveedor externo configurable; aviso en la configuración de que, sin GPU, la IA local no es fiable para una demostración. & Mostrar la explicación automática, que no depende de la IA. Las otras tareas de IA responden 503. \\
-R006 & \texttt{.env} fuera de git, \texttt{Secretos\allowbreak{}YConfiguracion\allowbreak{}Tests}, contraseñas generadas por el script de arranque y rotación de toda clave usada en pruebas. El escaneo de secretos de GitHub no está activado, así que la revisión es manual. & Rotar la credencial expuesta; borrar el commit no basta. \\
-R007 & Dependabot semanal, SonarCloud en la integración continua y análisis SCA con \texttt{dotnet list package --vulnerable --include-transitive}. CodeQL no está configurado. & Actualizar o sustituir el paquete, como se hizo con los de pruebas en \#338. \\
-R008 & Guía de despliegue y comprobación de la configuración en la integración continua (\texttt{verificar-\allowbreak{}docker-\allowbreak{}compose.\allowbreak{}sh}); el arranque local siempre está disponible. & Hacer la demostración con el arranque local (\texttt{http://\allowbreak{}localhost:5000}) o por la red del equipo. \\
-R009 & Caché Redis con invalidación por delante de PostgreSQL; si Redis falla, la consulta se resuelve en PostgreSQL (informe de diseño §2.2). & Declarar «no medido» (§4) y, si hay tiempo, medir la latencia de las dos consultas recurrentes. \\
-R010 & Comandos de respaldo manual de PostgreSQL y MongoDB documentados en la guía de despliegue; la restauración no se ha probado. & Volver a cargar los datos de ejemplo; en un uso real, configurar copias periódicas. \\
+R001 & Orden de fusión de los PR acordado, trabajo por secciones en ramas separadas y prioridad para lo que exige el enunciado (\#96). & Entregar cada sección con sus limitaciones declaradas en lugar de omitirla. & No aplica: es un riesgo de la entrega. \\
+R002 & Cada issue toca solo sus secciones; el orden de fusión consta en los PR; \texttt{main} exige 1 aprobación. & Resolver el conflicto con \texttt{rebase} sobre \texttt{main}, sección por sección. & No aplica. \\
+R003 & Decisiones en los ADR de \texttt{docs/decisions/}, documentación en \texttt{docs/} y revisión cruzada de cada PR. & Reasignar los issues de quien sale y apoyarse en los ADR y en la matriz de trazabilidad (§4). & No aplica al código; la documentación permite incorporar a nuevos integrantes. \\
+R004 & IA apagada por defecto; anonimización en el servidor, consentimiento para combinaciones poco frecuentes, términos de uso y proveedor local posible (ADR-015). & Desactivar la IA (\texttt{IA\_\_Habilitada=false}) y rotar la clave del proveedor; la explicación determinista cubre el análisis. & Exigir proveedor local para datos de salud o un contrato que garantice la retención. Solo importa si se usa un proveedor externo. \\
+R005 & \texttt{.env} fuera de git, \texttt{Secretos\allowbreak{}Y\allowbreak{}Configuracion\allowbreak{}Tests} y contraseñas generadas por el script de arranque. & Rotar de inmediato todas las credenciales; rotar la clave JWT invalida todos los tokens emitidos. Revisar quién accedió al servidor. & Gestor de secretos y rotación periódica. \\
+R006 & Contraseñas con BCrypt; el servidor y sus volúmenes no se publican hacia fuera. & Dar de baja el volumen expuesto y restaurar desde copia; si los datos eran reales, avisar a los afectados. & Cifrado de disco en el host o de columnas sensibles. Es imprescindible antes de un uso real con datos reales. \\
+R007 & Token de 15 minutos, cierre de sesión ante 401, CSP y escape de Blazor. & Rotar la clave JWT para invalidar los tokens; si no, caducan solos a los 15 minutos. & Cookie \texttt{HttpOnly} emitida por la API y tokens de refresco con revocación (ya anticipada en el ADR-016). \\
+R008 & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión. & Bloquear la IP en el cortafuegos del servidor y revisar los accesos del usuario afectado. & Bloqueo temporal de cuenta, política de contraseñas más estricta y segundo factor para el personal. \\
+R009 & Dependabot semanal, SonarCloud en los PR y análisis SCA manual (el del 2026-11-25 salió limpio). & Actualizar o sustituir el paquete, como se hizo con los de pruebas en \#338. & Ejecutar el SCA en la integración continua y configurar CodeQL y el escaneo de secretos. \\
+R010 & Validaciones de menús y consentimientos guardan autor y fecha; registro de la aplicación y de nginx. & Reconstruir lo ocurrido con esos registros, con el límite señalado. & Registro de auditoría de accesos y cambios sobre datos de pacientes. \\
+R011 & Explicación determinista como alternativa; proveedor externo configurable; aviso de que sin GPU la IA local no es fiable. & Mostrar la explicación automática. Las otras tareas de IA responden 503. & Límite de peticiones también en la IA, tiempo máximo del cliente configurable y un modelo con GPU o un proveedor externo. \\
+R012 & Guía de despliegue y comprobación de la configuración en la integración continua; el arranque local siempre está disponible. & Hacer la demostración con el arranque local (\texttt{http://localhost:5000}) o por la red del equipo. & Dominio propio y certificado público: basta cambiar \texttt{PUBLIC\_HOST} y quitar \texttt{tls internal}. \\
+R013 & Caché Redis con invalidación delante de PostgreSQL; si Redis falla, la consulta se resuelve en PostgreSQL (informe de diseño §2.2). & Declarar «no medido» (§4) y, si hay tiempo, medir la latencia de las dos consultas recurrentes. & Medir la latencia y poner un límite de peticiones global. \\
+R014 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despliegue; la restauración no está probada. & Volver a cargar los datos de ejemplo; con datos reales, restaurar la copia manual más reciente. & Copias automáticas y prueba de restauración. \\
 \end{longtable}
 }
+
+\textbf{Gravedad residual.} Con el alcance actual (proyecto académico, datos de ejemplo y despliegue de prueba), la mayoría de las limitaciones de seguridad son aceptables y se corregirían en versiones futuras sin rediseñar el sistema. No lo son, antes de un uso real con datos de pacientes, el cifrado en reposo (R006), las copias de seguridad (R014) y el refuerzo de la autenticación y la revocación de tokens (R007 y R008). El plazo de entrega (R001) es el único riesgo con probabilidad alta e impacto alto.
 
 \newpage
 

@@ -59,6 +59,10 @@ scripts/verificar-docker-compose.sh
 
 Requisitos previos: **solo Git, Docker y un shell**. No se necesita el SDK de .NET.
 
+- Docker Engine con **Compose v2** (el comando es `docker compose`, con espacio).
+- Conexión a internet la primera vez, para descargar las imágenes base y construir `api` y `client`.
+- El puerto **5000** libre en el equipo, o el que definas con `CLIENT_PORT`.
+
 Pasos:
 
 ```bash
@@ -103,6 +107,49 @@ El endpoint `GET /api/health` (anónimo, sin token) responde:
 - `Healthy` (200): todo disponible (PostgreSQL, migraciones EF aplicadas, MongoDB, Redis).
 - `Degraded` (200): falta MongoDB o Redis.
 - `Unhealthy` (503): falta PostgreSQL o hay migraciones EF pendientes.
+
+### Primer acceso
+
+Con el stack `healthy`, abre `http://localhost:5000` (o el puerto de `CLIENT_PORT`) y entra por `/login`.
+
+- **Administrador inicial.** Al arrancar, la API crea un Admin con `AuthBootstrap__Email` (por defecto
+  `admin@ejemplo.com`) y `AuthBootstrap__Password`. `scripts/iniciar-docker.sh` genera esa contraseña al azar y la
+  deja en el `.env`; para verla: `grep '^AuthBootstrap__Password=' .env`. Solo se crea si todavía no existe ningún
+  Admin; si ya hay uno, el arranque lo omite y lo avisa en el log.
+- **Todos los roles con datos.** Para recorrer la aplicación como nutricionista o paciente, carga los
+  [datos de ejemplo](#datos-de-ejemplo). Son solo para demostración y comparten una contraseña conocida.
+
+### Variables de entorno
+
+`.env.example` es la plantilla comentada; `scripts/iniciar-docker.sh` la copia a `.env` y rellena las credenciales.
+Resumen de los grupos:
+
+| Variables | Para qué | Quién las rellena |
+|---|---|---|
+| `POSTGRES_*`, `ConnectionStrings__Postgres` | PostgreSQL (datos relacionales) | El script genera `POSTGRES_PASSWORD` |
+| `MONGO_*`, `ConnectionStrings__Mongo` | MongoDB (fichas nutricionales) | El script genera `MONGO_PASSWORD` |
+| `REDIS_*`, `ConnectionStrings__Redis` | Redis (caché); la contraseña es obligatoria | El script genera `REDIS_PASSWORD` |
+| `Jwt__Key`, `Jwt__Issuer`, `Jwt__Audience`, `Jwt__ExpiresMinutes`, `Jwt__ClockSkewSeconds` | Tokens de autenticación; la clave exige al menos 32 bytes | El script genera `Jwt__Key` |
+| `AuthBootstrap__Email`, `AuthBootstrap__Password` | Admin inicial (ver [Primer acceso](#primer-acceso)) | El script genera la contraseña |
+| `CLIENT_PORT`, `PROXY_SUBNET` | Puerto publicado por nginx (5000) y subred de la red de Docker (`172.28.0.0/24`) | Opcionales |
+| `IA__*`, `IA_LOCAL_MODEL` | Asistente de IA, apagado por defecto (ver [Configurar el asistente de IA](#configurar-el-asistente-de-ia)) | Tú, si la activas |
+| `DOCKER_MTU` | MTU de la red de Docker, 1500 por defecto (ver [Solución de problemas](#solución-de-problemas)) | Opcional |
+| `Cors__*`, `Seguridad__*`, `RateLimiting__*`, `Conciliacion__*` | Ajustes opcionales, comentados en `.env.example` con sus valores por defecto | Opcionales |
+
+El `.env` nunca se versiona y el script no lo sobrescribe si ya existe. Si lo borras, el script genera
+contraseñas nuevas, pero PostgreSQL y MongoDB conservan las que tenían al crearse sus volúmenes y la API dejará de
+conectar. En ese caso hay que recrear también los volúmenes con `docker compose down -v`, que **borra los datos**.
+
+### Solución de problemas
+
+- **La IA externa tarda mucho o cae siempre a la explicación automática.** Si el equipo sale a internet por una
+  interfaz con MTU menor que 1500 (Tailscale u otra VPN usan 1280), las respuestas grandes se pierden y la API agota
+  el timeout sin mostrar ningún error. Define `DOCKER_MTU=1280` en `.env` y recrea los contenedores:
+  `docker compose up -d --force-recreate`.
+- **Tras cambiar la red o `DOCKER_MTU`, `migrator` falla al conectar con `postgres`.** Con un `up -d` normal Compose
+  no vuelve a registrar los nombres de servicio en el DNS de la red nueva. Usa `--force-recreate`.
+- **Un servicio no llega a `healthy`.** `docker compose ps` muestra cuál es, y `docker compose logs --tail 50 <servicio>`
+  su último error.
 
 ### Desarrollo con SDK (flujo aparte)
 

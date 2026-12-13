@@ -1,7 +1,7 @@
 # Despliegue a producción (ADR-023): se usa SIEMPRE junto al compose base.
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 # Hacia fuera solo sale Caddy (80 y 443). El cliente (nginx), la API y las bases quedan en la red interna de Docker.
-# Requiere PUBLIC_HOST en .env (IP pública o dominio). Con IP, el certificado lo emite la CA interna de Caddy.
+# Requiere PUBLIC_HOST en .env: UNA sola IP o dominio, el mismo con el que se entra al servidor. Con IP, el certificado lo emite la CA interna de Caddy.
 services:
   client:
     # Se retira el puerto 5000 del compose base: en producción nadie llega a nginx sin pasar por TLS.

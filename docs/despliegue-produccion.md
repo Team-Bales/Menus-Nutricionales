@@ -21,6 +21,8 @@ Edita `.env` y define, como mínimo: las contraseñas de PostgreSQL, MongoDB y R
 PUBLIC_HOST=<IP pública del servidor>
 ```
 
+`PUBLIC_HOST` es una sola dirección y debe ser la misma que se escribe en el navegador: el certificado se emite para ella. Si se entra por otra IP o nombre, el navegador mostrará un error de nombre incluso después de confiar en la CA.
+
 Después:
 
 ```bash

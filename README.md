@@ -205,6 +205,25 @@ términos: es lo seguro, porque desde la API no se puede saber que esa direcció
 
 Un proveedor externo solo puede habilitarse tras aceptar el texto vigente de [los términos de la integración](docs/ia/contrato-iasistenteia.md#81-términos-de-uso-y-condiciones-de-la-configuración-de-ia) y desactivar en ese proveedor la retención y el entrenamiento. Entonces deben definirse `IA__Terminos__Version=1`, `IA__Terminos__AceptadoPor`, `IA__Terminos__Fecha` e `IA__Terminos__RetencionDesactivada=true`. La API falla al arrancar si falta una de esas confirmaciones. No publiques ni compartas la API key.
 
+#### IA local dentro de Docker (opcional)
+
+Si no quieres un proveedor externo, el compose puede instalar Ollama con un modelo recomendado. Es opt-in: sin el
+perfil `ia-local` no se descarga ni arranca nada.
+
+```bash
+# .env
+IA__Habilitada=true
+IA__BaseUrl=http://ollama:11434/v1
+IA__Model=qwen3:4b-instruct-2507-q4_K_M
+IA__ApiKey=
+
+docker compose --profile ia-local up -d
+```
+
+El servicio `ollama-modelo` descarga el modelo (unos 2,5 GB) una sola vez en el volumen `ollama_data`; cambia el
+modelo con `IA_LOCAL_MODEL`. Sin GPU responde en minutos: sube `IA__TimeoutSegundos` (p. ej. 240) y no lances varias
+consultas a la vez. `ollama` cuenta como proveedor local, así que no pide aceptar términos.
+
 ### Datos de ejemplo
 
 Para recorrer la aplicación con todos los roles y ejecutar las 6 consultas con resultados, hay un banco de datos

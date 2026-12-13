@@ -12,6 +12,9 @@ services:
       # .env.example trae Development, que activa comportamiento de desarrollo (OpenAPI sin token, errores detallados).
       # En producción se fuerza Production.
       ASPNETCORE_ENVIRONMENT: Production
+      # Caddy + nginx: la cadena X-Forwarded-For llega como "cliente, Caddy". Con 1 salto el límite de peticiones
+      # vería la IP de Caddy y todos los usuarios compartirían un único cupo.
+      Seguridad__SaltosDeProxy: "2"
 
   caddy:
     image: caddy:2.11.9-alpine

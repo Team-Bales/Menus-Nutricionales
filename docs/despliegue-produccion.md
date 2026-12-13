@@ -4,7 +4,7 @@ Decisión y límites: [ADR-023](decisions/ADR-023-despliegue-a-produccion-con-tl
 
 ## Requisitos
 
-- Linux con Git, Docker y Compose v2 (`docker compose version`). No hace falta el SDK de .NET.
+- Linux con Git, Docker y Compose 2.24 o posterior (`docker compose version`; el override de producción usa `!reset`). No hace falta el SDK de .NET.
 - 2 GB de RAM como mínimo para construir las imágenes.
 - Para que se pueda entrar **desde internet**: una IP pública propia (no detrás de CGNAT) con los puertos 80 y 443 abiertos en el cortafuegos del servidor (`sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`) y en el del proveedor. Un equipo doméstico tras CGNAT no sirve: abrir puertos en el router no hace llegar el tráfico (ver «Alcance»).
 
@@ -19,7 +19,7 @@ El script crea el `.env` (modo 0600) con contraseñas aleatorias, fija `COMPOSE_
 
 - `PUBLIC_HOST` es **una sola** dirección y debe ser la misma que se escribe en el navegador: el certificado se emite para ella. Si se entra por otra IP o nombre, el navegador mostrará un error de nombre aunque se confíe en la CA.
 - El Admin inicial es `AuthBootstrap__Email` (por defecto, el de ejemplo) y su contraseña está en `AuthBootstrap__Password` dentro de `.env`. Cámbiala tras el primer acceso.
-- Para cambiar los puertos de Caddy (por ejemplo, si el 443 está ocupado) define `CADDY_HTTPS_PORT` y `CADDY_HTTP_PORT` en `.env` y repite `docker compose up -d`. No uses el nombre `HTTPS_PORT`: ASP.NET lo lee para redirigir.
+- Para cambiar los puertos de Caddy (por ejemplo, si el 443 está ocupado) define `CADDY_HTTPS_PORT` y `CADDY_HTTP_PORT` en `.env` y repite `docker compose up -d`. No uses el nombre `HTTPS_PORT`: ASP.NET lo lee para redirigir. Con un puerto distinto de 443, la redirección automática de Caddy desde el puerto 80 apunta al 443: entra directamente por `https://<PUBLIC_HOST>:<CADDY_HTTPS_PORT>`.
 - Si ya existe un `.env`, el script no lo toca y rechaza `--produccion`; añade a mano `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` y `PUBLIC_HOST` (ver `.env.example`).
 
 Abre `https://<IP>/`.

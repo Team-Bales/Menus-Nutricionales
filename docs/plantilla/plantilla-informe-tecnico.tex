@@ -433,7 +433,7 @@ Ejemplo: PostgreSQL vs MongoDB: Se eligió PostgreSQL por requerimientos de inte
 
 \subsection{Organización de directorios}
 
-El código sigue Clean Architecture en cuatro capas, más el cliente web (ADR-001). Cada capa es un proyecto de .NET~10 dentro de \texttt{src/}, y cada uno tiene su proyecto de pruebas en \texttt{tests/}; las pruebas E2E de los flujos críticos tienen el suyo. La solución que los reúne es \texttt{MenusNutricionales.slnx}.
+El código sigue Clean Architecture en cuatro capas, más el cliente web (ADR-001). Cada capa es un proyecto de .NET~10 dentro de \texttt{src/}, y cada uno tiene su proyecto de pruebas en \texttt{tests/}; las pruebas E2E de los flujos críticos y las reglas de dependencia entre capas tienen el suyo. La solución que los reúne es \texttt{MenusNutricionales.slnx}.
 
 \begin{lstlisting}[numbers=none]
 src/
@@ -455,15 +455,17 @@ tests/
   Menus.Infrastructure.IntegrationTests/        (Testcontainers)
   Menus.Infrastructure.IntegrationTests.Auth/   (Testcontainers)
   Menus.E2E.Tests/                              (Playwright)
-docs/          informe de la base de datos, decisions/ (ADR-001 a ADR-021),
+  Menus.Architecture.Tests/                     (reglas entre capas)
+docs/          informe de la base de datos, decisions/ (ADR-001 a ADR-022),
                ia/, seguridad/, consultas/, plantilla/ (este informe)
-scripts/       verificar-docker-compose.sh, datos-ejemplo/, e2e/
+scripts/       iniciar-docker.sh, estado-servicio.sh,
+               verificar-docker-compose.sh, datos-ejemplo/, e2e/
 .github/workflows/   build.yml (CI), e2e.yml (E2E), pr.yml (título del PR)
 docker-compose.yml, docker-compose.dev.yml, docker-compose.e2e.yml,
-.env.example
+.env.example, Directory.Build.props
 \end{lstlisting}
 
-Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Menus.Domain} no depende de ningún otro; \texttt{Menus.Application} depende solo del dominio; \texttt{Menus.Infrastructure} implementa las interfaces del dominio y de la aplicación; \texttt{Menus.Api} es el único que conoce a todos y los compone al arrancar. \texttt{Menus.Client} no referencia a ninguno: habla con la API por HTTP.
+Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Menus.Domain} no depende de ningún otro; \texttt{Menus.Application} depende solo del dominio; \texttt{Menus.Infrastructure} implementa las interfaces del dominio y de la aplicación; \texttt{Menus.Api} es el único que conoce a todos y los compone al arrancar. \texttt{Menus.Client} no referencia a ninguno: habla con la API por HTTP. \texttt{Menus.Architecture.Tests} comprueba estas reglas en cada ejecución de las pruebas.
 
 \subsection{Convenciones de código}
 
@@ -472,7 +474,7 @@ Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Men
     \item \textbf{Nomenclatura:} la de .NET (PascalCase en tipos, métodos y propiedades; camelCase en parámetros y variables locales; \texttt{\_camelCase} en campos privados). Los conceptos del dominio se nombran en español, igual que en el informe de la base de datos (\texttt{Dieta}, \texttt{Menu}, \texttt{ValoracionNutricional}); los términos técnicos conservan su nombre habitual (\texttt{Repository}, \texttt{Handler}, \texttt{Dto}).
     \item \textbf{Formato:} \texttt{.editorconfig} en la raíz (UTF-8, fin de línea LF, sangría de 4 espacios en C\#, llaves en línea propia y obligatorias, \texttt{using System} primero). El CI ejecuta \texttt{dotnet format --verify-no-changes} y falla si algún archivo no lo cumple.
     \item \textbf{Documentación:} comentarios XML (\texttt{///}) en los tipos y miembros públicos; los proyectos de \texttt{src/} generan su archivo de documentación (\texttt{GenerateDocumentationFile}). Las decisiones de diseño se registran como ADR en \texttt{docs/decisions/}.
-    \item \textbf{Control de calidad:} tipos de referencia anulables activados (\texttt{Nullable}) en todos los proyectos de \texttt{src/}; pruebas automáticas, cobertura (Codecov) y análisis estático (SonarCloud) en cada PR.
+    \item \textbf{Control de calidad:} tipos de referencia anulables activados (\texttt{Nullable}) en todos los proyectos de \texttt{src/}; cualquier aviso del compilador rompe la compilación (\texttt{TreatWarningsAsErrors} en \texttt{Directory.Build.props}); pruebas automáticas, cobertura (Codecov) y análisis estático (SonarCloud) en cada PR.
 \end{itemize}
 \end{sloppypar}
 
@@ -483,7 +485,7 @@ Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Men
     \item \textbf{Repositorio:} \url{https://github.com/Team-Bales/Menus-Nutricionales}. La rama principal es \texttt{main}; cada issue se trabaja en una rama propia que sale de ella, con el nombre \texttt{tipo/número-descripción} (por ejemplo, \texttt{feat/393-confeccion-manual-menus}).
     \item \textbf{Integración:} todo cambio entra a \texttt{main} por Pull Request con al menos una aprobación. Se mergea con \emph{merge commit}, sin \emph{squash}, para conservar los commits de cada integrante; la rama se borra al mergear.
     \item \textbf{Convención de commits:} Conventional Commits (\texttt{feat}, \texttt{fix}, \texttt{refactor}, \texttt{docs}, \texttt{test}, \texttt{chore}, \texttt{perf}, \texttt{ci}). El workflow \texttt{pr.yml} rechaza un título de PR que no la cumpla.
-    \item \textbf{Integración continua:} \texttt{build.yml} corre en cada PR y en cada push a \texttt{main}. Comprueba el formato, compila en Release, verifica que la migración de EF Core refleja el modelo, ejecuta las pruebas con cobertura y las de integración contra PostgreSQL, MongoDB y Redis reales (Testcontainers), publica la cobertura (ReportGenerator, Codecov) y el análisis de SonarCloud, y en un segundo job verifica \texttt{docker-compose.yml} y construye la imagen de la API. \texttt{e2e.yml} corre en los mismos casos: levanta el sistema completo con los datos de ejemplo y ejecuta las pruebas E2E con Playwright (\texttt{scripts/\allowbreak e2e/\allowbreak run.sh}).
+    \item \textbf{Integración continua:} \texttt{build.yml} corre en cada PR y en cada push a \texttt{main}. Comprueba el formato, compila en Release, verifica que la migración de EF Core refleja el modelo, ejecuta las pruebas con cobertura y las de integración contra PostgreSQL, MongoDB y Redis reales (Testcontainers), publica la cobertura (ReportGenerator, Codecov) y el análisis de SonarCloud (con su escáner de MSBuild). Un segundo job ejecuta \texttt{scripts/\allowbreak verificar-\allowbreak docker-\allowbreak compose.sh}: en una copia aislada del repositorio construye y levanta el sistema con \texttt{iniciar-docker.sh}, comprueba que el \texttt{migrator} termina bien, que los cinco servicios llegan a \emph{healthy} y que \texttt{/api/health} responde según qué base se detenga. \texttt{e2e.yml} corre en los mismos casos: levanta el sistema completo con los datos de ejemplo y ejecuta las pruebas E2E con Playwright (\texttt{scripts/\allowbreak e2e/\allowbreak run.sh}).
     \item \textbf{Política de acceso:} GitHub bloquea el merge de un PR hasta que tiene al menos una aprobación. Que el CI esté en verde y que no se use \emph{squash} son normas del equipo, no reglas impuestas por el repositorio, que sí permite \emph{squash}. Un administrador configura el repositorio; el resto del equipo tiene permiso de escritura, revisa y mergea los PR aprobados.
 \end{itemize}
 \end{sloppypar}
@@ -516,7 +518,7 @@ El mínimo deja margen sobre lo medido para el sistema operativo y para construi
 
 \subsection{Variables de entorno}
 
-La API se configura con variables de entorno. \texttt{.env.example}, en la raíz, las trae todas con valores de ejemplo y sin secretos reales. Se copia a \texttt{.env}, que \texttt{.gitignore} excluye y Docker Compose pasa al contenedor de la API. El doble guion bajo (\texttt{\_\_}) separa las secciones de la configuración de ASP.NET Core: \texttt{Jwt\_\_Key} es la clave \texttt{Jwt:Key}. La API valida al arrancar lo que no puede faltar: sin \texttt{Jwt\_\_Key} (o con el marcador de \texttt{.env.example}, o con menos de 32 bytes), o con un proveedor de IA externo sin sus términos aceptados, se detiene con un mensaje que dice qué falta.
+La API se configura con variables de entorno. \texttt{.env.example}, en la raíz, las trae todas con valores de ejemplo y sin secretos reales. La primera vez, \texttt{scripts/\allowbreak iniciar-docker.sh} lo copia a \texttt{.env} (modo 0600) y rellena con valores aleatorios las cinco credenciales: \texttt{POSTGRES\_PASSWORD}, \texttt{MONGO\_PASSWORD}, \texttt{REDIS\_PASSWORD}, \texttt{Jwt\_\_Key} y \texttt{AuthBootstrap\_\_Password}; no las muestra y nunca toca un \texttt{.env} que ya exista. \texttt{.gitignore} excluye el \texttt{.env}, y Docker Compose lo pasa a los contenedores de la API y del \texttt{migrator}. El doble guion bajo (\texttt{\_\_}) separa las secciones de la configuración de ASP.NET Core: \texttt{Jwt\_\_Key} es la clave \texttt{Jwt:Key}. La API valida al arrancar lo que no puede faltar: sin \texttt{Jwt\_\_Key} (o con el marcador de \texttt{.env.example}, o con menos de 32 bytes), o con un proveedor de IA externo sin sus términos aceptados, se detiene con un mensaje que dice qué falta.
 
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}@{}}
 \caption{Variables de entorno de \texttt{.env.example}}\label{tab:variables}\\
@@ -545,7 +547,7 @@ La API se configura con variables de entorno. \texttt{.env.example}, en la raíz
 \texttt{Jwt\_\_Issuer}, \texttt{Jwt\_\_Audience} & Sí & Emisor y audiencia que la API pone y exige en los tokens. \\
 \texttt{Jwt\_\_ExpiresMinutes} & No & Vigencia del token, en minutos (15). \\
 \texttt{Jwt\_\_ClockSkewSeconds} & No & Margen de reloj al validar la vigencia, en segundos (30). \\
-\texttt{AuthBootstrap\_\_Email}, \texttt{AuthBootstrap\_\_Password} & No & Primer usuario Admin, que la API crea al arrancar si todavía no hay ninguno. \\
+\texttt{AuthBootstrap\_\_Email}, \texttt{AuthBootstrap\_\_Password} & No & Primer usuario Admin, que la API crea al arrancar si todavía no hay ninguno. La contraseña que genera \texttt{iniciar-docker.sh} no se muestra; para evaluar se usan los usuarios de ejemplo. \\
 \texttt{IA\_\_Habilitada} & No & Enciende el asistente de IA (\texttt{false} por defecto). \\
 \texttt{IA\_\_BaseUrl}, \texttt{IA\_\_Model} & Si hay IA & Dirección compatible con OpenAI del proveedor (por defecto, Ollama local) y modelo. \\
 \texttt{IA\_\_ApiKey} & Si hay IA externa & Clave del proveedor; se define con \texttt{user-secrets} o en \texttt{.env}, nunca en el repositorio. \\
@@ -566,23 +568,23 @@ Otras opciones, que \texttt{.env.example} trae comentadas, tienen un valor por d
 \toprule
 \textbf{Comando} & \textbf{Qué hace} \\
 \midrule
-\texttt{docker compose up -d --build} & Construye y levanta los cinco servicios; solo publica nginx en el puerto 5000. \\
-\texttt{docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d} & Igual, pero publica además PostgreSQL, MongoDB, Redis y la API en \texttt{127.0.0.1}, para desarrollar y aplicar migraciones. \\
-\texttt{dotnet tool restore} & Instala la versión de \texttt{dotnet-ef} fijada en \texttt{dotnet-tools.json}. \\
-\texttt{dotnet ef database update ...} & Aplica las migraciones de EF Core a PostgreSQL (la API no las aplica al arrancar). \\
+\texttt{bash scripts/iniciar-docker.sh} & Única orden de arranque: crea el \texttt{.env} si no existe, construye y levanta los servicios y espera a que el \texttt{migrator} termine y los demás estén \emph{healthy}. Solo publica nginx, en el puerto 5000. \\
+\texttt{docker compose up -d --build} & Construye y levanta los servicios con un \texttt{.env} ya creado. \\
+\texttt{docker compose up migrator} & Aplica las migraciones de EF Core pendientes y termina; si no hay ninguna, termina igual con código 0. \\
+\texttt{docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d} & Publica además PostgreSQL, MongoDB, Redis y la API en \texttt{127.0.0.1}, para desarrollar con \texttt{dotnet run}. \\
 \texttt{scripts/datos-ejemplo/cargar.sh} & Carga los datos de ejemplo en los contenedores de PostgreSQL y MongoDB. \\
 \texttt{scripts/datos-ejemplo/generar.py} & Regenera \texttt{datos-ejemplo.sql} y \texttt{fichas-nutricionales.js}. \\
-\texttt{scripts/verificar-docker-compose.sh} & Comprueba que solo se publica nginx, que Redis exige contraseña y que el compose de desarrollo publica solo en \texttt{127.0.0.1}. \\
+\texttt{scripts/verificar-docker-compose.sh} & Prueba de humo del despliegue en una copia aislada: \texttt{iniciar-docker.sh}, \texttt{migrator}, \emph{healthchecks} y \texttt{/api/health}, sin secretos en los \emph{healthchecks} ni en los registros. La ejecuta el CI. \\
 \texttt{dotnet build MenusNutricionales.slnx} & Compila la solución. \\
 \texttt{dotnet test MenusNutricionales.slnx \allowbreak --filter "FullyQualifiedName!\textasciitilde\allowbreak IntegrationTests\&\allowbreak FullyQualifiedName!\textasciitilde\allowbreak Menus.E2E.Tests"} & Ejecuta las pruebas que no necesitan Docker, con el mismo filtro que el CI; sin él corren también las de integración y las E2E, que fallan si no hay Docker ni el sistema levantado. \\
-\texttt{scripts/e2e/run.sh} & Levanta un sistema aparte con \texttt{docker-compose.e2e.yml}, aplica las migraciones, carga los datos de ejemplo y ejecuta las pruebas E2E (Playwright, Chromium); al terminar borra sus contenedores y volúmenes. \\
+\texttt{scripts/e2e/run.sh} & Levanta un sistema aparte con \texttt{docker-compose.e2e.yml} (el \texttt{migrator} aplica las migraciones), carga los datos de ejemplo y ejecuta las pruebas E2E (Playwright, Chromium); al terminar borra sus contenedores y volúmenes. \\
 \texttt{dotnet format MenusNutricionales.slnx} & Aplica el formato de \texttt{.editorconfig}. \\
 \texttt{latexmk -pdf plantilla-informe-tecnico.tex} & Compila este informe, desde \texttt{docs/plantilla/}. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Los workflows de GitHub Actions automatizan el resto en cada PR: \texttt{build.yml} (formato, compilación, migración al día, pruebas, cobertura, SonarCloud y la imagen de la API), \texttt{e2e.yml} (pruebas E2E con \texttt{scripts/\allowbreak e2e/\allowbreak run.sh}) y \texttt{pr.yml} (título en Conventional Commits).
+Los workflows de GitHub Actions automatizan el resto en cada PR: \texttt{build.yml} (formato, compilación, migración al día, pruebas, cobertura, SonarCloud y la prueba de humo del despliegue con Docker), \texttt{e2e.yml} (pruebas E2E con \texttt{scripts/\allowbreak e2e/\allowbreak run.sh}) y \texttt{pr.yml} (título en Conventional Commits).
 
 \newpage
 
@@ -841,49 +843,35 @@ Este manual instala el sistema en un equipo propio, con los datos de ejemplo, pa
 
 \begin{itemize}
     \item \textbf{Git} y una terminal \textbf{bash}: en Linux y macOS, la del sistema; en Windows, Git Bash (se instala con Git for Windows) o WSL. Los comandos de este manual se escriben en esa terminal.
-    \item \textbf{Docker} con Docker Compose~v2 (Docker Desktop en Windows y macOS), en marcha.
-    \item \textbf{SDK de .NET~10}, para aplicar las migraciones de la base de datos (\url{https://dotnet.microsoft.com/download}).
-    \item \textbf{Puertos libres} en el equipo: 5000 (la aplicación) y, durante la instalación, 5432, 27017, 6379 y 8080 en \texttt{127.0.0.1}. Si hay un PostgreSQL instalado en el equipo, ocupa el 5432 y hay que detenerlo antes.
+    \item \textbf{Docker} con Docker Compose~v2 (Docker Desktop en Windows y macOS), en marcha. No hace falta el SDK de .NET: la API, el \texttt{migrator} y el cliente se compilan dentro de Docker.
+    \item El \textbf{puerto 5000} libre en el equipo: es el único que se publica.
     \item Los recursos del cuadro~\ref{tab:hardware} y conexión a Internet para la primera construcción.
 \end{itemize}
 
 \subsection*{Instalación paso a paso}
 
 \begin{enumerate}
-    \item \textbf{Clonar el repositorio y crear el \texttt{.env}.} Los valores de \texttt{.env.example} sirven para evaluar en el propio equipo, salvo \texttt{Jwt\_\_Key}: la API no arranca con su marcador de ejemplo. Se genera una clave con \texttt{openssl} y se copia en \texttt{Jwt\_\_Key}, dentro del \texttt{.env}. Para cualquier otro uso hay que cambiar también las contraseñas (cuadro~\ref{tab:variables}).
+    \item \textbf{Clonar el repositorio y levantar el sistema.} \texttt{scripts/\allowbreak iniciar-docker.sh} crea el \texttt{.env} con credenciales aleatorias (no las muestra), construye y levanta los servicios, espera a que el \texttt{migrator} aplique las migraciones y a que el resto esté \emph{healthy}. La primera vez descarga las imágenes y compila la API, el \texttt{migrator} y el cliente: [PENDIENTE: tiempo medido] minutos con una conexión de banda ancha. Si algo falla, el script se detiene y muestra los últimos registros del servicio afectado.
 \begin{lstlisting}[numbers=none]
 git clone https://github.com/Team-Bales/Menus-Nutricionales.git
 cd Menus-Nutricionales
-cp .env.example .env
-openssl rand -base64 48   # copiar el resultado en Jwt__Key, en .env
-\end{lstlisting}
-
-    \item \textbf{Construir y levantar los servicios.} Se usa también \texttt{docker-compose.dev.yml}, que publica las bases en \texttt{127.0.0.1} para el paso siguiente. La primera vez descarga las imágenes y compila la API y el cliente: [PENDIENTE: tiempo medido] minutos con una conexión de banda ancha. Hasta aplicar las migraciones, el contenedor \texttt{menus\_api} se reinicia una y otra vez porque todavía no hay tablas; es lo esperado.
-\begin{lstlisting}[numbers=none]
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
-\end{lstlisting}
-
-    \item \textbf{Aplicar las migraciones.} La API no las aplica sola. \texttt{dotnet build} descarga los paquetes del proyecto, que \texttt{dotnet ef} necesita; \texttt{dotnet tool restore} instala la versión de \texttt{dotnet-ef} que fija el repositorio. La contraseña es la de \texttt{POSTGRES\_PASSWORD} en el \texttt{.env}. Termina con \texttt{Done.}, y a partir de ahí la API arranca y crea el Admin de \texttt{AuthBootstrap\_\_*}.
-\begin{lstlisting}[numbers=none]
-dotnet build src/Menus.Infrastructure
-dotnet tool restore
-dotnet ef database update \
-  --project src/Menus.Infrastructure --startup-project src/Menus.Infrastructure \
-  --connection "Host=localhost;Port=5432;Database=menus_nutricionales;Username=menus_app;Password=change_me"
+bash scripts/iniciar-docker.sh
 \end{lstlisting}
 
     \item \textbf{Cargar los datos de ejemplo} en PostgreSQL y MongoDB (unos segundos). Termina con \texttt{Fichas nutricionales escritas: 87} y \texttt{Listo.}
 \begin{lstlisting}[numbers=none]
-scripts/datos-ejemplo/cargar.sh
+bash scripts/datos-ejemplo/cargar.sh
 \end{lstlisting}
 \end{enumerate}
 
 \subsection*{Verificación}
 
 \begin{enumerate}
-    \item Los cinco servicios están en marcha: \texttt{docker compose ps} lista \texttt{menus\_api}, \texttt{menus\_client}, \texttt{menus\_postgres}, \texttt{menus\_mongo} y \texttt{menus\_redis}, todos en estado \texttt{Up}.
-    \item La API responde a través de nginx. Un usuario de ejemplo recibe su token (código 200); sin token, una ruta protegida responde 401:
+    \item Los servicios están en marcha: \texttt{docker compose ps} muestra \texttt{postgres}, \texttt{mongo}, \texttt{redis}, \texttt{api} y \texttt{client} como \texttt{healthy}. El \texttt{migrator} no aparece porque ya terminó; \texttt{docker compose ps -a} lo muestra como \texttt{Exited (0)}.
+    \item La API responde a través de nginx. El estado de salud es \texttt{Healthy}; un usuario de ejemplo recibe su token (código 200), y sin token una ruta protegida responde 401:
 \begin{lstlisting}[numbers=none]
+curl http://localhost:5000/api/health
+# Esperado: Healthy
 curl -i -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@menus.demo","password":"Demo1234!"}'
@@ -908,15 +896,14 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5000/api/dietas
 \endhead
 \bottomrule
 \endfoot
-\texttt{docker compose} se detiene con «Falta REDIS\_PASSWORD en .env» & No se creó el \texttt{.env}: paso~1. \\
-\texttt{menus\_api} se reinicia; \texttt{docker compose logs api} muestra «todavía usa un marcador de ejemplo» & \texttt{Jwt\_\_Key} sigue con el valor de \texttt{.env.example}: generar la clave del paso~1 y repetir el paso~2. \\
-«port is already allocated» o «address already in use» al levantar los servicios & Otro programa usa uno de los puertos (a menudo un PostgreSQL local en el 5432). Detenerlo y repetir el paso~2. \\
-\texttt{dotnet ef}: «Assets file \ldots project.assets.json not found» & Falta \texttt{dotnet build src/Menus.Infrastructure} antes de \texttt{dotnet ef} (paso~3). \\
-\texttt{dotnet ef} no conecta con la base & Los servicios se levantaron sin \texttt{docker-compose.dev.yml} y PostgreSQL no escucha en \texttt{localhost:5432}: repetir el paso~2 tal cual. \\
-\texttt{menus\_api} se reinicia; \texttt{docker compose logs api} muestra «relation "usuarios" does not exist» & Las migraciones no están aplicadas: paso~3. Después la API arranca sola. \\
-El login muestra «No se pudo conectar con el servidor» & La API no está en marcha: ver la fila anterior y \texttt{docker compose logs api}. \\
-\texttt{cargar.sh}: «La base no tiene las migraciones aplicadas» & Paso~3 antes que el~4. \\
-\texttt{cargar.sh}: «Los datos de ejemplo ya están cargados» & Ya se cargaron; no hace falta repetirlo. Para empezar de cero: \texttt{docker compose down -v} y volver al paso~2. \\
+«permission denied while trying to connect to the docker API» & El usuario no puede usar Docker. En Linux, añadirlo al grupo \texttt{docker} y volver a iniciar sesión; en Windows y macOS, abrir Docker Desktop. \\
+«port is already allocated» o «address already in use» al levantar los servicios & Otro programa usa el puerto 5000. Detenerlo, o definir otro puerto con \texttt{CLIENT\_PORT} en el \texttt{.env}, y repetir el paso~1. \\
+La descarga de una imagen se corta («connection reset by peer», «TLS handshake timeout») & Fallo de red con el registro de imágenes. Repetir el paso~1: lo ya descargado no se vuelve a bajar. \\
+«El migrator termino con error» & El script muestra los registros del \texttt{migrator}; \texttt{docker compose logs migrator} los repite. Corregida la causa, repetir el paso~1. \\
+«El servicio \ldots{} no llego a healthy» & El script muestra el estado de salud y los registros del servicio. Con \texttt{.env} creado a mano, revisar que no queden marcadores de \texttt{.env.example} (por ejemplo, en \texttt{Jwt\_\_Key}). \\
+El login muestra «No se pudo conectar con el servidor» & La API no está en marcha: \texttt{docker compose ps} y \texttt{docker compose logs api}. \\
+\texttt{cargar.sh}: «La base no tiene las migraciones aplicadas» & El \texttt{migrator} no terminó: \texttt{docker compose up migrator} y repetir el paso~2. \\
+\texttt{cargar.sh}: «Los datos de ejemplo ya están cargados» & Ya se cargaron; no hace falta repetirlo. Para empezar de cero: \texttt{docker compose down -v} y volver al paso~1. \\
 \end{longtable}
 
 \subsection*{Detener y desinstalar}

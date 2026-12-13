@@ -282,7 +282,7 @@ El informe de diseño define un solo requisito no funcional, RNF-01. Los demás 
 RNF-01 & Rendimiento & La disponibilidad calórica de una dieta y las valoraciones más recientes de un paciente responden de forma prácticamente inmediata, incluso en horarios de mayor concurrencia (enunciado) & El enunciado no fija una cifra. Mecanismo: caché Redis \emph{cache-aside} con invalidación y tiempo de vida de respaldo (informe §2.2) & \textbf{No medido.} No hay medición de latencia ni prueba de carga; depende de lo que se decida en el §13 \\
 RNF-02 & Seguridad: acceso & Todo endpoint de negocio exige token; solo son anónimos el inicio de sesión y la comprobación de salud; hay tres roles (Admin, Nutricionista, Paciente) & Ningún endpoint sin política de autorización declarada & Verificado en CI: \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests} comprueba que la matriz de políticas coincide con los endpoints reales \\
 RNF-03 & Seguridad: sesión & El token de sesión caduca y los endpoints de autenticación limitan las peticiones & Token JWT de 15 minutos; 60 peticiones por 60 segundos en autenticación & Valores por defecto de la configuración (\texttt{appsettings.\allowbreak{}json}); el detalle está en el §14 \\
-RNF-04 & Seguridad: secretos y cabeceras & Ningún secreto se versiona; las respuestas llevan cabeceras de seguridad & \texttt{.env} fuera del repositorio; API con CSP, \texttt{X-\allowbreak{}Frame-\allowbreak{}Options}, \texttt{nosniff} y \texttt{Referrer-\allowbreak{}Policy}; nginx con HSTS & Implementado en \texttt{Cabeceras\allowbreak{}De\allowbreak{}Seguridad} y \texttt{nginx.conf}; el detalle está en el §14 \\
+RNF-04 & Seguridad: secretos y cabeceras & Ningún secreto se versiona; las respuestas llevan cabeceras de seguridad & \texttt{.env} fuera del repositorio; API con CSP, \texttt{X-\allowbreak{}Frame-\allowbreak{}Options}, \texttt{nosniff} y \texttt{Referrer-\allowbreak{}Policy}; nginx con HSTS; en el despliegue con HTTPS (ADR-023), TLS en Caddy & Implementado en \texttt{Cabeceras\allowbreak{}De\allowbreak{}Seguridad} y \texttt{nginx.conf}; el detalle está en el §14 \\
 RNF-05 & Integridad de datos & Las restricciones de integridad del informe §4 se refuerzan en PostgreSQL con claves, \texttt{CHECK}, índices únicos y disparadores & Cada regla con objeto de base de datos figura en \texttt{docs/Equivalencias de numeración.md} & Probado en CI con pruebas de integración contra PostgreSQL real (Testcontainers) \\
 RNF-06 & Fiabilidad & Si faltan MongoDB o Redis la API sigue sirviendo; si falta PostgreSQL se declara no disponible & Sin MongoDB o sin Redis: estado \emph{Degraded}, HTTP 200; sin PostgreSQL: \emph{Unhealthy}, HTTP 503 & Verificado en CI: el smoke test \texttt{verificar-\allowbreak{}docker-\allowbreak{}compose.\allowbreak{}sh} detiene cada servicio y comprueba el estado \\
 RNF-07 & Mantenibilidad: arquitectura & Arquitectura desacoplada con las dependencias apuntando al dominio & Cero violaciones de las reglas de \texttt{Menus.\allowbreak{}Architecture.\allowbreak{}Tests} & Verificado en CI en cada ejecución de las pruebas \\
@@ -296,7 +296,7 @@ El enunciado no plantea requisitos de usabilidad, accesibilidad ni escalabilidad
 
 \subsection{Requisitos de entorno}
 
-El proyecto no tiene entornos de \emph{staging} ni de producción separados: el mismo \texttt{docker-\allowbreak{}compose.\allowbreak{}yml} sirve para desplegar. La tabla compara el desarrollo, la integración continua y ese despliegue. Los requisitos de hardware y las variables de entorno están en el §9.
+El proyecto no tiene entornos de \emph{staging} ni de producción separados. El mismo \texttt{docker-\allowbreak{}compose.\allowbreak{}yml} sirve para el arranque local; para exponerlo con HTTPS se añade \texttt{docker-\allowbreak{}compose.\allowbreak{}prod.\allowbreak{}yml}, que pone Caddy delante de nginx con un certificado de su CA interna (ADR-023, guía en \texttt{docs/\allowbreak{}despliegue-\allowbreak{}produccion.md}). La tabla compara el desarrollo, la integración continua y el despliegue con Docker Compose, en su variante local y en la de HTTPS. Los requisitos de hardware y las variables de entorno están en el §9.
 
 {\small\setlength{\tabcolsep}{3pt}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
@@ -312,16 +312,18 @@ El proyecto no tiene entornos de \emph{staging} ni de producción separados: el 
 \endhead
 \bottomrule
 \endfoot
-Ejecución & SDK de .NET 10 con \texttt{dotnet run}, o Docker Compose con \texttt{docker-\allowbreak{}compose.\allowbreak{}dev.\allowbreak{}yml} & GitHub Actions, \texttt{ubuntu-latest}, .NET 10.0.x & Git, Docker con Compose v2 y un shell; no requiere el SDK \\
+Ejecución & SDK de .NET 10 con \texttt{dotnet run}, o Docker Compose con \texttt{docker-\allowbreak{}compose.\allowbreak{}dev.\allowbreak{}yml} & GitHub Actions, \texttt{ubuntu-latest}, .NET 10.0.x & Git, Docker con Compose v2 y un shell; no requiere el SDK. HTTPS: \texttt{scripts/\allowbreak{}iniciar-\allowbreak{}docker.\allowbreak{}sh --produccion} \\
 API & \texttt{http://\allowbreak{}localhost:5119} & Pruebas con \texttt{Web\allowbreak{}Application\allowbreak{}Factory} y contenedor en el smoke test & Contenedor \texttt{aspnet:10.0}, puerto interno 8080 \\
 Cliente & \texttt{http://\allowbreak{}localhost:5134} & Playwright con Chromium contra el stack real & nginx sin privilegios; único servicio publicado, puerto 5000 \\
 PostgreSQL & Contenedor \texttt{postgres:16} publicado solo en 127.0.0.1 & Testcontainers & \texttt{postgres:16} en la red interna \\
 MongoDB & Contenedor \texttt{mongo:7} publicado solo en 127.0.0.1; opcional & Testcontainers & \texttt{mongo:7} en la red interna \\
 Redis & Contenedor \texttt{redis:7-alpine} publicado solo en 127.0.0.1; opcional & Testcontainers & \texttt{redis:7-alpine} en la red interna, con contraseña obligatoria \\
-Red & Solo 127.0.0.1 & Efímera, por ejecución & Solo nginx hacia fuera; el resto en la red interna de Docker \\
+Red & Solo 127.0.0.1 & Efímera, por ejecución & Solo nginx (puerto 5000); con el despliegue HTTPS, solo Caddy (80 y 443). El resto, en la red interna de Docker \\
 Datos & Banco de ejemplo de \texttt{scripts/\allowbreak{}datos-\allowbreak{}ejemplo} & Banco de ejemplo en las pruebas E2E & Vacío; el Admin inicial se crea al arrancar \\
 \end{longtable}
 }
+
+El despliegue con HTTPS se verificó en un portátil Linux, accediendo por Tailscale: el \emph{stack} quedó sano, el cliente se sirvió con las cabeceras de seguridad, el inicio de sesión del administrador respondió 200 y las rutas protegidas respondieron 401 sin token. \textbf{No se verificó} el acceso desde internet a un servidor con IP pública, ni la restauración de las copias de seguridad.
 
 \subsection{Matriz de trazabilidad de requisitos}
 

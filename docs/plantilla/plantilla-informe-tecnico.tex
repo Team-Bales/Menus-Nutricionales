@@ -282,42 +282,424 @@ RF-002 & Descripción & CU & Componente & TP \\
 
 \subsection{Descripción del sistema}
 
-\subsubsection*{Información requerida:}
-
-\begin{itemize}
-    \item Nombre completo del sistema, sigla/acrónimo, versión actual.
-    \item Tipo de aplicación: Web, móvil, escritorio, híbrida, microservicios.
-    \item Plataformas soportadas: Navegadores, sistemas operativos, dispositivos.
-    \item Modelo de negocio: B2B, B2C, interno, SaaS, on-premise.
-\end{itemize}
-
-\vspace{1em}
-\noindent Complete la información del sistema...
+El sistema se denomina «Menús Nutricionales» y su repositorio, Menus-Nutricionales, pertenece al equipo Team-Bales. Es una aplicación web formada por una API REST desarrollada en ASP.NET Core y un cliente de página única en Blazor WebAssembly, que se sirve a través de nginx; no existe aplicación móvil ni de escritorio. Los usuarios acceden desde un navegador moderno con soporte de WebAssembly, y las pruebas de extremo a extremo se ejecutan sobre Chromium. El servidor funciona en contenedores, por lo que puede instalarse en cualquier equipo que disponga de Docker y Docker Compose. En cuanto al modelo de negocio, se trata de un sistema de uso interno de una institución de salud, desplegado en su propia infraestructura sobre un único servidor, sin esquema de suscripción ni soporte para varias instituciones.
 
 \subsection{Usuarios objetivo}
 
-[Describa los perfiles de usuario y sus necesidades]
+El sistema atiende a cuatro perfiles, tres de los cuales corresponden a roles de la aplicación. El administrador es el personal de gestión del centro; no realiza labor clínica y necesita mantener al día las dietas, los nomencladores, las salas y las cuentas de usuario, inscribir a los pacientes en sus dietas, designar al jefe de nutrición y conocer de un vistazo qué le falta al catálogo para funcionar. El nutricionista es el profesional encargado de los alimentos, los platos y los menús de las dietas para las que está autorizado; necesita generar o confeccionar menús sin violar las restricciones de cada dieta, asignarlos, registrar lo que se sirve y lo que el paciente acepta o rechaza, emitir valoraciones y atender las revalorizaciones que se le solicitan. El jefe de nutrición es un nutricionista al que la administración ha designado como revisor; necesita ver con rapidez los menús pendientes de dictamen y dejar constancia de su decisión y de sus observaciones, sin poder dictaminar los menús que él mismo creó. Por último, el paciente consulta los menús que se le asignan, lo que se le sirvió y sus valoraciones por dieta, puede pedir una revalorización eligiendo al nutricionista que la realice y necesita, sobre todo, un acceso sencillo y limitado a su propia información.
 
 \subsection{Diagrama de casos de uso}
 
-[Incluya diagrama de casos de uso]
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{diagramas/casos-de-uso.pdf}
+\caption{Diagrama de casos de uso del sistema}
+\label{fig:casos-de-uso}
+\end{figure}
 
 \subsection{Especificación de casos de uso principales}
 
-\subsubsection*{Ejemplo: CU-01 Autenticación de usuario}
+\subsubsection*{CU-01 Autenticación de usuario}
 
 \begin{itemize}
-    \item \textbf{Actores:} Usuario (primario), Sistema de autenticación (secundario)
-    \item \textbf{Precondiciones:} El usuario está registrado y activo en el sistema
+    \item \textbf{Actores:} Usuario (Administrador, Nutricionista o Paciente).
+    \item \textbf{Precondiciones:} El usuario tiene una cuenta creada por el administrador.
     \item \textbf{Flujo normal:}
     \begin{enumerate}
-        \item El usuario ingresa correo electrónico y contraseña.
-        \item El sistema valida formato de correo.
-        \item El sistema verifica credenciales contra base de datos.
-        \item El sistema genera token JWT y redirige al dashboard.
+        \item El usuario ingresa su correo electrónico y su contraseña en la pantalla de acceso.
+        \item El sistema valida el formato: el correo es obligatorio y válido, y la contraseña tiene entre 8 y 100 caracteres.
+        \item El sistema busca la cuenta por el correo normalizado y verifica la contraseña contra su \emph{hash}.
+        \item El sistema emite un token JWT con vigencia de 15 minutos, que incluye el rol y, para un nutricionista, su especialidad y si es jefe de nutrición.
+        \item El cliente guarda el token y muestra el inicio y el menú que corresponden al rol.
     \end{enumerate}
-    \item \textbf{Flujo alternativo (3A -- Credenciales inválidas):} El sistema muestra mensaje de error genérico e incrementa contador de intentos.
-    \item \textbf{Postcondiciones:} Sesión iniciada, token activo, auditoría registrada.
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{2A:} Formato inválido: el sistema responde 422.
+        \item \textbf{3A:} Correo inexistente o contraseña incorrecta: el sistema responde 401 con un mensaje genérico, sin indicar cuál de los dos falló.
+        \item \textbf{3B:} Exceso de intentos desde un mismo origen: el sistema responde 429.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Sesión iniciada y token activo; el usuario solo ve lo que su rol permite.
+\end{itemize}
+
+\subsubsection*{CU-02 Inscribir a un paciente en una dieta}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Existen el paciente y la dieta.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item El administrador abre el detalle del paciente.
+        \item Elige una dieta y pide inscribirlo.
+        \item El sistema comprueba que existan y registra la inscripción.
+        \item El detalle muestra la dieta; desde ese momento se le pueden asignar menús de ella.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Paciente o dieta inexistente: 404.
+        \item \textbf{3B:} El paciente ya está inscrito en la dieta: 409.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} El paciente queda inscrito y deja de figurar entre los pacientes sin dieta del administrador.
+\end{itemize}
+
+\subsubsection*{CU-03 Generar un menú automáticamente}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista.
+    \item \textbf{Precondiciones:} El nutricionista está autorizado para la dieta (RS-03).
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Elige una dieta de las suyas.
+        \item Indica la cantidad total de alimentos, la proporción por tipo de preparación (que suma 1) y los grupos nutricionales a cubrir; opcionalmente, la estrategia de selección.
+        \item El sistema valida los parámetros y comprueba la autorización.
+        \item La estrategia elige ítems compatibles con la dieta, sin los grupos prohibidos, y respeta la cantidad, las proporciones y la cobertura.
+        \item El sistema crea el menú pendiente, con sus parámetros fijos (RS-07) y el nutricionista como creador.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Parámetros inválidos: 422.
+        \item \textbf{3B:} Nutricionista no autorizado: 409 (RS-03).
+        \item \textbf{4A:} No se puede cumplir lo pedido con los ítems compatibles: el sistema lo rechaza con un mensaje.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Menú pendiente de dictamen.
+\end{itemize}
+
+\subsubsection*{CU-04 Confeccionar un menú manual o de reemplazo}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista.
+    \item \textbf{Precondiciones:} El nutricionista está autorizado para la dieta; para un reemplazo, existe un menú rechazado de esa dieta.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Elige alimentos y platos del banco, desde la dieta o desde un menú rechazado.
+        \item El sistema avisa, sin bloquear, si un ítem choca con las restricciones de la dieta.
+        \item El nutricionista confirma.
+        \item El sistema comprueba la autorización y que los ítems existan.
+        \item El sistema crea el menú pendiente; si es un reemplazo, lo vincula al rechazo que lo originó.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{4A:} No autorizado: 409 (RS-03).
+        \item \textbf{4B:} Ítem inexistente: 404.
+        \item \textbf{5A:} El menú de origen no está rechazado o es de otra dieta: 409 (RS-17, RS-18).
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Menú pendiente; si es un reemplazo, trazable hasta el dictamen que lo originó.
+\end{itemize}
+
+\subsubsection*{CU-05 Revisar y dictaminar un menú}
+
+\begin{itemize}
+    \item \textbf{Actores:} Jefe de nutrición.
+    \item \textbf{Precondiciones:} Es un nutricionista con la jefatura y está autorizado para la dieta; el menú está pendiente y no lo creó él.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Ve el menú en su cola de pendientes y abre la revisión.
+        \item Examina los ítems y los parámetros.
+        \item Aprueba o rechaza el menú, con observaciones opcionales.
+        \item El sistema comprueba la jefatura y la autorización (RS-03), que no sea el creador (RS-05), que no haya dictamen previo (RS-15) y que la fecha no sea anterior a la creación (RS-06).
+        \item El sistema registra el dictamen con fecha, revisor y observaciones.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{4A:} No es jefe o no está autorizado: 409 (RS-03).
+        \item \textbf{4B:} Es el creador del menú: 409 (RS-05).
+        \item \textbf{4C:} El menú ya tiene dictamen: 409.
+        \item \textbf{5A:} Si rechaza, el nutricionista puede confeccionar un reemplazo (CU-04).
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Menú final (aprobado) o rechazado; el dictamen no se modifica.
+\end{itemize}
+
+\subsubsection*{CU-06 Asignar un menú a un paciente}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista.
+    \item \textbf{Precondiciones:} El nutricionista está autorizado para la dieta del menú; el menú es final; el paciente está inscrito en esa dieta.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Selecciona un menú final y un paciente.
+        \item El sistema comprueba la autorización (RS-03), que el paciente exista y esté inscrito (RS-04) y que el menú sea final (RS-16).
+        \item El sistema registra la asignación.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{2A:} No autorizado: 409 (RS-03).
+        \item \textbf{2B:} Paciente no inscrito: 409 (RS-04).
+        \item \textbf{2C:} Menú no final: 409.
+        \item \textbf{2D:} Menú ya asignado al paciente: 409.
+        \item \textbf{2E:} Menú o paciente inexistente: 404.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} El paciente ve el menú en su panel.
+\end{itemize}
+
+\subsubsection*{CU-07 Registrar el servicio y el consumo}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista; Paciente (solo sus propios servicios).
+    \item \textbf{Precondiciones:} El menú está asignado al paciente, que sigue inscrito en la dieta (RS-04).
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre el menú asignado y elige el día del servicio.
+        \item Marca, para cada ítem, si el paciente lo aceptó o lo rechazó.
+        \item El sistema comprueba la propiedad (si el actor es el paciente), la inscripción, que el menú sea final, que el día no sea futuro ni anterior a la aprobación (RS-14) y que no esté ya registrado.
+        \item El sistema guarda el servicio y un consumo por ítem.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Servicio de otro paciente: 403.
+        \item \textbf{3B:} Paciente no inscrito: 409 (RS-04).
+        \item \textbf{3C:} Día futuro o anterior a la aprobación: 422.
+        \item \textbf{3D:} Día ya registrado: 409.
+        \item \textbf{3E:} Ítem que no es del menú: 409.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Servicio y consumos guardados; alimentan las valoraciones y los reportes.
+\end{itemize}
+
+\subsubsection*{CU-08 Registrar una valoración nutricional}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista.
+    \item \textbf{Precondiciones:} El menú está asignado al paciente; el nutricionista está autorizado para la dieta.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Elige al paciente y el menú asignado.
+        \item Selecciona el resultado del nomenclador y la fecha.
+        \item El sistema comprueba la asignación y la autorización por dieta.
+        \item El sistema registra la valoración con fecha, resultado y emisor.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} No existe la asignación: 404.
+        \item \textbf{3B:} Nutricionista no autorizado: 403.
+        \item \textbf{3C:} Resultado inexistente: el sistema lo rechaza.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} La valoración es visible para el paciente y puede abrirse su explicación.
+\end{itemize}
+
+\subsubsection*{CU-09 Solicitar y atender una revalorización}
+
+\begin{itemize}
+    \item \textbf{Actores:} Paciente (solicita); Nutricionista ejecutante (atiende).
+    \item \textbf{Precondiciones:} El paciente tiene una valoración suya sin revalorización pendiente (RS-20).
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item En su panel, el paciente elige una valoración y el nutricionista que debe atenderla.
+        \item El sistema comprueba que la valoración sea suya (RS-09), que no haya otra revalorización pendiente (RS-20) y que el nutricionista exista.
+        \item El sistema crea la revalorización pendiente, que aparece en la lista del nutricionista elegido.
+        \item El nutricionista registra el nuevo resultado.
+        \item El sistema comprueba que sea el ejecutante y crea una nueva valoración sobre la misma asignación (RS-10), vinculada a la revisada.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{2A:} Valoración de otro paciente: 403 (RS-09).
+        \item \textbf{2B:} Ya hay una revalorización pendiente: 409 (RS-20).
+        \item \textbf{2C:} Valoración o nutricionista inexistente: 404.
+        \item \textbf{5A:} Nutricionista distinto del ejecutante: 409.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Revalorización atendida y valoración nueva vinculada; se puede pedir otra.
+\end{itemize}
+
+\subsubsection*{CU-10 Consultar un reporte y exportarlo a PDF}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista, Administrador.
+    \item \textbf{Precondiciones:} Sesión iniciada; el nutricionista solo consulta dietas en las que está autorizado.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre Reportes y elige uno de los seis.
+        \item Indica los filtros (dieta, revisor o menú, según el reporte).
+        \item El sistema comprueba la autorización por dieta, calcula la consulta en la base de datos y devuelve tabla y gráfico.
+        \item El usuario ordena las columnas.
+        \item Pulsa «Exportar PDF»: el navegador abre el diálogo de impresión y el usuario elige «Guardar como PDF».
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Nutricionista no autorizado para la dieta: 403. El administrador no tiene ese límite.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Solo lectura; no cambia ningún dato.
+\end{itemize}
+
+\subsubsection*{CU-11 Gestionar el banco de alimentos y platos}
+
+\begin{itemize}
+    \item \textbf{Actores:} Nutricionista.
+    \item \textbf{Precondiciones:} Sesión de nutricionista; el administrador no accede a esta función.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Nuevo alimento» e ingresa nombre, grupo nutricional, tipo de preparación y nivel calórico.
+        \item El sistema normaliza el nombre y comprueba que no exista ya un alimento o plato con ese nombre (RS-01).
+        \item El sistema registra el alimento con el nutricionista como descriptor.
+        \item El nutricionista completa la ficha nutricional (macronutrientes, micronutrientes, alérgenos y modo de preparación), que el sistema guarda de forma independiente del resto de sus datos.
+        \item Para un plato, lo registra y le agrega ingredientes con sus cantidades; la ficha del plato se compone a partir de la de sus ingredientes.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{2A:} Nombre repetido, aunque cambien mayúsculas o espacios: 409 (RC-01).
+        \item \textbf{3A:} Intenta clasificar o modificar un ítem que no describió: 409 (RS-02).
+        \item \textbf{4A:} Ficha de un alimento con desglose de ingredientes: 422 (RM-03).
+        \item \textbf{5A:} Ingrediente inexistente o que es un plato: 409 (RR-02, RS-12).
+        \item \textbf{5B:} Ingrediente ya incluido en el plato: 409.
+        \item \textbf{Eliminación:} Eliminar un alimento que es ingrediente de un plato o figura en un menú: 409; no se elimina.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} El alimento o plato queda disponible para generar y confeccionar menús, y su ficha se consulta y modifica sin afectar al resto de sus datos.
+\end{itemize}
+
+\subsubsection*{CU-12 Consultar mi atención y exportarla a PDF}
+
+\begin{itemize}
+    \item \textbf{Actores:} Paciente.
+    \item \textbf{Precondiciones:} Sesión de paciente.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Mi atención».
+        \item El sistema obtiene, de su propio expediente, los menús asignados, los servicios y consumos (aceptado o rechazado por ítem) y las valoraciones agrupadas por dieta.
+        \item El paciente examina los datos y puede abrir la explicación de una valoración.
+        \item Pulsa «Exportar PDF»: el navegador abre el diálogo de impresión y el paciente elige «Guardar como PDF»; los controles no se imprimen.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{2A:} Intenta consultar datos de otro paciente: 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Solo lectura. Desde el panel puede registrar el consumo de un servicio (CU-07) o solicitar una revalorización (CU-09).
+\end{itemize}
+
+\subsubsection*{CU-13 Administrar dietas}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Sesión de administrador; existen los programas de atención y los grupos nutricionales.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Nueva dieta».
+        \item Ingresa el nombre y elige el programa de atención.
+        \item Selecciona los grupos nutricionales a cubrir, indicando si cada uno es requerido o restringido, y las restricciones alimentarias que debe respetar.
+        \item El sistema valida que haya nombre y programa, que se cubra al menos un grupo y que al menos uno sea requerido (RK-07).
+        \item Registra la dieta y muestra su detalle.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{4A:} Datos inválidos: 422.
+        \item \textbf{5A:} Al modificar, agregar un grupo o una restricción que la dieta ya tiene: 409.
+        \item \textbf{5B:} Quitar su único grupo requerido: 409 (RK-07).
+        \item \textbf{5C:} Eliminar una dieta con pacientes inscritos o con menús: 409 (RR-12, RR-13).
+        \item \textbf{Sin rol de administrador:} El usuario recibe 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} La dieta queda disponible para inscribir pacientes, autorizar nutricionistas y generar menús; figura entre las dietas sin menús del administrador hasta que tenga uno.
+\end{itemize}
+
+\subsubsection*{CU-14 Administrar nomencladores}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Sesión de administrador.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Nomencladores» y elige uno: grupos nutricionales, restricciones alimentarias, programas de atención o especialidades.
+        \item Registra un elemento con su nombre (en una restricción, indica además los grupos que excluye) o elimina uno existente.
+        \item El sistema valida el nombre y las reglas de la operación.
+        \item Guarda el cambio y actualiza el listado.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Nombre inválido: 422.
+        \item \textbf{3B:} Ya existe un grupo nutricional con ese nombre: 409 (RD-08).
+        \item \textbf{3C:} Excluir, en una restricción, un grupo que alguna dieta exige como requerido: 409 (RS-11).
+        \item \textbf{3D:} Eliminar un grupo nutricional o una restricción en uso: 409.
+        \item \textbf{3E:} Eliminar un programa de atención con dietas o una especialidad con nutricionistas: 409 (RR-12).
+        \item \textbf{3F:} Elemento inexistente: 404.
+        \item \textbf{Sin rol de administrador:} El usuario recibe 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Los tipos de preparación, los niveles calóricos y los resultados nutricionales son catálogos cerrados: solo se consultan.
+\end{itemize}
+
+\subsubsection*{CU-15 Administrar salas}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Sesión de administrador.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Salas».
+        \item Crea una sala con su nombre, o edita o elimina una existente.
+        \item El sistema valida el nombre (obligatorio, de hasta 100 caracteres) y que no haya otra sala con el mismo nombre.
+        \item Guarda el cambio; la sala muestra los pacientes que tiene asignados.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Nombre vacío o demasiado largo: 422.
+        \item \textbf{3B:} Nombre repetido: 409.
+        \item \textbf{3C:} Eliminar una sala con pacientes asignados: 409 (RR-10); hay que trasladarlos antes.
+        \item \textbf{3D:} Sala inexistente: 404.
+        \item \textbf{Sin rol de administrador:} El usuario recibe 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} La sala queda disponible para asignar pacientes.
+\end{itemize}
+
+\subsubsection*{CU-16 Registrar y editar pacientes}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Sesión de administrador; existe la sala del paciente.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Nuevo paciente».
+        \item Ingresa nombre, edad, sala, correo y contraseña inicial.
+        \item El sistema valida los datos (nombre obligatorio de hasta 150 caracteres; correo válido; contraseña de al menos 8 caracteres; edad entre 1 y 150), que la sala exista y que el correo no esté en uso.
+        \item Crea el paciente y su cuenta con el rol Paciente.
+        \item Muestra su ficha, todavía sin dieta. Para editarlo, cambia el nombre, la edad o la sala, y el sistema comprueba que la nueva sala exista.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Datos inválidos: 422.
+        \item \textbf{3B:} Sala inexistente: 404.
+        \item \textbf{3C:} Correo ya registrado: 409.
+        \item \textbf{5A:} Paciente inexistente al editar: 404.
+        \item \textbf{Sin rol de administrador:} El usuario recibe 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} El paciente puede iniciar sesión (CU-01) y figura entre los pacientes sin dieta hasta que se le inscriba (CU-02).
+\end{itemize}
+
+\subsubsection*{CU-17 Registrar y editar nutricionistas}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Sesión de administrador; existe la especialidad.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre «Nuevo nutricionista».
+        \item Ingresa nombre, especialidad, correo y contraseña inicial.
+        \item El sistema valida los datos, que la especialidad exista y que el correo no esté en uso.
+        \item Crea el nutricionista y su cuenta con el rol Nutricionista, sin dietas autorizadas ni jefatura.
+        \item Muestra su ficha. Para editarlo, cambia el nombre o la especialidad.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Datos inválidos: 422.
+        \item \textbf{3B:} Especialidad inexistente: 404.
+        \item \textbf{3C:} Correo ya registrado: 409.
+        \item \textbf{Sin rol de administrador:} El usuario recibe 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} Puede iniciar sesión, pero no genera ni valida menús hasta que se le autoricen dietas (CU-18); mientras tanto figura entre los nutricionistas sin dietas del administrador.
+\end{itemize}
+
+\subsubsection*{CU-18 Autorizar dietas y designar al jefe de nutrición}
+
+\begin{itemize}
+    \item \textbf{Actores:} Administrador.
+    \item \textbf{Precondiciones:} Sesión de administrador; existen el nutricionista y, para autorizar, la dieta.
+    \item \textbf{Flujo normal:}
+    \begin{enumerate}
+        \item Abre el detalle del nutricionista.
+        \item Autoriza una dieta, revoca una autorización o designa o retira la jefatura de nutrición.
+        \item El sistema comprueba que el nutricionista y la dieta existan y aplica la regla de la operación.
+        \item Guarda el cambio y lo muestra en su ficha.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:}
+    \begin{itemize}
+        \item \textbf{3A:} Nutricionista o dieta inexistente: 404.
+        \item \textbf{3B:} La dieta ya estaba autorizada: 409.
+        \item \textbf{3C:} Se revoca una dieta que no tenía autorizada: 409.
+        \item \textbf{Sin rol de administrador:} El usuario recibe 403.
+    \end{itemize}
+    \item \textbf{Postcondiciones:} La autorización es un único permiso para generar y validar menús de esa dieta. La jefatura habilita a dictaminar los menús de las dietas autorizadas. Retirarla no invalida los dictámenes ya registrados.
 \end{itemize}
 
 \newpage

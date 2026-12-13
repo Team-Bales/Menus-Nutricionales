@@ -16,7 +16,8 @@ El servidor de despliegue es un VPS sin dominio, al que se accede por IP.
 3. **`PUBLIC_HOST` obligatorio** en `.env` (IP o dominio); el compose falla si falta. La CA y los certificados persisten en el volumen `caddy_data`.
 4. **nginx y la API no cambian.** nginx ya emite HSTS y la CSP; la API ya procesa `X-Forwarded-*` desde la red de proxy.
 5. **La API corre en `Production`** en este compose (`ASPNETCORE_ENVIRONMENT`), aunque `.env.example` traiga `Development`.
-6. **Imagen fijada** (`caddy:2.11.9-alpine`), como el resto.
+6. **Un solo comando:** `scripts/iniciar-docker.sh --produccion HOST` crea el `.env` con `COMPOSE_FILE` y `PUBLIC_HOST`, de modo que el resto de órdenes `docker compose` no necesitan `-f`.
+7. **Imagen fijada** (`caddy:2.11.9-alpine`), como el resto.
 
 ## Alternativas consideradas
 

@@ -197,6 +197,28 @@ if fallos:
 print("✓ solo nginx publicado y healthchecks sin secretos literales")
 PY
 
+# Override de producción (ADR-023): solo Caddy publica (80 y 443), el cliente ya no publica nada y la API corre en Production.
+PUBLIC_HOST=203.0.113.10 compose -f docker-compose.yml -f docker-compose.prod.yml config --format json > "$COPIA/config.prod.json"
+
+python3 - "$COPIA/config.prod.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    servicios = json.load(f)["services"]
+fallos = []
+for nombre, svc in servicios.items():
+    publicados = sorted(int(p["target"]) for p in (svc.get("ports") or []))
+    esperado = [80, 443] if nombre == "caddy" else []
+    if publicados != esperado:
+        fallos.append(f"{nombre} publica {publicados}, se esperaba {esperado}")
+if servicios["api"].get("environment", {}).get("ASPNETCORE_ENVIRONMENT") != "Production":
+    fallos.append("la API del override de producción no corre en Production")
+for f in fallos:
+    print("✗", f)
+if fallos:
+    sys.exit(1)
+print("✓ override de producción: solo Caddy publica 80 y 443 y la API corre en Production")
+PY
+
 # ---------------------------------------------------------------------------
 # 2. Segunda ejecucion de iniciar-docker.sh: hash y modo intactos.
 # ---------------------------------------------------------------------------

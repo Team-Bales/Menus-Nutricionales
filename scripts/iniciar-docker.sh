@@ -16,9 +16,38 @@
 # el depends_on del migrator one-shot y fallaría).
 # La imagen para generar secretos queda fijada por digest verificado: alpine 3.20.
 
+# Uso:
+#   scripts/iniciar-docker.sh                      Arranque local (cliente en http://localhost:5000).
+#   scripts/iniciar-docker.sh --produccion HOST    Despliegue con TLS (ADR-023): además de lo anterior, deja en el
+#                                                  .env nuevo COMPOSE_FILE y PUBLIC_HOST=HOST, de modo que cualquier
+#                                                  `docker compose ...` posterior usa docker-compose.prod.yml. HOST es
+#                                                  UNA sola IP o dominio. Solo vale al crear el .env: uno existente no
+#                                                  se toca, así que con él la opción se rechaza.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+PRODUCCION_HOST=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --produccion)
+            PRODUCCION_HOST="${2:-}"
+            if [[ -z "$PRODUCCION_HOST" || "$PRODUCCION_HOST" == -* || "$PRODUCCION_HOST" =~ [[:space:],] ]]; then
+                echo "--produccion necesita UNA sola IP o dominio (sin espacios ni comas)." >&2
+                exit 2
+            fi
+            shift 2
+            ;;
+        -h|--help)
+            sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Opción desconocida: $1 (ver --help)." >&2
+            exit 2
+            ;;
+    esac
+done
 
 IMAGEN_ALEATORIA="alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc"
 
@@ -32,6 +61,11 @@ source "$(dirname "$0")/estado-servicio.sh"
 # Si ya hay .env, no se toca: ni se lee, ni se repara, ni se cambia, ni se
 # sobrescribe; se levanta el stack directamente sobre el existente.
 if [[ -f .env ]]; then
+    if [[ -n "$PRODUCCION_HOST" ]]; then
+        echo ".env ya existe y este script no lo modifica: --produccion solo vale al crearlo." >&2
+        echo "Añade a mano COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml y PUBLIC_HOST (ver .env.example)." >&2
+        exit 2
+    fi
     echo ".env ya existe: no se regenera; se levanta el stack sobre el existente."
     docker compose up --build -d
     exit 0
@@ -61,6 +95,16 @@ sed -i "s|^MONGO_PASSWORD=.*|MONGO_PASSWORD=$MONGO_PASSWORD|" "$tmp"
 sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$REDIS_PASSWORD|" "$tmp"
 sed -i "s|^Jwt__Key=.*|Jwt__Key=$JWT_KEY|" "$tmp"
 sed -i "s|^AuthBootstrap__Password=.*|AuthBootstrap__Password=$AUTH_BOOTSTRAP_PASSWORD|" "$tmp"
+
+# Despliegue con TLS: COMPOSE_FILE hace que todo `docker compose` posterior use el override de producción.
+if [[ -n "$PRODUCCION_HOST" ]]; then
+    {
+        echo ""
+        echo "# --- Despliegue con TLS (scripts/iniciar-docker.sh --produccion; ADR-023) ---"
+        echo "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml"
+        echo "PUBLIC_HOST=$PRODUCCION_HOST"
+    } >> "$tmp"
+fi
 
 # Valida que las cinco fuentes quedaron completas.
 for variable in POSTGRES_PASSWORD MONGO_PASSWORD REDIS_PASSWORD Jwt__Key AuthBootstrap__Password; do
@@ -119,4 +163,20 @@ for svc in api client; do
     fi
 done
 
-echo "Stack levantado: migrator exited (0), api y client healthy."
+if [[ -n "$PRODUCCION_HOST" ]]; then
+    estado=""
+    for i in $(seq 1 30); do
+        estado="$(estado_servicio caddy)"
+        if [[ "$estado" == running* ]]; then break; fi
+        sleep 2
+    done
+    if [[ "$estado" != running* ]]; then
+        echo "Caddy no quedó en ejecución: $estado" >&2
+        docker compose logs --no-color --tail 30 caddy >&2 || true
+        exit 1
+    fi
+    echo "Stack levantado: migrator exited (0), api y client healthy, caddy en ejecución."
+    echo "Entra por https://$PRODUCCION_HOST/ (el navegador avisará hasta confiar en la CA; ver docs/despliegue-produccion.md)."
+else
+    echo "Stack levantado: migrator exited (0), api y client healthy."
+fi

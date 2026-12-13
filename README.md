@@ -75,6 +75,12 @@ opcional `ia-local` se añaden además `ollama` y `ollama-modelo` (ver [IA local
 pasa `/api/` a la API. La subred de proxy se parametriza con `PROXY_SUBNET` (por defecto `172.28.0.0/24`).
 PostgreSQL, MongoDB, Redis y la API quedan en la red interna de Docker y no se alcanzan desde fuera del equipo.
 
+**Para exponerlo en un servidor con HTTPS** (certificado autofirmado, por IP, sin dominio) existe un despliegue aparte
+delante de nginx, con Caddy: `scripts/iniciar-docker.sh --produccion <IP>`. El puerto 5000 deja de publicarse y solo
+salen el 80 y el 443. Es opcional y no cambia el arranque local; la guía, con sus límites, está en
+[`docs/despliegue-produccion.md`](docs/despliegue-produccion.md) y la decisión en
+[ADR-023](docs/decisions/ADR-023-despliegue-a-produccion-con-tls.md).
+
 ### Estado y comprobación de salud
 
 Después de levantar, comprueba el estado con:
@@ -133,6 +139,7 @@ Resumen de los grupos:
 | `CLIENT_PORT`, `PROXY_SUBNET` | Puerto publicado por nginx (5000) y subred de la red de Docker (`172.28.0.0/24`) | Opcionales |
 | `IA__*`, `IA_LOCAL_MODEL` | Asistente de IA, apagado por defecto (ver [Configurar el asistente de IA](#configurar-el-asistente-de-ia)) | Tú, si la activas |
 | `DOCKER_MTU` | MTU de la red de Docker, 1500 por defecto (ver [Solución de problemas](#solución-de-problemas)) | Opcional |
+| `COMPOSE_FILE`, `PUBLIC_HOST`, `CADDY_HTTP_PORT`, `CADDY_HTTPS_PORT` | Despliegue con HTTPS: los crea `scripts/iniciar-docker.sh --produccion` (ver [`docs/despliegue-produccion.md`](docs/despliegue-produccion.md)) | Solo en ese despliegue |
 | `Cors__*`, `Seguridad__*`, `RateLimiting__*`, `Conciliacion__*` | Ajustes opcionales, comentados en `.env.example` con sus valores por defecto | Opcionales |
 
 El `.env` nunca se versiona y el script no lo sobrescribe si ya existe. Si lo borras, el script genera
@@ -266,6 +273,7 @@ MenusNutricionales.slnx               # solución
 |---|---|
 | Informe de diseño de la base de datos (MERX, normalización, restricciones) | [`docs/informe.md`](docs/informe.md) y su [PDF](docs/informe.pdf) |
 | Decisiones de arquitectura | [`docs/decisions/`](docs/decisions/README.md) |
+| Despliegue en un servidor con HTTPS | [`docs/despliegue-produccion.md`](docs/despliegue-produccion.md) |
 | Quién puede hacer qué (matriz de roles) y gestión de secretos | [`docs/seguridad/`](docs/seguridad/matriz-rbac.md) |
 | Contrato y términos de la IA | [`docs/ia/contrato-iasistenteia.md`](docs/ia/contrato-iasistenteia.md) |
 | Las 6 consultas informacionales | [`docs/consultas/`](docs/consultas) |

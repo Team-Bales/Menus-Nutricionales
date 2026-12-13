@@ -15,9 +15,11 @@ services:
         condition: service_healthy
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:?Falta PUBLIC_HOST en .env (IP pública o dominio del servidor)}
+    # El prefijo CADDY_ es deliberado: ASP.NET lee la variable HTTPS_PORT para decidir adónde redirige, y como la API
+    # carga .env completo, un HTTPS_PORT=9443 aquí haría que respondiera 307 a todas las peticiones.
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       # Conserva la CA interna y los certificados: sin este volumen cambiarían en cada recreación y habría que

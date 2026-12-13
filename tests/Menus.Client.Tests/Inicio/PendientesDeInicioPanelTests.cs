@@ -61,12 +61,44 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
     }
 
     [Fact]
-    public void El_admin_no_ve_el_panel_ni_pide_la_cola()
+    public void El_admin_ve_lo_que_le_falta_al_catalogo_con_enlace_a_la_accion_y_sin_fecha()
     {
+        var paciente = Nuevo("Ana no está inscrita en ninguna dieta", "paciente-sin-dieta");
+        _api.Resultado = new(1, [paciente]);
+
         var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
 
-        Assert.Empty(cut.Markup.Trim());
-        Assert.Equal(0, _api.Llamadas);
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        Assert.Equal($"admin/pacientes/{paciente.Id}", cut.Find(".list-row a").GetAttribute("href"));
+        Assert.DoesNotContain(DateTime.UtcNow.ToLocalTime().ToString("dd/MM/yyyy"), cut.Find(".list-row-sub").TextContent);
+    }
+
+    [Fact]
+    public void Un_paciente_sin_dieta_ofrece_el_boton_Inscribir_hacia_su_ficha()
+    {
+        var paciente = Nuevo("Ana no está inscrita en ninguna dieta", "paciente-sin-dieta");
+        _api.Resultado = new(1, [paciente]);
+
+        var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        var boton = cut.Find(".list-row a.btn");
+        Assert.Equal("Inscribir", boton.TextContent.Trim());
+        Assert.Equal($"admin/pacientes/{paciente.Id}", boton.GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("nutricionista-sin-dietas")]
+    [InlineData("dieta-sin-menus")]
+    [InlineData("revalorizacion")]
+    public void Los_demas_pendientes_no_llevan_boton_de_accion(string tipo)
+    {
+        _api.Resultado = new(1, [Nuevo("Algo pendiente", tipo)]);
+
+        var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        Assert.Empty(cut.FindAll(".list-row a.btn"));
     }
 
     [Fact]
@@ -186,6 +218,21 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Se muestran los 6 más recientes de 60.", cut.Markup));
     }
 
+    [Theory]
+    [InlineData("paciente-sin-dieta", "users")]
+    [InlineData("nutricionista-sin-dietas", "users")]
+    [InlineData("dieta-sin-menus", "clipboard")]
+    [InlineData("valoracion-propia", "activity")]
+    public void Cada_pendiente_del_admin_lleva_su_icono(string tipo, string icono)
+    {
+        _api.Resultado = new(1, [Nuevo("Algo por atender", tipo)]);
+
+        var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        Assert.Equal(icono, cut.FindComponents<Menus.Client.Shared.Icon>().Single().Instance.Name);
+    }
+
     [Fact]
     public void Un_menu_por_dictaminar_lleva_su_icono_y_enlaza_a_la_revision()
     {
@@ -299,11 +346,12 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
     }
 
     [Fact]
-    public void El_admin_no_ve_la_insignia_ni_pide_la_cola()
+    public void El_admin_tambien_ve_la_insignia_con_sus_pendientes()
     {
+        _api.Resultado = new(1, [Nuevo("Dieta renal no tiene menús", "dieta-sin-menus")]);
+
         var cut = RenderComo<InsigniaDePendientes>(RolesDeUsuario.Admin);
 
-        Assert.Empty(cut.Markup.Trim());
-        Assert.Equal(0, _api.Llamadas);
+        cut.WaitForAssertion(() => Assert.Equal("1 pendiente sin ver", cut.Find("a").GetAttribute("aria-label")));
     }
 }

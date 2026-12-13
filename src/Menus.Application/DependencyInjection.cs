@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<Inicio.MetricasDePaciente>();
         // Pendientes del inicio por rol (#512): los recibe inyectados ObtenerPendientesDeInicioHandler.
         services.AddScoped<Inicio.PendientesDeNutricionista>();
+        services.AddScoped<Inicio.PendientesDeAdmin>();
         services.AddScoped<Inicio.PendientesDePaciente>();
 
         // Evaluador de compatibilidad usado solo por ConfeccionarMenuManual (#393).

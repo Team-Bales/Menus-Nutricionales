@@ -5,6 +5,7 @@ using Menus.Application.Catalogo;
 using Menus.Application.Catalogo.Fichas;
 using Menus.Application.Comun;
 using Menus.Application.IA;
+using Menus.Application.Inicio;
 using Menus.Application.Reportes;
 using Menus.Domain.Abstractions;
 using Menus.Domain.Abstractions.Repositories;
@@ -75,6 +76,7 @@ public static class DependencyInjection
         services.AddScoped<IConsultasInformacionales, LectorDeConsultasInformacionales>();
         // Conteo para la regla de combinaciones raras de los proveedores de contexto de IA (#325).
         services.AddScoped<IConteoDePacientesPorDieta, ConteoDePacientesPorDieta>();
+        services.AddScoped<IConsultaDePendientesDeAdmin, ConsultaDePendientesDeAdmin>();
 
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
         JwtBearerConfiguration.Validate(jwtOptions);

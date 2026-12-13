@@ -100,7 +100,7 @@ dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 4
 
 Los **pendientes** también los pide cualquier usuario con sesión, y cada rol recibe solo los suyos (#512). El Nutricionista, las
 revalorizaciones que le pidieron y las valoraciones nuevas de las dietas en las que está autorizado (RF-07); el jefe de
-nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin no tiene cola. Un
+nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin, lo que le falta al catálogo: pacientes sin dieta, nutricionistas sin dietas autorizadas y dietas sin menús. Un
 rol desconocido recibe 403.
 
 > «Jefe de nutrición» es `Nutricionista.EsJefe = verdadero` (RD-18, informe §2.1): es el permiso de revisión de RS-03,

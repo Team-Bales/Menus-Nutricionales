@@ -1,16 +1,11 @@
-using Menus.Domain.Abstractions.Repositories;
-
 namespace Menus.Application.Inicio;
 
 /// <summary>
 /// Pendientes del Admin (#510): lo que le falta al catálogo para funcionar. Pacientes ingresados sin dieta,
 /// nutricionistas sin dietas autorizadas y dietas sin menús. No tienen fecha propia: se fechan al calcularlos.
+/// Los filtros los resuelve <see cref="IConsultaDePendientesDeAdmin"/> en la base de datos.
 /// </summary>
-internal sealed class PendientesDeAdmin(
-    IPacienteRepository pacientes,
-    INutricionistaRepository nutricionistas,
-    IDietaRepository dietas,
-    IMenuRepository menus)
+internal sealed class PendientesDeAdmin(IConsultaDePendientesDeAdmin consulta)
 {
     /// <summary>Calcula los pendientes, sin ordenar.</summary>
     /// <param name="ct">Token de cancelación.</param>
@@ -19,22 +14,21 @@ internal sealed class PendientesDeAdmin(
         var ahora = DateTime.UtcNow;
         var pendientes = new List<PendienteDto>();
 
-        foreach (var paciente in (await pacientes.ListAsync(ct)).Where(p => p.Dietas.Count == 0))
+        foreach (var paciente in await consulta.PacientesSinDietaAsync(ct))
         {
             pendientes.Add(new(
                 TiposDePendiente.PacienteSinDieta, paciente.Id, null,
                 $"{paciente.Nombre} no está inscrito en ninguna dieta", "Inscribirlo en una dieta", ahora));
         }
 
-        foreach (var nutricionista in (await nutricionistas.ListAsync(ct)).Where(n => n.DietasAutorizadas.Count == 0))
+        foreach (var nutricionista in await consulta.NutricionistasSinDietasAsync(ct))
         {
             pendientes.Add(new(
                 TiposDePendiente.NutricionistaSinDietas, nutricionista.Id, null,
                 $"{nutricionista.Nombre} no está autorizado para ninguna dieta", "Autorizarlo en una dieta", ahora));
         }
 
-        var dietasConMenus = (await menus.ListAsync(ct)).Select(m => m.DietaId).ToHashSet();
-        foreach (var dieta in (await dietas.ListAsync(ct)).Where(d => !dietasConMenus.Contains(d.Id)))
+        foreach (var dieta in await consulta.DietasSinMenusAsync(ct))
         {
             pendientes.Add(new(
                 TiposDePendiente.DietaSinMenus, dieta.Id, null,

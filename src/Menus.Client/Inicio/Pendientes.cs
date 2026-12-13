@@ -30,6 +30,9 @@ public sealed record Pendiente(string Tipo, Guid Id, Guid? ReferenciaId, string 
         _ => string.Empty,
     };
 
+    /// <summary>La acción directa que ofrece el pendiente, si tiene una; hoy solo inscribir al paciente sin dieta.</summary>
+    public string? Accion => Tipo == "paciente-sin-dieta" ? "Inscribir" : null;
+
     /// <summary>Si <see cref="Fecha"/> es de verdad la del suceso; los pendientes del Admin se fechan al calcularlos y no la muestran.</summary>
     public bool TieneFecha => Tipo is not ("paciente-sin-dieta" or "nutricionista-sin-dietas" or "dieta-sin-menus");
 }

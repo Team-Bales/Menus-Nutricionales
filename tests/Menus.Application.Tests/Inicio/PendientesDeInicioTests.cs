@@ -28,7 +28,7 @@ public sealed class PendientesDeInicioTests
                 _banco.NutricionistasRepo, _revalorizaciones.RevalorizacionesRepo, _valoraciones, _banco.MenusRepo,
                 _banco.DietasRepo, nombres),
             new PendientesDePaciente(_valoraciones, nombres),
-            new PendientesDeAdmin(_banco.PacientesRepo, _banco.NutricionistasRepo, _banco.DietasRepo, _banco.MenusRepo),
+            new PendientesDeAdmin(new ConsultaDePendientesDeAdminFalsa(_banco)),
             new IdentidadFalsa(rol, entidadId));
         return handler.HandleAsync(new ObtenerPendientesDeInicioQuery(), CancellationToken.None);
     }

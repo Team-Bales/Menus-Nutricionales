@@ -74,6 +74,34 @@ public sealed class PendientesDeInicioPanelTests : BunitContext
     }
 
     [Fact]
+    public void Un_paciente_sin_dieta_ofrece_el_boton_Inscribir_hacia_su_ficha()
+    {
+        var paciente = Nuevo("Ana no está inscrita en ninguna dieta", "paciente-sin-dieta");
+        _api.Resultado = new(1, [paciente]);
+
+        var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        var boton = cut.Find(".list-row a.btn");
+        Assert.Equal("Inscribir", boton.TextContent.Trim());
+        Assert.Equal($"admin/pacientes/{paciente.Id}", boton.GetAttribute("href"));
+    }
+
+    [Theory]
+    [InlineData("nutricionista-sin-dietas")]
+    [InlineData("dieta-sin-menus")]
+    [InlineData("revalorizacion")]
+    public void Los_demas_pendientes_no_llevan_boton_de_accion(string tipo)
+    {
+        _api.Resultado = new(1, [Nuevo("Algo pendiente", tipo)]);
+
+        var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Admin);
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".list-row")));
+        Assert.Empty(cut.FindAll(".list-row a.btn"));
+    }
+
+    [Fact]
     public void Sin_pendientes_muestra_el_estado_vacio()
     {
         var cut = RenderComo<PendientesDeInicioPanel>(RolesDeUsuario.Nutricionista);

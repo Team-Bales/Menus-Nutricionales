@@ -47,6 +47,10 @@
                             }
                         </div>
                     </div>
+                    @if (pendiente.Accion is { } accion)
+                    {
+                        <a class="btn btn-sm btn-primary ms-auto flex-shrink-0" href="@pendiente.Ruta" @onclick="() => Cola.MarcarVistoAsync(pendiente)">@accion</a>
+                    }
                 </div>
             }
 

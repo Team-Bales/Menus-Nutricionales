@@ -257,6 +257,15 @@ public sealed class ColaDePendientesTests
     }
 
     [Theory]
+    [InlineData("paciente-sin-dieta", "Inscribir")]
+    [InlineData("nutricionista-sin-dietas", null)]
+    [InlineData("dieta-sin-menus", null)]
+    [InlineData("revalorizacion", null)]
+    [InlineData("menu-por-dictaminar", null)]
+    public void Solo_el_paciente_sin_dieta_tiene_una_accion_directa(string tipo, string? accion)
+        => Assert.Equal(accion, new Pendiente(tipo, Guid.NewGuid(), null, "T", null, DateTime.UtcNow).Accion);
+
+    [Theory]
     [InlineData("paciente-sin-dieta", false)]
     [InlineData("nutricionista-sin-dietas", false)]
     [InlineData("dieta-sin-menus", false)]

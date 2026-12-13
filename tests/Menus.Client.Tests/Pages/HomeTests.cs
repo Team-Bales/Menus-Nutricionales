@@ -85,9 +85,19 @@ public sealed class HomeTests : BunitContext
 
         var panel = cut.Find("section[aria-labelledby=portada-atencion]");
         var enlaces = panel.QuerySelectorAll("a").Select(a => (a.TextContent.Trim(), a.GetAttribute("href"))).ToList();
-        Assert.Contains(("Ver mis menús", "mi-atencion"), enlaces);
-        Assert.Contains(("Ver mis valoraciones", "mi-atencion"), enlaces);
-        Assert.Contains(("Solicitar revalorización", "mi-atencion"), enlaces);
+        Assert.Contains(("Ver mis menús", "mi-atencion#menus-asignados"), enlaces);
+        Assert.Contains(("Mis valoraciones y revalorización", "mi-atencion#valoraciones"), enlaces);
+    }
+
+    [Fact]
+    public void Los_enlaces_del_paciente_no_se_repiten_ni_prometen_una_accion_que_no_dan()
+    {
+        var cut = RenderComo("paciente@centro.test", RolesDeUsuario.Paciente);
+
+        var panel = cut.Find("section[aria-labelledby=portada-atencion]");
+        var destinos = panel.QuerySelectorAll("a").Select(a => a.GetAttribute("href")).ToList();
+        Assert.Equal(destinos.Count, destinos.Distinct().Count());
+        Assert.DoesNotContain("Solicitar revalorización", panel.TextContent);
     }
 
     [Theory]

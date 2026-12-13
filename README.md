@@ -428,23 +428,33 @@ toma de `scripts/datos-ejemplo/README.md`; en CI se configura como secreto del r
 
 ## Flujo de trabajo del equipo
 
-Metodología Scrumban, tablero en GitHub Projects, ramas por issue (`tipo/numero-descripcion`), commits en formato
-[Conventional Commits](https://www.conventionalcommits.org/) y Pull Request con al menos 1 revisión antes de mergear
-a `main` (sin squash, para conservar la evidencia de aporte individual por commit). Cada PR sigue la
-[plantilla del repositorio](.github/PULL_REQUEST_TEMPLATE.md) y pasa por CI (compilación, pruebas y análisis),
-E2E, SonarCloud, Codecov y la comprobación del título en Conventional Commits.
+Scrumban sobre el tablero «Menús Nutricionales — Tablero Scrumban» de GitHub Projects, con un issue por tarea
+([plantilla `tarea.md`](.github/ISSUE_TEMPLATE/tarea.md)).
+
+1. **Rama por issue**, creada desde `main` actualizado, con el patrón `tipo/numero-descripcion`
+   (`feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`). Ejemplo: `docs/95-readme-despliegue`.
+2. **Commits** en formato [Conventional Commits](https://www.conventionalcommits.org/).
+3. **Pull Request** con la [plantilla del repositorio](.github/PULL_REQUEST_TEMPLATE.md), que enlaza el issue
+   con `Cierra #N`. El título también va en Conventional Commits y una comprobación automática lo valida.
+4. **Comprobaciones automáticas** en cada PR: compilación, pruebas y análisis, E2E con Playwright, SonarCloud y
+   Codecov. El equipo espera que estén en verde antes de fusionar; GitHub no lo impone, solo exige la revisión.
+5. **Revisión:** `main` está protegida y exige al menos 1 aprobación, también para los administradores.
+6. **Fusión a `main`** con commit de merge y sin *squash*, por acuerdo del equipo, para conservar la autoría de
+   cada commit como evidencia del aporte individual. La rama se borra al fusionar.
 
 ## Equipo — Team-Bales
 
 | Integrante | GitHub |
 |---|---|
 | Enrique Alejandro Gonzalez Moreira | [@QuiquiMatCom2004](https://github.com/QuiquiMatCom2004) |
-| Javier Fontes Basabe | [@FontesHabana](https://github.com/FontesHabana) |
 | Heily Rodriguez Rodriguez | [@heilyrodriguez225](https://github.com/heilyrodriguez225) |
 | Ernesto Alejandro Soler Choong | [@solerch5510](https://github.com/solerch5510) |
 | Mauricio Bridon Carbo | [@Mackandal04](https://github.com/Mackandal04) |
 | Enrique Gonzalez Gonzalez | [@DP-404](https://github.com/DP-404) |
 | Ernesto Javier Govea Varona | [@eGovea31](https://github.com/eGovea31) |
+| Javier Fontes Basabe (exintegrante) | [@FontesHabana](https://github.com/FontesHabana) |
+
+Javier Fontes Basabe formó parte del equipo y aportó al proyecto (commits y PR fusionados en el historial); ya no participa.
 
 ## Licencia
 

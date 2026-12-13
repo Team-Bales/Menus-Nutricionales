@@ -154,7 +154,7 @@ public sealed class AsignacionDeMenusTests
     }
 
     [Fact]
-    public async Task Asignar_con_un_actor_que_no_es_nutricionista_lanza_regla_de_negocio()
+    public async Task Asignar_con_un_actor_que_no_es_nutricionista_lanza_RS03()
     {
         var menu = NuevoMenu();
 

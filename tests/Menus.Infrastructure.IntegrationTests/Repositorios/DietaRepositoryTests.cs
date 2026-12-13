@@ -188,4 +188,95 @@ public sealed class DietaRepositoryTests : IAsyncLifetime
         await using var ctx2 = _fixture.CrearContexto();
         Assert.Null(await new DietaRepository(ctx2).GetByIdAsync(_dietaOncologicaId));
     }
+
+    // ---- ListarNombresQueExigenGrupoConRestriccionAsync (RS-11) ----
+
+    [Fact]
+    public async Task ListarNombresQueExigenGrupoConRestriccionAsync_devuelve_dietas_con_grupo_requerido_y_restriccion()
+    {
+        await using var ctx = _fixture.CrearContexto();
+        var repositorio = new DietaRepository(ctx);
+
+        // La dieta pediátrica tiene el grupo Cereales como Requerido y la restricción Sin Gluten
+        var nombres = await repositorio.ListarNombresQueExigenGrupoConRestriccionAsync(RestriccionSinGluten, GrupoCereales);
+
+        Assert.Equal(["Dieta pediátrica de prueba"], nombres);
+    }
+
+    [Fact]
+    public async Task ListarNombresQueExigenGrupoConRestriccionAsync_no_devuelve_dietas_sin_la_restriccion()
+    {
+        await using var ctx = _fixture.CrearContexto();
+        var repositorio = new DietaRepository(ctx);
+
+        // La dieta oncológica tiene el grupo Cereales como Requerido pero NO la restricción Sin Gluten
+        var nombres = await repositorio.ListarNombresQueExigenGrupoConRestriccionAsync(RestriccionSinGluten, GrupoCereales);
+
+        Assert.DoesNotContain("Dieta oncológica de prueba", nombres);
+    }
+
+    [Fact]
+    public async Task ListarNombresQueExigenGrupoConRestriccionAsync_no_devuelve_dietas_con_grupo_restringido()
+    {
+        // Crear una dieta con el grupo como Restringido (no Requerido) y la restricción
+        var idGrupoLacteos = Guid.Parse("11111111-0000-0000-0000-000000000004"); // Lácteos existe en la BD de pruebas
+        var dietaGeriantricaId = Guid.NewGuid();
+        var geriatica = new Dieta(dietaGeriantricaId, "Dieta geriátrica de prueba", ProgramaPediatria);
+        geriatica.AgregarGrupo(GrupoCereales, TipoCobertura.Requerido);
+        geriatica.AgregarGrupo(idGrupoLacteos, TipoCobertura.Restringido); // Restringido, no Requerido
+        geriatica.AgregarRestriccion(RestriccionSinGluten);
+
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            ctx.Add(geriatica);
+            await ctx.SaveChangesAsync();
+        }
+
+        await using var ctx2 = _fixture.CrearContexto();
+        var repositorio = new DietaRepository(ctx2);
+
+        // Buscar por Lácteos (que es Restringido) - no debería devolver la dieta
+        var nombres = await repositorio.ListarNombresQueExigenGrupoConRestriccionAsync(RestriccionSinGluten, idGrupoLacteos);
+
+        Assert.Empty(nombres);
+    }
+
+    [Fact]
+    public async Task ListarNombresQueExigenGrupoConRestriccionAsync_devuelve_lista_ordenada_alfabeticamente()
+    {
+        // Crear dos dietas con la misma restricción y grupo Requerido, en orden inverso alfabético
+        var dietaAId = Guid.NewGuid();
+        var dietaBId = Guid.NewGuid();
+        var dietaA = new Dieta(dietaAId, "Dieta A", ProgramaPediatria);
+        dietaA.AgregarGrupo(GrupoCereales, TipoCobertura.Requerido);
+        dietaA.AgregarRestriccion(RestriccionSinGluten);
+        var dietaB = new Dieta(dietaBId, "Dieta B", ProgramaPediatria);
+        dietaB.AgregarGrupo(GrupoCereales, TipoCobertura.Requerido);
+        dietaB.AgregarRestriccion(RestriccionSinGluten);
+
+        await using (var ctx = _fixture.CrearContexto())
+        {
+            ctx.AddRange(dietaA, dietaB);
+            await ctx.SaveChangesAsync();
+        }
+
+        await using var ctx2 = _fixture.CrearContexto();
+        var repositorio = new DietaRepository(ctx2);
+
+        var nombres = await repositorio.ListarNombresQueExigenGrupoConRestriccionAsync(RestriccionSinGluten, GrupoCereales);
+
+        // Debe incluir las dos nuevas + la original, en orden alfabético
+        Assert.Equal(["Dieta A", "Dieta B", "Dieta pediátrica de prueba"], nombres);
+    }
+
+    [Fact]
+    public async Task ListarNombresQueExigenGrupoConRestriccionAsync_devuelve_vacio_si_no_hay_coincidencias()
+    {
+        await using var ctx = _fixture.CrearContexto();
+        var repositorio = new DietaRepository(ctx);
+
+        var nombres = await repositorio.ListarNombresQueExigenGrupoConRestriccionAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Empty(nombres);
+    }
 }

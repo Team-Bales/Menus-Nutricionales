@@ -159,6 +159,14 @@ public sealed class IdentidadAutenticadaTests
     }
 
     [Fact]
+    public void Entidadid_con_httpcontext_null_devuelve_null_sin_lanzar()
+    {
+        var identidad = CrearSinContexto();
+
+        Assert.Null(identidad.EntidadId);
+    }
+
+    [Fact]
     public void Entidadid_sin_claim_entidad_id_devuelve_null()
     {
         var identidad = Crear(

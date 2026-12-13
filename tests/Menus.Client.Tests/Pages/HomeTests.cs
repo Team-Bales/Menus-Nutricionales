@@ -6,6 +6,7 @@ using Menus.Client.Inicio;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Tests.Inicio;
+using Menus.Client.Tests.Prensa;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,21 +17,12 @@ namespace Menus.Client.Tests.Pages;
 /// </summary>
 public sealed class HomeTests : BunitContext
 {
-    public HomeTests() => ServiciosDePendientes.Registrar(Services);
-
-    private static readonly string[] EnlacesDelCatalogo = ["catalogo/alimentos", "catalogo/platos", "catalogo/dietas"];
-
-    private static readonly string[] EnlacesDeAdministracion = ["admin/nomencladores", "admin/nutricionistas", "admin/salas"];
-
-    private static readonly string[] EnlacesDeReportes =
-    [
-        "reportes/menus-automaticos",
-        "reportes/alimentos-mas-usados",
-        "reportes/dictamenes",
-        "reportes/desempeno-menu",
-        "reportes/comparacion-dietas",
-        "reportes/correlacion-nutricional",
-    ];
+    /// <summary>El inicio muestra las novedades (#513) y la barra superior lleva la campana de pendientes (#512): hacen falta su API y su cola.</summary>
+    public HomeTests()
+    {
+        Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+        ServiciosDePendientes.Registrar(Services);
+    }
 
     private IRenderedComponent<Home> RenderComo(string correo, string rol)
     {
@@ -48,46 +40,74 @@ public sealed class HomeTests : BunitContext
     private static IReadOnlyList<string> Enlaces(IRenderedComponent<Home> cut) =>
         cut.FindAll("a").Select(a => a.GetAttribute("href") ?? string.Empty).ToList();
 
-    [Fact]
-    public void Un_admin_ve_el_catalogo_la_administracion_y_el_perfil()
+    [Theory]
+    [InlineData(RolesDeUsuario.Admin)]
+    [InlineData(RolesDeUsuario.Nutricionista)]
+    [InlineData(RolesDeUsuario.Paciente)]
+    public void El_inicio_no_repite_los_enlaces_del_menu_lateral(string rol)
     {
-        var enlaces = Enlaces(RenderComo("admin@centro.test", RolesDeUsuario.Admin));
+        var cut = RenderComo("usuario@centro.test", rol);
 
-        Assert.All(EnlacesDelCatalogo, e => Assert.Contains(e, enlaces));
-        Assert.All(EnlacesDeAdministracion, e => Assert.Contains(e, enlaces));
-        Assert.Contains("admin/pacientes", enlaces);
-        Assert.DoesNotContain("menus", enlaces);
-        Assert.DoesNotContain("revalorizaciones", enlaces);
-        Assert.Contains("perfil", enlaces);
+        Assert.Empty(cut.FindAll("a.quick-card"));
+        Assert.Empty(cut.FindAll(".quick-grid"));
+        Assert.DoesNotContain("Accesos", cut.Markup);
+    }
+
+    [Theory]
+    [InlineData(RolesDeUsuario.Admin, "Administrador")]
+    [InlineData(RolesDeUsuario.Nutricionista, "Nutricionista")]
+    [InlineData(RolesDeUsuario.Paciente, "Paciente")]
+    public void La_cabecera_saluda_al_usuario_y_dice_su_rol(string rol, string etiqueta)
+    {
+        var cut = RenderComo("ana@centro.test", rol);
+
+        var cabecera = cut.Find(".dashboard-hero-copy").TextContent;
+        Assert.Contains("ana@centro.test", cabecera);
+        Assert.Contains(etiqueta, cabecera);
+        Assert.DoesNotContain("Gestión de la generación automática", cabecera);
     }
 
     [Fact]
-    public void Un_nutricionista_ve_el_catalogo_y_el_perfil_pero_no_la_administracion()
+    public void Un_usuario_sin_rol_conocido_ve_una_cabecera_generica()
     {
-        var enlaces = Enlaces(RenderComo("nutri@centro.test", RolesDeUsuario.Nutricionista));
+        var cut = RenderComo("alguien@centro.test", "Otro");
 
-        Assert.All(EnlacesDelCatalogo, e => Assert.Contains(e, enlaces));
-        Assert.All(EnlacesDeAdministracion, e => Assert.DoesNotContain(e, enlaces));
-        Assert.Contains("admin/pacientes", enlaces);
-        Assert.Contains("menus", enlaces);
-        Assert.Contains("revalorizaciones", enlaces);
-        Assert.Contains("perfil", enlaces);
+        var cabecera = cut.Find(".dashboard-hero-copy").TextContent;
+        Assert.Contains("Panel de trabajo", cabecera);
+        Assert.Contains("Gestión de menús nutricionales.", cabecera);
+        Assert.Contains("alguien@centro.test", cabecera);
     }
 
     [Fact]
-    public void Un_nutricionista_ve_los_reportes()
+    public void El_paciente_tiene_acciones_directas_hacia_su_atencion()
     {
-        var enlaces = Enlaces(RenderComo("nutri@centro.test", RolesDeUsuario.Nutricionista));
+        var cut = RenderComo("paciente@centro.test", RolesDeUsuario.Paciente);
 
-        Assert.All(EnlacesDeReportes, e => Assert.Contains(e, enlaces));
+        var panel = cut.Find("section[aria-labelledby=portada-atencion]");
+        var enlaces = panel.QuerySelectorAll("a").Select(a => (a.TextContent.Trim(), a.GetAttribute("href"))).ToList();
+        Assert.Contains(("Ver mis menús", "mi-atencion#menus-asignados"), enlaces);
+        Assert.Contains(("Mis valoraciones y revalorización", "mi-atencion#valoraciones"), enlaces);
     }
 
     [Fact]
-    public void Un_paciente_solo_ve_su_perfil_con_el_mismo_destino_que_el_menu_lateral()
+    public void Los_enlaces_del_paciente_no_se_repiten_ni_prometen_una_accion_que_no_dan()
     {
-        var enlaces = Enlaces(RenderComo("paciente@centro.test", RolesDeUsuario.Paciente));
+        var cut = RenderComo("paciente@centro.test", RolesDeUsuario.Paciente);
 
-        Assert.Equal(new[] { "mi-perfil" }, enlaces);
+        var panel = cut.Find("section[aria-labelledby=portada-atencion]");
+        var destinos = panel.QuerySelectorAll("a").Select(a => a.GetAttribute("href")).ToList();
+        Assert.Equal(destinos.Count, destinos.Distinct().Count());
+        Assert.DoesNotContain("Solicitar revalorización", panel.TextContent);
+    }
+
+    [Theory]
+    [InlineData(RolesDeUsuario.Admin)]
+    [InlineData(RolesDeUsuario.Nutricionista)]
+    public void El_personal_no_ve_la_seccion_de_atencion_del_paciente(string rol)
+    {
+        var cut = RenderComo("usuario@centro.test", rol);
+
+        Assert.Empty(cut.FindAll("section[aria-labelledby=portada-atencion]"));
     }
 
     [Fact]
@@ -196,7 +216,7 @@ public sealed class HomeTests : BunitContext
     }
 
     [Fact]
-    public void El_paciente_ve_sus_metricas_con_el_nombre_del_resultado_y_un_solo_enlace()
+    public void El_paciente_ve_sus_metricas_con_el_nombre_del_resultado()
     {
         AddAuthorization().SetAuthorized("paciente@centro.test").SetRoles(RolesDeUsuario.Paciente);
         var catalogo = new CatalogoApiFalsa();
@@ -216,7 +236,6 @@ public sealed class HomeTests : BunitContext
         Assert.Equal(
             [("Última valoración", "Buena"), ("Menús asignados", "2"), ("Consumos de la semana", "5")],
             Tarjetas(cut));
-        Assert.Equal(new[] { "mi-perfil" }, Enlaces(cut));
         Assert.Empty(catalogo.TamanosDeConsultaDietas); // el paciente no pide el catálogo
     }
 
@@ -314,19 +333,6 @@ public sealed class HomeTests : BunitContext
         Assert.Empty(cut.FindAll(".loading-state"));
     }
 
-    [Theory]
-    [InlineData(RolesDeUsuario.Admin, 14)]
-    [InlineData(RolesDeUsuario.Nutricionista, 13)]
-    [InlineData(RolesDeUsuario.Paciente, 1)]
-    public void Los_accesos_rapidos_son_tarjetas_con_icono_segun_el_rol(string rol, int tarjetas)
-    {
-        var cut = RenderComo("usuario@centro.test", rol);
-
-        var accesos = cut.FindAll("a.quick-card");
-        Assert.Equal(tarjetas, accesos.Count);
-        Assert.All(accesos, a => Assert.Equal(2, a.QuerySelectorAll("svg.icon").Length));
-    }
-
     [Fact]
     public void Un_error_del_resumen_usa_el_aviso_compartido_y_no_rompe_la_portada()
     {
@@ -341,7 +347,6 @@ public sealed class HomeTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal("No se pudo cargar el resumen.", cut.Find("[role=alert]").TextContent.Trim()));
         Assert.Contains("alert-danger", cut.Find("[role=alert]").ClassName);
         Assert.Empty(cut.FindAll(".stat-card"));
-        Assert.Contains("perfil", Enlaces(cut));
         cut.WaitForAssertion(() => Assert.Contains("Dieta basal", cut.Markup)); // el resto sigue visible
     }
 
@@ -375,7 +380,6 @@ public sealed class HomeTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll(".stat-card").Count));
         cut.WaitForAssertion(() => Assert.Contains("No se pudo cargar el catálogo.", cut.Markup));
-        Assert.Contains("perfil", cut.Markup);
     }
 
     [Theory]

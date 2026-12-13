@@ -155,6 +155,21 @@ public sealed class ReportesControllerTests
         Assert.Null(query.Orden);
     }
 
+    // ---- GET /desempeno-menu/menus (#548) ----
+
+    [Fact]
+    public async Task GetMenusConConsumosPorDieta_ArmaConsultaConDietaId()
+    {
+        var lista = new List<MenuConConsumosDto> { new(Guid.NewGuid(), DateTimeOffset.UtcNow, "Final", 5) };
+        _despachador.Resultado = lista;
+
+        var resultado = await Controlador.GetMenusConConsumosPorDieta(DietaId, CancellationToken.None);
+
+        Assert.Same(lista, resultado);
+        var query = Assert.IsType<ListarMenusConConsumosQuery>(_despachador.Recibida);
+        Assert.Equal(DietaId, query.DietaId);
+    }
+
     // ---- C5: GET /comparacion-dietas ----
 
     [Fact]

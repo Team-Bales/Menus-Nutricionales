@@ -54,6 +54,7 @@ builder.Services.AddScoped<IInicioApi, InicioApi>();
 builder.Services.AddScoped<IPendientesApi, PendientesApi>();
 builder.Services.AddScoped<IAlmacenDeVistos, AlmacenDeVistos>();
 builder.Services.AddScoped<ColaDePendientes>();
+builder.Services.AddScoped<IComunicadosApi, ComunicadosApi>();
 builder.Services.AddScoped<IMenusApi, MenusApi>();
 builder.Services.AddScoped<IAsistenteIAApi, AsistenteIAApi>();
 builder.Services.AddScoped<IValoracionesApi, ValoracionesApi>();

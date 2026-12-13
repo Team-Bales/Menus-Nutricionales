@@ -39,6 +39,60 @@ namespace Menus.Infrastructure.Persistence.Migrations
                     b.ToTable("asignacion", (string)null);
                 });
 
+            modelBuilder.Entity("Menus.Domain.Entidades.Comunicado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Destinatario")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("destinatario");
+
+                    b.Property<DateTime>("FechaPublicacion")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_publicacion");
+
+                    b.Property<DateTime?>("FechaRetiro")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_retiro");
+
+                    b.Property<Guid>("PublicadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("publicado_por");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("texto");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaPublicacion")
+                        .HasDatabaseName("IX_comunicados_fecha_publicacion");
+
+                    b.HasIndex("PublicadoPor");
+
+                    b.ToTable("comunicados", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_comunicados_destinatario_valido", "destinatario IN ('Todos', 'Personal', 'Pacientes')");
+
+                            t.HasCheckConstraint("ck_comunicados_texto_no_vacio", "btrim(texto) <> ''");
+
+                            t.HasCheckConstraint("ck_comunicados_titulo_no_vacio", "btrim(titulo) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("Menus.Domain.Entidades.Consumo", b =>
                 {
                     b.Property<Guid>("MenuId")
@@ -1037,6 +1091,15 @@ namespace Menus.Infrastructure.Persistence.Migrations
                     b.HasOne("Menus.Domain.Entidades.Paciente", null)
                         .WithMany()
                         .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Menus.Domain.Entidades.Comunicado", b =>
+                {
+                    b.HasOne("Menus.Domain.Entidades.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("PublicadoPor")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

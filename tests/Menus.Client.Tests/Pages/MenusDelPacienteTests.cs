@@ -524,6 +524,8 @@ public sealed class MenusDelPacienteTests : BunitContext
         var min = cut.Find("#fecha-servicio").GetAttribute("min");
 
         // min no debe ser mayor que max
+        Assert.NotNull(min);
+        Assert.NotNull(max);
         Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
     }
 
@@ -579,6 +581,8 @@ public sealed class MenusDelPacienteTests : BunitContext
         var min = cut.Find("#fecha-servicio").GetAttribute("min");
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), max);
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), min);
+        Assert.NotNull(min);
+        Assert.NotNull(max);
         Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
     }
 

@@ -347,7 +347,8 @@ public sealed class MenuTests
     {
         var menu = CrearMenu();
 
-        Assert.Throws<ReglaDeNegocioException>(() => menu.Aprobar(_nutricionistaId, _ahora));
+        var error = Assert.Throws<ReglaDeNegocioException>(() => menu.Aprobar(_nutricionistaId, _ahora));
+        Assert.Equal("RS-05", error.Regla);
     }
 
     [Fact]
@@ -491,7 +492,8 @@ public sealed class MenuTests
     {
         var menu = CrearMenu();
 
-        Assert.Throws<ReglaDeNegocioException>(() => menu.Rechazar(_nutricionistaId, _ahora));
+        var error = Assert.Throws<ReglaDeNegocioException>(() => menu.Rechazar(_nutricionistaId, _ahora));
+        Assert.Equal("RS-05", error.Regla);
     }
 
     [Fact]

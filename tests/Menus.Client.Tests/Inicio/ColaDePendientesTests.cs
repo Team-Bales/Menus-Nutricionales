@@ -246,4 +246,31 @@ public sealed class ColaDePendientesTests
         Assert.Equal($"menus/{menu}/revision", new Pendiente("menu-por-dictaminar", menu, null, "T", null, DateTime.UtcNow).Ruta);
         Assert.Equal($"admin/pacientes/{paciente}", new Pendiente("valoracion-de-paciente", Guid.NewGuid(), paciente, "T", null, DateTime.UtcNow).Ruta);
     }
+
+    [Fact]
+    public void Los_pendientes_del_admin_llevan_a_la_pantalla_donde_se_resuelven()
+    {
+        var id = Guid.NewGuid();
+        Assert.Equal($"admin/pacientes/{id}", new Pendiente("paciente-sin-dieta", id, null, "T", null, DateTime.UtcNow).Ruta);
+        Assert.Equal($"admin/nutricionistas/{id}", new Pendiente("nutricionista-sin-dietas", id, null, "T", null, DateTime.UtcNow).Ruta);
+        Assert.Equal($"catalogo/dietas/{id}", new Pendiente("dieta-sin-menus", id, null, "T", null, DateTime.UtcNow).Ruta);
+    }
+
+    [Theory]
+    [InlineData("paciente-sin-dieta", "Inscribir")]
+    [InlineData("nutricionista-sin-dietas", null)]
+    [InlineData("dieta-sin-menus", null)]
+    [InlineData("revalorizacion", null)]
+    [InlineData("menu-por-dictaminar", null)]
+    public void Solo_el_paciente_sin_dieta_tiene_una_accion_directa(string tipo, string? accion)
+        => Assert.Equal(accion, new Pendiente(tipo, Guid.NewGuid(), null, "T", null, DateTime.UtcNow).Accion);
+
+    [Theory]
+    [InlineData("paciente-sin-dieta", false)]
+    [InlineData("nutricionista-sin-dietas", false)]
+    [InlineData("dieta-sin-menus", false)]
+    [InlineData("revalorizacion", true)]
+    [InlineData("menu-por-dictaminar", true)]
+    public void Los_pendientes_del_admin_no_tienen_fecha_propia(string tipo, bool tieneFecha)
+        => Assert.Equal(tieneFecha, new Pendiente(tipo, Guid.NewGuid(), null, "T", null, DateTime.UtcNow).TieneFecha);
 }

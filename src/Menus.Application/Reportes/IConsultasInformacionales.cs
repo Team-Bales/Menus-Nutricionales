@@ -95,4 +95,12 @@ public interface IConsultasInformacionales
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Filas en orden canónico: sala, dieta, paciente.</returns>
     Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Menús de una dieta con su número de consumos (#548), para que el reporte de desempeño (C4) elija uno con datos. No es una consulta del informe.
+    /// </summary>
+    /// <param name="dietaId">Identificador de la dieta.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Filas en orden canónico: fecha_creacion DESC, menu_id.</returns>
+    Task<IReadOnlyList<MenuConConsumosDto>> ConsultarMenusConConsumosAsync(Guid dietaId, CancellationToken ct = default);
 }

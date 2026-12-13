@@ -179,6 +179,53 @@ public sealed class RevisionMenuTests : BunitContext
     }
 
     [Fact]
+    public void Un_jefe_retirado_despues_de_iniciar_sesion_no_ve_la_accion_de_dictaminar()
+    {
+        // El token aún dice que es jefe (se fijó al iniciar sesión), pero la base ya no.
+        var api = new MenusApiFalsa();
+        Servicios(esJefe: true, api, jefeEnApi: false);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.Empty(cut.FindAll("#observaciones"));
+        Assert.Empty(cut.FindAll("button.btn-primary"));
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Si_no_se_puede_confirmar_la_jefatura_no_se_ofrece_dictaminar()
+    {
+        var api = new MenusApiFalsa();
+        Servicios(esJefe: true, api, errorAlConsultarNutricionista: new ApiException(HttpStatusCode.InternalServerError, "Error."));
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("No se pudo confirmar su jefatura", cut.Find(".alert-warning").TextContent));
+        Assert.Empty(cut.FindAll("#observaciones"));
+        Assert.Empty(cut.FindAll("button.btn-primary"));
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Un_RS03_al_dictaminar_muestra_el_motivo_que_envia_la_API()
+    {
+        var api = new MenusApiFalsa
+        {
+            ErrorAlValidar = new ApiException(HttpStatusCode.Conflict, "Solo un jefe de nutrición dictamina un menú."),
+        };
+        Servicios(esJefe: true, api);
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+
+        Boton(cut, "Aprobar menú").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Solo un jefe de nutrición dictamina un menú.", cut.Find("[role=alert]").TextContent.Trim()));
+    }
+
+    [Fact]
     public void Un_menu_ya_dictaminado_muestra_el_dictamen_y_no_el_formulario()
     {
         var api = new MenusApiFalsa();
@@ -439,9 +486,17 @@ public sealed class RevisionMenuTests : BunitContext
         return api;
     }
 
-    private void Servicios(bool esJefe, IMenusApi api)
+    /// <summary>
+    /// Registra la sesión y la API. El claim <c>esJefeNutricion</c> es lo que dice el token al iniciar sesión; <paramref name="jefeEnApi"/>
+    /// es lo que dice la base ahora (#558). Por defecto coinciden.
+    /// </summary>
+    private void Servicios(bool esJefe, IMenusApi api, bool? jefeEnApi = null, ApiException? errorAlConsultarNutricionista = null)
     {
-        var claims = new List<Claim> { new(ClaimTypes.Role, RolesDeUsuario.Nutricionista) };
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.Role, RolesDeUsuario.Nutricionista),
+            new(ClaimsDeSesion.EntidadId, AdministracionApiFalsa.NutricionistaId.ToString()),
+        };
         if (esJefe)
         {
             claims.Add(new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString));
@@ -450,6 +505,11 @@ public sealed class RevisionMenuTests : BunitContext
         var usuario = new ClaimsPrincipal(new ClaimsIdentity(claims, "prueba"));
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoDeAutenticacionFalso(usuario));
         Services.AddSingleton(api);
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, jefeEnApi ?? esJefe, [new(CatalogoApiFalsa.DietaId)]),
+            Error = errorAlConsultarNutricionista,
+        });
     }
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<RevisionMenu> cut, string texto)

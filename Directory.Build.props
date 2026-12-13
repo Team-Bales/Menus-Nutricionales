@@ -1,0 +1,11 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Cualquier aviso del compilador rompe la compilación (#545): un aviso nuevo ya no pasa desapercibido. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Los avisos de auditoría de NuGet (vulnerabilidades en paquetes) se siguen mostrando, pero no rompen la
+         compilación: aparecen cuando se publica un aviso de seguridad, no por un cambio del código. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+
+</Project>

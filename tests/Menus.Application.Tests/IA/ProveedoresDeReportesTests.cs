@@ -940,6 +940,7 @@ public sealed partial class ProveedoresDeReportesTests
         public IReadOnlyList<CorrelacionPorDietaDto> Correlaciones { get; set; } = [];
         public IReadOnlyList<ItemMasRechazadoDto> Rechazados { get; set; } = [];
         public IReadOnlyList<RevalorizadoDto> Revalorizados { get; set; } = [];
+        public IReadOnlyList<MenuConConsumosDto> MenusConConsumos { get; set; } = [];
         public Guid? DietaPedida { get; private set; }
         public int? LimitePedido { get; private set; }
         public Guid? RevisorPedido { get; private set; }
@@ -950,7 +951,7 @@ public sealed partial class ProveedoresDeReportesTests
         {
             MenusAutomaticos = []; AlimentosMasUsados = []; Dictamenes = []; Desempeno = [];
             PorGrupo = []; PorNivel = []; Criterios = []; Correlaciones = [];
-            Rechazados = []; Revalorizados = [];
+            Rechazados = []; Revalorizados = []; MenusConConsumos = [];
         }
         public Task<IReadOnlyList<MenuAutomaticoDto>> ConsultarMenusAutomaticosAsync(Guid dietaId, CancellationToken ct = default)
         { DietaPedida = dietaId; return Task.FromResult(MenusAutomaticos); }
@@ -972,5 +973,7 @@ public sealed partial class ProveedoresDeReportesTests
             => Task.FromResult(Rechazados);
         public Task<IReadOnlyList<RevalorizadoDto>> ConsultarRevalorizadosAsync(CancellationToken ct = default)
             => Task.FromResult(Revalorizados);
+        public Task<IReadOnlyList<MenuConConsumosDto>> ConsultarMenusConConsumosAsync(Guid dietaId, CancellationToken ct = default)
+        { DietaPedida = dietaId; return Task.FromResult(MenusConConsumos); }
     }
 }

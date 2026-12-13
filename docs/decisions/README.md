@@ -47,7 +47,8 @@ alternativas consideradas y las consecuencias que implica.
 | [015](ADR-015-ia-generativa.md) | Integración de IA generativa opcional: proveedor OpenAI-compatible y separación por volumen de uso | Aceptado |
 | [016](ADR-016-autenticacion-cliente-blazor.md) | Autenticación en el cliente Blazor: JWT en `localStorage`, cierre de sesión ante 401 y roles alineados con la API | Aceptado (decisión 2 enmendada por 019) |
 | [017](ADR-017-reportes-graficos-y-pdf.md) | Reportes con gráficos SVG y exportación a PDF desde el navegador | Aceptado |
-| [018](ADR-018-confeccion-manual-compatibilidad-advertida.md) | Confección manual de menús: la compatibilidad se advierte, no se bloquea | Propuesto |
+| [018](ADR-018-confeccion-manual-compatibilidad-advertida.md) | Confección manual de menús: la compatibilidad se advierte, no se bloquea | Aceptado |
 | [019](ADR-019-despachador-como-mediador.md) | El despachador actúa como mediador, no como localizador de servicios | Propuesto |
 | [020](ADR-020-clientes-catalogo-por-recurso.md) | Clientes HTTP del catálogo por recurso y base `ClienteDeCatalogo` | Aceptado |
 | [021](ADR-021-cola-de-pendientes-y-vistos-en-el-cliente.md) | Cola de pendientes del inicio: consulta por rol y «vistos» solo en el cliente | Aceptado |
+| [022](ADR-022-prensa-interna-comunicados.md) | Prensa interna: comunicados por destinatario, con retiro que no borra | Aceptado |

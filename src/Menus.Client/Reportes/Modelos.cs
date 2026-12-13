@@ -205,6 +205,17 @@ public sealed record Revalorizado(
     decimal? PromedioSala,
     decimal? Diferencia);
 
+/// <summary>Menú de una dieta con su número de consumos, para el selector del reporte de desempeño (#548).</summary>
+/// <param name="MenuId">Identificador del menú.</param>
+/// <param name="FechaCreacion">Fecha y hora de creación del menú.</param>
+/// <param name="Estado">Estado del menú (<c>Pendiente</c>, <c>Final</c> o <c>Rechazado</c>).</param>
+/// <param name="CantidadDeConsumos">Consumos registrados en el menú; 0 si nadie lo ha consumido.</param>
+public sealed record MenuConConsumos(
+    Guid MenuId,
+    DateTimeOffset FechaCreacion,
+    string Estado,
+    int CantidadDeConsumos);
+
 /// <summary>Respuesta del reporte 6: correlación nutricional en tres partes.</summary>
 /// <param name="Correlaciones">Correlación de Spearman por dieta.</param>
 /// <param name="ItemsMasRechazados">Top-10 de ítems con mayor tasa de rechazo.</param>

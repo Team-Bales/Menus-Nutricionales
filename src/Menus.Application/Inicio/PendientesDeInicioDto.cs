@@ -29,4 +29,13 @@ public static class TiposDePendiente
 
     /// <summary>Una valoración nueva del propio paciente.</summary>
     public const string ValoracionPropia = "valoracion-propia";
+
+    /// <summary>Un paciente ingresado que todavía no está inscrito en ninguna dieta (para el Admin).</summary>
+    public const string PacienteSinDieta = "paciente-sin-dieta";
+
+    /// <summary>Un nutricionista que no tiene ninguna dieta autorizada (para el Admin).</summary>
+    public const string NutricionistaSinDietas = "nutricionista-sin-dietas";
+
+    /// <summary>Una dieta que todavía no tiene menús (para el Admin).</summary>
+    public const string DietaSinMenus = "dieta-sin-menus";
 }

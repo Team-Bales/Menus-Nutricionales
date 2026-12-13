@@ -18,28 +18,12 @@ public sealed class EstrategiaGeneracionAleatoria : IEstrategiaGeneracionMenu
         DistribucionTiposPreparacion distribucion,
         CoberturaGruposNutricionales cobertura,
         CantidadTotalAlimentos cantidadTotal)
-    {
-        var gruposCubiertos = new HashSet<Guid>(cobertura.GrupoIds);
-        var seleccionados = new List<Guid>();
-
-        foreach (var (tipoId, cantidad) in RepartirPorTipo(distribucion, cantidadTotal.Valor))
-        {
-            var delTipo = itemsCompatibles.Where(i => i.TipoPreparacionId == tipoId).ToList();
-            if (delTipo.Count < cantidad)
-            {
-                throw new ReglaDeNegocioException(
-                    $"No hay suficientes ítems compatibles con la dieta del tipo de preparación {tipoId}: " +
-                    $"se necesitan {cantidad} y hay {delTipo.Count}.");
-            }
-
-            var prioritarios = delTipo.Where(i => gruposCubiertos.Contains(i.GrupoNutricionalId)).OrderBy(_ => Random.Shared.Next());
-            var resto = delTipo.Where(i => !gruposCubiertos.Contains(i.GrupoNutricionalId)).OrderBy(_ => Random.Shared.Next());
-
-            seleccionados.AddRange(prioritarios.Concat(resto).Take(cantidad).Select(i => i.Id));
-        }
-
-        return seleccionados;
-    }
+        => SeleccionPorTipo.Seleccionar(
+            itemsCompatibles,
+            distribucion,
+            cobertura,
+            cantidadTotal,
+            candidatos => candidatos.OrderBy(_ => Random.Shared.Next()));
 
     /// <summary>
     /// Reparte <paramref name="total"/> entre los tipos de preparación de <paramref name="distribucion"/>

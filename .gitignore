@@ -53,3 +53,7 @@ Thumbs.db
 # --- Drawio ---
 *.drawio.bkp
 .*.drawio.bkp
+
+# --- SonarCloud (directorios de trabajo del escáner de .NET) ---
+.sonarqube/
+.sonarlint/

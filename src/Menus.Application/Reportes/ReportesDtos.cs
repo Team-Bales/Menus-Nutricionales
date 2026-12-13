@@ -240,6 +240,25 @@ public sealed record CorrelacionNutricionalDto(
 
 #endregion
 
+#region Menús de una dieta con su número de consumos (#548)
+
+/// <summary>
+/// Menú de una dieta con su número de consumos, para que el reporte de desempeño (C4) elija uno con datos.
+/// No es una consulta del informe: es un apoyo del selector de menús. No se añade el conteo a <c>MenuResumen</c>
+/// para no cargar el listado general de menús con un dato que solo usa este reporte.
+/// </summary>
+/// <param name="MenuId">Identificador del menú.</param>
+/// <param name="FechaCreacion">Fecha y hora de creación del menú.</param>
+/// <param name="Estado">Estado del menú (<c>Pendiente</c>, <c>Final</c> o <c>Rechazado</c>).</param>
+/// <param name="CantidadDeConsumos">Filas de <c>consumo</c> del menú (ítem servido a un paciente), contadas como en C4.</param>
+public sealed record MenuConConsumosDto(
+    Guid MenuId,
+    DateTimeOffset FechaCreacion,
+    string Estado,
+    int CantidadDeConsumos);
+
+#endregion
+
 #region Ordenamiento
 
 /// <summary>

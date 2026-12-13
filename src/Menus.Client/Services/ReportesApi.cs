@@ -72,6 +72,10 @@ public sealed class ReportesApi(HttpClient http) : IReportesApi
         return ObtenerAsync<CorrelacionNutricional>($"api/reportes/correlacion-nutricional?{string.Join("&", query)}", ct);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MenuConConsumos>> MenusConConsumosPorDietaAsync(Guid dietaId, CancellationToken ct = default)
+        => await ObtenerAsync<List<MenuConConsumos>>($"api/reportes/desempeno-menu/menus?dietaId={dietaId}", ct);
+
     private static string RutaConOrden(string ruta, string parametros, OrdenDeReporte orden)
     {
         var query = new List<string> { parametros };

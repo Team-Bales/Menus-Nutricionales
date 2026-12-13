@@ -219,6 +219,16 @@ public sealed class CatalogoPlatosTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Avena con leche", cut.Markup));
 
         cut.Find("button.btn-outline-danger").Click();
+
+        // La confirmación se renderiza tras el clic; se espera a que esté visible
+        // (estado observable) antes de buscar el botón "No, conservarlo".
+        cut.WaitForAssertion(() =>
+        {
+            var confirmar = cut.Find("#confirmar-eliminar");
+            Assert.Contains("¿Eliminar el plato «Avena con leche»?", confirmar.TextContent);
+            Assert.Contains(cut.FindAll("#confirmar-eliminar button"), b => b.TextContent.Trim() == "No, conservarlo");
+        });
+
         Boton(cut, "No, conservarlo").Click();
 
         Assert.Empty(cut.FindAll("#confirmar-eliminar"));

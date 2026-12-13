@@ -39,7 +39,8 @@ public sealed class IAControllerTests
         var recibida = Assert.IsType<ConsultarIAQuery>(_despachador.Recibida);
         Assert.Equal(TareaIA.ExplicarAnalisis, recibida.Tarea);
         Assert.Equal(valoracionId, recibida.ValoracionId);
-        Assert.Equal(["valoracion", "aceptacion"], recibida.Bloques?.ToArray());
+        Assert.NotNull(recibida.Bloques);
+        Assert.Equal(["valoracion", "aceptacion"], recibida.Bloques.ToArray());
         Assert.Equal("¿Por qué?", recibida.Pregunta);
     }
 
@@ -66,7 +67,8 @@ public sealed class IAControllerTests
         var recibida = Assert.IsType<ConsultarIAQuery>(_despachador.Recibida);
         Assert.Equal(TareaIA.SugerirAcciones, recibida.Tarea);
         Assert.Equal(valoracionId, recibida.ValoracionId);
-        Assert.Equal(["valoracion", "aceptacion", "ficha"], recibida.Bloques?.ToArray());
+        Assert.NotNull(recibida.Bloques);
+        Assert.Equal(["valoracion", "aceptacion", "ficha"], recibida.Bloques.ToArray());
         Assert.Equal("¿Qué hacer?", recibida.Pregunta);
     }
 
@@ -93,7 +95,8 @@ public sealed class IAControllerTests
         var recibida = Assert.IsType<ConsultarIAQuery>(_despachador.Recibida);
         Assert.Equal(TareaIA.GuionParaPaciente, recibida.Tarea);
         Assert.Equal(valoracionId, recibida.ValoracionId);
-        Assert.Equal(["valoracion", "aceptacion"], recibida.Bloques?.ToArray());
+        Assert.NotNull(recibida.Bloques);
+        Assert.Equal(["valoracion", "aceptacion"], recibida.Bloques.ToArray());
         Assert.Null(recibida.Pregunta);
     }
 

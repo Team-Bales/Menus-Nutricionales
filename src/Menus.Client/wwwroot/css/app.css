@@ -1252,6 +1252,13 @@ hr { border-color: var(--border); opacity: 1; }
 .pendiente-nuevo .list-row-title a { color: var(--ink-900); }
 /* El título se parte en vez de cortarse: en un móvil, «Menú de … por dictaminar» perdería lo que pide. */
 .panel-pendientes .list-row-title { white-space: normal; }
+/* Comunicados de la prensa interna (#513). El texto respeta los saltos de línea y no ensancha la página. */
+.comunicado { padding: .85rem 0; border-bottom: 1px solid var(--ink-100); overflow-wrap: anywhere; }
+.comunicado:first-child { padding-top: 0; }
+.comunicado:last-child { border-bottom: 0; padding-bottom: 0; }
+.comunicado-titulo { font-family: var(--font-ui); font-size: .95rem; font-weight: 700; margin: 0; }
+.comunicado-fecha { font-size: .72rem; color: var(--ink-500); margin: .1rem 0 .4rem; }
+.comunicado-texto { font-size: .85rem; margin: 0 0 .4rem; white-space: pre-line; }
 
 .flow-step {
     display: flex;

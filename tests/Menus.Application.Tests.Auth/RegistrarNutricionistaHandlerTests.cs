@@ -92,6 +92,9 @@ public sealed class RegistrarNutricionistaHandlerTests
         public Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
             => Task.FromResult(Usuarios.Values.FirstOrDefault(u => u.Id == id));
 
+        public Task<IReadOnlyList<Usuario>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<Usuario>>([.. Usuarios.Values.Where(u => ids.Contains(u.Id))]);
+
         public Task AddAsync(Usuario entity, CancellationToken cancellationToken)
         {
             Usuarios[entity.Email] = entity;

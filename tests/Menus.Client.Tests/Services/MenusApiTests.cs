@@ -20,6 +20,40 @@ public sealed class MenusApiTests
         => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     [Fact]
+    public async Task GenerarAutomaticamenteAsync_envia_la_estrategia_elegida()
+    {
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json(req, $$"""{"id":"{{Guid.NewGuid()}}"}""");
+        });
+        var solicitud = new SolicitudDeGeneracion(Dieta, 12, [new(TipoUno, 1m)], [Grupo], EstrategiasDeGeneracion.EquilibradaPorNivelCalorico);
+
+        await Crear(handler).GenerarAutomaticamenteAsync(solicitud);
+
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("EquilibradaPorNivelCalorico", json.RootElement.GetProperty("estrategia").GetString());
+    }
+
+    [Fact]
+    public async Task GenerarAutomaticamenteAsync_sin_estrategia_envia_la_aleatoria()
+    {
+        string? cuerpo = null;
+        var handler = new HandlerFalso(req =>
+        {
+            cuerpo = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return Json(req, $$"""{"id":"{{Guid.NewGuid()}}"}""");
+        });
+        var solicitud = new SolicitudDeGeneracion(Dieta, 12, [new(TipoUno, 1m)], [Grupo]);
+
+        await Crear(handler).GenerarAutomaticamenteAsync(solicitud);
+
+        using var json = JsonDocument.Parse(cuerpo!);
+        Assert.Equal("Aleatoria", json.RootElement.GetProperty("estrategia").GetString());
+    }
+
+    [Fact]
     public async Task GenerarAutomaticamenteAsync_envia_los_parametros_a_la_ruta_de_la_dieta()
     {
         var creado = Guid.NewGuid();

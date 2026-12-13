@@ -28,6 +28,7 @@ public sealed class NavMenuTests : BunitContext
         Assert.Contains("admin/nomencladores", cut.Markup);
         Assert.Contains("admin/nutricionistas", cut.Markup);
         Assert.Contains("admin/salas", cut.Markup);
+        Assert.Contains("admin/comunicados", cut.Markup);
         Assert.Contains("reportes", cut.Markup);
         Assert.Contains("admin/pacientes", cut.Markup);
         Assert.DoesNotContain("href=\"menus\"", cut.Markup);
@@ -50,6 +51,7 @@ public sealed class NavMenuTests : BunitContext
         Assert.DoesNotContain("admin/nomencladores", cut.Markup);
         Assert.DoesNotContain("admin/nutricionistas", cut.Markup);
         Assert.DoesNotContain("admin/salas", cut.Markup);
+        Assert.DoesNotContain("admin/comunicados", cut.Markup);
     }
 
     [Fact]

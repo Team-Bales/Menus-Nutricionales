@@ -57,6 +57,9 @@ public sealed class ValidadorDeGenerarMenuAutomaticamenteTests
         using var proveedor = new ServiceCollection().AddApplication().BuildServiceProvider();
         using var alcance = proveedor.CreateScope();
 
-        Assert.IsType<EstrategiaGeneracionAleatoria>(alcance.ServiceProvider.GetRequiredService<IEstrategiaGeneracionMenu>());
+        var estrategias = alcance.ServiceProvider.GetRequiredService<IEstrategiasDeGeneracion>();
+
+        Assert.IsType<EstrategiaGeneracionAleatoria>(estrategias.Obtener(EstrategiaDeGeneracion.Aleatoria));
+        Assert.IsType<EstrategiaEquilibradaPorNivelCalorico>(estrategias.Obtener(EstrategiaDeGeneracion.EquilibradaPorNivelCalorico));
     }
 }

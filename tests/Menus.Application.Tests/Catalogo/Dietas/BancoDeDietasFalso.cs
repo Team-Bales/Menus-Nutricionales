@@ -187,6 +187,19 @@ internal sealed class DietasFalsas(BancoDeDietasFalso banco) : IDietaRepository
 
         return Task.FromResult<IReadOnlyList<Guid>>([.. restringidos.Union(excluidos)]);
     }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<string>> ListarNombresQueExigenGrupoConRestriccionAsync(Guid restriccionId, Guid grupoId, CancellationToken cancellationToken = default)
+    {
+        var nombres = banco.Dietas
+            .Where(d => d.Restricciones.Any(r => r.RestriccionAlimentariaId == restriccionId)
+                     && d.GruposNutricionales.Any(g => g.GrupoNutricionalId == grupoId && g.Tipo == TipoCobertura.Requerido))
+            .Select(d => d.Nombre)
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<string>>(nombres);
+    }
 }
 
 internal sealed class PacientesFalsos(BancoDeDietasFalso banco) : IPacienteRepository
@@ -344,6 +357,9 @@ internal sealed class UsuariosFalsos(BancoDeDietasFalso banco) : IUsuarioReposit
 {
     public Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => Task.FromResult(banco.Usuarios.Find(u => u.Id == id));
+
+    public Task<IReadOnlyList<Usuario>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Usuario>>([.. banco.Usuarios.Where(u => ids.Contains(u.Id))]);
 
     public Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<Usuario>>([.. banco.Usuarios]);

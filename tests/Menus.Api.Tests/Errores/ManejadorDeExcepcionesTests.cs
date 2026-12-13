@@ -65,6 +65,18 @@ public sealed class ManejadorDeExcepcionesTests
     }
 
     [Fact]
+    public void La_regla_RS05_del_dictamen_responde_409_con_el_campo_regla()
+    {
+        // #475: si el creador del menú intenta dictaminarlo, Menu.Aprobar/Rechazar lanzan RS-05; la respuesta
+        // debe conservar el código en el campo regla, no solo el mensaje.
+        var problema = ManejadorDeExcepciones.Traducir(
+            new ReglaDeNegocioException("El nutricionista que creó el menú no puede dictaminarlo.", "RS-05"));
+
+        Assert.Equal(StatusCodes.Status409Conflict, problema.Status);
+        Assert.Equal("RS-05", problema.Extensions["regla"]);
+    }
+
+    [Fact]
     public void ReglaDeNegocioException_sin_codigo_no_lleva_regla()
     {
         var problema = ManejadorDeExcepciones.Traducir(new ReglaDeNegocioException("El menú ya tiene dictamen."));

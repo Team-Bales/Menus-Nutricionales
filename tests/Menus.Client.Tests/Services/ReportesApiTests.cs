@@ -50,6 +50,21 @@ public sealed class ReportesApiTests
     }
 
     [Fact]
+    public async Task Menus_con_consumos_arma_la_ruta_con_la_dieta_y_lee_el_conteo()
+    {
+        var handler = Responder($$"""[{"menuId":"{{Menu}}","fechaCreacion":"2026-11-20T10:00:00+00:00","estado":"Final","cantidadDeConsumos":7}]""");
+
+        var menus = await Crear(handler).MenusConConsumosPorDietaAsync(Dieta);
+
+        Assert.Equal(
+            $"/api/reportes/desempeno-menu/menus?dietaId={Dieta}",
+            handler.Recibida!.RequestUri!.PathAndQuery);
+        var menu = Assert.Single(menus);
+        Assert.Equal(Menu, menu.MenuId);
+        Assert.Equal(7, menu.CantidadDeConsumos);
+    }
+
+    [Fact]
     public async Task Sin_orden_no_envia_los_parametros_de_orden()
     {
         var handler = Responder("[]");

@@ -525,8 +525,8 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
-        Assert.Equal(MenusApiFalsa.MenuId, _reportes.UltimaConsultaDesempeno!.Value.MenuId);
-        Assert.Equal((CatalogoApiFalsa.DietaId, 1, 100), _menus.UltimaConsulta!.Value);
+        Assert.Equal(ReportesApiFalsa.MenuId, _reportes.UltimaConsultaDesempeno!.Value.MenuId);
+        Assert.Equal(CatalogoApiFalsa.DietaId, _reportes.UltimaConsultaMenusConConsumos);
         Assert.Contains("Menú del", cut.Markup);
         Assert.Contains("Tasa de aceptación por ítem", cut.Markup);
     }
@@ -541,20 +541,26 @@ public sealed class ReportesPagesTests : BunitContext
 
         cut.Find("#dieta").Change(_catalogo.Dietas[1].Id.ToString());
 
-        cut.WaitForAssertion(() => Assert.Equal(_catalogo.Dietas[1].Id, _menus.UltimaConsulta!.Value.DietaId));
+        cut.WaitForAssertion(() => Assert.Equal(_catalogo.Dietas[1].Id, _reportes.UltimaConsultaMenusConConsumos));
     }
 
     [Fact]
     public void Cambiar_de_menu_recarga_el_reporte()
     {
         Configurar();
+        var otroMenu = Guid.NewGuid();
+        _reportes.MenusConConsumos =
+        [
+            new(ReportesApiFalsa.MenuId, new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero), "Final", 5),
+            new(otroMenu, new DateTimeOffset(2026, 11, 19, 10, 0, 0, TimeSpan.Zero), "Pendiente", 3),
+        ];
         var cut = Render<ReportesDesempenoMenu>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
 
-        cut.Find("#menu").Change(MenusApiFalsa.OtroMenuId.ToString());
+        cut.Find("#menu").Change(otroMenu.ToString());
 
         cut.WaitForAssertion(() =>
-            Assert.Equal(MenusApiFalsa.OtroMenuId, _reportes.UltimaConsultaDesempeno!.Value.MenuId));
+            Assert.Equal(otroMenu, _reportes.UltimaConsultaDesempeno!.Value.MenuId));
     }
 
     [Fact]
@@ -583,11 +589,11 @@ public sealed class ReportesPagesTests : BunitContext
         Configurar();
         var cut = Render<ReportesDesempenoMenu>();
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
-        var antes = _menus.UltimaConsulta;
+        var antes = _reportes.UltimaConsultaMenusConConsumos;
 
         cut.Find("#dieta").Change(string.Empty);
 
-        cut.WaitForAssertion(() => Assert.Equal(antes, _menus.UltimaConsulta));
+        cut.WaitForAssertion(() => Assert.Equal(antes, _reportes.UltimaConsultaMenusConConsumos));
     }
 
     [Fact]
@@ -624,7 +630,7 @@ public sealed class ReportesPagesTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Avena", cut.Markup));
         Assert.Equal(["Dieta basal"], OpcionesDeDieta(cut));
-        Assert.Equal(CatalogoApiFalsa.DietaId, _menus.UltimaConsulta!.Value.DietaId);
+        Assert.Equal(CatalogoApiFalsa.DietaId, _reportes.UltimaConsultaMenusConConsumos);
         Assert.Equal(AdministracionApiFalsa.NutricionistaId, _administracion.NutricionistaConsultado);
     }
 
@@ -652,7 +658,7 @@ public sealed class ReportesPagesTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal("No estás autorizado en ninguna dieta.", cut.Find("[role=alert]").TextContent.Trim()));
         Assert.DoesNotContain("La dieta no tiene menús.", cut.Markup);
-        Assert.Null(_menus.UltimaConsulta);
+        Assert.Null(_reportes.UltimaConsultaMenusConConsumos);
     }
 
     [Fact]
@@ -664,14 +670,14 @@ public sealed class ReportesPagesTests : BunitContext
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Equal("No puedes ver esa ficha.", cut.Find("[role=alert]").TextContent.Trim()));
-        Assert.Null(_menus.UltimaConsulta);
+        Assert.Null(_reportes.UltimaConsultaMenusConConsumos);
     }
 
     [Fact]
     public void Sin_menus_el_reporte_de_desempeno_avisa()
     {
         Configurar();
-        _menus.Menus.Clear();
+        _reportes.MenusConConsumos.Clear();
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("La dieta no tiene menús.", cut.Markup));
@@ -682,7 +688,7 @@ public sealed class ReportesPagesTests : BunitContext
     public void El_error_al_listar_los_menus_se_muestra()
     {
         Configurar();
-        _menus.ErrorAlListar = new ApiException(HttpStatusCode.NotFound, "La dieta no existe.");
+        _reportes.ErrorAlListarMenus = new ApiException(HttpStatusCode.NotFound, "La dieta no existe.");
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains("La dieta no existe.", cut.Markup));
@@ -694,7 +700,7 @@ public sealed class ReportesPagesTests : BunitContext
     public void El_error_de_conexion_al_listar_los_menus_se_muestra()
     {
         Configurar();
-        _menus.ErrorAlListar = new HttpRequestException("sin red");
+        _reportes.ErrorAlListarMenus = new HttpRequestException("sin red");
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Contains(MensajesDeConexion.SinServidor, cut.Markup));
@@ -1361,13 +1367,66 @@ public sealed class ReportesPagesTests : BunitContext
     public void El_selector_de_menus_del_desempeno_no_se_corta_en_cien()
     {
         Configurar();
-        _menus.PaginarComoLaApi = true;
-        _menus.Menus = [.. Enumerable.Range(0, 150).Select(i => new MenuResumen(
-            Guid.NewGuid(), CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(i),
-            new(Guid.NewGuid(), "Ana Pérez"), true, 12, "Final", null, null))];
+        _reportes.MenusConConsumos = [.. Enumerable.Range(0, 150).Select(i => new MenuConConsumos(
+            Guid.NewGuid(), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddHours(i), "Final", 5))];
         var cut = Render<ReportesDesempenoMenu>();
 
         cut.WaitForAssertion(() => Assert.Equal(150, cut.FindAll("#menu option").Count));
+    }
+
+    [Fact]
+    public void Preselecciona_el_menu_mas_reciente_con_consumos_mayor_a_cero()
+    {
+        Configurar();
+        var menuConConsumos = Guid.NewGuid();
+        var menuSinConsumos = Guid.NewGuid();
+        _reportes.MenusConConsumos =
+        [
+            new(menuSinConsumos, new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero), "Final", 0),   // más reciente, sin consumos
+            new(menuConConsumos, new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero), "Final", 5),  // más antiguo, con consumos
+        ];
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal(menuConConsumos, _reportes.UltimaConsultaDesempeno!.Value.MenuId));
+    }
+
+    [Fact]
+    public void Si_ningun_menu_tiene_consumos_preselecciona_el_mas_reciente()
+    {
+        Configurar();
+        var menu1 = Guid.NewGuid();
+        var menu2 = Guid.NewGuid();
+        _reportes.MenusConConsumos =
+        [
+            new(menu1, new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero), "Final", 0),
+            new(menu2, new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero), "Final", 0),
+        ];
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() => Assert.Equal(menu1, _reportes.UltimaConsultaDesempeno!.Value.MenuId));
+    }
+
+    [Fact]
+    public void Los_menus_sin_consumos_muestran_sufijo_sin_consumos_en_el_selector()
+    {
+        Configurar();
+        var menuConConsumos = Guid.NewGuid();
+        var menuSinConsumos = Guid.NewGuid();
+        _reportes.MenusConConsumos =
+        [
+            new(menuConConsumos, new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero), "Final", 5),
+            new(menuSinConsumos, new DateTimeOffset(2026, 11, 19, 10, 0, 0, TimeSpan.Zero), "Pendiente", 0),
+        ];
+        var cut = Render<ReportesDesempenoMenu>();
+
+        cut.WaitForAssertion(() =>
+        {
+            var opciones = cut.FindAll("#menu option");
+            var optCon = opciones.Single(o => o.GetAttribute("value") == menuConConsumos.ToString());
+            var optSin = opciones.Single(o => o.GetAttribute("value") == menuSinConsumos.ToString());
+            Assert.DoesNotContain("(sin consumos)", optCon.TextContent);
+            Assert.Contains("(sin consumos)", optSin.TextContent);
+        });
     }
 
     [Fact]

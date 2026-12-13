@@ -1,0 +1,30 @@
+# Despliegue a producción (ADR-023): se usa SIEMPRE junto al compose base.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Hacia fuera solo sale Caddy (80 y 443). El cliente (nginx), la API y las bases quedan en la red interna de Docker.
+# Requiere PUBLIC_HOST en .env (IP pública o dominio). Con IP, el certificado lo emite la CA interna de Caddy.
+services:
+  client:
+    # Se retira el puerto 5000 del compose base: en producción nadie llega a nginx sin pasar por TLS.
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      client:
+        condition: service_healthy
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Falta PUBLIC_HOST en .env (IP pública o dominio del servidor)}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Conserva la CA interna y los certificados: sin este volumen cambiarían en cada recreación y habría que
+      # volver a confiar en la CA.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

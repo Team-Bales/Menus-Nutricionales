@@ -95,6 +95,8 @@ tienen pruebas de integración contra la base en `tests/Menus.Infrastructure.Int
 
 Ninguno abierto.
 
+### Huecos cerrados
+
 - **RF-02, espacios repetidos dentro del nombre (#544): resuelto en #555.** El hueco del 08/12 era que el sistema
   aceptaba «Arroz  blanco» (dos espacios) junto a «Arroz blanco», porque el índice único comparaba
   `lower(btrim(nombre))` sin reducir los espacios interiores. Desde #555 el nombre se guarda recortado y con un solo

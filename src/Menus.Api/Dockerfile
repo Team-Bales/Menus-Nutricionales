@@ -37,4 +37,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 WORKDIR /app
 COPY --from=build /app/publish .
 EXPOSE 8080
+USER app
 ENTRYPOINT ["dotnet", "Menus.Api.dll"]

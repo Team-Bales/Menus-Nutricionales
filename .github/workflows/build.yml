@@ -144,5 +144,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Construir imagen cliente
+        run: docker build -f src/Menus.Client/Dockerfile -t menus-client:ci .
+
       - name: Smoke test completo del stack Docker (construye, levanta, valida healthchecks y /api/health)
         run: scripts/verificar-docker-compose.sh

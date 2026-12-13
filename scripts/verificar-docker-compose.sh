@@ -4,7 +4,7 @@
 # Ejecuta TODO en una copia temporal del arbol de trabajo (que nunca contiene el
 # .env del desarrollo), con COMPOSE_PROJECT_NAME exclusivo, puerto publicado 0
 # para el cliente y una subred privada no usada. La URL del cliente se descubre
-# con `docker compose port client 80`. La limpieza solo hace
+# con `docker compose port client 8080`. La limpieza solo hace
 # `down -v --remove-orphans` sobre ese proyecto y borra la copia temporal.
 #
 # Comprueba:
@@ -161,8 +161,8 @@ for nombre, svc in servicios.items():
     puertos = svc.get("ports") or []
     if nombre == "client":
         targets = [p.get("target") for p in puertos]
-        if targets != [80]:
-            fallos.append(f"client publica targets {targets}, se esperaba [80]")
+        if targets != [8080]:
+            fallos.append(f"client publica targets {targets}, se esperaba [8080]")
     elif puertos:
         fallos.append(f"{nombre} publica puertos hacia fuera: {puertos}")
 # Healthchecks: sin secretos literales, solo referencias $$VAR.
@@ -231,7 +231,7 @@ echo "✓ migrator segunda ejecucion idempotente (exited 0)"
 # ---------------------------------------------------------------------------
 echo "-> Descubriendo puerto publicado del cliente..."
 for i in $(seq 1 30); do
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    PUERTO="$(compose port client 8080 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
     if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then break; fi
     sleep 2
 done
@@ -267,7 +267,7 @@ compose restart api client > /dev/null 2>&1 || true
     esperar_api_healthy || exit 1
     # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
     # publicado cambia, así que se redescubre la URL.
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    PUERTO="$(compose port client 8080 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
     if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
         URL="http://127.0.0.1:$PUERTO"
         echo "   cliente en $URL"
@@ -289,7 +289,7 @@ compose restart api client > /dev/null 2>&1 || true
     esperar_api_healthy || exit 1
     # El cliente se expone en puerto efímero (0): al reiniciarse, su puerto
     # publicado cambia, así que se redescubre la URL.
-    PUERTO="$(compose port client 80 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
+    PUERTO="$(compose port client 8080 2>/dev/null | sed -E 's/.*:([0-9]+)$/\1/')"
     if [[ -n "$PUERTO" && "$PUERTO" =~ ^[0-9]+$ ]]; then
         URL="http://127.0.0.1:$PUERTO"
         echo "   cliente en $URL"

@@ -496,7 +496,7 @@ Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Men
 
 \subsection{Requisitos de hardware}
 
-El sistema completo corre en un solo equipo con Docker: PostgreSQL~16, MongoDB~7, Redis~7, la API (.NET~10) y nginx con el cliente. Con los datos de ejemplo cargados y la aplicación en uso, se midió (\texttt{docker stats}, \texttt{docker system df}): PostgreSQL 48~MB de memoria, MongoDB 287~MB, Redis 4~MB y la API 136~MB; en total, menos de 0,5~GB. En disco, las imágenes de las bases ocupan 1,9~GB y sus datos 0,37~GB (50~MB en PostgreSQL y 315~MB en MongoDB). [PENDIENTE: tamaño de las imágenes de la API y del cliente.] En Windows y macOS, Docker Desktop reserva además su propia máquina virtual, que es lo que más memoria pide.
+El sistema completo corre en un solo equipo con Docker: PostgreSQL~16, MongoDB~7, Redis~7, la API (.NET~10) y nginx con el cliente. Con los datos de ejemplo cargados y la aplicación en uso, se midió (\texttt{docker stats}, \texttt{docker system df}): PostgreSQL 48~MB de memoria, MongoDB 287~MB, Redis 4~MB y la API 136~MB; en total, menos de 0,5~GB. En disco, las imágenes de las bases ocupan 1,9~GB y sus datos 0,37~GB (50~MB en PostgreSQL y 315~MB en MongoDB). En Windows y macOS, Docker Desktop reserva además su propia máquina virtual, que es lo que más memoria pide.
 
 \begin{table}[H]
 \centering
@@ -851,7 +851,7 @@ Este manual instala el sistema en un equipo propio, con los datos de ejemplo, pa
 \subsection*{Instalación paso a paso}
 
 \begin{enumerate}
-    \item \textbf{Clonar el repositorio y levantar el sistema.} \texttt{scripts/\allowbreak iniciar-docker.sh} crea el \texttt{.env} con credenciales aleatorias (no las muestra), construye y levanta los servicios, espera a que el \texttt{migrator} aplique las migraciones y a que el resto esté \emph{healthy}. La primera vez descarga las imágenes y compila la API, el \texttt{migrator} y el cliente: [PENDIENTE: tiempo medido] minutos con una conexión de banda ancha. Si algo falla, el script se detiene y muestra los últimos registros del servicio afectado.
+    \item \textbf{Clonar el repositorio y levantar el sistema.} \texttt{scripts/\allowbreak iniciar-docker.sh} crea el \texttt{.env} con credenciales aleatorias (no las muestra), construye y levanta los servicios, espera a que el \texttt{migrator} aplique las migraciones y a que el resto esté \emph{healthy}. La primera vez tarda bastante, según la conexión, porque descarga las imágenes de las bases y de .NET (más de 2~GB en disco) y compila la API, el \texttt{migrator} y el cliente. Si algo falla, el script se detiene y muestra los últimos registros del servicio afectado.
 \begin{lstlisting}[numbers=none]
 git clone https://github.com/Team-Bales/Menus-Nutricionales.git
 cd Menus-Nutricionales

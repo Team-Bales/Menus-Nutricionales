@@ -8,15 +8,17 @@ services:
   # Sin el perfil no se descarga ni arranca nada. Para usarla, en .env:
   #   IA__BaseUrl=http://ollama:11434/v1   (el host "ollama" cuenta como local: no exige términos)
   #   IA__Model=${IA_LOCAL_MODEL}          (por defecto, el modelo recomendado de abajo)
+  # Aviso: sin GPU la consulta tarda más que el tiempo máximo del cliente (30 s) y de nginx (60 s), así que la IA
+  # caerá a la explicación automática. Sirve para probar el despliegue, no como demostración fiable.
   ollama:
     profiles: ["ia-local"]
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.22
     restart: unless-stopped
     volumes:
       - ollama_data:/root/.ollama
-    # Para exponer el puerto en el host si lo necesitas fuera de Docker:
+    # Para exponer el puerto en el host si lo necesitas fuera de Docker (solo en loopback, como en dev):
     # ports:
-    #   - "11434:11434"
+    #   - "127.0.0.1:11434:11434"
     healthcheck:
       test: ["CMD-SHELL", "ollama list || exit 1"]
       interval: 30s
@@ -28,7 +30,7 @@ services:
   # Recomendado: qwen3:4b-instruct-2507-q4_K_M (~2,5 GB, cabe en 8 GB de RAM; en CPU responde en minutos).
   ollama-modelo:
     profiles: ["ia-local"]
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.22
     restart: "no"
     depends_on:
       ollama:

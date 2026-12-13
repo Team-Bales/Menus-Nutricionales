@@ -356,8 +356,7 @@ tiene que ser mayor que cero, si no la API responde `422`. `DELETE` retira el co
 
 Algunas reglas de autorización dependen de los datos y viven en los casos de uso. **No todas responden 403:**
 las que lanzan `AccesoDenegadoException` dan 403, y las que lanzan `ReglaDeNegocioException` dan 409. Cuando la
-regla tiene código, va en el campo `regla` (RS-02, RS-03, RS-04, RS-05 y RS-20); `AsignarMenuHandler` rechaza la
-dieta sin código. Las rutas por paciente no rechazan al nutricionista: filtran la lista.
+regla tiene código, va en el campo `regla` (RS-02, RS-03, RS-04, RS-05 y RS-20). Las rutas por paciente no rechazan al nutricionista: filtran la lista.
 
 Por lo general el 404 del recurso va antes que el rechazo. Las excepciones son `RegistrarServicioHandler` y
 `ObtenerNutricionistaHandler`, que rechazan al actor antes de leer nada, y `AsignarMenuHandler`, que rechaza la
@@ -386,7 +385,7 @@ dieta antes de comprobar que el paciente exista.
 | RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. | 403 |
 | RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta. | 403 |
 | RS-03 | `ConfeccionarMenuManualHandler` | El nutricionista debe estar autorizado para la dieta del menú que confecciona. | 409 (`regla: RS-03`) |
-| — | `AsignarMenuHandler` | Un nutricionista solo asigna menús de dietas en las que está autorizado; la política `SoloNutricionista` ya rechaza con 403 a los demás roles. La autorización se comprueba antes del 404 del paciente. | 409 (sin código de regla) |
+| RS-03 | `AsignarMenuHandler` | Un nutricionista solo asigna menús de dietas en las que está autorizado; la política `SoloNutricionista` ya rechaza con 403 a los demás roles. La autorización se comprueba antes del 404 del paciente. | 409 (`regla: RS-03`) |
 | RS-04 | `AsignarMenuHandler` | El paciente solo recibe menús de las dietas en las que está inscrito. | 409 (`regla: RS-04`) |
 | — | `RegistrarServicioHandler` | Un paciente solo registra el consumo de sus propios servicios; el rechazo va antes de buscar el menú o el paciente. | 403 |
 | RS-04 | `RegistrarServicioHandler` | Tras la baja de una dieta, ya no se registran servicios de los menús de esa dieta; se conservan las asignaciones y los servicios ya registrados. | 409 (`regla: RS-04`) |

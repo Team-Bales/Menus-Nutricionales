@@ -54,18 +54,10 @@ public sealed record MenuDto(
             new(menu.NutricionistaCreadorId, nombres[menu.NutricionistaCreadorId]),
             menu.EsAutomatico,
             menu.CantidadTotalAlimentos,
-            EstadoDe(menu).ToString(),
+            DerivacionDeEstadoDeMenu.Derivar(menu.Validacion?.Aprobado).ToString(),
             dictamen,
             menu.ValidacionOrigenId);
     }
-
-    /// <summary>El estado se deriva del dictamen (submodelo #7, §4).</summary>
-    private static EstadoDeMenu EstadoDe(Menu menu) => menu.Validacion switch
-    {
-        null => EstadoDeMenu.Pendiente,
-        { Aprobado: true } => EstadoDeMenu.Final,
-        _ => EstadoDeMenu.Rechazado,
-    };
 }
 
 /// <summary>La proporción de alimentos de un tipo de preparación en un menú.</summary>

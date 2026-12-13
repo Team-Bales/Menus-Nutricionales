@@ -270,7 +270,13 @@ ALIMENTOS = [
     ("Remolacha", "Verduras", "Entrante", "Bajo", 43, 1.6, 9.6, 0.2, 2.8, 78, [], False),
     ("Aguacate", "Verduras", "Entrante", "Alto", 160, 2.0, 8.5, 14.7, 6.7, 7, [], False),
     ("Quimbombó", "Verduras", "Plato fuerte", "Bajo", 33, 1.9, 7.5, 0.2, 3.2, 7, [], False),
+    ("Ajo", "Verduras", "Entrante", "Medio", 149, 6.4, 33.1, 0.5, 2.1, 17, [], False),
+    ("Aceite vegetal", "Verduras", "Entrante", "Alto", 884, 0.0, 0.0, 100.0, 0.0, 0, [], False),
+    ("Limón", "Frutas", "Entrante", "Bajo", 29, 1.1, 9.3, 0.3, 2.8, 2, [], False),
 ]
+
+# Condimentos: forman parte de la composición de platos, pero nunca se sirven solos como ítem de un menú.
+SOLO_INGREDIENTE = {"Ajo", "Aceite vegetal", "Limón"}
 
 # (nombre, grupo, tipo, nivel, [(alimento, gramos)], técnica, [(paso, minutos)])
 PLATOS = [
@@ -297,10 +303,10 @@ PLATOS = [
     ("Puré de calabaza", "Verduras", "Entrante", "Bajo",
      [("Calabaza", 200)], "hervido", [("Hervir la calabaza.", 15), ("Triturar hasta textura fina.", 3)]),
     ("Ensalada mixta", "Verduras", "Entrante", "Bajo",
-     [("Lechuga", 50), ("Tomate", 60), ("Pepino", 50)], "crudo",
+     [("Lechuga", 50), ("Tomate", 60), ("Pepino", 50), ("Aceite vegetal", 5)], "crudo",
      [("Lavar y desinfectar las verduras.", 5), ("Cortar y aliñar al momento.", 5)]),
     ("Ensalada de aguacate y tomate", "Verduras", "Entrante", "Alto",
-     [("Aguacate", 100), ("Tomate", 80)], "crudo", [("Cortar en cubos y aliñar con limón.", 5)]),
+     [("Aguacate", 100), ("Tomate", 80), ("Limón", 10)], "crudo", [("Cortar en cubos y aliñar con limón.", 5)]),
     ("Sopa de pollo con fideos", "Proteínas", "Entrante", "Medio",
      [("Muslo de pollo", 60), ("Pasta corta", 40), ("Zanahoria", 30)], "hervido",
      [("Preparar el caldo con el pollo.", 30), ("Añadir los fideos y la zanahoria.", 10)]),
@@ -329,9 +335,10 @@ PLATOS = [
     ("Batido de plátano", "Lácteos", "Bebida", "Medio",
      [("Leche descremada", 200), ("Plátano fruta", 100)], "licuado", [("Licuar con hielo.", 3)]),
     ("Batido de mango", "Frutas", "Bebida", "Medio",
-     [("Mango", 150)], "licuado", [("Licuar la pulpa con agua y hielo.", 3)]),
+     [("Mango", 150), ("Leche descremada", 150)], "licuado", [("Licuar la pulpa con la leche y hielo.", 3)]),
     ("Yuca con mojo", "Cereales", "Plato fuerte", "Alto",
-     [("Yuca", 200)], "hervido", [("Hervir la yuca hasta que abra.", 30), ("Bañar con mojo de ajo.", 5)]),
+     [("Yuca", 200), ("Ajo", 5), ("Aceite vegetal", 10)], "hervido",
+     [("Hervir la yuca hasta que abra.", 30), ("Bañar con mojo de ajo.", 5)]),
     ("Vianda hervida", "Cereales", "Plato fuerte", "Medio",
      [("Boniato", 100), ("Papa", 100)], "hervido", [("Hervir las viandas en trozos.", 25)]),
     ("Pasta con atún", "Cereales", "Plato fuerte", "Medio",
@@ -385,7 +392,7 @@ def construir_banco() -> list[Item]:
 
 def compatible(item: Item, dieta: Dieta) -> bool:
     """Si una estrategia de generación elegiría el ítem para la dieta."""
-    if item.grupo in dieta.prohibidos():
+    if item.nombre in SOLO_INGREDIENTE or item.grupo in dieta.prohibidos():
         return False
     if "Sin gluten" in dieta.restricciones and "gluten" in item.alergenos:
         return False
@@ -515,6 +522,18 @@ def repartir(cantidad: int, distribucion: dict[str, Decimal]) -> dict[str, int]:
     return pisos
 
 
+# Ítems que cada dieta repite más: así la consulta 2 da un ranking distinto y con un orden claro en cada una.
+FAVORITOS = {
+    1: {"Arroz con pollo", "Yogur de fresa", "Batido de mango"},
+    2: {"Pechuga de pollo", "Yogur natural", "Guayaba"},
+    3: {"Ropa vieja", "Natilla", "Huevo"},
+    4: {"Puré de papa", "Compota de manzana", "Pollo asado con papas"},
+    5: {"Pescado a la plancha con vegetales", "Papaya", "Vianda hervida"},
+    6: {"Tortilla de espinaca", "Ensalada mixta", "Requesón"},
+    7: {"Puré de calabaza", "Arroz con leche", "Avena con leche"},
+}
+
+
 def elegir_items(dieta: Dieta, cantidad: int, distribucion: dict[str, Decimal], banco: list[Item]) -> list[Item]:
     """Como la estrategia de la aplicación, pero buscando primero cubrir cada grupo requerido."""
     faltantes = set(dieta.requeridos)
@@ -522,6 +541,8 @@ def elegir_items(dieta: Dieta, cantidad: int, distribucion: dict[str, Decimal], 
     for tipo, k in repartir(cantidad, distribucion).items():
         candidatos = [i for i in banco if i.tipo == tipo and compatible(i, dieta)]
         RNG.shuffle(candidatos)
+        if RNG.random() < 0.6:
+            candidatos.sort(key=lambda c: c.nombre not in FAVORITOS[dieta.n])
         if len(candidatos) < k:
             raise ValueError(f"No hay {k} ítems de tipo {tipo} para la dieta {dieta.nombre}")
         tomados: list[Item] = []
@@ -535,18 +556,30 @@ def elegir_items(dieta: Dieta, cantidad: int, distribucion: dict[str, Decimal], 
     return elegidos
 
 
-# Ciclo de vida de los menús de cada dieta: (automático, plantilla, estado). Un rechazo origina un reemplazo.
-CICLO = [
-    (True, "A", "aprobado"),
-    (True, "B", "aprobado"),
-    (False, "C", "aprobado"),
-    (True, "D", "rechazado"),
-    (True, "A", "aprobado"),
-    (True, "B", "aprobado"),
-    (False, "A", "pendiente"),
-]
-# Plantillas por dieta: una dieta sin bebidas compatibles suficientes o con pocos tipos usa otras.
-PLANTILLAS_POR_DIETA = {6: ["A", "E", "A", "D", "E", "A", "A"], 4: ["A", "B", "C", "D", "B", "A", "C"]}
+# Historia de menús de cada dieta, en orden cronológico. Cada código es la clase de menú y, si tiene dictamen, el
+# índice del jefe que lo emite:
+#   a = automático aprobado    m = manual aprobado    q = automático pendiente
+#   x = automático rechazado   y = manual rechazado   p = manual pendiente
+# Un rechazo origina además un reemplazo automático, aprobado por el mismo jefe. La mezcla es distinta en cada dieta
+# (consulta 1) y cada jefe aprueba y rechaza en proporciones distintas (consulta 3): Laura Méndez casi siempre
+# aprueba, Marisol Fuentes rechaza algunos y Ernesto Valdés es el más estricto.
+CICLOS = {
+    1: "a0 a0 m2 a0 x2 a0 a2 a0 a0 a0 q",
+    2: "a0 m2 m0 x2 m0 p",
+    3: "a1 a2 m1 x1 a2 a1 m2 x1 m1 q",
+    4: "m2 y1 m2 m1 p",
+    5: "a0 x1 m0 a1 m0 x0 m0 a1 q",
+    6: "a0 a1 y1 x1 a0 m0 a1 p",
+    7: "m0 a0 m1 m0 m0 p",
+}
+# En qué se aparta de lo declarado el primer menú manual de algunas dietas; la consulta 5 lo detecta.
+DESVIOS = {1: "falta un ítem", 3: "sobra una bebida", 6: "cereal restringido"}
+# Plantillas que se repiten en cada dieta: una dieta sin bebidas compatibles suficientes o con pocos tipos usa otras.
+PLANTILLAS_POR_DIETA = {6: "AEADEAA", 4: "ABCDBAC"}
+PLANTILLAS_COMUNES = "ABCDABA"
+# El primer menú de cada historia es de abril y el último con dictamen, de noviembre; los pendientes, del día 20.
+PRIMER_MENU = dt.datetime(2026, 4, 6, 8, 30, tzinfo=UTC)
+ULTIMO_DICTAMINADO = dt.datetime(2026, 11, 6, 8, 30, tzinfo=UTC)
 
 OBSERVACIONES_APROBADO = [None, "Aprobado. Buena variedad de grupos.", None,
                           "Aprobado. Revisar la porción del plato fuerte en la próxima rotación.", None,
@@ -571,33 +604,42 @@ def construir_menus(banco: list[Item]) -> list[Menu]:
     n = 0
     for dieta in DIETAS[:7]:
         creadores = [i for i in dieta.autorizados if not NUTRICIONISTAS[i][2]] + jefes_de(dieta)[:1]
-        plantillas = PLANTILLAS_POR_DIETA.get(dieta.n, [p for _, p, _ in CICLO])
-        inicio = dt.datetime(2026, 10, 5, 8, 30, tzinfo=UTC) + dt.timedelta(hours=dieta.n * 3, days=dieta.n % 3)
-        for k, (automatico, _, estado) in enumerate(CICLO):
+        plantillas = PLANTILLAS_POR_DIETA.get(dieta.n, PLANTILLAS_COMUNES)
+        historia = CICLOS[dieta.n].split()
+        desfase = dt.timedelta(days=dieta.n % 3 * 2, hours=dieta.n)
+        paso = (ULTIMO_DICTAMINADO - PRIMER_MENU) / (sum(c[0] not in "pq" for c in historia) - 1)
+        desvio = DESVIOS.get(dieta.n)
+        for k, codigo in enumerate(historia):
             n += 1
-            fecha = inicio + dt.timedelta(days=7 * k, minutes=RNG.randint(0, 90))
+            automatico = codigo[0] in "axq"
+            estado = {"a": "aprobado", "m": "aprobado", "x": "rechazado", "y": "rechazado"}.get(codigo[0], "pendiente")
+            revisor = int(codigo[1:]) if estado != "pendiente" else None
             if estado == "pendiente":
                 fecha = dt.datetime(2026, 11, 20, 9, 0, tzinfo=UTC) + dt.timedelta(hours=dieta.n * 5)
-            cantidad, distribucion = PLANTILLAS[plantillas[k]]
-            creador = creadores[k % len(creadores)]
+            else:
+                dia = PRIMER_MENU + paso * k + desfase
+                fecha = dia.replace(hour=8 + dieta.n % 3, minute=0) + dt.timedelta(minutes=RNG.randint(0, 90))
+            plantilla = plantillas[k % len(plantillas)]
+            cantidad, distribucion = PLANTILLAS[plantilla]
+            candidatos = creadores[k % len(creadores):] + creadores[:k % len(creadores)]
+            creador = next(c for c in candidatos if c != revisor)
             items = elegir_items(dieta, cantidad, distribucion, banco)
             observaciones = None
-            if not automatico and k == 2:
-                # Menús manuales: el nutricionista se aparta a veces de lo declarado; la consulta 5 lo detecta.
-                if dieta.n == 1:
-                    items = items[:-1]  # declara 6 y deja 5
-                elif dieta.n == 3:
-                    items = items + [por_nombre["Batido de plátano"]]  # una bebida que la distribución no prevé
-                elif dieta.n == 6:
-                    items = items[:-1] + [por_nombre["Arroz blanco"]]  # un cereal, grupo restringido
-                    estado = "rechazado"
+            if not automatico and desvio:
+                # Menús manuales: el nutricionista se aparta a veces de lo declarado.
+                if desvio == "falta un ítem":
+                    items = items[:-1]
+                elif desvio == "sobra una bebida":
+                    items = items + [por_nombre["Batido de plátano"]]
+                else:
+                    items = items[:-1] + [por_nombre["Arroz blanco"]]
                     observaciones = "Rechazado: incluye arroz blanco y los cereales están restringidos en esta dieta."
+                desvio = None
             menu = Menu(n, dieta, creador, fecha, automatico, cantidad, dict(distribucion), list(dieta.requeridos),
                         items, estado, observaciones=observaciones)
             menus.append(menu)
             if estado in ("aprobado", "rechazado"):
-                jefes = [j for j in jefes_de(dieta) if j != creador]
-                menu.revisor = jefes[k % len(jefes)]
+                menu.revisor = revisor
                 menu.fecha_validacion = fecha + dt.timedelta(days=1, hours=RNG.randint(1, 6))
                 if estado == "rechazado":
                     menu.observaciones = menu.observaciones or OBSERVACIONES_RECHAZO[(dieta.n + k) % 4]
@@ -653,10 +695,14 @@ class Revalorizacion:
         return uid("7e7a0000", self.n)
 
 
-# Cómo responde cada dieta al nivel calórico de sus menús: (resultado base, pendiente por punto de nivel medio).
-# Con esto la consulta 6a muestra correlaciones de signo distinto según la dieta.
-RESPUESTA_DIETA = {1: (3.6, 0.7), 2: (3.4, 0.5), 3: (3.2, 1.2), 4: (3.5, 0.3), 5: (3.8, -0.9), 6: (3.9, -1.3),
-                   7: (3.4, 0.4)}
+# Cómo responde cada dieta al nivel calórico de sus menús: (resultado base, pendiente por punto de nivel medio antes
+# de CAMBIO_DE_PERIODO, pendiente desde entonces). Con esto la consulta 6a muestra correlaciones de signo distinto
+# según la dieta y, en varias, distintas según el período elegido.
+CAMBIO_DE_PERIODO = dt.datetime(2026, 8, 1, tzinfo=UTC)
+RESPUESTA_DIETA = {1: (3.4, 0.6, 2.2), 2: (3.2, 0.2, 1.4), 3: (3.0, 1.5, 1.5), 4: (3.4, 1.0, -0.9),
+                   5: (3.5, -2.6, -1.4), 6: (3.0, -1.0, -2.4), 7: (3.3, 0.8, -0.6)}
+RUIDO = 0.5  # dispersión de cada valoración alrededor de lo que predicen el nivel y la aceptación
+CASI_TODO_RECHAZADO = 0.55  # tasa de aceptación por debajo de la cual el resultado empeora
 ACEPTACION_NIVEL = {"Bajo": 0.86, "Medio": 0.78, "Alto": 0.66}
 
 
@@ -676,8 +722,9 @@ def construir_flujo(menus: list[Menu], pacientes: list[Paciente]):
             continue
         cuantos = min(len(inscritos), RNG.randint(3, 6))
         x = sum(RANGO_NIVEL[i.nivel] for i in menu.items) / len(menu.items)
-        base, pendiente = RESPUESTA_DIETA[menu.dieta.n]
         assert menu.fecha_validacion is not None  # un menú aprobado siempre tiene validación
+        base, antes, despues = RESPUESTA_DIETA[menu.dieta.n]
+        pendiente = antes if menu.fecha_validacion < CAMBIO_DE_PERIODO else despues
         for paciente in RNG.sample(inscritos, cuantos):
             asignaciones.append((menu, paciente))
             dia = menu.fecha_validacion.date() + dt.timedelta(days=RNG.randint(1, 3))
@@ -701,7 +748,9 @@ def construir_flujo(menus: list[Menu], pacientes: list[Paciente]):
             if not fechas or RNG.random() < 0.15:
                 continue  # todavía sin valorar
             tasa = aceptados / total if total else 0.7
-            valor = round(base + pendiente * (x - 2) + 2.2 * (tasa - 0.75) + RNG.gauss(0, 0.45))
+            valor = round(base + pendiente * (x - 2) + 2.2 * (tasa - 0.75) + RNG.gauss(0, RUIDO))
+            if tasa < CASI_TODO_RECHAZADO:
+                valor -= 2  # quien deja casi todo en el plato acaba claramente peor
             valor = max(1, min(5, valor))
             fecha_val = dt.datetime.combine(fechas[-1], dt.time(15, 30), tzinfo=UTC) + dt.timedelta(
                 days=RNG.randint(1, 2), minutes=RNG.randint(0, 120))
@@ -721,8 +770,9 @@ def construir_flujo(menus: list[Menu], pacientes: list[Paciente]):
     # Revalorizaciones: los pacientes piden revisar las valoraciones malas. Unas ya están atendidas.
     malas = [v for v in valoraciones if v.valor <= 2]
     RNG.shuffle(malas)
+    malas.sort(key=lambda v: not v.paciente.nombre.startswith("Miguel Ortiz "))  # el usuario de ejemplo, primero
     n_rev = 0
-    for k, revisada in enumerate(malas[:10]):
+    for k, revisada in enumerate(malas[:15]):
         solicitud = revisada.fecha + dt.timedelta(days=1, hours=RNG.randint(1, 5))
         if solicitud > CORTE:
             continue
@@ -733,7 +783,7 @@ def construir_flujo(menus: list[Menu], pacientes: list[Paciente]):
         if k % 3 != 2 and atencion <= CORTE:
             n_val += 1
             generada = Valoracion(n_val, revisada.menu, revisada.paciente, ejecutor,
-                                  min(5, revisada.valor + RNG.choice([1, 1, 2])), atencion)
+                                  min(5, revisada.valor + RNG.choice([0, 1, 1, 2, 3])), atencion)
             valoraciones.append(generada)
         n_rev += 1
         revalorizaciones.append(Revalorizacion(n_rev, solicitud, ejecutor, revisada, generada))

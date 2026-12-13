@@ -1,0 +1,209 @@
+@* Administración de la prensa interna (/admin/comunicados, #513), solo Admin: publicar, editar y retirar. Retirar
+   pide confirmación y no borra: el comunicado queda en la lista marcado como retirado. *@
+@page "/admin/comunicados"
+@attribute [Authorize(Roles = RolesDeUsuario.Admin)]
+@inject IComunicadosApi Api
+
+<PageTitle>Comunicados</PageTitle>
+
+<div class="page-heading">
+    <div class="page-heading-main">
+        <h1 class="page-title">Comunicados</h1>
+        <p class="page-subtitle">Novedades que ven los usuarios al entrar.</p>
+    </div>
+</div>
+
+<AvisoDeError Mensaje="@_error" />
+@if (_exito is not null)
+{
+    <div class="alert alert-success" role="status">@_exito</div>
+}
+
+<div class="card shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5">@(_editado is null ? "Nuevo comunicado" : "Editar comunicado")</h2>
+    <EditForm Model="_formulario" OnValidSubmit="Guardar">
+        <DataAnnotationsValidator />
+        <div class="mb-3">
+            <label class="form-label" for="titulo">Título</label>
+            <InputText @ref="_campoTitulo" id="titulo" class="form-control" @bind-Value="_formulario.Titulo" />
+            <ValidationMessage For="@(() => _formulario.Titulo)" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="texto">Texto</label>
+            <InputTextArea id="texto" class="form-control" rows="5" @bind-Value="_formulario.Texto" />
+            <ValidationMessage For="@(() => _formulario.Texto)" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="destinatario">Para</label>
+            <InputSelect id="destinatario" class="form-select" @bind-Value="_formulario.Destinatario">
+                <option value="Todos">Todos</option>
+                <option value="Personal">Personal</option>
+                <option value="Pacientes">Pacientes</option>
+            </InputSelect>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit" disabled="@_enviando">@(_editado is null ? "Publicar" : "Guardar")</button>
+            @if (_editado is not null)
+            {
+                <button class="btn btn-outline-secondary" type="button" @onclick="Limpiar">Cancelar</button>
+            }
+        </div>
+    </EditForm>
+</div></div>
+
+@if (_cargando)
+{
+    <EstadoDeCarga Texto="Cargando comunicados…" />
+}
+else if (_errorAlListar is not null)
+{
+    <AvisoDeError Mensaje="@_errorAlListar" />
+}
+else if (_comunicados.Count == 0)
+{
+    <EstadoVacio Texto="No hay comunicados." />
+}
+else
+{
+    <div class="panel">
+        <div class="panel-body">
+            @foreach (var comunicado in _comunicados)
+            {
+                <article class="comunicado" @key="comunicado.Id">
+                    <TextoDeComunicado Comunicado="comunicado" />
+                    <p class="comunicado-fecha">
+                        Para: @comunicado.Destinatario
+                        @if (comunicado.PublicadoPor is not null)
+                        {
+                            @($" · Publicado por {comunicado.PublicadoPor}")
+                        }
+                        @if (comunicado.FechaRetiro is { } retiro)
+                        {
+                            <span class="badge badge-danger ms-2">Retirado el @retiro.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                        }
+                    </p>
+                    @if (comunicado.FechaRetiro is null)
+                    {
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (_porRetirar == comunicado.Id)
+                            {
+                                <button type="button" class="btn btn-sm btn-danger" disabled="@_enviando" @onclick="() => Retirar(comunicado.Id)">Confirmar retiro</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => _porRetirar = null">No retirar</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => Editar(comunicado)">Editar</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => _porRetirar = comunicado.Id">Retirar</button>
+                            }
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Comunicado> _comunicados = [];
+    private ComunicadoFormulario _formulario = new();
+    private InputText _campoTitulo = default!;
+    private bool _enfocarTitulo;
+    private Guid? _editado;
+    private Guid? _porRetirar;
+    private bool _cargando = true;
+    private bool _enviando;
+    private string? _error;
+    private string? _errorAlListar;
+    private string? _exito;
+
+    /// <inheritdoc />
+    protected override Task OnInitializedAsync() => Cargar();
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // El botón «Editar» puede estar muy por debajo del formulario (sobre todo en móvil): el foco lo trae a la vista.
+        if (_enfocarTitulo)
+        {
+            _enfocarTitulo = false;
+            await _campoTitulo.Element!.Value.FocusAsync();
+        }
+    }
+
+    private async Task Cargar()
+    {
+        _errorAlListar = null;
+        try
+        {
+            _comunicados = await Api.TodosAsync();
+        }
+        catch (ApiException ex)
+        {
+            _errorAlListar = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task Guardar()
+        => _editado is { } id
+            ? Escribir(async () => { await Api.EditarAsync(id, _formulario); Limpiar(); }, "Comunicado actualizado.")
+            : Escribir(async () => { await Api.PublicarAsync(_formulario); Limpiar(); }, "Comunicado publicado.");
+
+    private Task Retirar(Guid id)
+        => Escribir(
+            async () =>
+            {
+                await Api.RetirarAsync(id);
+                // Ya no se puede guardar sobre un retirado: si se estaba editando, se vuelve al alta.
+                if (_editado == id)
+                {
+                    Limpiar();
+                }
+            },
+            "Comunicado retirado.");
+
+    private async Task Escribir(Func<Task> accion, string exito)
+    {
+        _error = null;
+        _exito = null;
+        _enviando = true;
+        try
+        {
+            await accion();
+            _porRetirar = null;
+            await Cargar();
+            // El cambio ya está guardado aunque la recarga falle: se dice, para que no se repita.
+            _exito = _errorAlListar is null ? exito : $"{exito} Falta actualizar la lista: recarga la página.";
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _enviando = false;
+        }
+    }
+
+    private void Editar(Comunicado comunicado)
+    {
+        _editado = comunicado.Id;
+        _enfocarTitulo = true;
+        _exito = null;
+        _formulario = new ComunicadoFormulario
+        {
+            Titulo = comunicado.Titulo,
+            Texto = comunicado.Texto,
+            Destinatario = comunicado.Destinatario,
+        };
+    }
+
+    private void Limpiar()
+    {
+        _editado = null;
+        _formulario = new();
+    }
+}

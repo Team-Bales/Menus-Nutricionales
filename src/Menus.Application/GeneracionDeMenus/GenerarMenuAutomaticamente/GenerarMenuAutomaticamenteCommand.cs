@@ -11,8 +11,10 @@ namespace Menus.Application.GeneracionDeMenus.GenerarMenuAutomaticamente;
 /// <param name="CantidadTotalAlimentos">Cantidad total de ítems del menú (&gt; 0).</param>
 /// <param name="Distribucion">Proporción de ítems por tipo de preparación; debe sumar 1.</param>
 /// <param name="GruposNutricionalesIds">Grupos nutricionales que debe cubrir el menú.</param>
+/// <param name="Estrategia">Criterio con el que se eligen los ítems; por defecto, al azar (#540).</param>
 public sealed record GenerarMenuAutomaticamenteCommand(
     Guid DietaId,
     int CantidadTotalAlimentos,
     IReadOnlyList<(Guid TipoPreparacionId, decimal Proporcion)> Distribucion,
-    IReadOnlyList<Guid> GruposNutricionalesIds) : ICommand<IdCreadoDto>;
+    IReadOnlyList<Guid> GruposNutricionalesIds,
+    EstrategiaDeGeneracion Estrategia = EstrategiaDeGeneracion.Aleatoria) : ICommand<IdCreadoDto>;

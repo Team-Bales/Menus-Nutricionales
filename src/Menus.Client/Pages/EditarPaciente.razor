@@ -1,4 +1,4 @@
-@* Edición de un paciente (/admin/pacientes/{id}/editar), solo Admin, como la API (#396). Cambia su nombre, su
+@* Edición de un paciente (/admin/pacientes/{id}/editar), solo Admin, como la API (#396, #478). Cambia su nombre, su
    edad y su sala (por ejemplo, un traslado); al guardar vuelve a su detalle, que recarga los datos desde la API. *@
 @page "/admin/pacientes/{Id:guid}/editar"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
@@ -28,7 +28,7 @@ else if (_salas is { Count: 0 })
 }
 else if (_paciente is not null && _salas is not null)
 {
-    <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm">
+    <EditForm Model="_formulario" OnValidSubmit="Guardar" class="card shadow-sm" novalidate>
         <DataAnnotationsValidator />
         <ErroresDeLaApi Errores="@_errores" />
         <div class="card-body">

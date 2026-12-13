@@ -45,6 +45,59 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
+    public void Generar_envia_la_estrategia_elegida()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        CompletarFormulario(cut);
+        cut.Find("#estrategia").Change(EstrategiasDeGeneracion.EquilibradaPorNivelCalorico);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            EstrategiasDeGeneracion.EquilibradaPorNivelCalorico, Assert.IsType<SolicitudDeGeneracion>(api.UltimaSolicitud).Estrategia));
+    }
+
+    [Fact]
+    public void Por_defecto_la_estrategia_es_la_aleatoria()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        CompletarFormulario(cut);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            EstrategiasDeGeneracion.Aleatoria, Assert.IsType<SolicitudDeGeneracion>(api.UltimaSolicitud).Estrategia));
+    }
+
+    [Theory]
+    [InlineData("#cantidad", "abc", "La cantidad total tiene que ser un número entero.")]
+    [InlineData("#cantidad", "", "La cantidad total tiene que ser un número entero.")]
+    [InlineData("#cantidad", "12.5", "La cantidad total tiene que ser un número entero.")]
+    [InlineData("#porcentaje-0", "abc", "El porcentaje tiene que ser un número entero.")]
+    [InlineData("#porcentaje-0", "", "El porcentaje tiene que ser un número entero.")]
+    public void Un_valor_que_no_es_un_numero_entero_no_genera_el_menu_y_avisa_en_espanol(string campo, string valor, string aviso)
+    {
+        // #516: si el texto no se convierte, el campo conservaba el valor anterior y se generaba con él.
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        CompletarFormulario(cut);
+
+        cut.Find(campo).Change(valor);
+        cut.Find("form").Submit();
+
+        // El aviso sale junto al campo, no solo en el resumen de arriba.
+        cut.WaitForAssertion(() => Assert.Contains(aviso, cut.Find(campo).ParentElement!.TextContent));
+        Assert.Null(api.UltimaSolicitud);
+        Assert.DoesNotContain("must be a number", cut.Markup);
+        // Sin la validación del navegador, que avisaría en su idioma («Please enter a number.») antes que Blazor.
+        Assert.True(cut.Find(campo).Closest("form")!.HasAttribute("novalidate"));
+    }
+
+    [Fact]
     public void El_listado_muestra_creador_fecha_origen_estado_y_parametros()
     {
         var (api, _) = Servicios();
@@ -96,6 +149,44 @@ public sealed class GeneracionDeMenusTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Selecciona al menos un grupo nutricional.", cut.Markup));
         Assert.Null(api.UltimaSolicitud);
+    }
+
+    [Fact]
+    public void Generar_con_cantidad_total_no_numerica_no_envia_la_solicitud_y_muestra_el_aviso_en_espanol()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        cut.Find("#cantidad").Change("abc");
+        cut.Find("#porcentaje-0").Change("100");
+        cut.Find("#grupo-0").Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("La cantidad total tiene que ser un número entero.", cut.Markup);
+            Assert.Null(api.UltimaSolicitud);
+        });
+    }
+
+    [Fact]
+    public void Generar_con_porcentaje_no_numerico_no_envia_la_solicitud_y_muestra_el_aviso_en_espanol()
+    {
+        var (api, _) = Servicios();
+        var cut = Render<GeneracionDeMenus>();
+        cut.WaitForElement("#cantidad");
+
+        cut.Find("#cantidad").Change("12");
+        cut.Find("#porcentaje-0").Change("abc");
+        cut.Find("#grupo-0").Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("El porcentaje tiene que ser un número entero.", cut.Markup);
+            Assert.Null(api.UltimaSolicitud);
+        });
     }
 
     [Fact]
@@ -237,7 +328,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
-    public void Generar_omite_los_tipos_con_porcentaje_cero()
+    public async Task Generar_omite_los_tipos_con_porcentaje_cero()
     {
         var tipos = new List<Nomenclador>
         {
@@ -250,12 +341,14 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var cut = Render<GeneracionDeMenus>();
         cut.WaitForElement("#porcentaje-3");
 
-        cut.Find("#cantidad").Change("20");
-        cut.Find("#porcentaje-0").Change("25");
-        cut.Find("#porcentaje-1").Change("50");
-        cut.Find("#porcentaje-2").Change("25");
-        cut.Find("#grupo-0").Change(true);
-        cut.Find("form").Submit();
+        // InvokeAsync: cada cambio republica el render; sin envolver, el siguiente Find/Change
+        // puede disparar contra un manejador ya retirado (UnknownEventHandlerIdException intermitente).
+        await cut.InvokeAsync(() => cut.Find("#cantidad").Change("20"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-0").Change("25"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-1").Change("50"));
+        await cut.InvokeAsync(() => cut.Find("#porcentaje-2").Change("25"));
+        await cut.InvokeAsync(() => cut.Find("#grupo-0").Change(true));
+        await cut.InvokeAsync(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() =>
         {
@@ -283,10 +376,11 @@ public sealed class GeneracionDeMenusTests : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
 
         cut.FindAll("button").Single(button => button.TextContent == "Siguiente").Click();
+        // La tabla se conserva mientras carga (#519), así que la espera se apoya en el pie ya actualizado.
         cut.WaitForAssertion(() =>
         {
             Assert.Equal(2, api.UltimaConsulta!.Value.Page);
-            Assert.DoesNotContain("Cargando menús", cut.Markup);
+            Assert.Contains("Página 2 de 3", cut.Markup);
         });
 
         cut.Find("#dieta").Change(otraDieta.ToString());
@@ -437,7 +531,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var menus = menusApi ?? new MenusApiFalsa();
         var catalogoApi = catalogo ?? new CatalogoApiFalsa();
         Services.AddSingleton<IMenusApi>(menus);
-        Services.AddSingleton<ICatalogoApi>(catalogoApi);
+        Services.AgregarCatalogo(catalogoApi);
         Services.AddSingleton<IAdministracionApi>(administracion ?? new AdministracionApiFalsa());
         return (menus, catalogoApi);
     }
@@ -519,7 +613,7 @@ public sealed class GeneracionDeMenusTests : BunitContext
     }
 
     [Fact]
-    public void Un_jefe_tiene_un_enlace_a_la_revision_de_cada_menu_pendiente()
+    public void Un_jefe_ve_revisar_para_pendiente_y_ver_revision_para_final()
     {
         // SetClaims reemplaza los claims del constructor: hace falta repetir entidad_id, con el que la página busca
         // las dietas autorizadas (#388).
@@ -527,23 +621,118 @@ public sealed class GeneracionDeMenusTests : BunitContext
             .SetClaims(
                 new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
                 new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
-        Servicios();
+        Servicios(administracion: new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, true, [new(CatalogoApiFalsa.DietaId)]),
+        });
 
         var cut = Render<GeneracionDeMenus>();
 
-        cut.WaitForAssertion(() => Assert.Contains($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup));
-        Assert.DoesNotContain($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup);
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains("Revisar", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+        });
     }
 
     [Fact]
-    public void Un_nutricionista_sin_jefatura_no_ve_el_enlace_a_la_revision()
+    public void Un_nutricionista_sin_jefatura_no_ve_revisar_sino_ver_revision()
     {
         Servicios();
 
         var cut = Render<GeneracionDeMenus>();
 
-        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
-        Assert.DoesNotContain("/revision", cut.Markup);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Ana Pérez", cut.Markup);
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+            Assert.DoesNotContain("Revisar", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Un_jefe_retirado_no_ve_el_enlace_revisar_aunque_el_token_lo_diga()
+    {
+        AddAuthorization().SetAuthorized("jefa@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(
+                new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
+                new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+        var administracion = new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, [new(CatalogoApiFalsa.DietaId)]),
+        };
+        Servicios(administracion: administracion);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Ver revisión", cut.Markup));
+        Assert.DoesNotContain($"menus/{MenusApiFalsa.MenuId}/revision", cut.Markup);
+        // Específica: no debe haber ningún enlace cuyo texto sea exactamente "Revisar".
+        Assert.DoesNotContain("Revisar", cut.FindAll("a").Select(a => a.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Un_jefe_ve_ver_revision_para_menu_final_y_rechazado()
+    {
+        AddAuthorization().SetAuthorized("jefa@centro.test").SetRoles(RolesDeUsuario.Nutricionista)
+            .SetClaims(
+                new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString),
+                new Claim("entidad_id", AdministracionApiFalsa.NutricionistaId.ToString()));
+        var rechazado = Guid.Parse("aaaaaaaa-4444-4444-4444-444444444444");
+        var api = new MenusApiFalsa
+        {
+            Menus =
+            [
+                new(MenusApiFalsa.MenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 12, "Pendiente", null, null),
+                new(MenusApiFalsa.OtroMenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 10, 9, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Luis García"), false, 8, "Final", null, null),
+                new(rechazado, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 20, 11, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 10, "Rechazado", null, null),
+            ]
+        };
+        Servicios(api);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains($"menus/{rechazado}/revision", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Un_nutricionista_sin_jefatura_ve_ver_revision_para_menu_final_y_rechazado()
+    {
+        var rechazado = Guid.Parse("aaaaaaaa-4444-4444-4444-444444444444");
+        var api = new MenusApiFalsa
+        {
+            Menus =
+            [
+                new(MenusApiFalsa.MenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 12, "Pendiente", null, null),
+                new(MenusApiFalsa.OtroMenuId, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 10, 9, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Luis García"), false, 8, "Final", null, null),
+                new(rechazado, CatalogoApiFalsa.DietaId, new DateTime(2026, 1, 20, 11, 0, 0, DateTimeKind.Utc),
+                    new(Guid.NewGuid(), "Ana Pérez"), true, 10, "Rechazado", null, null),
+            ]
+        };
+        Servicios(api);
+
+        var cut = Render<GeneracionDeMenus>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains($"menus/{MenusApiFalsa.OtroMenuId}/revision", cut.Markup);
+            Assert.Contains($"menus/{rechazado}/revision", cut.Markup);
+            Assert.Contains("Ver revisión", cut.Markup);
+            Assert.DoesNotContain("Revisar", cut.Markup);
+        });
     }
 
 }

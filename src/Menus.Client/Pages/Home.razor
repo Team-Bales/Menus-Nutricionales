@@ -1,132 +1,64 @@
-﻿@* Portada (/), para cualquier usuario con sesión (#337). Explica qué es la aplicación y ofrece accesos a las
-   secciones que ya existen, con los mismos criterios de rol que NavMenu: el catálogo, los pacientes y los reportes
-   al personal (Admin y nutricionista), la administración al Admin y el perfil a todos. Ocultar un acceso no
-   protege la página: cada una declara su propio [Authorize]. El #349 añade las métricas del catálogo, presenta
-   esos accesos como tarjetas del sistema de diseño (#346) y lista las primeras dietas; el panel del paciente con
-   menús, consumo y valoraciones llegará con el #88. *@
+﻿@* Portada (/), para cualquier usuario con sesión (#337, #510). Resume lo que importa al rol de quien entra: una
+   cabecera con su nombre y su rol, las métricas (un único resumen de la API, #511, que decide cuáles corresponden al
+   rol), lo pendiente con enlace a la acción (#512), las novedades del centro (#513) y, al paciente, accesos directos a
+   su atención. Los enlaces a las secciones viven en el menú lateral (NavMenu): el inicio no los repite. Ocultar un
+   acceso no protege la página: cada una declara su propio [Authorize]. *@
 @page "/"
 @attribute [Authorize]
-@inject ICatalogoApi Catalogo
-@inject IAdministracionApi Administracion
+@inject IDietasApi Dietas
+@inject IInicioApi Inicio
 @inject AuthenticationStateProvider Estado
+@using Menus.Client.Inicio
 
 <PageTitle>Menús nutricionales</PageTitle>
 
-<div class="dashboard-hero">
-    <div class="dashboard-hero-copy">
-        <span class="eyebrow">Panel de trabajo</span>
-        <h1>Menús nutricionales</h1>
-        <p>
-            Gestión de la generación automática de menús nutricionales en una institución de salud: alimentos y platos,
-            dietas, nutricionistas, pacientes, y la generación, validación y valoración de los menús.
-        </p>
-    </div>
-</div>
+<AuthorizeView Context="estado">
+    <Authorized>
+        <div class="dashboard-hero">
+            <div class="dashboard-hero-copy">
+                <span class="eyebrow">@EtiquetaDeRol(estado.User)</span>
+                <h1>Menús nutricionales</h1>
+                <p>Hola, <strong>@estado.User.Identity!.Name</strong>. @ResumenDeRol(estado.User)</p>
+            </div>
+        </div>
+    </Authorized>
+</AuthorizeView>
 
 <AvisoDeError Mensaje="@_error" />
 
-@if (_esPersonal)
+@if (_cargandoResumen)
 {
-    <section class="stats-grid" aria-label="Resumen del catálogo">
-        <div class="stat-card">
-            <span class="stat-icon"><Icon Name="basket" /></span>
-            <div class="stat-body">
-                <div class="stat-value">@(_alimentos?.ToString() ?? "—")</div>
-                <div class="stat-label">Alimentos</div>
-            </div>
-        </div>
-        <div class="stat-card">
-            <span class="stat-icon stat-icon-amber"><Icon Name="utensils" /></span>
-            <div class="stat-body">
-                <div class="stat-value">@(_platos?.ToString() ?? "—")</div>
-                <div class="stat-label">Platos</div>
-            </div>
-        </div>
-        <div class="stat-card">
-            <span class="stat-icon stat-icon-blue"><Icon Name="clipboard" /></span>
-            <div class="stat-body">
-                <div class="stat-value">@(_totalDietas?.ToString() ?? "—")</div>
-                <div class="stat-label">Dietas</div>
-            </div>
-        </div>
-        @if (_esAdmin)
+    <EstadoDeCarga Texto="Cargando resumen…" />
+}
+else if (_metricas.Count > 0)
+{
+    <section class="stats-grid" aria-label="Resumen">
+        @foreach (var metrica in _metricas)
         {
             <div class="stat-card">
-                <span class="stat-icon stat-icon-violet"><Icon Name="users" /></span>
+                <span class="@ClaseDeIcono(metrica.Clave)"><Icon Name="@IconoDe(metrica.Clave)" /></span>
                 <div class="stat-body">
-                    <div class="stat-value">@(_nutricionistas?.ToString() ?? "—")</div>
-                    <div class="stat-label">Nutricionistas</div>
-                </div>
-            </div>
-            <div class="stat-card">
-                <span class="stat-icon"><Icon Name="hospital" /></span>
-                <div class="stat-body">
-                    <div class="stat-value">@(_salas?.ToString() ?? "—")</div>
-                    <div class="stat-label">Salas</div>
+                    <div class="stat-value">@ValorDe(metrica)</div>
+                    <div class="stat-label">@metrica.Etiqueta</div>
                 </div>
             </div>
         }
     </section>
 }
 
-@* Accesos rápidos: los mismos enlaces, secciones y criterios de rol que el menú lateral (NavMenu), como tarjetas.
-   Pacientes es del personal y Menús solo del nutricionista (#388). *@
-<AuthorizeView Context="estado">
-    <Authorized>
-        @if (RolesDeUsuario.EsPersonal(estado.User))
-        {
-            <section aria-labelledby="portada-catalogo">
-                <h2 id="portada-catalogo" class="section-title">Catálogo</h2>
-                <div class="quick-grid">
-                    @AccesoRapido("catalogo/alimentos", "basket", "Alimentos", "Banco de alimentos para los menús")
-                    @AccesoRapido("catalogo/platos", "utensils", "Platos", "Platos y su composición")
-                    @AccesoRapido("catalogo/dietas", "clipboard", "Dietas", "Planes por programa de atención")
-                    @AccesoRapido("admin/pacientes", "users", "Pacientes", "Pacientes ingresados y sus dietas")
-                </div>
-            </section>
-        }
-        @if (estado.User.IsInRole(RolesDeUsuario.Nutricionista))
-        {
-            <section aria-labelledby="portada-generacion">
-                <h2 id="portada-generacion" class="section-title">Generación</h2>
-                <div class="quick-grid">
-                    @AccesoRapido("menus", "sparkles", "Menús", "Generar menús y consultar los creados")
-                    @AccesoRapido("revalorizaciones", "clipboard", "Revalorizaciones", "Las que te pidieron los pacientes, pendientes de resultado")
-                </div>
-            </section>
-        }
-        @if (RolesDeUsuario.EsPersonal(estado.User))
-        {
-            <section class="mb-4" aria-labelledby="portada-reportes">
-                <h2 id="portada-reportes" class="section-title">Reportes</h2>
-                <div class="quick-grid">
-                    @AccesoRapido("reportes/menus-automaticos", "chart", "Menús automáticos", "Menús generados para una dieta")
-                    @AccesoRapido("reportes/alimentos-mas-usados", "basket", "Alimentos más usados", "Alimentos de los menús finales")
-                    @AccesoRapido("reportes/dictamenes", "check", "Dictámenes", "Aprobaciones y rechazos por revisor")
-                    @AccesoRapido("reportes/desempeno-menu", "utensils", "Desempeño ante un menú", "Aceptaciones y rechazos por ítem")
-                    @AccesoRapido("reportes/comparacion-dietas", "clipboard", "Comparación entre dietas", "Grupos, niveles y equilibrio")
-                    @AccesoRapido("reportes/correlacion-nutricional", "sparkles", "Correlación nutricional", "Correlación, rechazos y revalorizaciones")
-                </div>
-            </section>
-        }
-        @if (estado.User.IsInRole(RolesDeUsuario.Admin))
-        {
-            <section aria-labelledby="portada-administracion">
-                <h2 id="portada-administracion" class="section-title">Administración</h2>
-                <div class="quick-grid">
-                    @AccesoRapido("admin/nomencladores", "folder", "Nomencladores", "Grupos, restricciones, programas y especialidades")
-                    @AccesoRapido("admin/nutricionistas", "users", "Nutricionistas", "Profesionales y dietas autorizadas")
-                    @AccesoRapido("admin/salas", "hospital", "Salas", "Salas y pacientes asignados")
-                </div>
-            </section>
-        }
-        <section aria-labelledby="portada-cuenta">
-            <h2 id="portada-cuenta" class="section-title">Tu cuenta</h2>
-            <div class="quick-grid">
-                @AccesoRapido(estado.User.IsInRole(RolesDeUsuario.Paciente) ? "mi-perfil" : "perfil", "user", "Mi perfil", "Tus datos de la cuenta")
-            </div>
-        </section>
-    </Authorized>
+<PendientesDeInicioPanel />
+<NovedadesDelInicio />
+
+<AuthorizeView Context="estado" Roles="@RolesDeUsuario.Paciente">
+    <section class="panel mb-4" aria-labelledby="portada-atencion">
+        <div class="panel-head">
+            <h2 id="portada-atencion" class="section-title">Tu atención</h2>
+        </div>
+        <div class="panel-body d-flex flex-wrap gap-2">
+            <a class="btn btn-primary" href="mi-atencion#menus-asignados">Ver mis menús</a>
+            <a class="btn btn-outline-primary" href="mi-atencion#valoraciones">Mis valoraciones y revalorización</a>
+        </div>
+    </section>
 </AuthorizeView>
 
 @* Las dietas no tienen fecha de creación ni la API ofrece otro orden que el nombre, así que la lista no puede
@@ -163,77 +95,36 @@
 }
 
 @code {
-    private int? _alimentos;
-    private int? _platos;
-    private int? _totalDietas;
-    private int? _nutricionistas;
-    private int? _salas;
+    private IReadOnlyList<MetricaDeInicio> _metricas = [];
     private IReadOnlyList<Dieta> _dietas = [];
     private bool _esPersonal;
-    private bool _esAdmin;
     private string? _error;
     private bool _cargando = true;
+    private bool _cargandoResumen = true;
 
-    /// <summary>Carga los totales que permite el rol de la sesión, sin añadir endpoints nuevos.</summary>
+    /// <summary>
+    /// Pide el resumen del rol y, al personal, las primeras dietas. Cada parte se pide por separado: si falla una, la
+    /// otra sigue visible.
+    /// </summary>
     protected override async Task OnInitializedAsync()
     {
         var usuario = (await Estado.GetAuthenticationStateAsync()).User;
         _esPersonal = RolesDeUsuario.EsPersonal(usuario);
-        _esAdmin = usuario.IsInRole(RolesDeUsuario.Admin);
+
+        _metricas = (await ConsultarAsync(() => Inicio.ResumenAsync()))?.Metricas ?? [];
+        _cargandoResumen = false;
 
         if (_esPersonal)
         {
-            await CargarCatalogo();
-        }
-
-        if (_esAdmin)
-        {
-            await CargarAdministracion();
+            _dietas = (await ConsultarAsync(() => Dietas.ListarDietasAsync(null, 1, 5)))?.Data ?? [];
         }
 
         _cargando = false;
     }
 
-    /// <summary>
-    /// Cada cifra se pide y se asigna por separado: si falla una, las demás tarjetas conservan su número. Los
-    /// totales se piden de a una fila; la lista de dietas, de a cinco.
-    /// </summary>
-    private async Task CargarCatalogo()
-    {
-        _alimentos = (await ConsultarPaginaAsync(() => Catalogo.ListarAlimentosAsync(null, null, null, 1, 1)))?.Total;
-        _platos = (await ConsultarPaginaAsync(() => Catalogo.ListarPlatosAsync(null, null, null, 1, 1)))?.Total;
-        _totalDietas = (await ConsultarPaginaAsync(() => Catalogo.ListarDietasAsync(null, 1, 1)))?.Total;
-        _dietas = (await ConsultarPaginaAsync(() => Catalogo.ListarDietasAsync(null, 1, 5)))?.Data ?? [];
-    }
-
-    /// <summary>Totales de nutricionistas y salas, solo para el Admin.</summary>
-    private async Task CargarAdministracion()
-    {
-        _nutricionistas = (await ConsultarPaginaAsync(() => Administracion.ListarNutricionistasAsync(null, 1, 1)))?.Total;
-        _salas = (await ConsultarListaAsync(() => Administracion.ListarSalasAsync()))?.Count;
-    }
-
-    /// <summary>Una página, o nulo si falló esa consulta; el aviso se guarda sin borrar el primero.</summary>
-    private async Task<Pagina<T>?> ConsultarPaginaAsync<T>(Func<Task<Pagina<T>>> consulta)
-    {
-        try
-        {
-            return await consulta();
-        }
-        catch (ApiException ex)
-        {
-            MostrarPrimerError(ex.Message);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            MostrarPrimerError(MensajesDeConexion.SinServidor);
-        }
-
-        return null;
-    }
-
-    /// <summary>Una lista, o nula si falló esa consulta; el aviso se guarda sin borrar el primero.</summary>
-    private async Task<IReadOnlyList<T>?> ConsultarListaAsync<T>(Func<Task<IReadOnlyList<T>>> consulta)
+    /// <summary>El resultado de una consulta, o nulo si falló; el aviso se guarda sin borrar el primero.</summary>
+    private async Task<T?> ConsultarAsync<T>(Func<Task<T>> consulta)
+        where T : class
     {
         try
         {
@@ -260,16 +151,49 @@
         }
     }
 
-    /// <summary>Tarjeta de acceso rápido con el icono del sistema de diseño.</summary>
-    private static RenderFragment AccesoRapido(string href, string icono, string titulo, string detalle) => __builder =>
+    /// <summary>Lo que muestra la tarjeta: el texto si lo hay, el valor (el promedio con su escala) o un guion.</summary>
+    private static string ValorDe(MetricaDeInicio metrica) => metrica switch
     {
-        <a class="quick-card" href="@href">
-            <Icon Name="@icono" />
-            <div>
-                <span>@titulo</span>
-                <small>@detalle</small>
-            </div>
-            <Icon Name="chevron-right" />
-        </a>
+        { Texto: { } texto } => texto,
+        { Valor: null } => "—",
+        { Clave: "valoracion-promedio", Valor: { } promedio } => $"{FormatoEsEs.Decimal(promedio)} / 5",
+        _ => FormatoEsEs.Decimal(metrica.Valor.GetValueOrDefault()),
+    };
+
+    private static string IconoDe(string clave) => clave switch
+    {
+        "alimentos" => "basket",
+        "platos" or "menus-asignados" => "utensils",
+        "dietas" or "revalorizaciones-pendientes" => "clipboard",
+        "nutricionistas" or "pacientes" or "pacientes-atendidos" => "users",
+        "salas" => "hospital",
+        "menus-por-dictaminar" or "ultima-valoracion" => "check",
+        _ => "chart",
+    };
+
+    private static string ClaseDeIcono(string clave) => clave switch
+    {
+        "platos" or "menus-asignados" => "stat-icon stat-icon-amber",
+        "dietas" or "revalorizaciones-pendientes" => "stat-icon stat-icon-blue",
+        "nutricionistas" or "pacientes" or "pacientes-atendidos" => "stat-icon stat-icon-violet",
+        _ => "stat-icon",
+    };
+
+    /// <summary>Nombre del rol que se muestra sobre el título.</summary>
+    private static string EtiquetaDeRol(System.Security.Claims.ClaimsPrincipal usuario) => usuario switch
+    {
+        _ when usuario.IsInRole(RolesDeUsuario.Admin) => "Administrador",
+        _ when usuario.IsInRole(RolesDeUsuario.Nutricionista) => "Nutricionista",
+        _ when usuario.IsInRole(RolesDeUsuario.Paciente) => "Paciente",
+        _ => "Panel de trabajo",
+    };
+
+    /// <summary>Una frase de lo que el rol puede hacer desde aquí.</summary>
+    private static string ResumenDeRol(System.Security.Claims.ClaimsPrincipal usuario) => usuario switch
+    {
+        _ when usuario.IsInRole(RolesDeUsuario.Admin) => "Esto es lo que le falta al catálogo y lo que hay en el centro.",
+        _ when usuario.IsInRole(RolesDeUsuario.Nutricionista) => "Esto es lo que espera tu revisión y lo que pasa en tus dietas.",
+        _ when usuario.IsInRole(RolesDeUsuario.Paciente) => "Esto es lo último de tu atención nutricional.",
+        _ => "Gestión de menús nutricionales.",
     };
 }

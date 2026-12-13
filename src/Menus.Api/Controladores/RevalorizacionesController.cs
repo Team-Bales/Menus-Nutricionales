@@ -29,12 +29,14 @@ public sealed class RevalorizacionesController(IDespachador despachador) : Contr
     /// <response code="201">Creada; <c>Location</c> apunta a la revalorización.</response>
     /// <response code="403">No es un paciente, o la valoración revisada es de otro paciente (RS-09).</response>
     /// <response code="404">La valoración revisada o el nutricionista no existen.</response>
+    /// <response code="409">La valoración ya tiene una revalorización pendiente (RS-20, #497).</response>
     /// <response code="422">El cuerpo no es válido.</response>
     [Authorize(Policy = Politicas.SoloPaciente)]
     [HttpPost]
     [ProducesResponseType<IdCreadoDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<IdCreadoDto>> Solicitar(CuerpoDeSolicitudDeRevalorizacion cuerpo, CancellationToken ct)
     {

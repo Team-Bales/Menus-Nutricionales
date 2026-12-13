@@ -1,3 +1,4 @@
+using System.IO;
 using Bunit;
 using Menus.Client.Reportes;
 
@@ -40,5 +41,73 @@ public sealed class ImpresionTests : BunitContext
 
         Assert.Contains(JSInterop.Invocations, invocacion => invocacion.Identifier == "window.print");
         Assert.Contains("no-print", cut.Find("button").ClassName);
+    }
+    [Fact]
+    public void El_css_de_data_table_desplaza_horizontalmente_y_conserva_la_regla_de_impresion()
+    {
+        var css = File.ReadAllText(RutaAppCss());
+
+        var bloqueDataTable = BloqueDe(css, ".data-table");
+
+        // El bloque normal de .data-table no puede cortar con overflow: hidden en pantallas estrechas.
+        Assert.DoesNotContain("overflow: hidden", bloqueDataTable);
+        // Debe declarar el scroll horizontal explícito del contenedor de tabla.
+        Assert.Contains("overflow-x: auto", bloqueDataTable);
+
+        // El bloque @media print debe conservar la regla que prevalece al imprimir tablas anchas.
+        var bloqueImpresion = BloqueMediaPrint(css);
+        Assert.Contains(".table-responsive { overflow: visible !important; }", bloqueImpresion);
+    }
+
+    private static string RutaAppCss()
+    {
+        var directorio = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 10 && directorio is not null; i++)
+        {
+            var candidato = Path.Combine(directorio.FullName, "src", "Menus.Client", "wwwroot", "css", "app.css");
+            if (File.Exists(candidato))
+            {
+                return candidato;
+            }
+            directorio = directorio.Parent;
+        }
+        throw new FileNotFoundException("No se encontro src/Menus.Client/wwwroot/css/app.css subiendo desde el directorio de salida de las pruebas.");
+    }
+
+    private static string BloqueDe(string css, string selector)
+    {
+        var marca = selector + " {";
+        var inicio = css.IndexOf(marca, StringComparison.Ordinal);
+        Assert.True(inicio >= 0, $"No se encontro el selector '{selector}' en app.css.");
+        var fin = css.IndexOf('}', inicio + marca.Length);
+        Assert.True(fin >= 0, $"El bloque de '{selector}' no esta cerrado en app.css.");
+        return css.Substring(inicio, fin - inicio + 1);
+    }
+
+    private static string BloqueMediaPrint(string css)
+    {
+        var inicio = css.IndexOf("@media print", StringComparison.Ordinal);
+        Assert.True(inicio >= 0, "No se encontro el bloque @media print en app.css.");
+        var llave = css.IndexOf('{', inicio);
+        Assert.True(llave >= 0, "El bloque @media print no tiene llave de apertura.");
+        var profundidad = 0;
+        var fin = llave;
+        for (var i = llave; i < css.Length; i++)
+        {
+            if (css[i] == '{')
+            {
+                profundidad++;
+            }
+            else if (css[i] == '}')
+            {
+                if (--profundidad == 0)
+                {
+                    fin = i;
+                    break;
+                }
+            }
+        }
+        Assert.True(profundidad == 0, "El bloque @media print no esta cerrado.");
+        return css.Substring(inicio, fin - inicio + 1);
     }
 }

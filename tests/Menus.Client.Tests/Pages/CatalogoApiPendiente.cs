@@ -4,10 +4,10 @@ using Menus.Client.Services;
 namespace Menus.Client.Tests.Pages;
 
 /// <summary>
-/// Falso de <see cref="ICatalogoApi"/> que deja pendientes las lecturas que necesitan las páginas
+/// Falso de <see cref="INomencladoresApi"/> y demás contratos de recurso que deja pendientes las lecturas que necesitan las páginas
 /// para comprobar su estado de carga. El resto de métodos delegan en <see cref="CatalogoApiFalsa"/>.
 /// </summary>
-internal sealed class CatalogoApiPendiente : ICatalogoApi
+internal sealed class CatalogoApiPendiente : INomencladoresApi, IDietasApi, IRestriccionesApi, IAlimentosApi, IPlatosApi, IFichasNutricionalesApi
 {
     private readonly CatalogoApiFalsa _real = new();
     private readonly TaskCompletionSource<IReadOnlyList<Nomenclador>> _grupos = new();

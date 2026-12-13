@@ -4,6 +4,7 @@ using Menus.Api.Actor;
 using Menus.Api.Auth;
 using Menus.Api.Cors;
 using Menus.Api.Errores;
+using Menus.Api.Health;
 using Menus.Api.IA;
 using Menus.Api.Seguridad;
 using Menus.Application;
@@ -13,6 +14,7 @@ using Menus.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using IPNetwork = System.Net.IPNetwork;
 
@@ -31,6 +33,11 @@ builder.Services.AddHostedService<RegistroDeTerminosIAHostedService>();
 // Capa de aplicación (ADR-010): controladores, errores como ProblemDetails y quién actúa.
 // Sin el [Required] implícito de los tipos no anulables, un campo vacío o ausente llega a FluentValidation y
 // responde 422 con el formato del ADR-010 (§3), en lugar de un 400 de MVC con otro formato.
+// Sin conversor global de enums: viajan como enteros, el contrato que espera el cliente Blazor
+// (JsonSerializerDefaults.Web, sin conversor de enums). Así TipoCobertura llega como "tipo":0/1 en las peticiones
+// (POST api/dietas/{id}/grupos, Grupos[].Tipo al crear) y se devuelve numérico en las respuestas (GrupoCubiertoDto,
+// DietaDto). Solo EstrategiaDeGeneracion rechaza los enteros fuera de rango (99 → 400), a través de su propio
+// conversor en el tipo; ningún otro enum cambia de serialización.
 builder.Services.AddControllers(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 
 // Entrada malformada (JSON roto, cuerpo JSON vacío, tipo incorrecto): 400 con un mensaje genérico. No se reutiliza el
@@ -67,6 +74,13 @@ builder.Services.AddScoped<IIdentidadAutenticada, IdentidadAutenticada>();
 builder.Services.AddHostedService<AuthBootstrapService>();
 builder.Services.AddPoliticasDeAutorizacion();
 builder.Services.AddCorsDelCliente(builder.Configuration);
+
+// Health checks: PostgreSQL y migraciones EF son Unhealthy; MongoDB y Redis son Degraded.
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", failureStatus: HealthStatus.Unhealthy)
+    .AddCheck<EfMigrationsHealthCheck>("ef-migrations", failureStatus: HealthStatus.Unhealthy)
+    .AddCheck<MongoHealthCheck>("mongo", failureStatus: HealthStatus.Degraded)
+    .AddCheck<RedisHealthCheck>("redis", failureStatus: HealthStatus.Degraded);
 
 // Solo configura HstsOptions; la cabecera HSTS la emite el middleware de cabeceras de seguridad, no UseHsts.
 builder.Services.AddHsts(opciones =>

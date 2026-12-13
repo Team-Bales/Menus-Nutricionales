@@ -1,10 +1,11 @@
 @* Nomencladores abiertos (/admin/nomencladores), solo Admin: grupos nutricionales,
    restricciones alimentarias, programas de atención y especialidades. Permite listar,
    agregar y eliminar; en las restricciones, además, gestionar los grupos que excluye
-   cada una (#425). Los errores de la API se muestran arriba. *@
+   cada una (#425). Los errores de la API se muestran arriba; los de exclusión, en la tarjeta. *@
 @page "/admin/nomencladores"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
-@inject ICatalogoApi Api
+@inject INomencladoresApi NomencladoresApi
+@inject IRestriccionesApi Restricciones
 
 <PageTitle>Nomencladores</PageTitle>
 
@@ -63,7 +64,7 @@
             <div class="row g-2 align-items-end">
                 <div class="col">
                     <label class="form-label" for="grupo-a-excluir">Excluir otro grupo</label>
-                    <select id="grupo-a-excluir" class="form-select" @bind="_grupoAExcluir">
+                    <select id="grupo-a-excluir" class="form-select" @bind="_grupoAExcluir" @bind:after="LimpiarErrorExclusion">
                         <option value="@Guid.Empty">Elige un grupo</option>
                         @foreach (var grupo in _gruposDisponibles.Where(g => _restriccion.GruposExcluidos.All(e => e.Id != g.Id)))
                         {
@@ -73,6 +74,7 @@
                 </div>
                 <div class="col-auto"><button class="btn btn-primary" @onclick="Excluir">Excluir</button></div>
             </div>
+            <AvisoDeError Mensaje="@_errorExclusion" />
         </div>
     </section>
 }
@@ -84,10 +86,11 @@
     private NomencladorFormulario _formulario = new();
     private bool _cargando = true;
     private string? _error;
+    private string? _errorExclusion;
     private string TituloActual => Secciones.Single(s => s.Tipo == _tipo).Titulo;
 
     protected override async Task OnInitializedAsync() => await Cargar();
-    private async Task CambiarTipo(TipoDeNomenclador tipo) { _tipo = tipo; _formulario = new(); _restriccion = null; await Cargar(); }
+    private async Task CambiarTipo(TipoDeNomenclador tipo) { _tipo = tipo; _formulario = new(); _restriccion = null; _errorExclusion = null; await Cargar(); }
 
     // ---- Grupos que excluye cada restricción alimentaria (relación «Excluye», #425) ----
 
@@ -98,31 +101,34 @@
     private async Task AbrirExclusiones(Guid restriccionId)
     {
         _error = null;
+        _errorExclusion = null;
         _grupoAExcluir = Guid.Empty;
         await EjecutarAsync(async () =>
         {
-            _gruposDisponibles = await Api.ListarGruposAsync();
-            _restriccion = await Api.ObtenerRestriccionAsync(restriccionId);
+            _gruposDisponibles = await NomencladoresApi.ListarGruposAsync();
+            _restriccion = await Restricciones.ObtenerRestriccionAsync(restriccionId);
         });
     }
 
     private void CerrarExclusiones() => _restriccion = null;
 
+    private void LimpiarErrorExclusion() => _errorExclusion = null;
+
     private async Task Excluir()
     {
         if (_grupoAExcluir == Guid.Empty)
         {
-            _error = "Elige el grupo que se excluye.";
+            _errorExclusion = "Elige el grupo que se excluye.";
             return;
         }
 
         var restriccionId = _restriccion!.Id;
         var grupo = _grupoAExcluir;
-        await EjecutarAsync(async () =>
+        await EjecutarExclusionAsync(async () =>
         {
-            await Api.ExcluirGrupoAsync(restriccionId, grupo);
+            await Restricciones.ExcluirGrupoAsync(restriccionId, grupo);
             _grupoAExcluir = Guid.Empty;
-            _restriccion = await Api.ObtenerRestriccionAsync(restriccionId);
+            _restriccion = await Restricciones.ObtenerRestriccionAsync(restriccionId);
         });
     }
 
@@ -131,12 +137,12 @@
         var restriccionId = _restriccion!.Id;
         await EjecutarAsync(async () =>
         {
-            await Api.QuitarExclusionAsync(restriccionId, grupoId);
-            _restriccion = await Api.ObtenerRestriccionAsync(restriccionId);
+            await Restricciones.QuitarExclusionAsync(restriccionId, grupoId);
+            _restriccion = await Restricciones.ObtenerRestriccionAsync(restriccionId);
         });
     }
 
-    /// <summary>Ejecuta una llamada a la API y muestra su error (p. ej. el 409 de RS-11) o el de conexión.</summary>
+    /// <summary>Ejecuta una llamada a la API y muestra su error (p. ej. el 409 de RS-11) o el de conexión en el aviso general.</summary>
     private async Task EjecutarAsync(Func<Task> accion)
     {
         _error = null;
@@ -153,13 +159,31 @@
             _error = MensajesDeConexion.SinServidor;
         }
     }
+
+    /// <summary>Ejecuta la exclusión de un grupo y muestra su error (RS-11, conexión) en el aviso de la tarjeta de exclusión.</summary>
+    private async Task EjecutarExclusionAsync(Func<Task> accion)
+    {
+        _errorExclusion = null;
+        try
+        {
+            await accion();
+        }
+        catch (ApiException ex)
+        {
+            _errorExclusion = ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _errorExclusion = MensajesDeConexion.SinServidor;
+        }
+    }
     private async Task Cargar()
     {
         _cargando = true; _error = null;
-        try { _elementos = _tipo switch { TipoDeNomenclador.GruposNutricionales => await Api.ListarGruposAsync(), TipoDeNomenclador.RestriccionesAlimentarias => await Api.ListarRestriccionesAsync(), TipoDeNomenclador.ProgramasAtencion => await Api.ListarProgramasAsync(), _ => await Api.ListarEspecialidadesAsync(), }; }
+        try { _elementos = _tipo switch { TipoDeNomenclador.GruposNutricionales => await NomencladoresApi.ListarGruposAsync(), TipoDeNomenclador.RestriccionesAlimentarias => await NomencladoresApi.ListarRestriccionesAsync(), TipoDeNomenclador.ProgramasAtencion => await NomencladoresApi.ListarProgramasAsync(), _ => await NomencladoresApi.ListarEspecialidadesAsync(), }; }
         catch (ApiException ex) { _error = ex.Message; }
         finally { _cargando = false; }
     }
-    private async Task Crear() { _error = null; try { await Api.CrearNomencladorAsync(_tipo, _formulario); _formulario = new(); await Cargar(); } catch (ApiException ex) { _error = ex.Message; } }
-    private async Task Eliminar(Guid id) { _error = null; try { await Api.EliminarNomencladorAsync(_tipo, id); await Cargar(); } catch (ApiException ex) { _error = ex.Message; } }
+    private async Task Crear() { _error = null; try { await NomencladoresApi.CrearNomencladorAsync(_tipo, _formulario); _formulario = new(); await Cargar(); } catch (ApiException ex) { _error = ex.Message; } }
+    private async Task Eliminar(Guid id) { _error = null; try { await NomencladoresApi.EliminarNomencladorAsync(_tipo, id); await Cargar(); } catch (ApiException ex) { _error = ex.Message; } }
 }

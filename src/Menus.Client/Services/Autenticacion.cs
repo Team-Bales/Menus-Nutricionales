@@ -5,7 +5,6 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 namespace Menus.Client.Services;
@@ -213,11 +212,17 @@ public sealed class ProveedorDeEstadoDeAutenticacion(IAlmacenDeSesion almacen) :
 /// caducó o si la API lo rechaza con 401 (ADR-016).
 /// </summary>
 /// <remarks>
-/// <see cref="ISesionAutenticada"/> y <see cref="NavigationManager"/> se resuelven en el momento
-/// de usarlos y no en el constructor, para no crear una dependencia circular si en el futuro el
-/// proveedor de estado necesita el <see cref="HttpClient"/>.
+/// Recibe sus dependencias en el constructor en vez de pedirlas al contenedor: así se ve qué necesita y el
+/// contenedor no actúa como localizador de servicios (#528). El proveedor de estado solo depende de
+/// <see cref="IAlmacenDeSesion"/>, así que no hay dependencia circular con el <see cref="HttpClient"/>.
 /// </remarks>
-public sealed class AutorizacionHandler(IAlmacenDeSesion almacen, IServiceProvider servicios) : DelegatingHandler
+/// <param name="almacen">De donde sale el JWT que se agrega a cada petición.</param>
+/// <param name="sesion">Sesión que se cierra cuando el token caduca o la API responde 401.</param>
+/// <param name="navegacion">Navegación con la que se lleva al login.</param>
+public sealed class AutorizacionHandler(
+    IAlmacenDeSesion almacen,
+    ISesionAutenticada sesion,
+    NavigationManager navegacion) : DelegatingHandler
 {
     /// <summary>
     /// <c>detail</c> del 401 que se responde sin llamar a la API cuando el token caducó: lo muestra la página
@@ -275,8 +280,7 @@ public sealed class AutorizacionHandler(IAlmacenDeSesion almacen, IServiceProvid
     private async Task CerrarLaSesionAsync()
     {
         // Por caducidad: si RedirigirALogin llega antes al login que este handler, también lo avisa (#483).
-        await servicios.GetRequiredService<ISesionAutenticada>().CerrarSesionPorCaducidadAsync();
-        var navegacion = servicios.GetRequiredService<NavigationManager>();
+        await sesion.CerrarSesionPorCaducidadAsync();
         if (!RutasDeSesion.EstaEnElLogin(navegacion))
         {
             navegacion.NavigateTo(RutasDeSesion.LoginVolviendoAqui(navegacion, sesionCaducada: true), replace: true);

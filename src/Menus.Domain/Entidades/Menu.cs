@@ -499,7 +499,7 @@ public sealed class Menu : AggregateRoot<Guid>
 
         if (nutricionistaId == NutricionistaCreadorId)
         {
-            throw new ReglaDeNegocioException("El nutricionista que creó el menú no puede dictaminarlo.");
+            throw new ReglaDeNegocioException("El nutricionista que creó el menú no puede dictaminarlo.", "RS-05");
         }
 
         // Antes de comparar con FechaCreacion (UTC): una fecha local daría una comparación sin sentido.

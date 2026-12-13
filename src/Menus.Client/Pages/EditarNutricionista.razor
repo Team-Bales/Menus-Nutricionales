@@ -3,7 +3,7 @@
 @page "/admin/nutricionistas/{Id:guid}/editar"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
 @inject IAdministracionApi Api
-@inject ICatalogoApi Catalogo
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>Editar nutricionista</PageTitle>
@@ -75,7 +75,7 @@ else if (_nutricionista is not null && _especialidades is not null)
         _error = null;
         try
         {
-            _especialidades = await Catalogo.ListarEspecialidadesAsync();
+            _especialidades = await Nomencladores.ListarEspecialidadesAsync();
             _nutricionista = await Api.ObtenerNutricionistaAsync(Id);
             _formulario.Nombre = _nutricionista.Nombre;
             _formulario.EspecialidadId = _nutricionista.EspecialidadId;

@@ -264,6 +264,28 @@ hr { border-color: var(--border); opacity: 1; }
 
 .topbar-user:hover { background: var(--ink-100); }
 
+/* Campana de los pendientes (#512): el número va sobre la esquina del icono. */
+.topbar-pendientes { position: relative; }
+
+.topbar-badge {
+    position: absolute;
+    top: 3px;
+    right: 1px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 .3rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--danger, #dc2626);
+    color: #fff;
+    font-family: var(--font-ui);
+    font-size: .65rem;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
 .topbar-user-meta {
     display: flex;
     flex-direction: column;
@@ -799,7 +821,7 @@ hr { border-color: var(--border); opacity: 1; }
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow-xs);
-    overflow: hidden;
+    overflow-x: auto;
 }
 
 .table {
@@ -1139,6 +1161,14 @@ hr { border-color: var(--border); opacity: 1; }
     margin-bottom: 1.75rem;
 }
 
+.reportes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+}
+
+/* La descripción va en su propia línea: pegada al título forma una palabra larga que no se parte (#465). */
+.reportes-grid .quick-card small { display: block; margin-top: .15rem; }
+
 .quick-card {
     display: flex;
     align-items: center;
@@ -1216,6 +1246,19 @@ hr { border-color: var(--border); opacity: 1; }
 }
 
 .list-dot .icon { width: 17px; height: 17px; }
+
+/* Pendiente sin ver (#512): icono acentuado y título más marcado, para distinguirlo de los ya vistos. */
+.pendiente-nuevo .list-dot { background: var(--brand-700); color: #fff; }
+.pendiente-nuevo .list-row-title a { color: var(--ink-900); }
+/* El título se parte en vez de cortarse: en un móvil, «Menú de … por dictaminar» perdería lo que pide. */
+.panel-pendientes .list-row-title { white-space: normal; }
+/* Comunicados de la prensa interna (#513). El texto respeta los saltos de línea y no ensancha la página. */
+.comunicado { padding: .85rem 0; border-bottom: 1px solid var(--ink-100); overflow-wrap: anywhere; }
+.comunicado:first-child { padding-top: 0; }
+.comunicado:last-child { border-bottom: 0; padding-bottom: 0; }
+.comunicado-titulo { font-family: var(--font-ui); font-size: .95rem; font-weight: 700; margin: 0; }
+.comunicado-fecha { font-size: .72rem; color: var(--ink-500); margin: .1rem 0 .4rem; }
+.comunicado-texto { font-size: .85rem; margin: 0 0 .4rem; white-space: pre-line; }
 
 .flow-step {
     display: flex;
@@ -1329,6 +1372,12 @@ hr { border-color: var(--border); opacity: 1; }
 .login-brand-center { max-width: 520px; }
 
 .login-brand-center .eyebrow { color: var(--brand-300); }
+
+.login-brand-title em {
+    color: var(--brand-200);
+    font-style: normal;
+    font-weight: 600;
+}
 
 .login-brand-center p {
     color: rgba(255, 255, 255, .72);
@@ -1555,6 +1604,12 @@ code { color: var(--brand-700); }
     .sidebar-body.collapse { display: flex; }
 }
 
+/* Con el menú lateral (desde 992 px) cada tarjeta de tres columnas medía unos 210 px y el texto se salía: tres columnas
+   solo cuando el contenido tiene sitio de sobra (#465). */
+@media (max-width: 1199.98px) {
+    .reportes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 991.98px) {
     .topbar-user-meta { display: none; }
     .dashboard-grid { grid-template-columns: 1fr; }
@@ -1574,7 +1629,10 @@ code { color: var(--brand-700); }
 
 @media (max-width: 480px) {
     .topbar-breadcrumb { display: none; }
-    .stats-grid, .quick-grid { grid-template-columns: 1fr; }
+    .quick-grid, .reportes-grid { grid-template-columns: 1fr; }
+    /* Las métricas del inicio (#511) siguen de dos en dos en móvil: con el icono sobre el valor caben a 320 px. */
+    .stats-grid { gap: .75rem; }
+    .stat-card { flex-direction: column; gap: .5rem; padding: .9rem; }
     .page-actions { width: 100%; }
     .page-actions .btn { flex: 1; }
 }
@@ -1627,6 +1685,10 @@ code { color: var(--brand-700); }
     font-size: .9rem;
     margin-bottom: .75rem;
 }
+
+.grafico .table thead th,
+.grafico .table tbody td { padding: .6rem .45rem; }
+.grafico .table thead th { letter-spacing: .02em; white-space: normal; }
 
 .grafico svg { display: block; width: 100%; height: auto; }
 .grafico-etiqueta { fill: var(--ink-700); }

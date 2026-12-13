@@ -129,7 +129,8 @@ public sealed class ConsumoYValoracionDePuntaAPuntaTests : IAsyncLifetime
                 new ValoracionRepository(ctx),
                 new NutricionistaRepository(ctx),
                 new UnitOfWork(ctx),
-                new PacienteDelToken(paciente));
+                new PacienteDelToken(paciente),
+                new CacheNula());
             var creada = await handler.HandleAsync(
                 new SolicitarRevalorizacionCommand(valoracionRevisada, ejecutor), CancellationToken.None);
             revalorizacionId = creada.Id;

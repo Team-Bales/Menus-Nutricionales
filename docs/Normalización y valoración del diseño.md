@@ -154,7 +154,7 @@ Ninguna otra dependencia funcional no trivial se cumple dentro de una tabla, sal
 
 - La tabla es `Revalorización(RevalorizaciónId, FechaSolicitud, PacienteId, NutricionistaId, ValoraciónRevisadaId, ValoraciónGeneradaId)`.
 - La restricción R7-29 obliga a que el paciente que solicita sea el de la valoración que revisa. Por eso, en toda instancia válida se cumple `ValoraciónRevisadaId → PacienteId`.
-- `ValoraciónRevisadaId` **no es clave**: una misma valoración puede revisarse varias veces, porque en `Revalora` hay `(0,*)` del lado de `Revalorización`.
+- `ValoraciónRevisadaId` **no es clave**: una misma valoración puede revisarse varias veces, porque en `Revalora` hay `(0,*)` del lado de `Revalorización`. RS-20 (#497) no lo cambia: su índice único es parcial y solo impide dos revalorizaciones **pendientes** de la misma valoración; en la tabla completa, la valoración revisada se repite.
 - `PacienteId` no forma parte de ninguna clave. Entonces `RevalorizaciónId → ValoraciónRevisadaId → PacienteId` es una **dependencia transitiva**.
 - Conclusión: la tabla está en 2FN, pero **no en 3FN**. Es la única excepción del esquema.
 
@@ -371,7 +371,7 @@ Observaciones:
 
 - **`Revalorización` se mantiene con `PacienteId` como redundancia controlada** (opción A del §2.3). Se declara como la única excepción a la 3FN, con R7-29 y el trigger asociado como garantía de consistencia.
 - **El estado final de un menú se deriva de su validación más reciente**, la de mayor `FechaValidación` con `Aprobado` verdadero (submodelo #7, §4). No se almacena ninguna columna de estado.
-- **Los identificadores son surrogados y los nombres de las entidades no son únicos**; la unicidad de nombre solo se exige en los nomencladores (R6-16), lo que evita que un cambio de nombre tenga que propagarse.
+- **Los identificadores son surrogados y los nombres de las entidades no son únicos**; la unicidad de nombre solo se exige en los nomencladores (R6-16), salvo el de la sala (#72), que comprueba la aplicación y no la base, lo que evita que un cambio de nombre tenga que propagarse.
 - **La política de borrado es R11-02**: `RESTRICT` en todas las claves foráneas y `CASCADE` solo desde un dueño hacia sus propias filas.
 
 ### 6.2 Puntos abiertos

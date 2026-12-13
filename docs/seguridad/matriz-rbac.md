@@ -50,7 +50,10 @@ Sin token, todo responde 401 salvo el login (y el OpenAPI en Development). Leyen
 | Menú | Listar | ✗ | ✓ | ✓ |
 | Menú | Generar, validar, reemplazar o asignar | ✗ | ✓ | ✗ |
 | Servicio y consumo | Registrar | · | ✓ | ✗ |
-| Paciente | Gestionar | ✗ | ✓ | ✓ |
+| Paciente | Listar | ✗ | ✓ | ✓ |
+| Paciente | Inscribir en una dieta | ✗ | · | ✓ |
+| Paciente | Editar sus datos o retirarlo de una dieta | ✗ | ✗ | ✓ |
+| Paciente | Registrar o revocar su consentimiento para la IA | ✗ | · | ✓ |
 | Paciente | Ver su ficha, menús, consumos o valoraciones | · | ✓ | ✓ |
 | Sala | Leer | ✗ | ✓ | ✓ |
 | Sala | Crear, editar o borrar | ✗ | ✗ | ✓ |
@@ -79,9 +82,30 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
 |---|---|---|---|---|---|
 | `POST /api/auth/login` | ✓ | ✓ | ✓ | ✓ | Anónimo |
+| `GET /api/health` | ✓ | ✓ | ✓ | ✓ | Anónimo |
 | `POST /api/auth/registro/nutricionista` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/auth/registro/paciente` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/auth/perfil` | — | ✓ | ✓ | ✓ | Autenticado |
+
+### Inicio
+
+| Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
+|---|---|---|---|---|---|
+| `GET /api/inicio/resumen` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/inicio/pendientes` | — | ✓ | ✓ | ✓ | Autenticado |
+
+El **resumen** lo pide cualquier usuario con sesión, pero cada rol recibe solo sus métricas (#511). El Admin, los totales del sistema.
+El Nutricionista, las de las dietas en las que está autorizado (RF-07); el jefe de nutrición suma los menús por
+dictaminar de esas dietas. El Paciente, las propias. Un rol desconocido recibe 403.
+
+Los **pendientes** también los pide cualquier usuario con sesión, y cada rol recibe solo los suyos (#512). El Nutricionista, las
+revalorizaciones que le pidieron y las valoraciones nuevas de las dietas en las que está autorizado (RF-07); el jefe de
+nutrición suma los menús sin dictamen de esas dietas. El Paciente, sus valoraciones nuevas. El Admin, lo que le falta al catálogo: pacientes sin dieta, nutricionistas sin dietas autorizadas y dietas sin menús. Un
+rol desconocido recibe 403.
+
+> «Jefe de nutrición» es `Nutricionista.EsJefe = verdadero` (RD-18, informe §2.1): es el permiso de revisión de RS-03,
+> no un rol ni un permiso aparte. La autorización por dieta (RF-07) delimita **qué** menús puede dictaminar; `EsJefe`
+> decide **si** puede dictaminarlos. Lo aplican igual `ValidarMenuHandler` y `PendientesDeNutricionista` (#512, ADR-021).
 
 ### Alimentos
 
@@ -95,9 +119,9 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/alimentos/{id}/ficha` | — | ✓ | ✓ | ✓ | Autenticado |
 | `PUT /api/alimentos/{id}/ficha` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 
-> El Admin no crea ni modifica alimentos: no tiene un nutricionista asociado en el token. `POST`/`PUT` además
-> exige que el actor sea quien describió el ítem (RS-02, en el caso de uso). También para escribir la ficha
-> nutricional (`PUT .../ficha`, #283, ADR-012).
+> El Admin no crea ni modifica alimentos: no tiene un nutricionista asociado en el token. `PUT` y `DELETE` además
+> exigen que el actor sea quien describió el ítem (RS-02, en el caso de uso; borrar, desde el #518). También para
+> escribir la ficha nutricional (`PUT .../ficha`, #283, ADR-012).
 
 ### Platos
 
@@ -112,6 +136,9 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `DELETE /api/platos/{id}/ingredientes/{alimentoId}` | — | ✗ | ✓ | ✗ | SoloNutricionista |
 | `GET /api/platos/{id}/ficha` | — | ✓ | ✓ | ✓ | Autenticado |
 | `PUT /api/platos/{id}/ficha` | — | ✗ | ✓ | ✗ | SoloNutricionista |
+
+> Como en los alimentos: `PUT`, `DELETE`, cambiar los ingredientes y escribir la ficha exigen que el actor sea quien
+> describió el plato (RS-02 y ADR-012; borrar, desde el #518).
 
 ### Dietas
 
@@ -161,13 +188,13 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 |---|---|---|---|---|---|
 | `GET /api/pacientes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/pacientes/{id}` | — | · | ✓ | ✓ | PacientePropioOPersonal |
-| `PUT /api/pacientes/{id}` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
-| `POST /api/pacientes/{id}/dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `PUT /api/pacientes/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `POST /api/pacientes/{id}/dietas` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 | `DELETE /api/pacientes/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `GET /api/pacientes/{id}/menus` | — | · | ✓ | ✓ | PacientePropioOPersonal |
 | `GET /api/pacientes/{id}/consumos` | — | · | ✓ | ✓ | PacientePropioOPersonal |
-| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
-| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `POST /api/pacientes/{id}/consentimiento-ia` | — | ✗ | · | ✓ | NutricionistaOAdmin |
+| `DELETE /api/pacientes/{id}/consentimiento-ia` | — | ✗ | · | ✓ | NutricionistaOAdmin |
 
 > En el detalle (`GET /api/pacientes/{id}`), `menus` y `consumos`, el Paciente solo pasa si el `entidad_id`
 > del token coincide con el `id` de la ruta; si no, 403 (#77, #285).
@@ -175,11 +202,28 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 > La baja de una dieta (`DELETE /api/pacientes/{id}/dietas/{dietaId}`) queda reservada al Admin (#77): el
 > nutricionista puede inscribir, pero no retirar la inscripción.
 >
+> La inscripción (`POST /api/pacientes/{id}/dietas`) la hace el Admin con cualquier paciente y dieta. Un nutricionista
+> solo inscribe a los pacientes que ya atiende (autorizado en alguna de sus dietas) y solo en dietas en las que está
+> autorizado; si no, 403. Un paciente sin dietas no lo atiende nadie, así que la primera inscripción la hace el Admin.
+> Sin esta regla, inscribir a un paciente en una dieta propia bastaba para pasar a atenderlo y gestionar su
+> consentimiento (#478).
+>
+> La edición de los datos del paciente (`PUT /api/pacientes/{id}`: nombre, edad y sala) queda reservada al Admin,
+> como el alta (#478).
+>
 > En el detalle del paciente (`GET /api/pacientes/{id}`), quién registró o revocó el consentimiento (usuario y correo)
 > solo lo ve el personal; el paciente recibe el estado y la fecha (#334).
 >
-> El consentimiento para la IA (#334) lo registran y lo revocan el Nutricionista y el Admin; el paciente no lo gestiona
-> por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
+> El consentimiento para la IA (#334) lo registran y lo revocan el Admin y el Nutricionista que atiende al paciente, es
+> decir, el autorizado en al menos una de las dietas en las que está inscrito (#478; a otro nutricionista, 403); el
+> paciente no lo gestiona por API. Queda registrado con fecha y el usuario del token, y la revocación surte efecto desde la siguiente petición.
+>
+> En `menus`, `consumos` y `valoraciones` de un paciente, el Nutricionista recibe solo los elementos de las dietas que
+> atiende (RF-07, #476): si no está autorizado en ninguna, la lista está vacía (no es 403, porque cualquier
+> nutricionista ve al paciente en `GET /api/pacientes`). El Admin y el propio paciente reciben todo sin filtrar; el
+> paciente inexistente sigue dando 404. Esta regla se cumple en el caso de uso, con las dietas autorizadas del
+> nutricionista (`AutorizacionPorDieta`), no con `AtencionDelPaciente` (la del «atiende», que rige el consentimiento de
+> IA y la inscripción en una dieta, #478).
 
 ### Salas
 
@@ -190,6 +234,22 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `POST /api/salas` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `PUT /api/salas/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/salas/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+
+### Comunicados
+
+| Endpoint | Anónimo | Paciente | Nutricionista | Admin | Política |
+|---|---|---|---|---|---|
+| `GET /api/comunicados` | — | ✓ | ✓ | ✓ | Autenticado |
+| `GET /api/comunicados/todos` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `POST /api/comunicados` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `PUT /api/comunicados/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/comunicados/{id}` | — | ✗ | ✗ | ✓ | SoloAdmin |
+
+`GET /api/comunicados` devuelve solo los vigentes dirigidos al rol (#513): los de «Todos» y, además, los de «Personal»
+al Nutricionista y al Admin, o los de «Pacientes» al Paciente. `?recientes=N` devuelve solo los `N` más recientes; `N`
+tiene que ser mayor que cero, si no la API responde `422`. `DELETE` retira el comunicado sin borrarlo.
+
+> **Respuestas:** `PUT` y `DELETE` responden `409` («El comunicado ya está retirado», sin código de error en el cuerpo) cuando el comunicado ya tiene fecha de retiro. No existe `GET /api/comunicados/{id}`; se lee mediante el listado filtrado.
 
 ### Nomencladores
 
@@ -224,6 +284,7 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `POST /api/nutricionistas/{id}/dietas` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `DELETE /api/nutricionistas/{id}/dietas/{dietaId}` | — | ✗ | ✗ | ✓ | SoloAdmin |
 | `POST /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
+| `DELETE /api/nutricionistas/{id}/rol-jefe` | — | ✗ | ✗ | ✓ | SoloAdmin |
 
 > `GET /api/nutricionistas/{id}`: cualquier autenticado llega, pero el caso de uso devuelve 403 si no es
 > Admin ni el propio nutricionista (`ObtenerNutricionistaHandler`).
@@ -280,34 +341,60 @@ Leyenda: ✓ permitido; ✗ 403; — 401 (sin token); · depende de los datos.
 | `GET /api/reportes/alimentos-mas-usados` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/dictamenes` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/desempeno-menu` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
+| `GET /api/reportes/desempeno-menu/menus` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/comparacion-dietas` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 | `GET /api/reportes/correlacion-nutricional` | — | ✗ | ✓ | ✓ | NutricionistaOAdmin |
 
 > Los reportes son de solo lectura y no modifican estado; su acceso se restringe a roles con visión analítica (Nutricionista/Admin).
+>
+> RF-07 (#410) también se aplica a `menus-automaticos`, `alimentos-mas-usados`, `desempeno-menu`, `desempeno-menu/menus` y `comparacion-dietas`: un
+> nutricionista solo consulta las dietas que atiende, la existencia del recurso se comprueba primero (404 antes que 403),
+> y el Admin sigue viendo todo. `dictamenes` (C3, por revisor) y `correlacion-nutricional` (C6, transversal) no lo
+> exigen: `dictamenes` se deja a decisión del revisor y `correlacion-nutricional` cruza todas las dietas por diseño.
 
 ## Reglas dependientes de datos
 
-Algunas reglas de autorización dependen de los datos y viven en los casos de uso, que devuelven 403 con
-`AccesoDenegadoException`:
+Algunas reglas de autorización dependen de los datos y viven en los casos de uso. **No todas responden 403:**
+las que lanzan `AccesoDenegadoException` dan 403, y las que lanzan `ReglaDeNegocioException` dan 409. Cuando la
+regla tiene código, va en el campo `regla` (RS-02, RS-03, RS-04, RS-05 y RS-20). Las rutas por paciente no rechazan al nutricionista: filtran la lista.
 
-| Regla | Caso de uso | Descripción |
-|---|---|---|
-| RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. |
-| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. |
-| RS-05 | `ValidarMenuHandler` | Un nutricionista no valida un menú que él mismo creó. |
-| RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. |
-| — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. |
-| — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. |
-| — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. |
-| RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). |
-| — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. |
-| RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. |
-| RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. |
-| RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. |
-| RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. |
-| RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta.
+Por lo general el 404 del recurso va antes que el rechazo. Las excepciones son `RegistrarServicioHandler` y
+`ObtenerNutricionistaHandler`, que rechazan al actor antes de leer nada, y `AsignarMenuHandler`, que rechaza la
+dieta antes de comprobar que el paciente exista.
 
-Todas se traducen a 403 en `ManejadorDeExcepciones`.
+> **Cambio de comportamiento (#475):** `Menu.Aprobar` y `Menu.Rechazar` lanzan ahora `ReglaDeNegocioException` con
+> el código `RS-05`, así que el 409 del dictamen del propio creador trae `regla: RS-05`; antes llegaba sin ese campo.
+> Lo fijan las pruebas de dominio de `Menu` y la de traducción de la respuesta en `ManejadorDeExcepcionesTests`.
+
+| Regla | Caso de uso | Descripción | Respuesta |
+|---|---|---|---|
+| RS-02 | `ActualizarAlimentoHandler`, `ActualizarPlatoHandler`, `AgregarIngredienteHandler`, `QuitarIngredienteHandler` | Un nutricionista solo clasifica los ítems que él mismo describió. | 409 (`regla: RS-02`) |
+| RS-03 | `GenerarMenuAutomaticamenteHandler`, `ValidarMenuHandler` | El nutricionista debe estar autorizado para la dieta; para validar, además, debe ser jefe. | 409 (`regla: RS-03`) |
+| RS-03 | `PendientesDeNutricionista` | Los menús sin dictamen de las dietas autorizadas solo entran en la cola del inicio si `EsJefe` es verdadero (#512): el mismo permiso de revisión de RS-03, con la autorización por dieta como filtro de alcance. | 200 (la cola omite lo que no le corresponde; no rechaza) |
+| RS-05 | `ValidarMenuHandler` (`Menu.Aprobar`/`Rechazar`) | Un nutricionista no valida un menú que él mismo creó. | 409 (`regla: RS-05`) |
+| RS-09 | `SolicitarRevalorizacionHandler` | Un paciente solo solicita la revalorización de su propia valoración. | 403 |
+| RS-20 | `SolicitarRevalorizacionHandler` | Una valoración solo puede tener una revalorización pendiente a la vez (#497). | 409 (`regla: RS-20`) |
+| — | `ObtenerNutricionistaHandler` | Solo el Admin o el propio nutricionista. | 403 |
+| — | `ObtenerRevalorizacionHandler` | Solo el personal o el paciente de la valoración revisada. | 403 |
+| — | `ObtenerValoracionHandler` | Solo el paciente valorado o el personal. | 403 |
+| RF-16 | `ListarRevalorizacionesPendientesHandler` | Un nutricionista solo ve las revalorizaciones pendientes que le pidieron a él (#392). | 403 |
+| — | `ObtenerExplicacionHandler` | Solo el paciente valorado o el personal. | 403 |
+| RF-07 | `ListarMenusHandler`, `ObtenerMenuHandler` | Un nutricionista solo ve los menús de las dietas en las que está autorizado. | 403 |
+| RF-07 | `RegistrarValoracionHandler` | Un nutricionista solo registra valoraciones de las dietas en las que está autorizado: 404 del menú o de la asignación antes que 403. | 403 |
+| RF-07 | `ListarValoracionesPorDietaHandler` | Un nutricionista solo lista valoraciones de las dietas en las que está autorizado: 404 de la dieta antes que 403. | 403 |
+| RF-07 | `RegistrarReemplazoHandler` | Un nutricionista solo vincula reemplazos de las dietas en las que está autorizado: 404 de ambos menús antes que 403 de cualquiera de las dos dietas. | 403 |
+| RF-07 | `ConsultarIAHandler` | Un nutricionista solo consulta IA de las dietas en las que está autorizado: 404 de la valoración y de su menú antes que 403 de la dieta. | 403 |
+| RS-03 | `ConfeccionarMenuManualHandler` | El nutricionista debe estar autorizado para la dieta del menú que confecciona. | 409 (`regla: RS-03`) |
+| RS-03 | `AsignarMenuHandler` | Un nutricionista solo asigna menús de dietas en las que está autorizado; la política `SoloNutricionista` ya rechaza con 403 a los demás roles. La autorización se comprueba antes del 404 del paciente. | 409 (`regla: RS-03`) |
+| RS-04 | `AsignarMenuHandler` | El paciente solo recibe menús de las dietas en las que está inscrito. | 409 (`regla: RS-04`) |
+| — | `RegistrarServicioHandler` | Un paciente solo registra el consumo de sus propios servicios; el rechazo va antes de buscar el menú o el paciente. | 403 |
+| RS-04 | `RegistrarServicioHandler` | Tras la baja de una dieta, ya no se registran servicios de los menús de esa dieta; se conservan las asignaciones y los servicios ya registrados. | 409 (`regla: RS-04`) |
+| — | `RegistrarConsentimientoIAHandler`, `RevocarConsentimientoIAHandler` | Solo el Admin o un nutricionista autorizado en alguna dieta del paciente (#478): 404 del paciente antes que 403; un paciente sin dietas, solo el Admin. | 403 |
+| — | `InscribirDietaHandler` | El Admin inscribe a cualquier paciente; un nutricionista, solo a los que ya atiende y en dietas en las que está autorizado (#478): 404 del paciente y de la dieta antes que 403, y la regla va antes de la idempotencia. | 403 |
+| RF-07 | `ListarMenusAutomaticosHandler`, `ListarAlimentosMasUsadosHandler` | Un nutricionista solo consulta los reportes C1 y C2 de las dietas en las que está autorizado: 404 de la dieta antes que 403. | 403 |
+| RF-07 | `ListarDesempenoMenuHandler` | Un nutricionista solo consulta el desempeño de los menús de las dietas en las que está autorizado: 404 del menú antes que 403. | 403 |
+| RF-07 | `CompararDietasHandler` | Un nutricionista solo compara las dietas que atiende: 404 de cada dieta antes que 403. | 403 |
+| RF-07 | `ListarMenusDePacienteHandler`, `ListarValoracionesPorPacienteHandler`, `ListarConsumosDePacienteHandler` | Un nutricionista ve solo los menús, valoraciones y consumos del paciente de las dietas que atiende: si no atiende ninguna, lista vacía (nunca 403). El paciente inexistente sigue dando 404. El Admin y el propio paciente ven todo sin filtrar. | 200 (lista filtrada) |
 
 ## Cobertura
 
@@ -336,6 +423,6 @@ Fuera de este archivo, ya cubierto por otros tests:
 - **Paciente ajeno (403):** `AutorizacionEnLaApiTests.Un_paciente_que_pide_los_menus_de_otro_recibe_403`,
   `..._el_historico_de_consumo_de_otro_recibe_403`, `..._las_valoraciones_de_otro_recibe_403` y
   `..._registra_el_servicio_de_otro_recibe_403` (#385).
-- **403 que dependen de los datos (RS-02, RS-03, RS-05, RS-09):** necesitan base de datos y viven en
+- **Respuestas que dependen de los datos (403 en RS-09; 409 en RS-02, RS-03, RS-04, RS-05 y RS-20):** necesitan base de datos y viven en
   `Menus.Application.Tests` — por ejemplo `ManejadoresDeRevalorizacionesTests`,
   `ManejadoresDeNutricionistasTests` y `ManejadoresDeValoracionesTests`.

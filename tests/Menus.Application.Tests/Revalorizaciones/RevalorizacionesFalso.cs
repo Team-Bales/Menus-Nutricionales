@@ -24,7 +24,7 @@ internal sealed class RevalorizacionesFalso
 
     public RevalorizacionesFalsoRepo RevalorizacionesRepo => new(this);
     public ValoracionesFalsoRepo ValoracionesRepo => new(this);
-    public NutricionistasFalsoRepo NutricionistasRepo => new(this);
+    public NutricionistasFalsoRepo NutricionistasRepo => new();
 
     public void Sembrar()
     {
@@ -71,6 +71,9 @@ internal sealed class RevalorizacionesFalsoRepo(RevalorizacionesFalso banco) : I
                 .Where(x => x.Valoracion.PacienteId == pacienteId)
                 .Select(x => x.Revalorizacion)
                 .OrderBy(r => r.FechaSolicitud)]);
+
+    public Task<bool> ExistePendienteAsync(Guid valoracionRevisadaId, CancellationToken cancellationToken = default)
+        => Task.FromResult(banco.Revalorizaciones.Any(r => r.ValoracionRevisadaId == valoracionRevisadaId && r.ValoracionGeneradaId == null));
 }
 
 internal sealed class ValoracionesFalsoRepo(RevalorizacionesFalso banco) : IValoracionRepository
@@ -100,7 +103,7 @@ internal sealed class ValoracionesFalsoRepo(RevalorizacionesFalso banco) : IValo
         => Task.FromResult<IReadOnlyList<ValoracionNutricional>>([]);
 }
 
-internal sealed class NutricionistasFalsoRepo(RevalorizacionesFalso banco) : INutricionistaRepository
+internal sealed class NutricionistasFalsoRepo : INutricionistaRepository
 {
     public static readonly Guid Especialidad = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
 

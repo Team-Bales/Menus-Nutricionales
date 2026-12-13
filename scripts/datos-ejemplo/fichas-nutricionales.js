@@ -1645,8 +1645,83 @@ const fichas = EJSON.deserialize([
   },
   {
     "origen": {
-      "tabla": "Plato",
+      "tabla": "Alimento",
       "id": "17e30000-0000-4000-8000-000000000067"
+    },
+    "tipo": "simple",
+    "porcionReferencia": {
+      "cantidad": 100,
+      "unidad": "g"
+    },
+    "macronutrientes": {
+      "energiaKcal": 149,
+      "proteinasG": 6.4,
+      "carbohidratosG": 33.1,
+      "grasasG": 0.5,
+      "fibraG": 2.1
+    },
+    "actualizadoEn": {
+      "$date": "2026-10-03T19:49:00Z"
+    }
+  },
+  {
+    "origen": {
+      "tabla": "Alimento",
+      "id": "17e30000-0000-4000-8000-000000000068"
+    },
+    "tipo": "simple",
+    "porcionReferencia": {
+      "cantidad": 100,
+      "unidad": "g"
+    },
+    "macronutrientes": {
+      "energiaKcal": 884,
+      "proteinasG": 0.0,
+      "carbohidratosG": 0.0,
+      "grasasG": 100.0
+    },
+    "micronutrientes": {
+      "vitaminas": {
+        "aUg": 250,
+        "cMg": 18
+      },
+      "minerales": {
+        "potasioMg": 290,
+        "hierroMg": 1.1,
+        "sodioMg": 0
+      }
+    },
+    "alergenos": [],
+    "actualizadoEn": {
+      "$date": "2026-10-03T19:56:00Z"
+    }
+  },
+  {
+    "origen": {
+      "tabla": "Alimento",
+      "id": "17e30000-0000-4000-8000-000000000069"
+    },
+    "tipo": "simple",
+    "porcionReferencia": {
+      "cantidad": 100,
+      "unidad": "g"
+    },
+    "macronutrientes": {
+      "energiaKcal": 29,
+      "proteinasG": 1.1,
+      "carbohidratosG": 9.3,
+      "grasasG": 0.3,
+      "fibraG": 2.8
+    },
+    "alergenos": [],
+    "actualizadoEn": {
+      "$date": "2026-10-03T20:03:00Z"
+    }
+  },
+  {
+    "origen": {
+      "tabla": "Plato",
+      "id": "17e30000-0000-4000-8000-000000000070"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -1717,13 +1792,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T19:49:00Z"
+      "$date": "2026-10-03T20:10:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000068"
+      "id": "17e30000-0000-4000-8000-000000000071"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -1780,13 +1855,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T19:56:00Z"
+      "$date": "2026-10-03T20:17:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000069"
+      "id": "17e30000-0000-4000-8000-000000000072"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -1854,13 +1929,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:03:00Z"
+      "$date": "2026-10-03T20:24:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000070"
+      "id": "17e30000-0000-4000-8000-000000000073"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -1922,13 +1997,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:10:00Z"
+      "$date": "2026-10-03T20:31:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000071"
+      "id": "17e30000-0000-4000-8000-000000000074"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -1994,13 +2069,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:17:00Z"
+      "$date": "2026-10-03T20:38:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000072"
+      "id": "17e30000-0000-4000-8000-000000000075"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2059,13 +2134,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:24:00Z"
+      "$date": "2026-10-03T20:45:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000073"
+      "id": "17e30000-0000-4000-8000-000000000076"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2113,101 +2188,29 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:31:00Z"
+      "$date": "2026-10-03T20:52:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000074"
+      "id": "17e30000-0000-4000-8000-000000000078"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
       "cantidad": 1,
-      "unidad": "ración (160 g)"
+      "unidad": "ración (190 g)"
     },
     "macronutrientes": {
-      "energiaKcal": 25.8,
-      "proteinasG": 1.6,
-      "carbohidratosG": 5.6,
-      "grasasG": 0.3,
-      "fibraG": 1.6
-    },
-    "micronutrientes": {
-      "minerales": {
-        "sodioMg": 18.0
-      }
-    },
-    "alergenos": [],
-    "modoPreparacion": {
-      "tecnica": "crudo",
-      "tiempoTotalMin": 10,
-      "pasos": [
-        {
-          "orden": 1,
-          "descripcion": "Lavar y desinfectar las verduras.",
-          "tiempoMin": 5
-        },
-        {
-          "orden": 2,
-          "descripcion": "Cortar y aliñar al momento.",
-          "tiempoMin": 5
-        }
-      ]
-    },
-    "ingredientes": [
-      {
-        "alimentoId": "17e30000-0000-4000-8000-000000000054",
-        "nombre": "Lechuga",
-        "aporte": {
-          "energiaKcal": 7.5,
-          "proteinasG": 0.7,
-          "carbohidratosG": 1.4
-        }
-      },
-      {
-        "alimentoId": "17e30000-0000-4000-8000-000000000055",
-        "nombre": "Tomate",
-        "aporte": {
-          "energiaKcal": 10.8,
-          "proteinasG": 0.5,
-          "carbohidratosG": 2.3
-        }
-      },
-      {
-        "alimentoId": "17e30000-0000-4000-8000-000000000056",
-        "nombre": "Pepino",
-        "aporte": {
-          "energiaKcal": 7.5,
-          "proteinasG": 0.3,
-          "carbohidratosG": 1.8
-        }
-      }
-    ],
-    "actualizadoEn": {
-      "$date": "2026-10-03T20:38:00Z"
-    }
-  },
-  {
-    "origen": {
-      "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000075"
-    },
-    "tipo": "compuesto",
-    "porcionReferencia": {
-      "cantidad": 1,
-      "unidad": "ración (180 g)"
-    },
-    "macronutrientes": {
-      "energiaKcal": 174.4,
-      "proteinasG": 2.7,
-      "carbohidratosG": 11.6,
+      "energiaKcal": 177.3,
+      "proteinasG": 2.8,
+      "carbohidratosG": 12.6,
       "grasasG": 14.9,
-      "fibraG": 7.7
+      "fibraG": 7.9
     },
     "micronutrientes": {
       "minerales": {
-        "sodioMg": 11.0
+        "sodioMg": 11.2
       }
     },
     "alergenos": [],
@@ -2240,16 +2243,25 @@ const fichas = EJSON.deserialize([
           "proteinasG": 0.7,
           "carbohidratosG": 3.1
         }
+      },
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000069",
+        "nombre": "Limón",
+        "aporte": {
+          "energiaKcal": 2.9,
+          "proteinasG": 0.1,
+          "carbohidratosG": 0.9
+        }
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:45:00Z"
+      "$date": "2026-10-03T21:06:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000076"
+      "id": "17e30000-0000-4000-8000-000000000079"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2317,13 +2329,78 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T20:52:00Z"
+      "$date": "2026-10-03T21:13:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000078"
+      "id": "17e30000-0000-4000-8000-000000000080"
+    },
+    "tipo": "compuesto",
+    "porcionReferencia": {
+      "cantidad": 1,
+      "unidad": "ración (250 g)"
+    },
+    "macronutrientes": {
+      "energiaKcal": 73.0,
+      "proteinasG": 4.9,
+      "carbohidratosG": 14.8,
+      "grasasG": 0.2,
+      "fibraG": 0.8
+    },
+    "micronutrientes": {
+      "minerales": {
+        "sodioMg": 43.5
+      }
+    },
+    "alergenos": [
+      "leche"
+    ],
+    "modoPreparacion": {
+      "tecnica": "hervido",
+      "tiempoTotalMin": 18,
+      "pasos": [
+        {
+          "orden": 1,
+          "descripcion": "Cocer la calabaza.",
+          "tiempoMin": 15
+        },
+        {
+          "orden": 2,
+          "descripcion": "Licuar con la leche.",
+          "tiempoMin": 3
+        }
+      ]
+    },
+    "ingredientes": [
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000059",
+        "nombre": "Calabaza",
+        "aporte": {
+          "energiaKcal": 39.0,
+          "proteinasG": 1.5,
+          "carbohidratosG": 9.8
+        }
+      },
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000030",
+        "nombre": "Leche descremada",
+        "aporte": {
+          "energiaKcal": 34.0,
+          "proteinasG": 3.4,
+          "carbohidratosG": 5.0
+        }
+      }
+    ],
+    "actualizadoEn": {
+      "$date": "2026-10-03T21:20:00Z"
+    }
+  },
+  {
+    "origen": {
+      "tabla": "Plato",
+      "id": "17e30000-0000-4000-8000-000000000081"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2372,13 +2449,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:06:00Z"
+      "$date": "2026-10-03T21:27:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000079"
+      "id": "17e30000-0000-4000-8000-000000000082"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2437,13 +2514,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:13:00Z"
+      "$date": "2026-10-03T21:34:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000080"
+      "id": "17e30000-0000-4000-8000-000000000083"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2500,13 +2577,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:20:00Z"
+      "$date": "2026-10-03T21:41:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000081"
+      "id": "17e30000-0000-4000-8000-000000000084"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2572,13 +2649,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:27:00Z"
+      "$date": "2026-10-03T21:48:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000082"
+      "id": "17e30000-0000-4000-8000-000000000085"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2635,13 +2712,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:34:00Z"
+      "$date": "2026-10-03T21:55:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000083"
+      "id": "17e30000-0000-4000-8000-000000000086"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2702,13 +2779,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:41:00Z"
+      "$date": "2026-10-03T22:02:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000084"
+      "id": "17e30000-0000-4000-8000-000000000087"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2767,13 +2844,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T21:48:00Z"
+      "$date": "2026-10-03T22:09:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000085"
+      "id": "17e30000-0000-4000-8000-000000000089"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -2781,15 +2858,15 @@ const fichas = EJSON.deserialize([
       "unidad": "ración (300 g)"
     },
     "macronutrientes": {
-      "energiaKcal": 157.0,
-      "proteinasG": 7.9,
-      "carbohidratosG": 32.8,
-      "grasasG": 0.5,
-      "fibraG": 2.6
+      "energiaKcal": 141.0,
+      "proteinasG": 6.3,
+      "carbohidratosG": 30.0,
+      "grasasG": 0.8,
+      "fibraG": 2.4
     },
     "micronutrientes": {
       "minerales": {
-        "sodioMg": 85.0
+        "sodioMg": 64.5
       }
     },
     "alergenos": [
@@ -2801,65 +2878,7 @@ const fichas = EJSON.deserialize([
       "pasos": [
         {
           "orden": 1,
-          "descripcion": "Licuar con hielo.",
-          "tiempoMin": 3
-        }
-      ]
-    },
-    "ingredientes": [
-      {
-        "alimentoId": "17e30000-0000-4000-8000-000000000030",
-        "nombre": "Leche descremada",
-        "aporte": {
-          "energiaKcal": 68.0,
-          "proteinasG": 6.8,
-          "carbohidratosG": 10.0
-        }
-      },
-      {
-        "alimentoId": "17e30000-0000-4000-8000-000000000039",
-        "nombre": "Plátano fruta",
-        "aporte": {
-          "energiaKcal": 89.0,
-          "proteinasG": 1.1,
-          "carbohidratosG": 22.8
-        }
-      }
-    ],
-    "actualizadoEn": {
-      "$date": "2026-10-03T21:55:00Z"
-    }
-  },
-  {
-    "origen": {
-      "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000086"
-    },
-    "tipo": "compuesto",
-    "porcionReferencia": {
-      "cantidad": 1,
-      "unidad": "ración (150 g)"
-    },
-    "macronutrientes": {
-      "energiaKcal": 90.0,
-      "proteinasG": 1.2,
-      "carbohidratosG": 22.5,
-      "grasasG": 0.6,
-      "fibraG": 2.4
-    },
-    "micronutrientes": {
-      "minerales": {
-        "sodioMg": 1.5
-      }
-    },
-    "alergenos": [],
-    "modoPreparacion": {
-      "tecnica": "licuado",
-      "tiempoTotalMin": 3,
-      "pasos": [
-        {
-          "orden": 1,
-          "descripcion": "Licuar la pulpa con agua y hielo.",
+          "descripcion": "Licuar la pulpa con la leche y hielo.",
           "tiempoMin": 3
         }
       ]
@@ -2873,32 +2892,41 @@ const fichas = EJSON.deserialize([
           "proteinasG": 1.2,
           "carbohidratosG": 22.5
         }
+      },
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000030",
+        "nombre": "Leche descremada",
+        "aporte": {
+          "energiaKcal": 51.0,
+          "proteinasG": 5.1,
+          "carbohidratosG": 7.5
+        }
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:02:00Z"
+      "$date": "2026-10-03T22:23:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000087"
+      "id": "17e30000-0000-4000-8000-000000000090"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
       "cantidad": 1,
-      "unidad": "ración (200 g)"
+      "unidad": "ración (215 g)"
     },
     "macronutrientes": {
-      "energiaKcal": 320.0,
-      "proteinasG": 2.8,
-      "carbohidratosG": 76.2,
-      "grasasG": 0.6,
-      "fibraG": 3.6
+      "energiaKcal": 415.9,
+      "proteinasG": 3.1,
+      "carbohidratosG": 77.9,
+      "grasasG": 10.6,
+      "fibraG": 3.7
     },
     "micronutrientes": {
       "minerales": {
-        "sodioMg": 28.0
+        "sodioMg": 28.9
       }
     },
     "alergenos": [],
@@ -2927,16 +2955,92 @@ const fichas = EJSON.deserialize([
           "proteinasG": 2.8,
           "carbohidratosG": 76.2
         }
+      },
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000067",
+        "nombre": "Ajo",
+        "aporte": {
+          "energiaKcal": 7.5,
+          "proteinasG": 0.3,
+          "carbohidratosG": 1.7
+        }
+      },
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000068",
+        "nombre": "Aceite vegetal",
+        "aporte": {
+          "energiaKcal": 88.4,
+          "proteinasG": 0.0,
+          "carbohidratosG": 0.0
+        }
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:09:00Z"
+      "$date": "2026-10-03T22:30:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000089"
+      "id": "17e30000-0000-4000-8000-000000000091"
+    },
+    "tipo": "compuesto",
+    "porcionReferencia": {
+      "cantidad": 1,
+      "unidad": "ración (200 g)"
+    },
+    "macronutrientes": {
+      "energiaKcal": 173.0,
+      "proteinasG": 3.5,
+      "carbohidratosG": 40.2,
+      "grasasG": 0.2,
+      "fibraG": 4.8
+    },
+    "micronutrientes": {
+      "minerales": {
+        "sodioMg": 60.0
+      }
+    },
+    "alergenos": [],
+    "modoPreparacion": {
+      "tecnica": "hervido",
+      "tiempoTotalMin": 25,
+      "pasos": [
+        {
+          "orden": 1,
+          "descripcion": "Hervir las viandas en trozos.",
+          "tiempoMin": 25
+        }
+      ]
+    },
+    "ingredientes": [
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000010",
+        "nombre": "Boniato",
+        "aporte": {
+          "energiaKcal": 86.0,
+          "proteinasG": 1.6,
+          "carbohidratosG": 20.1
+        }
+      },
+      {
+        "alimentoId": "17e30000-0000-4000-8000-000000000009",
+        "nombre": "Papa",
+        "aporte": {
+          "energiaKcal": 87.0,
+          "proteinasG": 1.9,
+          "carbohidratosG": 20.1
+        }
+      }
+    ],
+    "actualizadoEn": {
+      "$date": "2026-10-03T22:37:00Z"
+    }
+  },
+  {
+    "origen": {
+      "tabla": "Plato",
+      "id": "17e30000-0000-4000-8000-000000000092"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -3005,13 +3109,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:23:00Z"
+      "$date": "2026-10-03T22:44:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000090"
+      "id": "17e30000-0000-4000-8000-000000000093"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -3070,13 +3174,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:30:00Z"
+      "$date": "2026-10-03T22:51:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000091"
+      "id": "17e30000-0000-4000-8000-000000000094"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -3144,13 +3248,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:37:00Z"
+      "$date": "2026-10-03T22:58:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000092"
+      "id": "17e30000-0000-4000-8000-000000000095"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -3205,13 +3309,13 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:44:00Z"
+      "$date": "2026-10-03T23:05:00Z"
     }
   },
   {
     "origen": {
       "tabla": "Plato",
-      "id": "17e30000-0000-4000-8000-000000000093"
+      "id": "17e30000-0000-4000-8000-000000000096"
     },
     "tipo": "compuesto",
     "porcionReferencia": {
@@ -3277,7 +3381,7 @@ const fichas = EJSON.deserialize([
       }
     ],
     "actualizadoEn": {
-      "$date": "2026-10-03T22:51:00Z"
+      "$date": "2026-10-03T23:12:00Z"
     }
   }
 ]);

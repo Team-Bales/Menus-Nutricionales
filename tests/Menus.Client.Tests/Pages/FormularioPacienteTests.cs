@@ -205,6 +205,41 @@ public sealed class FormularioPacienteTests : BunitContext
         Assert.DoesNotContain("must be a number", cut.Markup);
     }
 
+    [Theory]
+    [InlineData("setenta")]
+    [InlineData("")]
+    public void Una_edad_que_no_es_un_numero_no_registra_al_paciente(string edad)
+    {
+        // #516: el campo conserva el valor anterior (70), pero el formulario no se envía con él.
+        var api = Servicios();
+        var cut = Render<FormularioPaciente>();
+        cut.WaitForElement("#sala");
+        Completar(cut);
+
+        cut.Find("#edad").Change(edad);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
+        Assert.Null(api.PacienteRegistrado);
+        // Sin la validación del navegador, que avisaría en su idioma («Please enter a number.») antes que Blazor.
+        Assert.True(cut.Find("#edad").Closest("form")!.HasAttribute("novalidate"));
+    }
+
+    [Fact]
+    public void Edad_no_numerica_no_registra_al_paciente_y_muestra_el_aviso_en_espanol()
+    {
+        var api = Servicios();
+        var cut = Render<FormularioPaciente>();
+        cut.WaitForElement("#sala");
+
+        Completar(cut, edad: "abc");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
+        Assert.Equal(0, api.Registros);
+        Assert.Null(api.PacienteRegistrado);
+    }
+
     [Fact]
     public void Muestra_a_la_vez_todos_los_errores_del_formulario_vacio()
     {

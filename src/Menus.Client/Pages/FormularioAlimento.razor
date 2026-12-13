@@ -1,11 +1,15 @@
 @* Alta (/catalogo/alimentos/nuevo) y reclasificación
    (/catalogo/alimentos/{id}/editar) de un alimento, solo nutricionistas. Al editar,
-   el nombre queda fijo, porque la API solo permite cambiar la clasificación. *@
+   el nombre queda fijo, porque la API solo permite cambiar la clasificación. Editar es
+   solo de quien describió el alimento (RS-02): a otro nutricionista que llega por la URL
+   se le avisa en vez de mostrarle el formulario. *@
 @page "/catalogo/alimentos/nuevo"
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @page "/catalogo/alimentos/{Id:guid}/editar"
-@inject ICatalogoApi Api
+@inject IAlimentosApi Alimentos
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>@(_esEdicion ? "Editar alimento" : "Nuevo alimento")</PageTitle>
 
@@ -18,6 +22,11 @@
 @if (_cargando)
 {
     <EstadoDeCarga Texto="Cargando formulario…" />
+}
+else if (_esEdicion && _alimentoCargado && !DescriptorDelItem.EsDescriptor(_nutricionista, _alimentoNutricionistaId))
+{
+    <div id="sin-permiso" class="alert alert-warning">Solo el nutricionista que describió «@_formulario.Nombre» puede editarlo.</div>
+    <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Volver al listado</button>
 }
 else
 {
@@ -67,9 +76,9 @@ else
             <button type="submit" class="btn btn-primary" disabled="@_guardando">@(_guardando ? "Guardando…" : "Guardar")</button>
         </div>
     </EditForm>
-    @if (_esEdicion && _alimentoCargado)
+    @if (Id is { } alimentoId && _alimentoCargado)
     {
-        <FichaNutricional Id="@Id.Value" Clase="ClaseDeItem.Alimento" NutricionistaId="@_alimentoNutricionistaId" />
+        <FichaNutricional Id="@alimentoId" Clase="ClaseDeItem.Alimento" NutricionistaId="@_alimentoNutricionistaId" />
     }
 }
 
@@ -87,19 +96,21 @@ else
     private bool _esEdicion => Id is not null;
     private bool _alimentoCargado;
     private Guid _alimentoNutricionistaId;
+    private Guid? _nutricionista;
 
     protected override async Task OnParametersSetAsync()
     {
         _cargando = true;
         _error = null;
+        _nutricionista = DescriptorDelItem.NutricionistaDeLaSesion((await Autenticacion.GetAuthenticationStateAsync()).User);
         try
         {
-            _grupos = await Api.ListarGruposAsync();
-            _tipos = await Api.ListarTiposPreparacionAsync();
-            _niveles = await Api.ListarNivelesCaloricosAsync();
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _tipos = await Nomencladores.ListarTiposPreparacionAsync();
+            _niveles = await Nomencladores.ListarNivelesCaloricosAsync();
             if (Id is Guid id)
             {
-                var alimento = await Api.ObtenerAlimentoAsync(id);
+                var alimento = await Alimentos.ObtenerAlimentoAsync(id);
                 _formulario.Nombre = alimento.Nombre;
                 _formulario.GrupoNutricionalId = alimento.GrupoNutricionalId;
                 _formulario.TipoPreparacionId = alimento.TipoPreparacionId;
@@ -126,11 +137,11 @@ else
         {
             if (Id is Guid id)
             {
-                await Api.ActualizarAlimentoAsync(id, _formulario);
+                await Alimentos.ActualizarAlimentoAsync(id, _formulario);
             }
             else
             {
-                await Api.CrearAlimentoAsync(_formulario);
+                await Alimentos.CrearAlimentoAsync(_formulario);
             }
 
             Volver();

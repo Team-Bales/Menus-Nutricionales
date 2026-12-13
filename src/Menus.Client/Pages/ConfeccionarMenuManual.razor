@@ -1,7 +1,9 @@
 @* Confección manual de un menú (RF-11, #393): formulario reutilizable para elegir ítems y, opcionalmente, vincular un *@
 
 @inject IMenusApi ApiDeMenus
-@inject ICatalogoApi Catalogo
+@inject IAlimentosApi Alimentos
+@inject IDietasApi Dietas
+@inject IPlatosApi Platos
 @inject IAdministracionApi Administracion
 @inject AuthenticationStateProvider Estado
 
@@ -162,17 +164,17 @@
                 dietasAutorizadasIds = [.. detalle.DietasAutorizadas.Select(d => d.DietaId)];
             }
 
-            var dietas = await Catalogo.ListarTodasLasDietasAsync();
+            var dietas = await Dietas.ListarTodasLasDietasAsync();
             _dietasAutorizadas = [.. dietas.Where(d => dietasAutorizadasIds.Contains(d.Id))];
 
-            var alimentos = (await Catalogo.ListarTodosLosAlimentosAsync())
+            var alimentos = (await Alimentos.ListarTodosLosAlimentosAsync())
                 .Select(a => new ItemCatalogo(a.Id, a.Nombre, "Alimento"));
             var platos = new List<ItemCatalogo>();
             Pagina<Plato> paginaDePlatos;
             var numeroDePagina = 0;
             do
             {
-                paginaDePlatos = await Catalogo.ListarPlatosAsync(null, null, null, ++numeroDePagina, TamanoDePagina);
+                paginaDePlatos = await Platos.ListarPlatosAsync(null, null, null, ++numeroDePagina, TamanoDePagina);
                 platos.AddRange(paginaDePlatos.Data.Select(p => new ItemCatalogo(p.Id, p.Nombre, "Plato")));
             }
             while (paginaDePlatos.Data.Count == TamanoDePagina);

@@ -94,6 +94,8 @@ Cada día en que un menú asignado se sirve a un paciente queda registrado como 
 | RF-08 | El sistema registra la inscripción de pacientes en dietas. |
 
 > **RF-07 no requiere estructura nueva.** «Atender la misma dieta» es estar autorizado en ella, de modo que los menús visibles para un nutricionista se obtienen recorriendo `Nutricionista` → `Autoriza` → `Dieta` ← `PerteneceDieta` ← `Menú`. Esa autorización delimita lo que puede consultar o crear; para validar se necesita, además, `Nutricionista.EsJefe = verdadero` (RF-06).
+>
+> Desde el #476, RF-07 se cumple también en la API: los reportes C1 (`menus-automaticos`), C2 (`alimentos-mas-usados`), C4 (`desempeno-menu`) y C5 (`comparacion-dietas`) exigen `AutorizacionPorDieta` después del 404 del recurso, y `GET /api/pacientes/{id}/menus`, `/valoraciones` y `/consumos` filtran al nutricionista a las dietas que atiende (lista vacía si ninguna, nunca 403). Solo se restringe al nutricionista: el Admin sigue viendo todo y el paciente conserva su política (solo lo suyo). `C3` (dictámenes, por revisor) y `C6` (correlación, transversal por diseño) no lo exigen.
 
 **Dietas y menús**
 
@@ -193,7 +195,7 @@ A diferencia de las seis anteriores, estas dos no son reportes que se piden de v
 
 > La disponibilidad se expresa en los tres niveles del nomenclador `NivelCalórico` —bajo, medio y alto—, no en kilocalorías. El modelo relacional no almacena ningún valor energético: los macronutrientes pertenecen a la ficha nutricional (§4.3), cuya estructura es variable y no se presta a agregación. La alternativa de que cada dieta declarase los niveles calóricos que admite, mediante una relación `Dieta`–`NivelCalórico`, se descartó: el enunciado habla de lo que está *disponible* para la dieta, no de un límite que la dieta imponga.
 
-**R2 — Valoraciones más recientes de un paciente.** Las N valoraciones del paciente con mayor `FechaValoración`, con su resultado nutricional y el menú evaluado. Ordenarlas es posible porque la valoración tiene fecha propia; el modelo no depende para ello de la fecha de creación del menú.
+**R2 — Valoraciones más recientes de un paciente.** Las N valoraciones del paciente con mayor `FechaValoración`, con su resultado nutricional y el menú evaluado. El proyecto no fijó un valor de N: la implementación devuelve todo el historial del paciente, ordenado de la más a la menos reciente, y la API no expone hoy ningún parámetro `N`; recortarlo sería un cambio local en el caso de uso. Ordenarlas es posible porque la valoración tiene fecha propia; el modelo no depende para ello de la fecha de creación del menú.
 
 **Trayectoria.** R1 recorre `Dieta → Restringe → Excluye → GrupoNutricional` y `Dieta → CubreDieta` para obtener los grupos prohibidos, `ItemAlimentario → PerteneceGrupo → GrupoNutricional` para descartar los ítems de grupos prohibidos, `ItemAlimentario → NivelCalórico` para clasificar el banco, y `Dieta ← Menú` (final) `→ Incluye → ItemAlimentario → NivelCalórico` para la parte de los menús. R2 recorre `Paciente ← Asignación ← Valoración → ResultadoNutricional`, ordenando por `FechaValoración`. Ninguna de las dos almacena su resultado: ambas son derivadas.
 
@@ -201,8 +203,8 @@ A diferencia de las seis anteriores, estas dos no son reportes que se piden de v
 
 | | Disponibilidad calórica | Valoraciones recientes |
 |---|---|---|
-| Clave | `dieta:{DietaId}:disponibilidad-calorica` | `paciente:{PacienteId}:valoraciones-recientes` |
-| Valor | Conteo de ítems por nivel calórico | Las N valoraciones más recientes, ya ordenadas |
+| Clave | `dieta:{DietaId}:disponibilidad-calorica` | `paciente:{PacienteId}:valoraciones-recientes:v{versión}` (la versión cambia con la forma del dato guardado) |
+| Valor | Conteo de ítems por nivel calórico | El historial de valoraciones del paciente, ya ordenado de la más a la menos reciente (N no está fijado) |
 | Se invalida al | Alta o baja de un ítem del banco, o cambio de su nivel calórico o de su grupo; cambio en la cobertura o en las restricciones de la dieta; cambio en los grupos que excluye una restricción, que alcanza a todas las dietas que la declaran; aprobación de un menú suyo | Registrar una valoración de ese paciente, sea la original o la que genera una revalorización |
 
 El patrón es *cache-aside*: la consulta busca primero en el caché y, si no encuentra la clave, la calcula contra PostgreSQL y la guarda. Las claves llevan además un tiempo de vida como respaldo, de modo que un fallo en la invalidación se corrige solo. Si Redis no está disponible, la consulta se resuelve contra PostgreSQL: se pierde la latencia, no la corrección. La elección de Redis y el reparto de responsabilidades entre los tres motores se justifican en el ADR correspondiente del repositorio.
@@ -243,6 +245,7 @@ Las restricciones se agrupan por su origen: **clave**, **referenciales**, **domi
   - RS-01 es el índice único de RC-01;
   - RS-09 se cumple por estructura;
   - RS-19 es un `CHECK`;
+  - RS-20 es un índice único parcial, solo sobre las revalorizaciones pendientes; el caso de uso la comprueba antes, para responder con su mensaje;
   - RS-02 y RS-08 quedan en la capa de aplicación: RS-08 la comprueba el dominio al crear el menú, y RS-02 corresponde a los casos de uso.
 - **Ficha nutricional (RM):** en MongoDB, el validador `$jsonSchema` de la colección y un índice único (RM-08). En la capa de aplicación, las comprobaciones al guardar y al borrar una ficha, y una tarea programada de conciliación (RM-10).
 - **Consolidación (RX):** RX-01 es una clave foránea compuesta, y RX-02 es la acción `ON DELETE` de cada clave foránea.
@@ -361,7 +364,7 @@ Las restricciones semánticas no acotan los valores que se pueden almacenar, sin
 | RS-01 | No existen ítems duplicados: dos ítems, sean alimentos o platos, no tienen el mismo nombre normalizado (RC-01). |
 | RS-02 | Un nutricionista solo clasifica los ítems que él mismo describió. |
 | RS-03 | Un nutricionista solo genera menús de las dietas en las que está autorizado; para validarlos, el revisor debe tener `Nutricionista.EsJefe = verdadero` al registrar el dictamen y estar autorizado para la dieta. Se comprueban ambas condiciones en la misma operación. El cambio de `EsJefe` queda restringido a la administración mediante permisos de la aplicación o de la base de datos; no lo impone el trigger de validación. |
-| RS-04 | Un paciente solo recibe menús de las dietas en las que está inscrito. |
+| RS-04 | Un paciente solo recibe menús de las dietas en las que está inscrito. Tras darse de baja de una dieta, ya no se registran servicios de los menús de esa dieta, incluso días anteriores con retraso; las asignaciones y los servicios ya registrados se conservan (historial intacto). La comprobación ocurre en la capa de aplicación al registrar el servicio (`RegistrarServicioHandler`, antes de llamar a `Menu.RegistrarServicio`): no se guarda fecha de baja (no hay columna ni migración) y esa consecuencia es aceptada a propósito. El trigger de base `trg_r6_23` solo corre al asignar, por lo que RS-04 no se refuerza allí al registrar servicios. |
 | RS-05 | Un nutricionista no valida un menú que él mismo creó. |
 | RS-06 | La fecha de validación no es anterior a la fecha de creación del menú validado. |
 | RS-07 | La parametrización de un menú (`CantidadTotalAlimentos`, `EsAutomático`, `Distribuye`, `CubreMenú`) no cambia después de creado el menú. |
@@ -377,8 +380,11 @@ Las restricciones semánticas no acotan los valores que se pueden almacenar, sin
 | RS-17 | Solo un rechazo origina un menú de reemplazo: la validación de origen no está aprobada. Un menú final no se reemplaza. |
 | RS-18 | El menú de reemplazo es de la misma dieta que el menú rechazado. |
 | RS-19 | Un menú no es reemplazo de sí mismo. |
+| RS-20 | Una valoración tiene a lo sumo una revalorización pendiente, es decir, sin valoración generada. Una vez atendida, puede pedirse otra. |
 
 > **RS-11 restringe la definición de la dieta, no el contenido de sus menús.** Una dieta que exige un grupo y a la vez lo prohíbe es incoherente: ningún menú podría cumplirla. Por eso solo cuenta `Tipo` *Requerido*; un grupo marcado *Restringido* que además esté excluido por una restricción repite la prohibición sin contradecirla. Que un **menú** incluya ítems de un grupo prohibido por su dieta es una cuestión distinta, y no es una restricción: se trata en §4.5.
+
+> **RS-04, consecuencia conocida y aceptada (issue #477).** Tras darse de baja el paciente de una dieta, ya no se registran servicios de los menús de esa dieta, incluso días anteriores con retraso. Por ejemplo: si se da de baja al paciente un viernes, ya no puede registrarse el servicio de un lunes anterior no registrado. No se guarda fecha de baja, por eso no hay forma de distinguir un servicio atrasado de uno corriente; la aplicación simplemente rechaza cualquier registro posterior a la baja (409, regla RS-04). Las asignaciones y los servicios ya registrados se conservan: se conserva el historial. La comprobación está en la capa de aplicación (`RegistrarServicioHandler`, antes de llamar a `Menu.RegistrarServicio`), no en un trigger de base de datos; el trigger `trg_r6_23` solo corre al asignar.
 
 ---
 
@@ -458,7 +464,7 @@ Ninguna fila de las dos tablas contradice a la otra: protegen claves foráneas d
 | Un alimento puede no formar parte de ningún plato, y un valor de nomenclador puede no estar en uso. |
 | Una dieta puede no declarar ninguna restricción alimentaria. |
 | Un paciente puede no estar inscrito en ninguna dieta y un nutricionista puede no estar autorizado en ninguna. |
-| Los nombres de `Dieta`, `Nutricionista`, `Paciente` y `Sala` no son únicos. Sí lo son el nombre normalizado de los ítems, porque alimentos y platos comparten un mismo espacio de nombres (RC-01, RS-01), y el de cada valor de nomenclador (RD-08). |
+| Los nombres de `Dieta`, `Nutricionista` y `Paciente` no son únicos. El de `Sala` sí lo es desde el #72, pero solo en la capa de aplicación: al crear y al renombrar una sala se rechaza (409) un nombre ya usado, sin distinguir mayúsculas ni espacios en los extremos, y la base no lo respalda con un `UNIQUE`, así que no es una restricción de integridad numerada. Sí lo son el nombre normalizado de los ítems, porque alimentos y platos comparten un mismo espacio de nombres (RC-01, RS-01), y el de cada valor de nomenclador (RD-08). |
 | `Especialidad` no se deriva de `Autoriza`: un nutricionista puede estar autorizado en una dieta ajena a su especialidad. Tampoco determina `EsJefe`, porque especialidad profesional y cargo son datos distintos. |
 | El traslado de un paciente entre salas actualiza la fila del paciente, sin historial. |
 | La composición real de un menú no se contrasta con su parametrización. |

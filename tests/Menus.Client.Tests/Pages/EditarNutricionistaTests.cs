@@ -17,7 +17,7 @@ public sealed class EditarNutricionistaTests : BunitContext
     {
         AddAuthorization().SetAuthorized("admin@centro.test").SetRoles(RolesDeUsuario.Admin);
         Services.AddSingleton<IAdministracionApi>(_api);
-        Services.AddSingleton<ICatalogoApi>(_catalogo);
+        Services.AgregarCatalogo(_catalogo);
     }
 
     [Fact]

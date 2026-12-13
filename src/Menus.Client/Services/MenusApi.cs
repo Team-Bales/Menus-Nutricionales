@@ -21,7 +21,8 @@ public sealed class MenusApi(HttpClient http) : IMenusApi
                 d.TipoPreparacionId,
                 d.Proporcion
             }),
-            solicitud.GruposNutricionalesIds
+            solicitud.GruposNutricionalesIds,
+            solicitud.Estrategia
         };
 
         var ruta = $"api/dietas/{solicitud.DietaId}/menus/generacion-automatica";

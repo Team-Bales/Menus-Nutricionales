@@ -3,7 +3,8 @@
    alimentarias que aplica. Al terminar lleva a su detalle. *@
 @page "/catalogo/dietas/nueva"
 @attribute [Authorize(Roles = RolesDeUsuario.Admin)]
-@inject ICatalogoApi Api
+@inject IDietasApi Dietas
+@inject INomencladoresApi Nomencladores
 @inject NavigationManager Navegacion
 
 <PageTitle>Nueva dieta</PageTitle>
@@ -120,9 +121,9 @@ else if (_cargado)
     {
         try
         {
-            _programas = await Api.ListarProgramasAsync();
-            _grupos = await Api.ListarGruposAsync();
-            _restricciones = await Api.ListarRestriccionesAsync();
+            _programas = await Nomencladores.ListarProgramasAsync();
+            _grupos = await Nomencladores.ListarGruposAsync();
+            _restricciones = await Nomencladores.ListarRestriccionesAsync();
             _cargado = true;
         }
         catch (ApiException ex)
@@ -174,7 +175,7 @@ else if (_cargado)
         _errores = null;
         try
         {
-            var id = await Api.CrearDietaAsync(_formulario);
+            var id = await Dietas.CrearDietaAsync(_formulario);
             Navegacion.NavigateTo($"/catalogo/dietas/{id}");
         }
         catch (ApiException ex)

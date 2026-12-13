@@ -110,4 +110,20 @@ public sealed class DietaRepository : Repository<Dieta, Guid>, IDietaRepository
 
         return await restringidos.Union(excluidosPorRestriccion).ToListAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<string>> ListarNombresQueExigenGrupoConRestriccionAsync(Guid restriccionId, Guid grupoId, CancellationToken cancellationToken = default)
+    {
+        // Busca dietas que:
+        // 1. Declaran la restricción (DietasRestricciones)
+        // 2. Exigen cubrir el grupo con tipo Requerido (DietasGruposNutricionales con Tipo = 'Requerido')
+        // Exactamente el mismo criterio que el trigger trg_r9_04_excluye (RS-11).
+        return await Context.Dietas
+            .AsNoTracking()
+            .Where(d => d.Restricciones.Any(r => r.RestriccionAlimentariaId == restriccionId)
+                     && d.GruposNutricionales.Any(g => g.GrupoNutricionalId == grupoId && g.Tipo == TipoCobertura.Requerido))
+            .OrderBy(d => d.Nombre)
+            .Select(d => d.Nombre)
+            .ToListAsync(cancellationToken);
+    }
 }

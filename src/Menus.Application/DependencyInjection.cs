@@ -54,8 +54,19 @@ public static class DependencyInjection
 
         // Estrategia de generación automática de menús (patrón Strategy, #98; checklist #96). Se registra aparte
         // porque no implementa IHandler<,>: el caso de uso la recibe inyectada, no la crea.
-        services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>();
+        services.AddScoped<EstrategiaGeneracionAleatoria>();
+        services.AddScoped<EstrategiaEquilibradaPorNivelCalorico>();
+        services.AddScoped<IEstrategiasDeGeneracion, EstrategiasDeGeneracion>();
         services.AddScoped<NombresDeValoraciones>();
+
+        // Métricas del inicio por rol (#511): las recibe inyectadas ObtenerResumenDeInicioHandler.
+        services.AddScoped<Inicio.MetricasDeAdmin>();
+        services.AddScoped<Inicio.MetricasDeNutricionista>();
+        services.AddScoped<Inicio.MetricasDePaciente>();
+        // Pendientes del inicio por rol (#512): los recibe inyectados ObtenerPendientesDeInicioHandler.
+        services.AddScoped<Inicio.PendientesDeNutricionista>();
+        services.AddScoped<Inicio.PendientesDeAdmin>();
+        services.AddScoped<Inicio.PendientesDePaciente>();
 
         // Evaluador de compatibilidad usado solo por ConfeccionarMenuManual (#393).
         services.AddScoped<ICompatibilidadEvaluador, EvaluadorDeCompatibilidadMenu>();
@@ -65,7 +76,7 @@ public static class DependencyInjection
 
     /// <summary>
     /// Registra los proveedores de contexto <see cref="IProveedorDeContexto"/> por reflexión desde
-    /// <see cref="Menus.Application"/> (solo este ensamblado). Usa <see cref="ServiceCollectionDescriptorExtensions.TryAddEnumerable"/>
+    /// <see cref="Menus.Application"/> (solo este ensamblado). Usa <see cref="ServiceCollectionDescriptorExtensions.TryAddEnumerable(IServiceCollection, ServiceDescriptor)"/>
     /// con lifetime <see cref="ServiceLifetime.Scoped"/> por tipo, de modo que dos llamadas no duplican registros.
     /// No valida unicidad de <see cref="IProveedorDeContexto.Fuente"/> instanciando proveedores durante el registro.
     /// </summary>

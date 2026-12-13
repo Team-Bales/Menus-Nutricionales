@@ -196,7 +196,7 @@ Las condiciones siguientes se admiten en el modelo y por eso no se restringen. P
 | La composición tiene un solo nivel: un plato se compone de alimentos, no de otros platos. | submodelo #5, §4 |
 | Una dieta puede no declarar ninguna restricción alimentaria: el mínimo del lado de `RestricciónAlimentaria` en `Restringe` es 0. | submodelo #6, §4 |
 | Un paciente puede no estar inscrito en ninguna dieta y un nutricionista puede no estar autorizado en ninguna: ambas relaciones son N:M puras, `(0,*)` en ambos extremos. | submodelo #6, §4 |
-| Los nombres de las entidades no son únicos: el identificador es lo que las distingue; la unicidad de nombre solo se exige en los nomencladores (R6-16). | submodelo #6, §4 |
+| Los nombres de las entidades no son únicos: el identificador es lo que las distingue; la unicidad de nombre solo se exige en los nomencladores (R6-16). La excepción es la sala (#72), cuyo nombre único lo comprueba la aplicación, sin restricción en la base. | submodelo #6, §4 |
 | `Especialidad` no se deriva de `Autoriza` ni al revés: un nutricionista puede estar autorizado en una dieta ajena a su especialidad. | submodelo #6, §4 |
 | `Sala` no depende de `Dieta`: el paciente pertenece a una sala y está inscrito en varias dietas, sin que su sala restrinja las dietas. | submodelo #6, §4 |
 | El traslado de un paciente entre salas no se modela como historial: `Pertenece` es N:1, con FK NOT NULL en `Paciente` (R6-19), y un traslado actualiza la fila del paciente. | submodelo #6, §4 |

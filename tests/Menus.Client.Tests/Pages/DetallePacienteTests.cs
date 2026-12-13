@@ -13,6 +13,12 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas del detalle de paciente del issue #77.</summary>
 public sealed class DetallePacienteTests : BunitContext
 {
+    public DetallePacienteTests()
+    {
+        // MenusDelPaciente (renderizado por DetallePaciente) depende de TimeProvider desde el #473.
+        Services.AddSingleton(TimeProvider.System);
+    }
+
     [Fact]
     public void Muestra_los_datos_las_dietas_y_permite_inscribir()
     {
@@ -139,6 +145,28 @@ public sealed class DetallePacienteTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Este paciente no pertenece a las dietas que atiendes.", cut.Markup));
         Assert.DoesNotContain("Yudivián Almeida", cut.Markup);
+
+        // Tampoco gestiona su consentimiento para la IA, como en la API (#478).
+        Assert.Empty(cut.FindAll("#consentimiento-ia"));
+        Assert.DoesNotContain("Consentimiento para el soporte de IA", cut.Markup);
+    }
+
+    [Fact]
+    public void El_nutricionista_que_atiende_al_paciente_gestiona_su_consentimiento()
+    {
+        // #478: lo atiende porque está autorizado en una de sus dietas; la API le deja registrarlo y revocarlo.
+        ComoNutricionista();
+        var api = new AdministracionApiFalsa();
+        Servicios(api);
+
+        var cut = Render<DetallePaciente>(ps => ps.Add(p => p.Id, AdministracionApiFalsa.PacienteId));
+        cut.WaitForAssertion(() => Assert.Contains("Sin registrar", cut.Markup));
+        EsperarMenus(cut);
+
+        cut.Find("#consentimiento-ia").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Consentimiento para la IA registrado.", cut.Markup));
+        Assert.Equal(1, api.RegistrosDeConsentimiento);
     }
 
     [Fact]
@@ -200,7 +228,7 @@ public sealed class DetallePacienteTests : BunitContext
     {
         ComoAdmin();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Dietas = [] });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { Dietas = [] });
         Services.AddSingleton<IMenusApi>(new MenusApiFalsa());
         Services.AddSingleton<IValoracionesApi>(new ValoracionesApiFalsa());
 
@@ -249,9 +277,11 @@ public sealed class DetallePacienteTests : BunitContext
     private void Servicios(AdministracionApiFalsa api, MenusApiFalsa? menus = null, ValoracionesApiFalsa? valoraciones = null)
     {
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.AddSingleton<IMenusApi>(menus ?? new MenusApiFalsa());
         Services.AddSingleton<IValoracionesApi>(valoraciones ?? new ValoracionesApiFalsa());
+        // MenusDelPaciente (renderizado por DetallePaciente) depende de TimeProvider desde el #473.
+        Services.AddSingleton(TimeProvider.System);
     }
 
     [Fact]

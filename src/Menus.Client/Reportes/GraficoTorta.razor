@@ -74,7 +74,7 @@ else
                 porcion.Etiqueta,
                 $"{Invariante(proporcion * Circunferencia)} {Invariante(Circunferencia)}",
                 Invariante(-acumulado * Circunferencia),
-                Invariante(proporcion * 100) + "%",
+                FormatoEsEs.Decimal(proporcion * 100) + " %",
                 PaletaDeGraficos.Color(i)));
             acumulado += proporcion;
         }

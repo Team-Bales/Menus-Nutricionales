@@ -34,6 +34,30 @@ public sealed class PanelPacienteApiTests
         => new(new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") });
 
     [Fact]
+    public async Task ListarValoracionesAsync_lee_si_cada_una_tiene_una_revalorizacion_pendiente()
+    {
+        // Así responde GET api/pacientes/{id}/valoraciones desde el #497
+        var conPendiente = Guid.NewGuid();
+        var sinPendiente = Guid.NewGuid();
+        var handler = new HandlerFalso(req => Json(req, $$"""
+            [
+              { "id": "{{conPendiente}}", "menuId": "{{Guid.NewGuid()}}", "pacienteId": "{{Guid.NewGuid()}}",
+                "nutricionistaId": "{{Guid.NewGuid()}}", "resultado": { "id": "{{Guid.NewGuid()}}", "nombre": "Buena", "valor": 4 },
+                "fechaValoracion": "2026-12-01T10:00:00Z", "nombreNutricionista": "Ana", "nombrePaciente": "Gabriela",
+                "revalorizacionPendiente": true },
+              { "id": "{{sinPendiente}}", "menuId": "{{Guid.NewGuid()}}", "pacienteId": "{{Guid.NewGuid()}}",
+                "nutricionistaId": "{{Guid.NewGuid()}}", "resultado": { "id": "{{Guid.NewGuid()}}", "nombre": "Normal", "valor": 3 },
+                "fechaValoracion": "2026-11-30T10:00:00Z", "nombreNutricionista": "Ana", "nombrePaciente": "Gabriela",
+                "revalorizacionPendiente": false }
+            ]
+            """));
+
+        var valoraciones = await Crear(handler).ListarValoracionesAsync(Guid.NewGuid());
+
+        Assert.Equal([(conPendiente, true), (sinPendiente, false)], valoraciones.Select(v => (v.Id, v.RevalorizacionPendiente)));
+    }
+
+    [Fact]
     public async Task Una_respuesta_null_se_trata_como_lista_vacia()
     {
         var handler = new HandlerFalso(req => Json(req, "null"));

@@ -37,11 +37,11 @@ public sealed class CantidadTotalAlimentosTests
     [InlineData(51)]
     [InlineData(100)]
     [InlineData(int.MaxValue)]
-    public void Crear_ValorMayorQueElMaximo_LanzaDatoInvalidoException(int valor)
+    public void Crear_ValorMayorQue50_EsValido_PorqueRd10SoloAplicaAGeneracionAutomatica(int valor)
     {
-        var error = Assert.Throws<DatoInvalidoException>(() => CantidadTotalAlimentos.Crear(valor));
+        var cantidad = CantidadTotalAlimentos.Crear(valor);
 
-        Assert.Contains("50", error.Message);
+        Assert.Equal(valor, cantidad.Valor);
     }
 
     [Fact]

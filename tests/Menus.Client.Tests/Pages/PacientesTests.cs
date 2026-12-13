@@ -7,6 +7,8 @@ using Menus.Client.Administracion;
 using Menus.Client.Catalogo;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Inicio;
+using Menus.Client.Tests.Prensa;
 using Menus.Client.Tests.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,12 +17,19 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de la gestión de pacientes del issue #77.</summary>
 public sealed class PacientesTests : BunitContext
 {
+    /// <summary>El inicio muestra las novedades (#513) y la barra superior lleva la campana de pendientes (#512): hacen falta su API y su cola.</summary>
+    public PacientesTests()
+    {
+        Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+        ServiciosDePendientes.Registrar(Services);
+    }
+
     [Fact]
     public void Listado_muestra_nombre_edad_sala_y_cantidad_de_dietas()
     {
         ComoAdmin();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -39,7 +48,7 @@ public sealed class PacientesTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
 
@@ -57,7 +66,7 @@ public sealed class PacientesTests : BunitContext
     {
         ComoAdmin();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
@@ -73,7 +82,7 @@ public sealed class PacientesTests : BunitContext
         var catalogo = new CatalogoApiFalsa();
         catalogo.Dietas.Add(new Dieta(Guid.NewGuid(), "Otra dieta", CatalogoApiFalsa.Programa, 0, 0));
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(catalogo);
+        Services.AgregarCatalogo(catalogo);
 
         var cut = Render<Pacientes>();
 
@@ -92,7 +101,7 @@ public sealed class PacientesTests : BunitContext
         ComoNutricionista();
         var api = new AdministracionApiFalsa { Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, false, []) };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -117,7 +126,7 @@ public sealed class PacientesTests : BunitContext
         var catalogo = new CatalogoApiFalsa();
         catalogo.Dietas.Add(new Dieta(otra, "Otra dieta", CatalogoApiFalsa.Programa, 0, 0));
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(catalogo);
+        Services.AgregarCatalogo(catalogo);
 
         var cut = Render<Pacientes>();
 
@@ -139,7 +148,7 @@ public sealed class PacientesTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa { Pacientes = [] };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -152,7 +161,7 @@ public sealed class PacientesTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa { Error = new(HttpStatusCode.InternalServerError, "No se pudo cargar.") };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -166,7 +175,7 @@ public sealed class PacientesTests : BunitContext
         Services.AddSingleton<IAutenticacionApi>(new AutenticacionApiFalsa());
         Services.AddSingleton<ISesionAutenticada>(new SesionAutenticadaFalsa());
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/pacientes");
 
         var cut = Render<App>();
@@ -181,7 +190,7 @@ public sealed class PacientesTests : BunitContext
         AddAuthorization().SetAuthorized("nutri@centro.test").SetRoles(RolesDeUsuario.Nutricionista);
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -195,7 +204,7 @@ public sealed class PacientesTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
 
@@ -217,7 +226,7 @@ public sealed class PacientesTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa { ErrorAlListarPacientes = new(HttpStatusCode.InternalServerError, "No se pudo listar.") };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -242,7 +251,7 @@ public sealed class PacientesTests : BunitContext
         };
         api.PacientesSinDetalle.Add(otro);
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -260,7 +269,7 @@ public sealed class PacientesTests : BunitContext
         ComoNutricionista();
         var api = new AdministracionApiFalsa();
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
 
@@ -280,7 +289,7 @@ public sealed class PacientesTests : BunitContext
             .ToList();
         var api = new AdministracionApiFalsa { Pacientes = pacientes };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Paciente 1", cut.Markup));
 
@@ -307,7 +316,7 @@ public sealed class PacientesTests : BunitContext
         ComoAdmin();
         var api = new AdministracionApiFalsa { PausaAlListarPacientes = new TaskCompletionSource() };
         Services.AddSingleton<IAdministracionApi>(api);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 
@@ -320,7 +329,7 @@ public sealed class PacientesTests : BunitContext
     {
         ComoAdmin();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var cut = Render<Pacientes>();
         cut.WaitForAssertion(() => Assert.Contains("Yudivián Almeida", cut.Markup));
@@ -333,7 +342,7 @@ public sealed class PacientesTests : BunitContext
     {
         ComoNutricionista();
         Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Pacientes>();
 

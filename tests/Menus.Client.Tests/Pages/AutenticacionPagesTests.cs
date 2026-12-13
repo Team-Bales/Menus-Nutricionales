@@ -5,6 +5,8 @@ using Bunit.TestDoubles;
 using Menus.Client.Layout;
 using Menus.Client.Pages;
 using Menus.Client.Services;
+using Menus.Client.Tests.Inicio;
+using Menus.Client.Tests.Prensa;
 using Menus.Client.Tests.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -17,6 +19,13 @@ namespace Menus.Client.Tests.Pages;
 /// <summary>Pruebas de las pantallas de inicio y cierre de sesión (issue #75).</summary>
 public sealed class AutenticacionPagesTests : BunitContext
 {
+    /// <summary>El inicio muestra las novedades (#513) y la barra superior lleva la campana de pendientes (#512): hacen falta su API y su cola.</summary>
+    public AutenticacionPagesTests()
+    {
+        Services.AddSingleton<IComunicadosApi>(new ComunicadosApiFalsa());
+        ServiciosDePendientes.Registrar(Services);
+    }
+
     [Fact]
     public void Login_con_credenciales_validas_guarda_el_token_y_vuelve_al_inicio()
     {
@@ -239,7 +248,7 @@ public sealed class AutenticacionPagesTests : BunitContext
     {
         AddAuthorization().SetAuthorized("paciente@centro.test").SetRoles(RolesDeUsuario.Paciente);
         Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/nomencladores");
 
         var cut = Render<App>();
@@ -253,7 +262,7 @@ public sealed class AutenticacionPagesTests : BunitContext
     {
         AddAuthorization();
         Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/nomencladores");
 
         Render<App>();
@@ -345,7 +354,7 @@ public sealed class AutenticacionPagesTests : BunitContext
         AddAuthorization();
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoFijo(new ClaimsPrincipal()));
         Servicios(new AutenticacionApiFalsa(), new SesionAutenticadaFalsa());
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/perfil");
 
         Render<App>();
@@ -407,7 +416,7 @@ public sealed class AutenticacionPagesTests : BunitContext
         var proveedor = new ProveedorDeEstadoDeAutenticacion(almacen);
         Services.AddSingleton<AuthenticationStateProvider>(proveedor);
         Servicios(new AutenticacionApiFalsa { Perfil = new PerfilUsuario("admin@centro.test", RolesDeUsuario.Admin, null) }, proveedor);
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
         return proveedor;
     }
 

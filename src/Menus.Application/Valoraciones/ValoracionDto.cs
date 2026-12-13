@@ -24,6 +24,11 @@ public sealed record ResultadoNutricionalDto(Guid Id, string Nombre, int Valor)
 /// <param name="FechaValoracion">Fecha y hora en que se emitió, en UTC.</param>
 /// <param name="NombreNutricionista">Nombre del nutricionista que la emitió (#391).</param>
 /// <param name="NombrePaciente">Nombre del paciente valorado (#391).</param>
+/// <param name="RevalorizacionPendiente">
+/// Si la valoración tiene una revalorización pendiente (#497). Solo lo calcula el listado por paciente
+/// (<c>GET api/pacientes/{id}/valoraciones</c>), que es el que usa el panel del paciente; las demás rutas no lo
+/// calculan y lo dejan en <see langword="null"/>.
+/// </param>
 public sealed record ValoracionDto(
     Guid Id,
     Guid MenuId,
@@ -32,7 +37,8 @@ public sealed record ValoracionDto(
     ResultadoNutricionalDto Resultado,
     DateTime FechaValoracion,
     string NombreNutricionista,
-    string NombrePaciente)
+    string NombrePaciente,
+    bool? RevalorizacionPendiente = null)
 {
     /// <summary>Copia los datos de la entidad; el resultado lo busca en el catálogo (en memoria, sin consultar la base).</summary>
     /// <param name="valoracion">Valoración del dominio.</param>

@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
 using Menus.Application.Comun;
+using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
+using Menus.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -85,9 +87,13 @@ public sealed partial class ManejadorDeExcepciones(
     /// <summary>
     /// Los errores de la base: unicidad y FK son conflictos con lo que ya hay (409), un <c>CHECK</c> es un dato
     /// inválido (422), y un trigger es una regla violada (409) cuyo código va al principio del mensaje («RS-03: …»).
+    /// El índice de una sola revalorización pendiente por valoración (RS-20, #497) da el mensaje de su regla: es la
+    /// misma que comprueba el caso de uso, y aquí solo llegan las solicitudes simultáneas.
     /// </summary>
     private static ProblemDetails TraducirPostgres(PostgresException e) => e.SqlState switch
     {
+        PostgresErrorCodes.UniqueViolation when e.ConstraintName == RevalorizacionRepository.IndicePendienteUnica
+            => Problema(StatusCodes.Status409Conflict, Revalorizacion.MensajePendienteDuplicada, Revalorizacion.ReglaPendienteUnica),
         PostgresErrorCodes.UniqueViolation => Problema(StatusCodes.Status409Conflict, "Ya existe un registro con esos datos."),
         PostgresErrorCodes.ForeignKeyViolation => Problema(StatusCodes.Status409Conflict,
             "La operación hace referencia a un registro que no existe, o el registro está en uso."),

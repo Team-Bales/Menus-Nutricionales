@@ -51,6 +51,9 @@ public interface IAdministracionApi
     /// <summary>Designa al nutricionista jefe de nutrición (<c>POST api/nutricionistas/{id}/rol-jefe</c>).</summary>
     Task AsignarRolJefeAsync(Guid nutricionistaId, CancellationToken ct = default);
 
+    /// <summary>Retira al nutricionista la jefatura (<c>DELETE api/nutricionistas/{id}/rol-jefe</c>).</summary>
+    Task RetirarRolJefeAsync(Guid nutricionistaId, CancellationToken ct = default);
+
     /// <summary>Todas las salas (<c>GET api/salas</c>).</summary>
     Task<IReadOnlyList<Sala>> ListarSalasAsync(CancellationToken ct = default);
 

@@ -4,6 +4,7 @@ using Menus.Application.GestionDeMenus.ListarMenusDePaciente;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
 using Menus.Application.Tests.Catalogo.Nomencladores;
+using Menus.Domain;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
@@ -67,8 +68,13 @@ public sealed class AsignacionDeMenusTests
     private AsignarMenuHandler Asignar(Guid? actor = null)
         => new(_banco.MenusRepo, _banco.PacientesRepo, _nutricionistas, _banco.UnidadDeTrabajo, new ActorFalso(actor ?? _creadora.Id));
 
-    private ListarMenusDePacienteHandler Listar()
-        => new(_banco.MenusRepo, _banco.PacientesRepo, _nutricionistas, _nomencladores.GruposRepo, _items.ItemsRepo);
+    private ListarMenusDePacienteHandler Listar(string rol = RolesUsuario.Admin, Guid? entidadId = null) => new(
+        _banco.MenusRepo,
+        _banco.PacientesRepo,
+        _nutricionistas,
+        _nomencladores.GruposRepo,
+        _items.ItemsRepo,
+        new IdentidadFalsa(rol, entidadId ?? Guid.NewGuid()));
 
     // ---- Asignar ----
 
@@ -134,7 +140,7 @@ public sealed class AsignacionDeMenusTests
     }
 
     [Fact]
-    public async Task Asignar_sin_estar_autorizado_para_la_dieta_lanza_regla_de_negocio()
+    public async Task Asignar_sin_estar_autorizado_para_la_dieta_lanza_RS03()
     {
         var menu = NuevoMenu();
         var deOtraDieta = _nutricionistas.Agregar("Carla", esJefe: false, Guid.NewGuid());
@@ -143,16 +149,19 @@ public sealed class AsignacionDeMenusTests
             () => Asignar(deOtraDieta.Id).HandleAsync(new AsignarMenuCommand(menu.Id, _paciente.Id), CancellationToken.None));
 
         Assert.Contains("no está autorizado para la dieta del menú", error.Message);
+        Assert.Equal("RS-03", error.Regla);
         Assert.Empty(menu.Asignaciones);
     }
 
     [Fact]
-    public async Task Asignar_con_un_actor_que_no_es_nutricionista_lanza_regla_de_negocio()
+    public async Task Asignar_con_un_actor_que_no_es_nutricionista_lanza_RS03()
     {
         var menu = NuevoMenu();
 
-        await Assert.ThrowsAsync<ReglaDeNegocioException>(
+        var error = await Assert.ThrowsAsync<ReglaDeNegocioException>(
             () => Asignar(Guid.NewGuid()).HandleAsync(new AsignarMenuCommand(menu.Id, _paciente.Id), CancellationToken.None));
+
+        Assert.Equal("RS-03", error.Regla);
     }
 
     [Fact]

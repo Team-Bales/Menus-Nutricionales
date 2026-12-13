@@ -19,7 +19,7 @@ public sealed class DetalleAlimentoPermisosTests : BunitContext
     [Fact]
     public async Task Paciente_sin_rol_personal_no_ve_detalle_de_alimento()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         // Render directo: bUnit no aplica [Authorize] al componente, por lo que el
         // markup sí se renderiza. En su lugar se comprueba la política de autorización

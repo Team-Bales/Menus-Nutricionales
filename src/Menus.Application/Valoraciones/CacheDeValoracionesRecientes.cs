@@ -15,8 +15,9 @@ internal static class CacheDeValoracionesRecientes
     /// <summary>Clave de caché de las valoraciones más recientes de un paciente.</summary>
     /// <remarks>
     /// Lleva versión: el #391 añadió los nombres al DTO, y una entrada guardada con la forma anterior se leería con
-    /// los nombres vacíos. Cambiar la versión hace que esas entradas se ignoren hasta que caduquen.
+    /// los nombres vacíos. Cambiar la versión hace que esas entradas se ignoren hasta que caduquen. La v3 es del #497,
+    /// que añadió si cada valoración tiene una revalorización pendiente: con la v2 llegaría vacío.
     /// </remarks>
     /// <param name="pacienteId">Identificador del paciente.</param>
-    public static string Clave(Guid pacienteId) => $"paciente:{pacienteId}:valoraciones-recientes:v2";
+    public static string Clave(Guid pacienteId) => $"paciente:{pacienteId}:valoraciones-recientes:v3";
 }

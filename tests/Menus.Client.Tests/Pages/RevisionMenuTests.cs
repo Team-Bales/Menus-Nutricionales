@@ -53,16 +53,109 @@ public sealed class RevisionMenuTests : BunitContext
     }
 
     [Fact]
-    public void Un_nutricionista_sin_jefatura_ve_acceso_denegado()
+    public void Un_no_jefe_ve_el_dictamen_de_un_menu_final()
+    {
+        var api = new MenusApiFalsa();
+        api.Detalle = api.Detalle with
+        {
+            Estado = "Final",
+            Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), new DateTime(2026, 11, 20, 15, 0, 0, DateTimeKind.Utc), true, "Correcto."),
+        };
+        Servicios(esJefe: false, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.Contains("Aprobado", cut.Markup);
+        Assert.Contains("Marta Ruiz", cut.Markup);
+        Assert.Contains("20/11/2026", cut.Markup);
+        Assert.Contains("Correcto.", cut.Markup);
+        Assert.DoesNotContain("Aprobar menú", cut.Markup);
+        Assert.DoesNotContain("Rechazar menú", cut.Markup);
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Un_no_jefe_ve_el_dictamen_de_un_menu_rechazado()
+    {
+        var api = new MenusApiFalsa();
+        api.Detalle = api.Detalle with
+        {
+            Estado = "Rechazado",
+            Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), new DateTime(2026, 11, 20, 15, 0, 0, DateTimeKind.Utc), false, "Falta sal."),
+        };
+        Servicios(esJefe: false, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.Contains("Rechazado", cut.Markup);
+        Assert.Contains("Marta Ruiz", cut.Markup);
+        Assert.Contains("20/11/2026", cut.Markup);
+        Assert.Contains("Falta sal.", cut.Markup);
+        Assert.DoesNotContain("Aprobar menú", cut.Markup);
+        Assert.DoesNotContain("Rechazar menú", cut.Markup);
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Un_no_jefe_nunca_ve_acciones_de_dictamen_y_no_valida()
     {
         var api = new MenusApiFalsa();
         Servicios(esJefe: false, api);
 
         var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
 
-        Assert.Contains("Sin permisos", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
         Assert.DoesNotContain("Aprobar menú", cut.Markup);
-        Assert.Empty(api.DetallesPedidos);
+        Assert.DoesNotContain("Rechazar menú", cut.Markup);
+        Assert.Empty(cut.FindAll("#observaciones"));
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Un_no_jefe_ve_confeccionar_y_registrar_reemplazo_de_rechazado()
+    {
+        var api = ConOtroPendiente();
+        api.Detalle = api.Detalle with { Estado = "Rechazado", Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), DateTime.UtcNow, false, null) };
+        Servicios(esJefe: false, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Confeccionar reemplazo", cut.Markup));
+        cut.WaitForElement("#reemplazo");
+        var opciones = cut.FindAll("#reemplazo option").Select(o => o.GetAttribute("value")).ToList();
+        Assert.Contains(OtroPendiente.ToString(), opciones);
+        Assert.DoesNotContain("Aprobar menú", cut.Markup);
+        Assert.DoesNotContain("Rechazar menú", cut.Markup);
+        Assert.Equal(0, api.Dictamenes);
+
+        cut.Find("#reemplazo").Change(OtroPendiente.ToString());
+        Boton(cut, "Registrar reemplazo").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal((OtroPendiente, MenuEnRevision), api.UltimoReemplazo);
+            Assert.Contains("Reemplazo registrado.", cut.Markup);
+        });
+    }
+
+    [Fact]
+    public void Un_no_jefe_ve_rechazado_ya_reemplazado_sin_acciones()
+    {
+        var api = ConOtroPendiente();
+        api.Detalle = api.Detalle with { Estado = "Rechazado", Dictamen = new(new(Guid.NewGuid(), "Marta Ruiz"), DateTime.UtcNow, false, null) };
+        api.Menus = [.. api.Menus.Select(m => m.Id == OtroPendiente ? m with { ReemplazaA = MenuEnRevision } : m)];
+        Servicios(esJefe: false, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Reemplazado por el menú", cut.Markup));
+        Assert.Contains("badge-danger", cut.Markup);
+        Assert.Empty(cut.FindAll("#reemplazo"));
+        Assert.DoesNotContain("Aprobar menú", cut.Markup);
+        Assert.DoesNotContain("Rechazar menú", cut.Markup);
+        Assert.Equal(0, api.Dictamenes);
     }
 
     [Fact]
@@ -83,6 +176,53 @@ public sealed class RevisionMenuTests : BunitContext
         Assert.Contains("Ana Pérez", cut.Markup);
         Assert.Equal("Observación escrita.", cut.Find("#observaciones").GetAttribute("value"));
         Assert.NotNull(Boton(cut, "Aprobar menú"));
+    }
+
+    [Fact]
+    public void Un_jefe_retirado_despues_de_iniciar_sesion_no_ve_la_accion_de_dictaminar()
+    {
+        // El token aún dice que es jefe (se fijó al iniciar sesión), pero la base ya no.
+        var api = new MenusApiFalsa();
+        Servicios(esJefe: true, api, jefeEnApi: false);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        Assert.Empty(cut.FindAll("#observaciones"));
+        Assert.Empty(cut.FindAll("button.btn-primary"));
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Si_no_se_puede_confirmar_la_jefatura_no_se_ofrece_dictaminar()
+    {
+        var api = new MenusApiFalsa();
+        Servicios(esJefe: true, api, errorAlConsultarNutricionista: new ApiException(HttpStatusCode.InternalServerError, "Error."));
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("No se pudo confirmar su jefatura", cut.Find(".alert-warning").TextContent));
+        Assert.Empty(cut.FindAll("#observaciones"));
+        Assert.Empty(cut.FindAll("button.btn-primary"));
+        Assert.Equal(0, api.Dictamenes);
+    }
+
+    [Fact]
+    public void Un_RS03_al_dictaminar_muestra_el_motivo_que_envia_la_API()
+    {
+        var api = new MenusApiFalsa
+        {
+            ErrorAlValidar = new ApiException(HttpStatusCode.Conflict, "Solo un jefe de nutrición dictamina un menú."),
+        };
+        Servicios(esJefe: true, api);
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+        cut.WaitForAssertion(() => Assert.Contains("Ana Pérez", cut.Markup));
+
+        Boton(cut, "Aprobar menú").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            "Solo un jefe de nutrición dictamina un menú.", cut.Find("[role=alert]").TextContent.Trim()));
     }
 
     [Fact]
@@ -288,6 +428,22 @@ public sealed class RevisionMenuTests : BunitContext
     }
 
     [Fact]
+    public void Las_proporciones_usan_formato_es_ES_con_espacio_antes_del_porcentaje()
+    {
+        // Proporcion = 1m (100%) en el fake. En en-US renderizaría "100%"; en es-ES "100 %".
+        var api = new MenusApiFalsa();
+        Servicios(esJefe: true, api);
+
+        var cut = Render<RevisionMenu>(ps => ps.Add(p => p.Id, MenuEnRevision));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("100 %", cut.Markup); // es-ES con espacio
+            Assert.DoesNotContain("100%", cut.Markup); // en-US sin espacio
+        });
+    }
+
+    [Fact]
     public void Busca_el_reemplazo_en_todas_las_paginas_de_la_dieta()
     {
         var api = new MenusApiFalsa { PaginarComoLaApi = true };
@@ -330,9 +486,17 @@ public sealed class RevisionMenuTests : BunitContext
         return api;
     }
 
-    private void Servicios(bool esJefe, IMenusApi api)
+    /// <summary>
+    /// Registra la sesión y la API. El claim <c>esJefeNutricion</c> es lo que dice el token al iniciar sesión; <paramref name="jefeEnApi"/>
+    /// es lo que dice la base ahora (#558). Por defecto coinciden.
+    /// </summary>
+    private void Servicios(bool esJefe, IMenusApi api, bool? jefeEnApi = null, ApiException? errorAlConsultarNutricionista = null)
     {
-        var claims = new List<Claim> { new(ClaimTypes.Role, RolesDeUsuario.Nutricionista) };
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.Role, RolesDeUsuario.Nutricionista),
+            new(ClaimsDeSesion.EntidadId, AdministracionApiFalsa.NutricionistaId.ToString()),
+        };
         if (esJefe)
         {
             claims.Add(new Claim(RolesDeUsuario.JefeNutricion, bool.TrueString));
@@ -341,6 +505,11 @@ public sealed class RevisionMenuTests : BunitContext
         var usuario = new ClaimsPrincipal(new ClaimsIdentity(claims, "prueba"));
         Services.AddSingleton<AuthenticationStateProvider>(new EstadoDeAutenticacionFalso(usuario));
         Services.AddSingleton(api);
+        Services.AddSingleton<IAdministracionApi>(new AdministracionApiFalsa
+        {
+            Detalle = new(AdministracionApiFalsa.NutricionistaId, "Ana Pérez", CatalogoApiFalsa.Especialidad, jefeEnApi ?? esJefe, [new(CatalogoApiFalsa.DietaId)]),
+            Error = errorAlConsultarNutricionista,
+        });
     }
 
     private static AngleSharp.Dom.IElement Boton(IRenderedComponent<RevisionMenu> cut, string texto)

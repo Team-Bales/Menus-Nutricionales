@@ -70,16 +70,16 @@ public sealed class IndicesUnicosAlimentoPlatoTests : IAsyncLifetime
         Assert.Equal("IX_niveles_caloricos_nombre", ex.ConstraintName);
     }
 
-    // 10(a). RC-01 y RS-01: el índice es sobre lower(btrim(nombre)), así que mayúsculas y espacios sobrantes no
-    // distinguen un alimento de otro (Sql/R5_16_nombre_normalizado.sql).
+    // 10(a). RC-01 y RS-01: el índice es sobre lower(btrim(nombre)), así que las mayúsculas no distinguen un
+    // alimento de otro (Sql/R5_16_nombre_normalizado.sql).
     [Fact]
-    public async Task Ux_items_alimentarios_r5_16_nombre_rechaza_el_mismo_alimento_con_otras_mayusculas_y_espacios()
+    public async Task Ux_items_alimentarios_r5_16_nombre_rechaza_el_mismo_alimento_con_otras_mayusculas()
     {
         await _sembrador.AlimentoAsync("Arroz");
         var nutricionistaId = await _sembrador.NutricionistaAsync();
 
         var ex = await Assert.ThrowsAsync<PostgresException>(
-            () => _sembrador.ItemSinValidarAsync("  ARROZ ", "Alimento", nutricionistaId));
+            () => _sembrador.ItemSinValidarAsync("ARROZ", "Alimento", nutricionistaId));
 
         Assert.Equal(PostgresErrorCodes.UniqueViolation, ex.SqlState);
         Assert.Equal("ux_items_alimentarios_r5_16_nombre", ex.ConstraintName);

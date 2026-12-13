@@ -6,6 +6,7 @@ using Menus.Application.Nutricionistas.AsignarRolJefe;
 using Menus.Application.Nutricionistas.AutorizarDieta;
 using Menus.Application.Nutricionistas.ListarNutricionistas;
 using Menus.Application.Nutricionistas.ObtenerNutricionista;
+using Menus.Application.Nutricionistas.RetirarRolJefe;
 using Menus.Application.Nutricionistas.RevocarDieta;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -125,6 +126,23 @@ public sealed class NutricionistasController(IDespachador despachador) : Control
     public async Task<IActionResult> AsignarRolJefe(Guid id, CancellationToken ct)
     {
         await despachador.EnviarAsync(new AsignarRolJefeCommand(id), ct);
+        return NoContent();
+    }
+
+    /// <summary>Retira al nutricionista la jefatura de nutrición.</summary>
+    /// <response code="204">Jefatura retirada (o ya no la tenía).</response>
+    /// <response code="401">No autenticado.</response>
+    /// <response code="403">No es administrador.</response>
+    /// <response code="404">No existe.</response>
+    [HttpDelete("{id:guid}/rol-jefe")]
+    [Authorize(Policy = Politicas.SoloAdmin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RetirarRolJefe(Guid id, CancellationToken ct)
+    {
+        await despachador.EnviarAsync(new RetirarRolJefeCommand(id), ct);
         return NoContent();
     }
 }

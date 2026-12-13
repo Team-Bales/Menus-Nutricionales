@@ -73,7 +73,7 @@ else
 
     private static string Invariante(double valor) => valor.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private string Formatear(double valor) => Invariante(valor) + Sufijo;
+    private string Formatear(double valor) => FormatoEsEs.Decimal(valor) + Sufijo;
 
     private static string Recortar(string texto)
         => texto.Length <= 26 ? texto : string.Concat(texto.AsSpan(0, 25), "…");

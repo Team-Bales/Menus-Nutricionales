@@ -31,6 +31,9 @@ internal sealed class MenusApiFalsa : IMenusApi
     /// <summary>Si es verdadero, el listado por dieta devuelve solo la página pedida, como la API.</summary>
     public bool PaginarComoLaApi { get; set; }
 
+    /// <summary>Si se asigna, el listado espera a que se complete: sirve para comprobar que la tabla no desaparece (#519).</summary>
+    public TaskCompletionSource? PausaAlListar { get; set; }
+
     /// <summary>Errores que lanzan las operaciones: una <see cref="ApiException"/> o un fallo de conexión.</summary>
     public Exception? ErrorAlGenerar { get; set; }
     public Exception? ErrorAlListar { get; set; }
@@ -164,13 +167,18 @@ internal sealed class MenusApiFalsa : IMenusApi
         return new ConfeccionMenuManualResultado(MenuId, AdvertenciasConfeccion);
     }
 
-    public Task<Pagina<MenuResumen>> ListarPorDietaAsync(Guid dietaId, int page, int size, CancellationToken ct = default)
+    public async Task<Pagina<MenuResumen>> ListarPorDietaAsync(Guid dietaId, int page, int size, CancellationToken ct = default)
     {
         UltimaConsulta = (dietaId, page, size);
         DietasConsultadas.Add(dietaId);
+        if (PausaAlListar is not null)
+        {
+            await PausaAlListar.Task;
+        }
+
         var total = Total ?? Menus.Count;
         IReadOnlyList<MenuResumen> datos = PaginarComoLaApi ? [.. Menus.Skip((page - 1) * size).Take(size)] : [.. Menus];
-        return Resultado(ErrorAlListar, new Pagina<MenuResumen>(datos, total, page, size));
+        return await Resultado(ErrorAlListar, new Pagina<MenuResumen>(datos, total, page, size));
     }
 
     /// <summary>Si no es nulo, el detalle no responde hasta que se complete: deja ver el estado de carga.</summary>

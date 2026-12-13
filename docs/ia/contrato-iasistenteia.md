@@ -187,8 +187,9 @@ clínica, en el soporte de IA.
 - La decisión la toma el `TransformadorDePaciente` (§4), con el mismo código para todos los proveedores.
 - **Implementado en #334:** `Paciente` tiene `ConsentimientoIA` (por defecto `false`), `FechaConsentimientoIA` y
   `RegistradoPorUsuarioId`; un paciente sin fecha cuenta como `NoRegistrado` (equivale a «sin consentimiento»). Se
-  registra y se revoca con `POST`/`DELETE /api/pacientes/{id}/consentimiento-ia` (política `NutricionistaOAdmin`), y
-  se gestiona desde el detalle del paciente en la UI. `ExplicadorIA` arma el `PacienteSnapshot` con el estado real.
+  registra y se revoca con `POST`/`DELETE /api/pacientes/{id}/consentimiento-ia` (política `NutricionistaOAdmin`; el
+  nutricionista, solo si atiende al paciente, es decir, si está autorizado en alguna de sus dietas, #478), y se
+  gestiona desde el detalle del paciente en la UI. `ExplicadorIA` arma el `PacienteSnapshot` con el estado real.
 - Además, el prompt nunca se registra (§3). Con **Ollama local** no sale del servidor.
 
 ### 5.3 Transformador de paciente (`TransformadorDePaciente`)
@@ -232,8 +233,17 @@ Fechas se expresan respecto a `FechaReferencia` como «hoy», «hace N días» o
 
 Después de construir el texto y antes de enviarlo, un auditor determinista comprueba que **no contiene**:
 - ningún `Guid`;
-- el **nombre real, la sala y la edad exacta del paciente del caso** (el servidor conoce esos valores y busca la
-  cadena literal; es la comprobación más fuerte porque usa los datos reales);
+- el **nombre completo del paciente del caso en todo el prompt** (sistema, bloques y pregunta). La comparación no
+  distingue mayúsculas ni tildes, pero **la eñe conserva su identidad**: «Peña» no equivale a «pena»;
+- el **nombre o los apellidos sueltos del paciente, solo en la pregunta libre del nutricionista**. Se separan las
+  partes por espacios, guiones y apóstrofos; se ignoran las partículas «de», «la», «del», «los», «las», «y», «von»,
+  «van», «der» y «den», y cada parte restante debe aparecer como palabra completa, no como subcadena. Esta detección
+  **no se aplica a los bloques de datos del sistema** (ítems, dietas, etc.), porque sus nombres clínicos pueden
+  coincidir legítimamente con una parte de un nombre («Arroz blanco» con una paciente «Ana Blanco»). La excepción no
+  reduce la protección del nombre completo, que sigue prohibido en todo el prompt;
+- la **sala del paciente en todo el prompt**, sin distinguir mayúsculas ni tildes y como palabra completa. Los
+  límites admiten separadores no alfanuméricos dentro o al final de su nombre, como paréntesis, corchetes o guiones;
+- la **edad exacta solo en forma «N años»**, para no confundir el número suelto con cifras legítimas de los bloques;
 - ninguna cadena con forma de clave o token (`sk-…`, cabeceras `Authorization`).
 
 Si encuentra algo, **aborta la llamada** con `AsistenteIANoDisponibleException` y deja una advertencia: no envía.
@@ -382,7 +392,7 @@ defecto, los de §4; qué tareas tienen camino determinista, §7. El JSON usa la
 
 ### 11.1 `POST /api/ia/consultas`: el nutricionista pide una tarea de IA
 
-- **Autorización:** `Politicas.SoloNutricionista`. Un paciente o el Admin reciben 403; sin token, 401.
+- **Autorización:** `Politicas.SoloNutricionista`. Un paciente o el Admin reciben 403; sin token, 401. Además, un nutricionista solo consulta casos de las dietas en las que está autorizado (RF-07): si no lo está en la dieta del menú de la valoración, 403.
 - **Cuerpo:**
 
 ```json
@@ -420,8 +430,8 @@ defecto, los de §4; qué tareas tienen camino determinista, §7. El JSON usa la
 | Código | Cuándo |
 |---|---|
 | 401 | Sin token |
-| 403 | El rol no es nutricionista |
-| 404 | La valoración no existe |
+| 403 | El rol no es nutricionista, o el nutricionista no está autorizado en la dieta del menú de la valoración (RF-07) |
+| 404 | La valoración no existe, o no existe su menú (el 404 va antes que el 403 de RF-07) |
 | 422 | Entrada inválida (tarea, bloque, pregunta) |
 | 503 | `SugerirAcciones` o `GuionParaPaciente` con la IA apagada, caída o descartada (§7: no hay determinista). El `detail` es un mensaje claro para mostrar al nutricionista, p. ej. «La IA no está disponible ahora». `ExplicarAnalisis` **no** da 503: cae al determinista y responde 200 con `generadoPorIA: false` |
 

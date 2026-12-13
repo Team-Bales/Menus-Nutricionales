@@ -1,0 +1,37 @@
+@* Campana de la barra superior con los pendientes sin ver (#512). La ven todos los roles. Lleva al inicio, donde está la lista, y se anuncia con su texto para los lectores de pantalla. *@
+@implements IDisposable
+@inject ColaDePendientes Cola
+@inject AuthenticationStateProvider Estado
+
+<a class="icon-button topbar-pendientes no-print" href="/" aria-label="@Etiqueta">
+    <Icon Name="bell" />
+    @if (Cola.NoVistos > 0)
+    {
+        <span class="topbar-badge" aria-hidden="true">@Cola.NoVistos</span>
+    }
+</a>
+
+@code {
+    // Sin haber podido consultar no se dice que no haya pendientes.
+    private string Etiqueta => (Cola.Cargada, Cola.Error, Cola.NoVistos) switch
+    {
+        (false, _, _) => "Cargando pendientes",
+        (_, not null, _) => "No se pudieron cargar los pendientes",
+        (_, _, 0) => "Sin pendientes por ver",
+        (_, _, 1) => "1 pendiente sin ver",
+        var (_, _, n) => $"{n} pendientes sin ver",
+    };
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var usuario = (await Estado.GetAuthenticationStateAsync()).User;
+        Cola.Cambio += AlCambiar;
+        await Cola.CargarAsync(usuario.FindFirst("sub")?.Value ?? string.Empty);
+    }
+
+    private void AlCambiar() => _ = InvokeAsync(StateHasChanged);
+
+    /// <inheritdoc />
+    public void Dispose() => Cola.Cambio -= AlCambiar;
+}

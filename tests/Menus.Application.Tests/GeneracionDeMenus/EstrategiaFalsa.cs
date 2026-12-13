@@ -24,3 +24,15 @@ internal sealed class EstrategiaFalsa : IEstrategiaGeneracionMenu
         return Resultado;
     }
 }
+
+/// <summary>Selector de estrategias falso (#540): devuelve siempre la estrategia dada y registra cuál le pidieron.</summary>
+internal sealed class SelectorDeEstrategiasFalso(IEstrategiaGeneracionMenu devuelta) : IEstrategiasDeGeneracion
+{
+    public EstrategiaDeGeneracion? Pedida { get; private set; }
+
+    public IEstrategiaGeneracionMenu Obtener(EstrategiaDeGeneracion estrategia)
+    {
+        Pedida = estrategia;
+        return devuelta;
+    }
+}

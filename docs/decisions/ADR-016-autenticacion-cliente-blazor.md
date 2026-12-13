@@ -21,6 +21,8 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
    - si ya está en el login, cierra la sesión pero no vuelve a navegar: con varias peticiones en paralelo, la primera ya llevó allí con el `returnUrl`, y las siguientes lo pisarían;
    - resuelve `ISesionAutenticada` y `NavigationManager` en el momento de usarlos, no en el constructor, para no crear una dependencia circular `HttpClient` → handler → proveedor de estado.
 
+   > **Enmendada por el [ADR-019](ADR-019-despachador-como-mediador.md) (propuesto).** `AutorizacionHandler` recibe ahora esas dependencias en el constructor.
+
    **La caducidad también se detecta sin llamar a la API (#483).** Algunas pantallas leen la sesión (`GetAuthenticationStateAsync`) antes de su primera llamada, por ejemplo para sacar el paciente o el nutricionista del token. El enrutador solo cambia el usuario que tiene guardado cuando alguien publica un estado nuevo. Por eso:
    - el proveedor de estado, si encuentra el token **caducado o mal formado**, cierra la sesión **por caducidad**: lo borra, publica el estado anónimo y recuerda el aviso. El handler cierra igual, por caducidad, tanto ante un token caducado como ante un 401 con token;
    - `App.razor` lee la sesión antes de cada navegación (`Router.OnNavigateAsync`). Si caducó, va al login sin llegar a mostrar la página pedida, aunque esta no lea la sesión ni llame a la API;
@@ -30,10 +32,25 @@ El #74 protegió la API con JWT y políticas por rol (`SoloAdmin`, `SoloNutricio
 
    | Pantalla | Rol en el cliente | Política de la API que refleja |
    |---|---|---|
-   | Alimentos, platos y dietas (listado y detalle) | `Admin` o `Nutricionista` | Lectura: cualquier usuario autenticado |
-   | Botones para crear, editar o borrar alimentos y platos, y formularios | `Nutricionista` | `SoloNutricionista` |
-   | Botones para editar grupos y restricciones de una dieta | `Admin` | `SoloAdmin` |
+   | `/login` y `/not-found` | Sin sesión (sin atributo) | `[AllowAnonymous]` solo en el login |
+   | `/` (inicio), `/perfil` y `/valoraciones/{id}/explicacion` | Cualquier usuario autenticado | Autenticado (la explicación, solo para el paciente valorado y el personal: lo comprueba el caso de uso) |
+   | Alimentos, platos y dietas (listado y detalle, en `/catalogo/...`) | `Admin` o `Nutricionista` | Lectura: cualquier usuario autenticado |
+   | `/catalogo/alimentos/nuevo` y `/catalogo/platos/nuevo`; botones para crear, editar o borrar alimentos y platos, y formularios | `Nutricionista` | `SoloNutricionista` |
+   | `/catalogo/dietas/nueva`; botones para editar grupos y restricciones de una dieta | `Admin` | `SoloAdmin` |
    | `/admin/nomencladores` | `Admin` | `SoloAdmin` |
+   | `/admin/nutricionistas` (listado, alta, detalle y edición) | `Admin` | `SoloAdmin` |
+   | `/admin/pacientes` y `/admin/pacientes/{id}` | `Admin` o `Nutricionista` | `NutricionistaOAdmin` (listado) y `PacientePropioOPersonal` (detalle) |
+   | `/admin/pacientes/nuevo` y `/admin/pacientes/{id}/editar` | `Admin` | `SoloAdmin` |
+   | `/admin/salas` | `Admin` | `SoloAdmin` (la lectura de salas es `NutricionistaOAdmin`, pero la pantalla es de gestión) |
+   | `/menus` y `/menus/{id}/revision` | `Nutricionista` | `SoloNutricionista` (generar, confeccionar, validar y asignar) |
+   | `/revalorizaciones` | `Nutricionista` | `SoloNutricionista` |
+   | `/asistente-ia` | `Nutricionista` | `SoloNutricionista` |
+   | `/reportes` y `/reportes/...` | `Admin` o `Nutricionista` | `NutricionistaOAdmin` |
+   | `/mi-atencion` y `/mi-perfil` | `Paciente` | `PacientePropioOPersonal` (lo suyo) y `SoloPaciente` (solicitar revalorizaciones) |
+
+   La tabla recoge todas las rutas con `@page` del cliente. Se verificó contra las **39 rutas `@page`** de
+   `src/Menus.Client/Pages/*.razor` en `main` (2026-12-08), como exige el criterio de la issue #475 («La tabla de
+   pantallas de ADR-016 está al día»). Al agregar una pantalla, o cambiar su rol, hay que actualizarla (#475).
 
    Los botones de escritura se ocultan con `AuthorizeView Roles=…`. La API sigue siendo la que protege: esto solo evita botones que siempre darían 403.
 

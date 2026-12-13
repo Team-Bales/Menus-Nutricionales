@@ -12,7 +12,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Cambiar_seccion_carga_el_nomenclador_correspondiente()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -27,7 +27,7 @@ public sealed class NomencladoresTests : BunitContext
     [InlineData("Especialidades", "Nutrición clínica")]
     public void Cambiar_seccion_cubre_los_demas_tipos_administrables(string seccion, string elemento)
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -41,7 +41,7 @@ public sealed class NomencladoresTests : BunitContext
     public void Agregar_envia_el_nombre_y_refresca_la_seccion_actual()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -64,7 +64,7 @@ public sealed class NomencladoresTests : BunitContext
         {
             ErrorAlEliminar = ErrorDePrueba.Conflicto("El nomenclador está en uso.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -78,7 +78,7 @@ public sealed class NomencladoresTests : BunitContext
     public void Eliminar_envia_el_tipo_y_el_id_del_elemento()
     {
         var api = new CatalogoApiFalsa();
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -97,7 +97,7 @@ public sealed class NomencladoresTests : BunitContext
         {
             ErrorAlGuardar = ErrorDePrueba.Conflicto("El nombre ya existe.")
         };
-        Services.AddSingleton<ICatalogoApi>(api);
+        Services.AgregarCatalogo(api);
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -111,7 +111,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Seccion_sin_elementos_muestra_el_estado_vacio()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa { Especialidades = [] });
+        Services.AgregarCatalogo(new CatalogoApiFalsa { Especialidades = [] });
 
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
@@ -124,7 +124,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Error_al_cargar_una_seccion_se_muestra_de_forma_legible()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa
+        Services.AgregarCatalogo(new CatalogoApiFalsa
         {
             ErrorAlCargarNomencladores = ErrorDePrueba.Conflicto("No se pudieron cargar los nomencladores.")
         });
@@ -138,18 +138,25 @@ public sealed class NomencladoresTests : BunitContext
 
     private static readonly Guid Lacteos = Guid.Parse("11111111-3333-3333-3333-333333333333");
 
-    private (CatalogoApiFalsa Api, IRenderedComponent<Nomencladores> Cut) AbrirExclusiones()
+    private static readonly Guid OtraRestriccion = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
+    /// <summary>Abre los grupos excluidos de la primera restricción; con <paramref name="conDosRestricciones"/> añade una segunda.</summary>
+    private (CatalogoApiFalsa Api, IRenderedComponent<Nomencladores> Cut) AbrirExclusiones(bool conDosRestricciones = false)
     {
         var api = new CatalogoApiFalsa { Grupos = [new(CatalogoApiFalsa.Grupo, "Cereales"), new(Lacteos, "Lácteos")] };
         api.Exclusiones[CatalogoApiFalsa.Restriccion] = [new(CatalogoApiFalsa.Grupo, "Cereales")];
-        Services.AddSingleton<ICatalogoApi>(api);
+        if (conDosRestricciones)
+        {
+            api.Restricciones.Add(new(OtraRestriccion, "Sin lactosa"));
+        }
+        Services.AgregarCatalogo(api);
         var cut = Render<Nomencladores>();
         cut.WaitForAssertion(() => Assert.Contains("Cereales", cut.Markup));
 
         // Cada clic vuelve a cargar la sección: se hace una vez y se espera, no dentro de WaitForAssertion.
         cut.FindAll("button").Single(b => b.TextContent == "Restricciones alimentarias").Click();
-        cut.WaitForAssertion(() => Assert.NotNull(cut.FindAll("button").SingleOrDefault(b => b.TextContent.Trim() == "Grupos excluidos")));
-        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Grupos excluidos").Click();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Grupos excluidos"));
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Grupos excluidos").Click();
         cut.WaitForElement("#exclusiones");
         return (api, cut);
     }
@@ -225,6 +232,86 @@ public sealed class NomencladoresTests : BunitContext
     }
 
     [Fact]
+    public void Error_RS11_al_excluir_se_muestra_dentro_de_la_tarjeta_y_no_arriba()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        const string mensaje = "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.";
+        var tarjeta = cut.Find("#exclusiones");
+
+        // El error debe aparecer DENTRO de la tarjeta #exclusiones
+        cut.WaitForAssertion(() => Assert.Contains(mensaje, tarjeta.QuerySelector("[role=alert]")!.TextContent));
+        // Y NO en el aviso general de arriba: ninguna alerta fuera de la tarjeta lo contiene
+        var alertasFueraDeLaTarjeta = cut.FindAll("[role=alert]").Where(alerta => !tarjeta.Contains(alerta)).ToList();
+        Assert.DoesNotContain(alertasFueraDeLaTarjeta, alerta => alerta.TextContent.Contains(mensaje));
+    }
+
+    [Fact]
+    public void Error_de_exclusion_desaparece_al_cambiar_de_grupo_seleccionado()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+
+        // Cambiar a otro grupo (o a "Elige un grupo") limpia el error
+        cut.Find("#grupo-a-excluir").Change(Guid.Empty.ToString());
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones [role=alert]")));
+    }
+
+    [Fact]
+    public void Error_de_exclusion_desaparece_al_excluir_con_exito()
+    {
+        var (api, cut) = AbrirExclusiones();
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+
+        // Ahora la exclusión tiene éxito
+        api.ErrorAlExcluir = null;
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#exclusiones [role=alert]")));
+    }
+
+    [Fact]
+    public void Error_de_exclusion_desaparece_al_cambiar_de_restriccion()
+    {
+        var (api, cut) = AbrirExclusiones(conDosRestricciones: true);
+        api.ErrorAlExcluir = ErrorDePrueba.Conflicto("No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.");
+        cut.WaitForElement("#grupo-a-excluir");
+
+        cut.Find("#grupo-a-excluir").Change(Lacteos.ToString());
+        cut.FindAll("#exclusiones button").Single(b => b.TextContent.Trim() == "Excluir").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "No se puede excluir «Lácteos»: lo exige la dieta Dieta basal.", cut.Find("#exclusiones [role=alert]").TextContent));
+
+        // Sin cerrar la tarjeta, abrir los grupos excluidos de la SEGUNDA restricción (segundo botón de la tabla)
+        cut.FindAll("button").Where(b => b.TextContent.Trim() == "Grupos excluidos").ElementAt(1).Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Grupos que excluye «Sin lactosa»", cut.Find("#exclusiones").TextContent));
+        Assert.Empty(cut.FindAll("#exclusiones [role=alert]"));
+    }
+
+    [Fact]
     public void Cerrar_oculta_los_grupos_excluidos()
     {
         var (_, cut) = AbrirExclusiones();
@@ -237,7 +324,7 @@ public sealed class NomencladoresTests : BunitContext
     [Fact]
     public void Solo_las_restricciones_tienen_grupos_excluidos()
     {
-        Services.AddSingleton<ICatalogoApi>(new CatalogoApiFalsa());
+        Services.AgregarCatalogo(new CatalogoApiFalsa());
 
         var cut = Render<Nomencladores>();
 

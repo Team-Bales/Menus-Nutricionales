@@ -1,6 +1,10 @@
 @* Editor de un bloque JSON libre: filas clave + valor JSON crudo, con add/quitar. *@
 <div class="mb-4">
     <h3 class="h6">@Titulo</h3>
+    @if (_aviso is not null)
+    {
+        <div class="alert alert-warning small py-2" role="alert">@_aviso</div>
+    }
     <table class="table table-sm align-middle">
         <thead>
             <tr><th style="width:35%">Clave</th><th>Valor (JSON)</th><th class="text-end" style="width:10%">&#160;</th></tr>
@@ -8,10 +12,10 @@
         <tbody>
             @foreach (var kvp in Valores)
             {
-                <tr>
+                <tr @key="(kvp.Key, _rechazos)">
                     <td>
                         <input type="text" class="form-control form-control-sm"
-                               value="@kvp.Key" @onchange="(e => RenombrarClave(kvp.Key, e.Value!.ToString()))" />
+                               value="@kvp.Key" @onchange="(e => RenombrarClave(kvp.Key, Texto(e)))" />
                         @if (Errores.TryGetValue(kvp.Key, out var error))
                         {
                             <div class="text-danger small">@error</div>
@@ -19,7 +23,7 @@
                     </td>
                     <td>
                         <textarea class="form-control form-control-sm" rows="2"
-                                  value="@kvp.Value" @oninput="(e) => Valores[kvp.Key] = e.Value!.ToString()"></textarea>
+                                  value="@kvp.Value" @oninput="(e) => Valores[kvp.Key] = Texto(e)"></textarea>
                     </td>
                     <td class="text-end">
                         <button type="button" class="btn btn-sm btn-outline-danger"
@@ -51,27 +55,43 @@
     public Dictionary<string, string> Errores { get; set; } = [];
 
     private string? _nuevaClave;
+    private string? _aviso;
+    // Al cambiar, las filas se vuelven a crear y el campo recupera la clave que se conserva.
+    private int _rechazos;
 
     private void AgregarFila()
     {
-        if (string.IsNullOrWhiteSpace(_nuevaClave) || Valores.ContainsKey(_nuevaClave.Trim()))
+        var clave = _nuevaClave?.Trim() ?? string.Empty;
+        if (Rechazo(clave) is { } motivo)
         {
+            _aviso = motivo;
             return;
         }
 
-        var clave = _nuevaClave.Trim();
         Valores[clave] = "null";
         _nuevaClave = string.Empty;
+        _aviso = null;
     }
 
     private void QuitarFila(string clave)
-        => Valores.Remove(clave);
+    {
+        Valores.Remove(clave);
+        _aviso = null;
+    }
 
     private void RenombrarClave(string claveAnterior, string claveNueva)
     {
         claveNueva = claveNueva.Trim();
-        if (string.IsNullOrEmpty(claveNueva) || claveNueva == claveAnterior || Valores.ContainsKey(claveNueva))
+        _aviso = null;
+        if (claveNueva == claveAnterior)
         {
+            return;
+        }
+
+        if (Rechazo(claveNueva) is { } motivo)
+        {
+            _aviso = motivo;
+            _rechazos++;
             return;
         }
 
@@ -79,4 +99,18 @@
         Valores.Remove(claveAnterior);
         Valores[claveNueva] = valor;
     }
+
+    /// <summary>Por qué no se admite una clave, al agregarla o al renombrar; nulo si se admite.</summary>
+    private string? Rechazo(string clave)
+    {
+        if (clave.Length == 0)
+        {
+            return "La clave no puede quedar vacía.";
+        }
+
+        return Valores.ContainsKey(clave) ? $"Ya existe la clave «{clave}»." : null;
+    }
+
+    /// <summary>El texto de un cambio en un campo; vacío si el evento llega sin valor.</summary>
+    private static string Texto(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
 }

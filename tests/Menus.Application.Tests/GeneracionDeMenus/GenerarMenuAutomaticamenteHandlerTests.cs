@@ -1,4 +1,5 @@
 using Menus.Application.Comun;
+using Menus.Application.GeneracionDeMenus;
 using Menus.Application.GeneracionDeMenus.GenerarMenuAutomaticamente;
 using Menus.Application.Tests.Catalogo;
 using Menus.Application.Tests.Catalogo.Dietas;
@@ -14,10 +15,16 @@ public sealed class GenerarMenuAutomaticamenteHandlerTests
     private readonly BancoDeDietasFalso _banco = new();
     private readonly BancoFalso _items = new();
     private readonly EstrategiaFalsa _estrategia = new();
+    private readonly SelectorDeEstrategiasFalso _selector;
+
+    public GenerarMenuAutomaticamenteHandlerTests()
+    {
+        _selector = new SelectorDeEstrategiasFalso(_estrategia);
+    }
 
     private GenerarMenuAutomaticamenteHandler Handler(Guid? actor = null) => new(
         _banco.DietasRepo, _items.ItemsRepo, _banco.MenusRepo, _banco.NutricionistasRepo,
-        _banco.UnidadDeTrabajo, new ActorFalso(actor ?? Guid.Empty), _estrategia);
+        _banco.UnidadDeTrabajo, new ActorFalso(actor ?? Guid.Empty), _selector);
 
     private static GenerarMenuAutomaticamenteCommand NuevoComando(Guid dietaId) => new(
         dietaId,
@@ -44,6 +51,20 @@ public sealed class GenerarMenuAutomaticamenteHandlerTests
         Assert.Equal(2, menu.CantidadTotalAlimentos);
         Assert.Equal([item1.Id, item2.Id], menu.Items.Select(i => i.ItemId));
         Assert.Equal(1, _banco.UnidadDeTrabajo.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Usa_la_estrategia_que_pide_el_comando()
+    {
+        var dieta = _banco.Agregar("Dieta renal");
+        var nutricionista = _banco.AgregarNutricionista(dieta.Id);
+        var item = _items.Agregar("Arroz");
+        _estrategia.Resultado = [item.Id];
+        var comando = NuevoComando(dieta.Id) with { Estrategia = EstrategiaDeGeneracion.EquilibradaPorNivelCalorico };
+
+        await Handler(nutricionista.Id).HandleAsync(comando, CancellationToken.None);
+
+        Assert.Equal(EstrategiaDeGeneracion.EquilibradaPorNivelCalorico, _selector.Pedida);
     }
 
     [Fact]

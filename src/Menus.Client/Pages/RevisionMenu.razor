@@ -7,14 +7,11 @@
 @attribute [Authorize(Roles = RolesDeUsuario.Nutricionista)]
 @inject IMenusApi Api
 @inject AuthenticationStateProvider EstadoDeAutenticacion
+@inject IAdministracionApi Administracion
 
 <PageTitle>Revisión de menú</PageTitle>
 
-@if (!_esJefe)
-{
-    <AccesoDenegado />
-}
-else if (_menu is null)
+@if (_menu is null)
 {
     @* Sin menú: o se está cargando o no se pudo cargar. *@
     <AvisoDeError Mensaje="@_error" />
@@ -57,7 +54,7 @@ else
                     <div class="table-responsive mb-4"><table class="table align-middle mb-0"><thead><tr><th>Tipo</th><th class="text-end">Proporción</th></tr></thead><tbody>
                         @foreach (var proporcion in _menu.Distribucion)
                         {
-                            <tr><td>@proporcion.Nombre</td><td class="text-end">@proporcion.Proporcion.ToString("P0")</td></tr>
+                            <tr><td>@proporcion.Nombre</td><td class="text-end">@FormatoEsEs.Porcentaje(proporcion.Proporcion)</td></tr>
                         }
                     </tbody></table></div>
 
@@ -118,7 +115,7 @@ else
                         }
                     </div>
                 }
-                else
+                else if (_esJefe is true)
                 {
                     <div class="card-header"><h2 id="dictamen-menu" class="h5 mb-0">Registrar dictamen</h2></div>
                     <div class="card-body">
@@ -129,6 +126,12 @@ else
                             <button class="btn btn-primary" disabled="@_enviando" @onclick="(() => Dictaminar(true))">Aprobar menú</button>
                             <button class="btn btn-outline-danger" disabled="@_enviando" @onclick="(() => Dictaminar(false))">Rechazar menú</button>
                         </div>
+                    </div>
+                }
+                else if (_esJefe is null)
+                {
+                    <div class="alert alert-warning" role="status">
+                        No se pudo confirmar su jefatura de nutrición ahora. Inténtelo de nuevo más tarde; la API la comprueba al dictaminar el menú.
                     </div>
                 }
             </section>
@@ -147,7 +150,7 @@ else
     private Guid _reemplazoElegido;
     private string? _error;
     private string? _exito;
-    private bool _esJefe;
+    private bool? _esJefe;
     private bool _enviando;
 
     private const int TamanoDePagina = 100;
@@ -155,11 +158,10 @@ else
     protected override async Task OnParametersSetAsync()
     {
         var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
-        _esJefe = RolesDeUsuario.EsJefeNutricion(estado.User);
-        if (_esJefe)
-        {
-            await EjecutarAsync(CargarAsync);
-        }
+        // La jefatura y la carga del menú son independientes: se consultan en paralelo en lugar de en serie.
+        var tareaJefatura = JefaturaVigente.ConfirmarAsync(estado.User, Administracion);
+        await Task.WhenAll(EjecutarAsync(CargarAsync), tareaJefatura);
+        _esJefe = await tareaJefatura;
     }
 
     /// <summary>

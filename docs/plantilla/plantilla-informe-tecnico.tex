@@ -183,98 +183,182 @@
 
 \subsection{Requisitos funcionales}
 
-\subsubsection*{Cómo documentar RF}
+Los requisitos funcionales proceden del enunciado de la asignatura y se formalizaron en el informe de diseño de la base de datos (\texttt{docs/\allowbreak{}informe.\allowbreak{}md}, §2.1) con los identificadores RF-01 a RF-16, que este informe conserva sin renumerar. Las reglas de integridad que los refuerzan (RC, RR, RK, RS, RM y RX) están en el §4 de ese informe y no se repiten aquí.
 
+\textbf{Criterio de prioridad.} La prioridad depende del papel del requisito en el flujo principal del sistema (generar, validar, asignar, consumir y revalorizar un menú):
 \begin{itemize}
-    \item Use formato: RF-XXX Prioridad: Descripción verificable.
-    \item Prioridades: Crítica / Alta / Media / Baja.
-    \item Cada requisito debe ser: Específico, Medible, Alcanzable, Relevante, con Tiempo definido.
-    \item Incluya criterios de aceptación para cada requisito.
+    \item \textbf{Crítica:} el requisito forma parte de uno de los tres flujos críticos que recorren las pruebas de extremo a extremo (generación y aprobación de un menú, registro de consumo y revalorización): RF-06, RF-10, RF-12, RF-14 y RF-16.
+    \item \textbf{Alta:} sin el requisito no se pueden preparar los datos de los flujos críticos o se rompe una regla que el enunciado exige expresamente.
+    \item \textbf{Media:} el requisito completa el flujo pero tiene una alternativa o no bloquea a los demás.
+    \item \textbf{Baja:} ningún requisito tiene esta prioridad, porque el enunciado exige cumplir todos los requerimientos funcionales.
 \end{itemize}
 
-\subsubsection*{Herramientas recomendadas:} Jira, Azure DevOps, Confluence, Notion.
+El criterio de aceptación de cada requisito resume los casos que se comprobaron contra la aplicación levantada, con el rol que corresponde; el detalle, con las pruebas automatizadas de cada fila, está en \texttt{docs/\allowbreak{}verificacion-\allowbreak{}requisitos.\allowbreak{}md}.
 
-\begin{table}[H]
-\centering
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{7.6cm}@{}}
 \caption{Requisitos funcionales}
-\label{tab:req-funcionales}
-\begin{tabular}{@{}lll@{}}
+\label{tab:req-funcionales}\\
 \toprule
-\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} \\
+\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
 \midrule
-RF-001 & El sistema debe permitir autenticación de usuarios mediante correo y contraseña & Crítica \\
-RF-002 & Describir funcionalidad & Prioridad \\
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+RF-01 & Registrar alimentos con nombre único, grupo nutricional, tipo de preparación, nivel calórico y nutricionista descriptor & Alta & El alimento se registra con sus cinco datos; el Admin no puede registrarlo, porque no es descriptor. \\
+RF-02 & Impedir ítems con nombre duplicado (normalizado), sean alimentos o platos & Alta & Se rechaza el mismo nombre con otras mayúsculas, con espacios al inicio, al final o repetidos, y un plato con el nombre de un alimento. \\
+RF-03 & Registrar platos como composiciones de alimentos con cantidades y la misma clasificación & Alta & El plato se registra con ingredientes y cantidades; sin ingredientes se rechaza. \\
+RF-04 & Ficha nutricional ampliada por alimento y plato, de campos variables, consultable y modificable de forma independiente (MongoDB) & Media & Un alimento y un plato guardan fichas con campos distintos; modificar la ficha no cambia el alimento; quien no lo describió no puede modificarla. \\
+RF-05 & Gestionar nutricionistas con especialidad y pacientes con sala de hospitalización & Alta & Se registran salas, nutricionistas con especialidad y pacientes con sala; un paciente sin sala válida se rechaza. \\
+RF-06 & Controlar qué nutricionistas pueden crear menús de cada dieta; validar exige ser jefe de nutrición autorizado para esa dieta & Crítica & Sin autorización para la dieta no se generan menús; quien no es jefe de nutrición autorizado para la dieta no dictamina. \\
+RF-07 & Consultar los menús de las dietas en las que se está autorizado, sea quien sea su creador & Media & Otro nutricionista autorizado en la dieta ve los menús; uno ajeno a la dieta no puede listarlos ni abrirlos. \\
+RF-08 & Registrar la inscripción de pacientes en dietas & Alta & El Admin inscribe a un paciente y queda registrado; el paciente no se inscribe por su cuenta. \\
+RF-09 & Definir dietas con programa de atención, grupos nutricionales a cubrir y restricciones alimentarias & Alta & La dieta se registra con programa, grupos y restricciones; un nutricionista no puede crearla. \\
+RF-10 & Generación automática de menús con parámetros inmutables: proporción por tipo de preparación, cobertura de grupos y cantidad total & Crítica & El menú respeta cantidad, proporción y cobertura; los parámetros quedan guardados con el menú y no cambian; en 25 generaciones no aparece un plato con un ingrediente prohibido; unos parámetros imposibles se rechazan. \\
+RF-11 & Confección manual de menús bajo criterio del jefe de nutrición; un menú nuevo tras un rechazo queda vinculado al dictamen que lo originó & Media & El menú manual queda vinculado al rechazo que lo originó; sin autorización no se puede confeccionar; un ingrediente prohibido se advierte. \\
+RF-12 & Registrar la validación con fecha, dictamen y observaciones; el validador no puede ser el creador & Crítica & Aprobar y rechazar con observaciones deja fecha y revisor; quien creó el menú no lo dictamina y un menú ya dictaminado no admite otro dictamen. \\
+RF-13 & Asignar menús finales a pacientes inscritos en la dieta, sin asignación doble & Alta & Se asigna un menú final a un paciente inscrito; se rechaza repetir la asignación, asignar a un paciente no inscrito y asignar un menú pendiente. \\
+RF-14 & Registrar cada servicio de un menú asignado y, por ítem, si el paciente lo aceptó o lo rechazó & Crítica & El servicio guarda la aceptación o el rechazo de cada ítem y queda en el historial; se rechaza repetir el día, un día futuro y registrar a otro paciente. \\
+RF-15 & Registrar valoraciones nutricionales con fecha, resultado del nomenclador y nutricionista emisor & Media & La valoración guarda fecha, resultado y emisor; se rechaza al nutricionista ajeno a la dieta y un resultado inexistente. \\
+RF-16 & Solicitudes virtuales de revalorización, con nutricionista ejecutante y valoración revisada; al completarla se vincula la nueva valoración & Crítica & La solicitud aparece en los pendientes del ejecutante y, al completarla, la nueva valoración queda vinculada; se rechaza solicitar por otro paciente y una segunda solicitud pendiente. \\
+\end{longtable}
+}
+
+\subsubsection*{Requerimientos informacionales}
+
+Además de los RF, el enunciado pide seis consultas con resultados en tablas y gráficos, dos consultas recurrentes sujetas a RNF-01, la exportación a PDF para todo tipo de usuario y la ordenación de cada columna. El informe de diseño (§2.2) las llama Consulta 1 a Consulta 6, R1 y R2; sus especificaciones están en \texttt{docs/\allowbreak{}consultas/}.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{5.9cm}@{}}
+\caption{Requerimientos informacionales}
+\label{tab:req-informacionales}\\
+\toprule
+\textbf{ID} & \textbf{Requerimiento} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requerimiento} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Consulta 1 & Menús generados automáticamente para una dieta, con creador, fecha y parámetros & Alta & Lista los menús automáticos y no el manual; un nutricionista ajeno a la dieta no la consulta. \\
+Consulta 2 & Alimentos más utilizados en los menús finales de una dieta, por nivel calórico y grupo & Alta & Cuenta los alimentos de los menús finales de la dieta. \\
+Consulta 3 & Menús validados por un revisor, con fecha y observaciones & Alta & Muestra el menú aprobado y el rechazado del revisor. \\
+Consulta 4 & Desempeño nutricional de los pacientes ante un menú, por nivel calórico, con tasas de aceptación & Alta & Las aceptaciones y los rechazos coinciden con el consumo registrado. \\
+Consulta 5 & Comparación de los menús de distintas dietas por grupo nutricional y nivel calórico & Alta & Compara dos dietas con menús finales. \\
+Consulta 6 & Por dieta, correlación entre nivel calórico y resultado nutricional; diez alimentos más rechazados; comparación de los pacientes con revalorización & Alta & Muestra el ítem rechazado y la revalorización; el paciente no la consulta. El coeficiente de correlación no se comprobó con los datos de ejemplo, que no bastan para calcularlo. \\
+R1 & Disponibilidad calórica de una dieta (consulta recurrente) & Alta & Se sirve desde caché; ver RNF-01. \\
+R2 & Valoraciones más recientes de un paciente (consulta recurrente) & Alta & Se sirve desde caché; ver RNF-01. \\
+Exportación & Exportar a PDF la información mostrada, para todo tipo de usuario & Media & Cada página de reportes ofrece la exportación desde el navegador (ADR-017). \\
+Ordenación & Ordenar cada columna de los resultados & Media & Los seis endpoints de reportes aceptan ordenación por columna (ADR-017). \\
+\end{longtable}
+}
+
+El sistema incluye además funciones que el enunciado no pide y que no llevan identificador de requisito: un asistente de IA opcional, apagado por defecto (ADR-015), y comunicados internos y colas de pendientes en la pantalla de inicio (ADR-021 y ADR-022).
 
 \subsection{Requisitos no funcionales}
 
-\subsubsection*{Categorías de RNF (ISO 25010)}
+El informe de diseño define un solo requisito no funcional, RNF-01. Los demás (RNF-02 a RNF-10) se introducen en este informe a partir de los requisitos de Ingeniería de Software del enunciado (control de versiones, multiplataforma, buenas prácticas con docstring, arquitectura desacoplada y pruebas unitarias de back-end y front-end) y de lo que puede comprobarse en el repositorio y en la integración continua. La columna \emph{Medición} dice cómo se comprobó cada métrica; donde no se midió, se dice.
 
-\begin{itemize}
-    \item \textbf{Rendimiento:} Tiempos de respuesta, throughput, capacidad.
-    \item \textbf{Seguridad:} Confidencialidad, integridad, disponibilidad.
-    \item \textbf{Usabilidad:} Facilidad de aprendizaje, operabilidad, accesibilidad.
-    \item \textbf{Fiabilidad:} Disponibilidad, recuperación de errores.
-    \item \textbf{Escalabilidad:} Crecimiento de usuarios, datos, transacciones.
-    \item \textbf{Mantenibilidad:} Modularidad, reusabilidad, capacidad de prueba.
-\end{itemize}
-
-\begin{table}[H]
-\centering
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
 \caption{Requisitos no funcionales}
-\label{tab:req-no-funcionales}
-\begin{tabular}{@{}llll@{}}
+\label{tab:req-no-funcionales}\\
 \toprule
-\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} \\
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} & \textbf{Medición} \\
 \midrule
-RNF-001 & Rendimiento & Tiempo de respuesta de consultas & $\le$200 ms (percentil 95) \\
-RNF-002 & Disponibilidad & Tiempo de actividad del sistema & 99.9\% uptime mensual \\
-RNF-003 & Seguridad & Cifrado de datos sensibles & AES-256 en tránsito y reposo \\
-RNF-004 & Usabilidad & Tiempo de aprendizaje & $\le$30 minutos para usuario nuevo \\
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} & \textbf{Medición} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+RNF-01 & Rendimiento & La disponibilidad calórica de una dieta y las valoraciones más recientes de un paciente responden de forma prácticamente inmediata, incluso en horarios de mayor concurrencia (enunciado) & El enunciado no fija una cifra. Mecanismo: caché Redis \emph{cache-aside} con invalidación y tiempo de vida de respaldo (informe §2.2) & \textbf{No medido.} No hay medición de latencia ni prueba de carga; depende de lo que se decida en el §13 \\
+RNF-02 & Seguridad: acceso & Todo endpoint de negocio exige token; solo son anónimos el inicio de sesión y la comprobación de salud; hay tres roles (Admin, Nutricionista, Paciente) & Ningún endpoint sin política de autorización declarada & Verificado en CI: \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests} comprueba que la matriz de políticas coincide con los endpoints reales \\
+RNF-03 & Seguridad: sesión & El token de sesión caduca y los endpoints de autenticación limitan las peticiones & Token JWT de 15 minutos; 60 peticiones por 60 segundos en autenticación & Valores por defecto de la configuración (\texttt{appsettings.\allowbreak{}json}); el detalle está en el §14 \\
+RNF-04 & Seguridad: secretos y cabeceras & Ningún secreto se versiona; las respuestas llevan cabeceras de seguridad & \texttt{.env} fuera del repositorio; API con CSP, \texttt{X-\allowbreak{}Frame-\allowbreak{}Options}, \texttt{nosniff} y \texttt{Referrer-\allowbreak{}Policy}; nginx con HSTS & Implementado en \texttt{Cabeceras\allowbreak{}De\allowbreak{}Seguridad} y \texttt{nginx.conf}; el detalle está en el §14 \\
+RNF-05 & Integridad de datos & Las restricciones de integridad del informe §4 se refuerzan en PostgreSQL con claves, \texttt{CHECK}, índices únicos y disparadores & Cada regla con objeto de base de datos figura en \texttt{docs/Equivalencias de numeración.md} & Probado en CI con pruebas de integración contra PostgreSQL real (Testcontainers) \\
+RNF-06 & Fiabilidad & Si faltan MongoDB o Redis la API sigue sirviendo; si falta PostgreSQL se declara no disponible & Sin MongoDB o sin Redis: estado \emph{Degraded}, HTTP 200; sin PostgreSQL: \emph{Unhealthy}, HTTP 503 & Verificado en CI: el smoke test \texttt{verificar-\allowbreak{}docker-\allowbreak{}compose.\allowbreak{}sh} detiene cada servicio y comprueba el estado \\
+RNF-07 & Mantenibilidad: arquitectura & Arquitectura desacoplada con las dependencias apuntando al dominio & Cero violaciones de las reglas de \texttt{Menus.\allowbreak{}Architecture.\allowbreak{}Tests} & Verificado en CI en cada ejecución de las pruebas \\
+RNF-08 & Mantenibilidad: documentación & Documentación XML de todo tipo y miembro público & Aviso CS1591 tratado como error en los cinco proyectos de \texttt{src/} & Verificado en CI: la compilación en Release falla si falta un comentario \\
+RNF-09 & Mantenibilidad: pruebas & Pruebas unitarias de back-end y de front-end, más integración y extremo a extremo & Diez proyectos de prueba; cobertura $\geq$ 80\,\% en los módulos modificados (lista de comprobación de la plantilla de PR) & La cobertura la mide Codecov en cada PR y la analiza SonarCloud; el repositorio no fija un umbral global \\
+RNF-10 & Portabilidad & Aplicación web multiplataforma, desplegable con Docker Compose v2 sin instalar el SDK de .NET & Se levanta con \texttt{scripts/\allowbreak{}iniciar-\allowbreak{}docker.\allowbreak{}sh}; el cliente se ejecuta en el navegador & Verificado en Linux (desarrollo y CI en \texttt{ubuntu-latest}) y con Chromium en las pruebas E2E. \textbf{No probado} en Windows ni macOS ni en otros navegadores \\
+\end{longtable}
+}
+
+El enunciado no plantea requisitos de usabilidad, accesibilidad ni escalabilidad, y no se midieron; por eso no figuran en la tabla.
 
 \subsection{Requisitos de entorno}
 
-\subsubsection*{Entornos a documentar:} Desarrollo, Pruebas (QA), Staging, Producción.
+El proyecto no tiene entornos de \emph{staging} ni de producción separados: el mismo \texttt{docker-\allowbreak{}compose.\allowbreak{}yml} sirve para desplegar. La tabla compara el desarrollo, la integración continua y ese despliegue. Los requisitos de hardware y las variables de entorno están en el §9.
 
-\begin{table}[H]
-\centering
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
 \caption{Requisitos de entorno}
-\label{tab:req-entorno}
-\begin{tabular}{@{}llll@{}}
+\label{tab:req-entorno}\\
 \toprule
-\textbf{Componente} & \textbf{Desarrollo} & \textbf{QA} & \textbf{Producción} \\
+\textbf{Componente} & \textbf{Desarrollo} & \textbf{Pruebas (CI)} & \textbf{Despliegue (Docker Compose)} \\
 \midrule
-Servidor & Config local & Config QA & Config producción \\
-Base de datos & SQLite/Local & PostgreSQL staging & PostgreSQL cluster \\
-Red & Localhost & VPN interna & HTTPS + WAF \\
+\endfirsthead
+\toprule
+\textbf{Componente} & \textbf{Desarrollo} & \textbf{Pruebas (CI)} & \textbf{Despliegue (Docker Compose)} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+Ejecución & SDK de .NET 10 con \texttt{dotnet run}, o Docker Compose con \texttt{docker-\allowbreak{}compose.\allowbreak{}dev.\allowbreak{}yml} & GitHub Actions, \texttt{ubuntu-latest}, .NET 10.0.x & Git, Docker con Compose v2 y un shell; no requiere el SDK \\
+API & \texttt{http://\allowbreak{}localhost:5119} & Pruebas con \texttt{Web\allowbreak{}Application\allowbreak{}Factory} y contenedor en el smoke test & Contenedor \texttt{aspnet:10.0}, puerto interno 8080 \\
+Cliente & \texttt{http://\allowbreak{}localhost:5134} & Playwright con Chromium contra el stack real & nginx sin privilegios; único servicio publicado, puerto 5000 \\
+PostgreSQL & Contenedor \texttt{postgres:16} publicado solo en 127.0.0.1 & Testcontainers & \texttt{postgres:16} en la red interna \\
+MongoDB & Contenedor \texttt{mongo:7} publicado solo en 127.0.0.1; opcional & Testcontainers & \texttt{mongo:7} en la red interna \\
+Redis & Contenedor \texttt{redis:7-alpine} publicado solo en 127.0.0.1; opcional & Testcontainers & \texttt{redis:7-alpine} en la red interna, con contraseña obligatoria \\
+Red & Solo 127.0.0.1 & Efímera, por ejecución & Solo nginx hacia fuera; el resto en la red interna de Docker \\
+Datos & Banco de ejemplo de \texttt{scripts/\allowbreak{}datos-\allowbreak{}ejemplo} & Banco de ejemplo en las pruebas E2E & Vacío; el Admin inicial se crea al arrancar \\
+\end{longtable}
+}
 
 \subsection{Matriz de trazabilidad de requisitos}
 
-La matriz de trazabilidad vincula cada requisito con su diseño, implementación y prueba. Garantiza que nada se pierde y facilita el impacto de cambios.
+La matriz vincula cada requisito con el caso de uso que lo implementa, el componente donde se expone y las pruebas que lo verifican. En este proyecto cada caso de uso es un manejador (\emph{handler}) de la capa de Aplicación, que se invoca desde un controlador de la API y desde una página del cliente. La tabla nombra los manejadores reales; cuando el §5 fije la numeración de los casos de uso (CU), se añadirá su identificador a la columna correspondiente. Las pruebas citadas son una selección; la lista completa de cada fila está en \texttt{docs/\allowbreak{}verificacion-\allowbreak{}requisitos.\allowbreak{}md}.
 
-\subsubsection*{Herramientas:} Jira con Zephyr, TestRail, Azure DevOps Test Plans, o matrices en Excel/Sheets.
-
-\begin{table}[H]
-\centering
-\caption{Matriz de trazabilidad (extracto)}
-\label{tab:trazabilidad}
-\begin{tabular}{@{}lllll@{}}
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\caption{Matriz de trazabilidad de requisitos}
+\label{tab:trazabilidad}\\
 \toprule
-\textbf{ID Req} & \textbf{Descripción} & \textbf{Caso de uso} & \textbf{Componente} & \textbf{Caso de prueba} \\
+\textbf{ID Req} & \textbf{Caso de uso (manejador)} & \textbf{Componente} & \textbf{Pruebas} \\
 \midrule
-RF-001 & Login de usuario & CU-01 & AuthService & TP-001, TP-002 \\
-RF-002 & Descripción & CU & Componente & TP \\
+\endfirsthead
+\toprule
+\textbf{ID Req} & \textbf{Caso de uso (manejador)} & \textbf{Componente} & \textbf{Pruebas} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+RF-01 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Alimento} & \texttt{Alimentos\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Formulario\allowbreak{}Alimento\allowbreak{}Tests}, \texttt{AlimentoTests} \\
+RF-02 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler} & Índice único y \texttt{CHECK} de nombre canónico en PostgreSQL & \texttt{Manejadores\allowbreak{}De\allowbreak{}Alimentos\allowbreak{}Tests}, \texttt{Indices\allowbreak{}Unicos\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests}, \texttt{Checks\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests} \\
+RF-03 & \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Ingrediente\allowbreak{}Handler} & \texttt{Platos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Plato} & \texttt{Composicion\allowbreak{}De\allowbreak{}Platos\allowbreak{}Tests}, \texttt{Platos\allowbreak{}Controller\allowbreak{}Tests} \\
+RF-04 & \texttt{Guardar\allowbreak{}Ficha\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Ficha\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller} y \texttt{Platos\allowbreak{}Controller} (ficha); MongoDB & \texttt{Fichas\allowbreak{}Nutricionales\allowbreak{}En\allowbreak{}Mongo\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Fichas\allowbreak{}Tests} \\
+RF-05 & \texttt{Registrar\allowbreak{}Nutricionista\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Paciente\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Sala\allowbreak{}Handler} & \texttt{AuthController}, \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}, \texttt{Salas\allowbreak{}Controller} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Nutricionistas\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Salas\allowbreak{}Tests} \\
+RF-06 & \texttt{Autorizar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Asignar\allowbreak{}Rol\allowbreak{}Jefe\allowbreak{}Handler}, \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler}, \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Generacion\allowbreak{}De\allowbreak{}Menus}, \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-07 & \texttt{Listar\allowbreak{}Menus\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Reportes*} & \texttt{Consultas\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Reportes\allowbreak{}Tests} \\
+RF-08 & \texttt{Inscribir\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Desinscribir\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Pacientes\allowbreak{}Controller}; página \texttt{Detalle\allowbreak{}Paciente} & \texttt{Pacientes\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Pacientes\allowbreak{}Tests} \\
+RF-09 & \texttt{Registrar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Grupo\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Restriccion\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Dietas\allowbreak{}Controller}, \texttt{Nomencladores\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Dieta} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Dietas\allowbreak{}Tests}, \texttt{Dietas\allowbreak{}Controller\allowbreak{}Tests} \\
+RF-10 & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Generacion\allowbreak{}De\allowbreak{}Menus} & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler\allowbreak{}Tests}, \texttt{Estrategia\allowbreak{}Generacion\allowbreak{}Aleatoria\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-11 & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Reemplazo\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual}, \texttt{RevisionMenu} & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Tests}, \texttt{Revision\allowbreak{}Menu\allowbreak{}Tests} \\
+RF-12 & \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-13 & \texttt{Asignar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Asignacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Triggers\allowbreak{}Servicio\allowbreak{}Asignacion\allowbreak{}Tests} \\
+RF-14 & \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}; páginas \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente}, \texttt{PanelPaciente} & \texttt{Servicios\allowbreak{}YConsumos\allowbreak{}Tests}, \texttt{Panel\allowbreak{}Paciente\allowbreak{}Tests}; E2E \texttt{Registrar\allowbreak{}Consumo\allowbreak{}De\allowbreak{}Paciente\allowbreak{}En\allowbreak{}Servicio\allowbreak{}Del\allowbreak{}Menu} \\
+RF-15 & \texttt{Registrar\allowbreak{}Valoracion\allowbreak{}Handler} & \texttt{Valoraciones\allowbreak{}Controller}; página \texttt{Valoraciones\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Gestion\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests} \\
+RF-16 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Resultado\allowbreak{}Revalorizacion\allowbreak{}Handler} & \texttt{Revalorizaciones\allowbreak{}Controller}; páginas \texttt{PanelPaciente}, \texttt{Revalorizaciones\allowbreak{}Pendientes} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Revalorizaciones\allowbreak{}Tests}; E2E \texttt{Solicitar\allowbreak{}YEjecutar\allowbreak{}Revalorizacion} \\
+\end{longtable}
+}
 
 \newpage
 

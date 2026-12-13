@@ -15,7 +15,8 @@ El servidor de despliegue es un VPS sin dominio, al que se accede por IP.
 2. **Certificado de la CA interna de Caddy (`tls internal`)** porque no hay dominio y las autoridades públicas no emiten certificados para una IP de forma fiable. El tráfico va cifrado; el navegador avisa hasta que se confíe en la CA del servidor, una sola vez. Con un dominio, basta cambiar `PUBLIC_HOST` y quitar `tls internal` para obtener un certificado público.
 3. **`PUBLIC_HOST` obligatorio** en `.env` (IP o dominio); el compose falla si falta. La CA y los certificados persisten en el volumen `caddy_data`.
 4. **nginx y la API no cambian.** nginx ya emite HSTS y la CSP; la API ya procesa `X-Forwarded-*` desde la red de proxy.
-5. **Imagen fijada** (`caddy:2.11.9-alpine`), como el resto.
+5. **La API corre en `Production`** en este compose (`ASPNETCORE_ENVIRONMENT`), aunque `.env.example` traiga `Development`.
+6. **Imagen fijada** (`caddy:2.11.9-alpine`), como el resto.
 
 ## Alternativas consideradas
 
@@ -28,6 +29,8 @@ El servidor de despliegue es un VPS sin dominio, al que se accede por IP.
 
 ## Consecuencias
 
+- `PUBLIC_HOST` es una sola dirección y debe coincidir con la que se escribe en el navegador; el certificado se emite para ella y Caddy necesita `default_sni` para servirlo cuando se entra por IP.
+- Los puertos se llaman `CADDY_HTTP_PORT` y `CADDY_HTTPS_PORT`: ASP.NET lee `HTTPS_PORT` para redirigir y la API carga `.env` completo.
 - El primer acceso muestra una advertencia del navegador hasta importar la CA (ver `docs/despliegue-produccion.md`).
 - Con IP no hay revocación ni renovación de CA pública; la CA interna dura años y vive en `caddy_data`: perder el volumen obliga a volver a confiar.
 

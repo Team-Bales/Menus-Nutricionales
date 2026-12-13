@@ -9,7 +9,8 @@ services:
 
   api:
     environment:
-      # .env.example trae Development, que publica el documento OpenAPI sin token. En producción se fuerza Production.
+      # .env.example trae Development, que activa comportamiento de desarrollo (OpenAPI sin token, errores detallados).
+      # En producción se fuerza Production.
       ASPNETCORE_ENVIRONMENT: Production
 
   caddy:

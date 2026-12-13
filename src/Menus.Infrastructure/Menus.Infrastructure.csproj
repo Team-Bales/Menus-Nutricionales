@@ -8,6 +8,8 @@
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- Corrige GHSA-jhxf-6qff-p2jg (alta): JwtBearer arrastra la 10.0.2 y la vulnerabilidad se corrige en la 10.0.16. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <!-- Explícita para que la 10.0.13 llegue a quien referencia este proyecto. Sin ella, Design (privado) la usa solo
          aquí y la API recibe la 10.0.4 de Npgsql: en ejecución falla la carga del ensamblado. -->

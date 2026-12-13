@@ -34,7 +34,7 @@ public sealed class AuthBootstrapServiceTests
     public async Task Sin_variables_de_bootstrap_no_crea_nada()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string>()).Build();
+            new Dictionary<string, string?>()).Build();
         var (scopeFactory, usuarios, _, _) = Ambiente();
         usuarios.Setup(u => u.ListAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<Usuario>());
         var logger = Mock.Of<ILogger<AuthBootstrapService>>();
@@ -49,7 +49,7 @@ public sealed class AuthBootstrapServiceTests
     [Fact]
     public async Task Con_variables_y_sin_admin_crea_el_administrador_inicial()
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AuthBootstrap:Email"] = "admin@ejemplo.com",
             ["AuthBootstrap:Password"] = "Password1234",
@@ -73,7 +73,7 @@ public sealed class AuthBootstrapServiceTests
     [Fact]
     public async Task Si_ya_existe_un_admin_no_crea_otro()
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AuthBootstrap:Email"] = "admin@ejemplo.com",
             ["AuthBootstrap:Password"] = "Password1234",

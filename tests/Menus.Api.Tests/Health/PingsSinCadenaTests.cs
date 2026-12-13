@@ -20,7 +20,7 @@ public sealed class PingsSinCadenaTests
         string? mongo = null,
         string? redis = null)
     {
-        var pares = new Dictionary<string, string>
+        var pares = new Dictionary<string, string?>
         {
             ["Jwt:Key"] = "clave-de-prueba-de-al-menos-treinta-y-dos-bytes",
             ["Jwt:Issuer"] = "pruebas",

@@ -4,7 +4,6 @@ using Bunit.TestDoubles;
 using Menus.Client.Pages;
 using Menus.Client.Services;
 using Menus.Client.Tests.Services;
-using Menus.Client.Tests.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;

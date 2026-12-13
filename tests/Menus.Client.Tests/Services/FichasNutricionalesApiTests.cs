@@ -52,8 +52,10 @@ public sealed class FichasNutricionalesApiTests
         Assert.Equal(100, ficha.PorcionReferencia!.Cantidad);
         Assert.Equal("g", ficha.PorcionReferencia.Unidad);
         Assert.Equal(200, ficha.Macronutrientes!["energia"]!.GetValue<double>());
+        Assert.NotNull(ficha.Alergenos);
         Assert.Equal("gluten", Assert.Single(ficha.Alergenos));
         Assert.Equal(180, ficha.ModoPreparacion!["horno"]!.GetValue<double>());
+        Assert.NotNull(ficha.Ingredientes);
         Assert.Single(ficha.Ingredientes);
     }
 
@@ -97,6 +99,7 @@ public sealed class FichasNutricionalesApiTests
         Assert.Equal(350, ficha.PorcionReferencia!.Cantidad);
         Assert.Null(ficha.Alergenos);
         Assert.Null(ficha.Ingredientes);
+        Assert.NotNull(ficha.Micronutrientes);
         Assert.Empty(ficha.Micronutrientes);
     }
 
@@ -203,6 +206,7 @@ public sealed class FichasNutricionalesApiTests
         Assert.Contains("ingredientes", cuerpo);
         Assert.Contains(ingredienteId.ToString(), cuerpo);
         Assert.NotNull(resultado);
+        Assert.NotNull(resultado.Ingredientes);
         Assert.Single(resultado.Ingredientes);
     }
 

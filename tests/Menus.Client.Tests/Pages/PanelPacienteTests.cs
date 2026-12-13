@@ -228,6 +228,7 @@ public sealed class PanelPacienteTests : BunitContext
 
         Pulsar(cut, "Solicitar revalorización");
         var selector = cut.WaitForElement("#nutricionista-" + Valoracion);
+        Assert.NotNull(selector.ParentElement);
         Assert.Contains("no-print", selector.ParentElement.ClassName);
     }
 
@@ -1005,6 +1006,8 @@ public sealed class PanelPacienteTests : BunitContext
         var min = cut.Find("#fecha-consumo").GetAttribute("min");
 
         // min no debe ser mayor que max
+        Assert.NotNull(min);
+        Assert.NotNull(max);
         Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
     }
 
@@ -1067,6 +1070,8 @@ public sealed class PanelPacienteTests : BunitContext
         var min = cut.Find("#fecha-consumo").GetAttribute("min");
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), max);
         Assert.Equal(hoy.ToString("yyyy-MM-dd"), min);
+        Assert.NotNull(min);
+        Assert.NotNull(max);
         Assert.True(DateOnly.Parse(min) <= DateOnly.Parse(max), $"min ({min}) > max ({max})");
     }
 

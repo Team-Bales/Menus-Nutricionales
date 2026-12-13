@@ -7,6 +7,11 @@ services:
     # Se retira el puerto 5000 del compose base: en producción nadie llega a nginx sin pasar por TLS.
     ports: !reset []
 
+  api:
+    environment:
+      # .env.example trae Development, que publica el documento OpenAPI sin token. En producción se fuerza Production.
+      ASPNETCORE_ENVIRONMENT: Production
+
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped

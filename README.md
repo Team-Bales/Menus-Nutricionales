@@ -40,25 +40,19 @@ Clean Architecture (Onion) en 4 capas — Dominio, Aplicación, Infraestructura,
 
 ```
 /src
-  /Menus.Domain            # Entidades, reglas de negocio, interfaces (IRepository, IUnitOfWork, Strategy)
-  /Menus.Application       # Casos de uso, orquestación
+  /Menus.Domain          # Entidades, reglas de negocio, interfaces (IRepository, IUnitOfWork, Strategy)
+  /Menus.Application      # Casos de uso, orquestación
   /Menus.Infrastructure    # Implementación de repositorios, EF Core, driver Mongo, Redis
   /Menus.Api               # Presentación — API REST, endpoints de comando y de consulta (CQRS-lite)
-  /Menus.Client            # Blazor WebAssembly (y su nginx.conf)
+  /Menus.Client            # Blazor WebAssembly
 /tests
   /Menus.Domain.Tests
   /Menus.Application.Tests
-  /Menus.Application.Tests.Auth
-  /Menus.Infrastructure.Tests
-  /Menus.Infrastructure.IntegrationTests        # Testcontainers: necesitan Docker
-  /Menus.Infrastructure.IntegrationTests.Auth   # Testcontainers: necesitan Docker
-  /Menus.Api.Tests
   /Menus.Client.Tests
-  /Menus.Architecture.Tests                     # Reglas de dependencia entre capas (#539)
-  /Menus.E2E.Tests                              # Playwright: necesitan el sistema levantado (scripts/e2e/run.sh)
-/docs                      # Informe de la base de datos, ADR (decisions/), IA, seguridad y el informe técnico (plantilla/)
-/scripts                   # iniciar-docker.sh, estado-servicio.sh, verificar-docker-compose.sh, datos-ejemplo/ y e2e/
-docker-compose.yml, docker-compose.dev.yml, docker-compose.e2e.yml, .env.example
+  /Menus.Architecture.Tests  # Reglas de dependencia entre capas (#539)
+docker-compose.yml
+scripts/iniciar-docker.sh
+scripts/verificar-docker-compose.sh
 ```
 
 ## Cómo levantar el sistema (solo Docker)

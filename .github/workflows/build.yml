@@ -179,5 +179,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: El override de producción solo publica los puertos de Caddy
+        run: |
+          cp .env.example .env
+          export PUBLIC_HOST=ejemplo.invalid
+          publicados=$(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --format json \
+            | jq -r '.services | to_entries[] | select((.value.ports // []) | length > 0) | .key' | sort | tr '\n' ' ')
+          echo "Servicios que publican puertos: $publicados"
+          test "$publicados" = "caddy "
+          rm .env
+
       - name: Smoke test completo del stack Docker (construye, levanta, valida healthchecks y /api/health)
         run: scripts/verificar-docker-compose.sh

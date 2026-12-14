@@ -634,7 +634,7 @@ La integración continua ejecuta todo lo anterior en cada \emph{push} a \texttt{
 \subsection{Cobertura de código}
 
 \begin{sloppypar}
-La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pruebas unitarias y las de integración. No se cuentan las migraciones de EF Core, el código generado por el compilador ni el punto de entrada del cliente, porque no aportan información sobre la lógica del sistema. La tabla~\ref{tab:cobertura} resume el resultado de la ejecución del 13 de diciembre de 2026 sobre \texttt{main} (\texttt{84870f3}).
+La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pruebas unitarias y las de integración. No se cuentan las migraciones de EF Core, el código generado por el compilador ni los puntos de entrada de la API y del cliente, porque no aportan información sobre la lógica del sistema. La tabla~\ref{tab:cobertura} resume el resultado de la ejecución del 13 de diciembre de 2026 sobre \texttt{main} (\texttt{84870f3}).
 \end{sloppypar}
 
 \begin{table}[H]
@@ -645,13 +645,13 @@ La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pru
 \toprule
 \textbf{Módulo} & \textbf{Líneas} & \textbf{Cubiertas} & \textbf{Cobertura de línea} & \textbf{Cobertura de rama} \\
 \midrule
-Menus.Domain & 677 & 676 & 99,9\,\% & 97,9\,\% \\
-Menus.Application & 4.392 & 4.392 & 100,0\,\% & 99,4\,\% \\
-Menus.Infrastructure & 1.972 & 1.955 & 99,1\,\% & 95,4\,\% \\
-Menus.Api & 651 & 651 & 100,0\,\% & 99,4\,\% \\
-Menus.Client & 4.211 & 4.185 & 99,4\,\% & 99,0\,\% \\
+Menus.Domain & 677 & 676 & 99,9\,\% & 98,7\,\% \\
+Menus.Application & 4.392 & 4.392 & 100,0\,\% & 99,5\,\% \\
+Menus.Infrastructure & 1.972 & 1.955 & 99,1\,\% & 95,8\,\% \\
+Menus.Api & 651 & 651 & 100,0\,\% & 99,5\,\% \\
+Menus.Client & 4.228 & 4.202 & 99,4\,\% & 99,1\,\% \\
 \midrule
-\textbf{Total} & \textbf{11.903} & \textbf{11.859} & \textbf{99,6\,\%} & \textbf{98,9\,\%} \\
+\textbf{Total} & \textbf{11.920} & \textbf{11.876} & \textbf{99,6\,\%} & \textbf{99,0\,\%} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -714,7 +714,7 @@ Como control adicional, 15 pruebas de arquitectura comprueban en cada ejecución
 \subsection{Métricas de rendimiento}
 
 \begin{sloppypar}
-El requisito no funcional de rendimiento (RNF-001) se verificó con la campaña de carga descrita en la sección~\ref{sec:carga}. La tabla~\ref{tab:slo} combina los objetivos con lo medido el 13 de diciembre de 2026 sobre \texttt{84870f3}; las cifras corresponden a la API en Release, con PostgreSQL~16, MongoDB~7 y Redis~7, los datos de ejemplo y la integración con IA deshabilitada.
+El requisito no funcional de rendimiento (RNF-01) se verificó con la campaña de carga descrita en la sección~\ref{sec:carga}. La tabla~\ref{tab:slo} combina los objetivos con lo medido el 13 de diciembre de 2026 sobre \texttt{84870f3}; las cifras corresponden a la API en Release, con PostgreSQL~16, MongoDB~7 y Redis~7, los datos de ejemplo y la integración con IA deshabilitada.
 \end{sloppypar}
 
 \begin{table}[H]
@@ -819,7 +819,7 @@ Los límites de la campaña son importantes. Se ejecutó en un solo equipo, con 
 \end{sloppypar}
 
 \begin{sloppypar}
-Para cerrar el RNF-001 en un entorno equivalente al de producción queda una campaña con k6 contra \emph{staging}, con las mismas mezclas, 10 minutos de carga normal y las 2 horas de resistencia del plan, muestreando la memoria del proceso que atiende las peticiones y pasando por nginx y TLS. Conviene añadir a esa campaña la caída de Redis para comprobar el fallback, la IA habilitada para medir su latencia aparte, y la instrumentación de aciertos y fallos de caché. Los objetivos de la tabla~\ref{tab:slo} pueden usarse como umbrales de alerta desde el primer día; hoy no hay una herramienta conectada que los evalúe.
+Para cerrar el RNF-01 en un entorno equivalente al de producción queda una campaña con k6 contra \emph{staging}, con las mismas mezclas, 10 minutos de carga normal y las 2 horas de resistencia del plan, muestreando la memoria del proceso que atiende las peticiones y pasando por nginx y TLS. Conviene añadir a esa campaña la caída de Redis para comprobar el fallback, la IA habilitada para medir su latencia aparte, y la instrumentación de aciertos y fallos de caché. Los objetivos de la tabla~\ref{tab:slo} pueden usarse como umbrales de alerta desde el primer día; hoy no hay una herramienta conectada que los evalúe.
 \end{sloppypar}
 
 \newpage

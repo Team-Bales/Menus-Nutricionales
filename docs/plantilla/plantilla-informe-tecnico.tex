@@ -326,20 +326,28 @@ RF-002 & Descripción & CU & Componente & TP \\
 
 \subsection{Vista arquitectónica general}
 
-\subsubsection*{Vistas recomendadas (4+1 de Kruchten):}
+El sistema es un monolito modular organizado en capas según Clean Architecture (ADR-001): un cliente de página única en Blazor WebAssembly que se ejecuta en el navegador y una API REST en ASP.NET Core dividida en cuatro proyectos. La regla de dependencia es estricta: \texttt{Menus.Domain} no referencia a ningún otro proyecto, \texttt{Menus.Application} solo referencia al dominio, \texttt{Menus.Infrastructure} referencia al dominio y a la aplicación, y \texttt{Menus.Api} referencia a la aplicación y a la infraestructura. El cliente no referencia a ningún proyecto del servidor. Esa regla no depende de la disciplina del equipo: \texttt{Menus.Architecture.Tests} la comprueba con doce pruebas que revisan las referencias de proyecto, los paquetes declarados y los espacios de nombres usados por cada capa. Los microservicios se descartaron en el ADR-001 por desproporcionados para el alcance del proyecto.
+
+Los datos se reparten en tres almacenes con responsabilidades distintas (ADR-005): PostgreSQL es la fuente de verdad, MongoDB guarda la ficha nutricional ampliada de alimentos y platos, y Redis actúa como caché de las consultas recurrentes. La IA generativa es un cuarto elemento, externo y opcional, que solo verbaliza datos ya calculados (ADR-015).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{diagramas/arquitectura-capas.pdf}
+\caption{Vistas lógica y de desarrollo: proyectos, dependencias y almacenes. Las flechas continuas son referencias de proyecto o uso de un almacén; las discontinuas, peticiones HTTP.}
+\label{fig:arquitectura-capas}
+\end{figure}
+
+El informe sigue el modelo de vistas 4+1 de Kruchten, adaptado al tamaño del sistema:
 
 \begin{itemize}
-    \item \textbf{Vista lógica:} Componentes funcionales y sus relaciones.
-    \item \textbf{Vista de procesos:} Concurrencia, sincronización, rendimiento.
-    \item \textbf{Vista de desarrollo:} Organización del código, módulos, capas.
-    \item \textbf{Vista física:} Hardware, redes, topología de despliegue.
-    \item \textbf{Vista de escenarios:} Casos de uso que validan la arquitectura.
+    \item \textbf{Vista lógica:} las capas y sus responsabilidades (figura~\ref{fig:arquitectura-capas} y tabla~\ref{tab:componentes}). Dentro de cada capa, el código se organiza por módulo y caso de uso (ADR-010).
+    \item \textbf{Vista de procesos:} cada petición se atiende en su propio ámbito de inyección de dependencias. Atraviesa, en este orden, el tratamiento de cabeceras reenviadas, las cabeceras de seguridad, CORS, el manejador global de excepciones, la redirección a HTTPS, la autenticación, la autorización y el límite de peticiones, y llega a uno de los 17 controladores. El controlador solo habla con el despachador, que ejecuta los validadores del comando o la consulta y, si son válidos, su manejador. Fuera de las peticiones solo hay dos tareas en segundo plano, ambas sobre MongoDB (véase más abajo).
+    \item \textbf{Vista de desarrollo:} la organización de los proyectos y de las pruebas, que se describe en la sección siguiente.
+    \item \textbf{Vista física:} los contenedores y su red, en la sección de despliegue de este mismo apartado.
+    \item \textbf{Vista de escenarios:} los casos de uso de la sección anterior, que recorren todas las capas; por ejemplo, la generación automática de un menú atraviesa el controlador, el despachador, la estrategia de selección, el repositorio y la unidad de trabajo.
 \end{itemize}
 
-\subsubsection*{Herramientas:} Modelado C4 con Structurizr o PlantUML.
-
-\vspace{1em}
-\noindent [Incluya diagrama de arquitectura de alto nivel]
+Los diagramas se dibujan en TikZ (\texttt{docs/plantilla/diagramas}) y se compilan junto al informe; no se utilizó Structurizr ni PlantUML.
 
 \subsection{Componentes principales}
 
@@ -347,15 +355,28 @@ RF-002 & Descripción & CU & Componente & TP \\
 \centering
 \caption{Componentes principales}
 \label{tab:componentes}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}@{}}
 \toprule
 \textbf{Componente} & \textbf{Responsabilidad} & \textbf{Tecnología} & \textbf{Dependencias} \\
 \midrule
-API Gateway & Enrutamiento, autenticación, rate limiting & Kong / NGINX & Servicios internos \\
-Auth Service & Gestión de identidad y tokens & Node.js + Passport & Redis, PostgreSQL \\
+\texttt{Menus.\allowbreak Client} & Interfaz por rol; un cliente HTTP por recurso del catálogo (ADR-020); sesión con el JWT guardado en \texttt{localStorage} (ADR-016); cola de pendientes del inicio (ADR-021) & Blazor WebAssembly, .NET 10 & La API, por HTTP; ningún proyecto del servidor \\
+nginx (contenedor \texttt{client}) & Sirve los archivos estáticos, añade las cabeceras de seguridad y reenvía \texttt{/api/} a la API, de modo que navegador y API comparten origen (ADR-013) & nginx-unprivileged 1.31 & \texttt{Menus.Api} \\
+\texttt{Menus.\allowbreak Api} & 17 controladores REST, autenticación JWT y autorización por política, límite de peticiones, cabeceras de seguridad, CORS, traducción de excepciones a \texttt{ProblemDetails} y comprobación de salud & ASP.NET Core 10 & Application, Infrastructure \\
+\texttt{Menus.\allowbreak Application} & Casos de uso como comandos y consultas con su manejador, validadores, despachador, puertos hacia la infraestructura (caché, IA) y orquestación de la IA & C\#, FluentValidation & Domain \\
+\texttt{Menus.\allowbreak Domain} & Entidades, objetos de valor, reglas de negocio y contratos de repositorio y de unidad de trabajo & C\# sin paquetes de infraestructura & Ninguna \\
+\texttt{Menus.\allowbreak Infrastructure} & Repositorios y unidad de trabajo sobre EF Core, contexto de MongoDB, caché en Redis, emisión de JWT, hash de contraseñas, adaptador de IA y tareas en segundo plano & EF Core, Npgsql, MongoDB.Driver, StackExchange.Redis, BCrypt & Domain, Application \\
+PostgreSQL & Fuente de verdad: entidades, relaciones, restricciones de integridad y las seis consultas informacionales & PostgreSQL 16 & --- \\
+MongoDB & Ficha nutricional ampliada de cada alimento y plato, con atributos variables por documento & MongoDB 7 & --- \\
+Redis & Caché de la disponibilidad calórica de una dieta y de las valoraciones recientes de un paciente & Redis 7 & --- \\
+\texttt{migrator} & Contenedor que aplica las migraciones de PostgreSQL antes de que arranque la API y termina & Imagen \texttt{migrator} del Dockerfile de la API (SDK de .NET 10) & PostgreSQL \\
+Caddy (opcional) & Terminación TLS en el despliegue con HTTPS (ADR-023) & Caddy 2.11 & nginx \\
+Ollama (opcional) & Modelo de lenguaje local, perfil \texttt{ia-local} de Compose (ADR-015) & Ollama 0.40 & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+Las dos tareas en segundo plano viven en \texttt{Menus.Infrastructure}. \texttt{InicializacionDeFichas\allowbreak HostedService} prepara la colección de fichas al arrancar y \texttt{Conciliacion\allowbreak HostedService} elimina las fichas huérfanas y reconstruye los nombres copiados (RM-10) cada 24 horas por defecto; el intervalo y su activación se configuran con \texttt{Conciliacion:Intervalo} y \texttt{Conciliacion:Habilitada} (ADR-009).
 
 \subsection{Patrones de diseño aplicados}
 
@@ -363,26 +384,89 @@ Auth Service & Gestión de identidad y tokens & Node.js + Passport & Redis, Post
 \centering
 \caption{Patrones aplicados}
 \label{tab:patrones}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
 \toprule
 \textbf{Patrón} & \textbf{Categoría} & \textbf{Aplicación en el sistema} & \textbf{Justificación} \\
 \midrule
-Repository & Estructural & Capa de acceso a datos & Desacopla lógica de negocio de persistencia \\
-JWT & Seguridad & Módulo de autenticación & Stateless, escalable, compatible con microservicios \\
+Clean Architecture & Arquitectónico & Cuatro proyectos de servidor más el cliente, con la dependencia hacia el dominio (ADR-001) & El dominio se prueba sin infraestructura y la regla de dependencia se comprueba automáticamente \\
+Repository y Unit of Work & Acceso a datos & \texttt{IRepository<TEntity, TId>} e \texttt{IUnitOfWork}, interfaces independientes en el dominio (ADR-004) & El repositorio solo acumula cambios; confirmar la transacción es decisión del caso de uso \\
+CQS & Aplicación & Cada caso de uso es un comando, que cambia estado, o una consulta, que solo lee, con su manejador (ADR-010) & Separa escritura y lectura sin mantener dos modelos de datos \\
+Mediator & Comportamiento & \texttt{Despachador}: los controladores le entregan la solicitud y él ejecuta validadores y manejador (ADR-010 y ADR-019) & Añadir un caso de uso no obliga a tocar cada controlador; la validación previa queda en un solo sitio \\
+Strategy & Comportamiento & \texttt{IEstrategia\allowbreak Generacion\allowbreak Menu} con \texttt{EstrategiaGeneracion\allowbreak Aleatoria} y \texttt{EstrategiaEquilibrada\allowbreak Por\allowbreak NivelCalorico} (ADR-014) & El criterio de selección de ítems es intercambiable sin tocar el caso de uso \\
+Puertos y adaptadores & Estructural & \texttt{ICache} con \texttt{RedisCache}; \texttt{IAsistenteIA} con \texttt{AsistenteIAOpenAI\allowbreak Compatible} (ADR-015) & La aplicación no conoce al proveedor; la IA se cambia por configuración \\
+Cache-aside & Rendimiento & Se lee de Redis, si falta se calcula en PostgreSQL y se guarda con tiempo de vida; las escrituras invalidan la clave (ADR-005) & Si Redis falla se pierde latencia, no corrección \\
+Factory Method & Creacional & \texttt{Usuario.Crear} normaliza el correo y valida las reglas de la entidad según el rol (ADR-011) & Un usuario no puede existir en un estado inválido \\
+Cadena de manejadores & Comportamiento & \texttt{Autorizacion\allowbreak Handler}, un \texttt{Delegating\allowbreak Handler} del \texttt{HttpClient} del cliente (ADR-016) & Añade el token a todas las peticiones y cierra la sesión ante un 401 en un único lugar \\
+JWT (token portador) & Seguridad & Emisión en el inicio de sesión y validación en cada petición (ADR-011) & La API no guarda sesiones en el servidor \\
+Options & Configuración & Opciones tipadas y validadas al arrancar, por ejemplo el límite de peticiones & Un valor inválido detiene el arranque en lugar de fallar en ejecución \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+El ADR-019, que acota el uso de \texttt{IServiceProvider} al despachador, figura todavía en estado \emph{Propuesto}; el resto de los ADR citados están aceptados.
+
 \subsection{Comunicación entre componentes}
 
-Protocolos síncronos: REST API, gRPC, GraphQL. Protocolos asíncronos: Message queues (RabbitMQ, Kafka), Event-driven.
+Toda la comunicación entre el cliente y el servidor es síncrona: peticiones HTTP con cuerpos JSON a una API REST. No hay colas de mensajes, gRPC ni GraphQL, y la única actividad asíncrona son las dos tareas en segundo plano descritas arriba.
 
-\vspace{1em}
-\noindent [Describa los mecanismos de comunicación entre componentes...]
+\begin{table}[H]
+\centering
+\caption{Enlaces entre componentes}
+\label{tab:enlaces}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}@{}}
+\toprule
+\textbf{Enlace} & \textbf{Protocolo} & \textbf{Detalle} \\
+\midrule
+Navegador $\rightarrow$ nginx o Caddy & HTTP o HTTPS & Sin Caddy, HTTP en el puerto 5000 del anfitrión; con Caddy, HTTPS en el 443 \\
+nginx $\rightarrow$ API & HTTP interno & Ruta \texttt{/api/}; reenvía \texttt{X-Forwarded-For} y \texttt{X-Forwarded-Proto} \\
+API $\rightarrow$ PostgreSQL & TCP, Npgsql & A través de EF Core \\
+API $\rightarrow$ MongoDB & TCP, MongoDB.Driver & Solo para las fichas nutricionales \\
+API $\rightarrow$ Redis & TCP, StackExchange.Redis & Con contraseña (\texttt{REDIS\_PASSWORD}) \\
+API $\rightarrow$ proveedor de IA & HTTP, API compatible con OpenAI & Opcional; \texttt{IA:Habilitada} es falso por defecto \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los errores viajan como \texttt{ProblemDetails} (RFC 9457) con dos campos propios: \texttt{regla}, con el código del informe de diseño cuando se conoce (por ejemplo, RS-03), y \texttt{errores}, con los fallos de validación por campo (ADR-010). Un fallo de validación responde 422, una regla del dominio 409, un recurso inexistente 404 y un servicio no disponible 503; ningún error 500 expone detalles internos.
+
+El sistema está pensado para degradarse sin caerse. Si Redis no responde, la consulta se calcula en PostgreSQL y el fallo se registra. Si MongoDB no responde, las operaciones sobre fichas fallan con un 503 y el resto del sistema sigue funcionando. Si la IA no está disponible o su respuesta no supera la verificación de cifras, se muestra la explicación determinista con un aviso. El estado de salud (\texttt{/api/health}) distingue \emph{Healthy}, \emph{Degraded}, cuando faltan Mongo o Redis, y \emph{Unhealthy} con un 503, cuando falta PostgreSQL.
 
 \subsection{Diagrama de despliegue}
 
-[Incluya diagrama de despliegue físico/lógico]
+El sistema completo se levanta con Docker Compose en un único servidor Linux, sin necesidad de instalar el SDK de .NET. La figura~\ref{fig:despliegue} muestra los contenedores; los trazos discontinuos indican los elementos opcionales (Caddy y Ollama).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{diagramas/despliegue.pdf}
+\caption{Vista física: contenedores de \texttt{docker-compose.yml} y del override de producción}
+\label{fig:despliegue}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Contenedores del despliegue}
+\label{tab:contenedores}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+\toprule
+\textbf{Servicio} & \textbf{Imagen} & \textbf{Observaciones} \\
+\midrule
+\texttt{postgres} & \texttt{postgres:16} & Volumen \texttt{postgres\_data} \\
+\texttt{mongo} & \texttt{mongo:7} & Volumen \texttt{mongo\_data} \\
+\texttt{redis} & \texttt{redis:7-alpine} & Con contraseña; sin volumen, porque solo es caché \\
+\texttt{migrator} & SDK de .NET 10 (objetivo \texttt{migrator}) & Termina al aplicar las migraciones; la API espera a que acabe bien \\
+\texttt{api} & ASP.NET Core 10 (\texttt{aspnet:10.0}) & Puerto interno 8080; healthcheck sobre \texttt{/api/health} \\
+\texttt{client} & \texttt{nginx-unprivileged:1.31.7} & Puerto interno 8080 \\
+\texttt{ollama} & \texttt{ollama/ollama:0.40.22} & Solo con el perfil \texttt{ia-local}; volumen \texttt{ollama\_data} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sin el override de producción, el único contenedor que publica un puerto es \texttt{client} (el 5000 por defecto, configurable con \texttt{CLIENT\_PORT}); la API y las bases quedan en la red interna de Docker, cuya subred (\texttt{PROXY\_SUBNET}) es también la única desde la que la API acepta cabeceras \texttt{X-Forwarded-*}. Con \texttt{docker-compose.prod.yml} se añade Caddy, que termina TLS y pasa a ser el único contenedor con puertos publicados (80 y 443); sin dominio, el certificado lo emite la CA interna de Caddy y el navegador pide confiar en ella una vez (ADR-023).
+
+El despliegue con HTTPS se verificó en un portátil Linux, no en un servidor público: no se probó el acceso desde fuera de esa red ni la restauración de copias de seguridad.
 
 \newpage
 
@@ -390,42 +474,101 @@ Protocolos síncronos: REST API, gRPC, GraphQL. Protocolos asíncronos: Message 
 
 \subsection{Stack tecnológico}
 
+Las versiones son las declaradas en los archivos \texttt{.csproj}, en \texttt{docker-compose.yml} y en los Dockerfile a la fecha de redacción. Las licencias son las que declara cada proyecto; no se verificaron con una herramienta de inventario de licencias.
+
 \begin{table}[H]
 \centering
-\caption{Stack tecnológico completo}
+\caption{Stack tecnológico}
 \label{tab:stack}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
 \toprule
 \textbf{Capa} & \textbf{Tecnología} & \textbf{Versión} & \textbf{Licencia} \\
 \midrule
-Frontend & React + TypeScript & 18.x & MIT \\
-Backend & Node.js + Express & 20.x / 4.x & MIT \\
-Base de datos & PostgreSQL & 15.x & PostgreSQL \\
-Cache & Redis & 7.x & BSD \\
-Contenedores & Docker & 24.x & Apache-2.0 \\
+Cliente & Blazor WebAssembly & 10.0.15 & MIT \\
+Servidor & ASP.NET Core sobre .NET (\texttt{net10.0}) & 10.0.15 (paquetes) & MIT \\
+Acceso a datos & Entity Framework Core con Npgsql & 10.0.15 y 10.0.4 & MIT; PostgreSQL \\
+Base relacional & PostgreSQL & 16 & PostgreSQL \\
+Base documental & MongoDB con MongoDB.Driver & 7 y 3.14.1 & SSPL v1 (servidor); Apache-2.0 (driver) \\
+Caché & Redis con StackExchange.Redis & 7 y 3.5.0 & Redis: BSD-3 hasta la 7.2 y RSALv2/SSPLv1 desde la 7.4; cliente: MIT \\
+Servidor web & nginx-unprivileged & 1.31.7 & BSD-2-Clause \\
+Proxy TLS (opcional) & Caddy & 2.11.9 & Apache-2.0 \\
+Contenedores & Docker y Docker Compose & Compose 2.24 o posterior con el override de producción & Apache-2.0 \\
+IA local (opcional) & Ollama & 0.40.22 & MIT \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+La etiqueta \texttt{redis:7-alpine} sigue a la última versión 7.x, por lo que la licencia efectiva del servidor depende de cuándo se descargue la imagen.
 
 \subsection{Dependencias externas}
 
 \begin{table}[H]
 \centering
-\caption{Dependencias principales}
+\caption{Paquetes NuGet de los proyectos de producción}
 \label{tab:dependencias}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}@{}}
 \toprule
 \textbf{Paquete} & \textbf{Versión} & \textbf{Propósito} & \textbf{Licencia} \\
 \midrule
-express & \string^4.18.2 & Framework web & MIT \\
-jsonwebtoken & \string^9.0.2 & Generación/verificación JWT & MIT \\
+FluentValidation y su extensión de inyección de dependencias & 12.2.0 & Validación de comandos y consultas (Application) & Apache-2.0 \\
+Microsoft.\allowbreak Extensions.\allowbreak Logging, Logging.\allowbreak Abstractions y Options & 10.0.15 & Registro y opciones tipadas (Application) & MIT \\
+Microsoft.\allowbreak EntityFrameworkCore, Relational y Design & 10.0.15 & Acceso a PostgreSQL y migraciones (Infrastructure) & MIT \\
+Npgsql.\allowbreak EntityFrameworkCore.\allowbreak PostgreSQL & 10.0.4 & Proveedor de EF Core para PostgreSQL & PostgreSQL \\
+MongoDB.Driver & 3.14.1 & Acceso a las fichas nutricionales & Apache-2.0 \\
+StackExchange.Redis & 3.5.0 & Caché & MIT \\
+BCrypt.Net-Next & 4.2.0 & Hash de contraseñas & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Authentication.\allowbreak JwtBearer & 10.0.15 & Validación del JWT (Infrastructure) & MIT \\
+Microsoft.\allowbreak Bcl.\allowbreak Cryptography & 10.0.16 & Primitivas criptográficas & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak OpenApi & 10.0.15 & Descripción OpenAPI, solo en desarrollo (Api) & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Components.\allowbreak WebAssembly y Components.\allowbreak Authorization & 10.0.15 & Cliente Blazor y estado de autenticación & MIT \\
+Microsoft.\allowbreak Extensions.\allowbreak Validation & 10.0.16 & Validación de formularios en el cliente & MIT \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Paquetes de los proyectos de prueba}
+\label{tab:dependencias-pruebas}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}@{}}
+\toprule
+\textbf{Paquete} & \textbf{Versión} & \textbf{Propósito} & \textbf{Licencia} \\
+\midrule
+xunit y xunit.\allowbreak runner.\allowbreak visualstudio & 2.9.3 y 4.0.2 & Marco de pruebas & Apache-2.0 \\
+Microsoft.NET.Test.Sdk & 18.12.0 & Ejecución de pruebas & MIT \\
+bunit & 2.15.2 & Pruebas de componentes Blazor & MIT \\
+Moq & 4.20.71 y 4.21.0 & Dobles de prueba (dos versiones, según el proyecto) & BSD-3-Clause \\
+Testcontainers (PostgreSql, MongoDb, Redis) & 4.17.0 & Bases reales en contenedores & MIT \\
+Respawn & 7.0.0 & Restablecer la base entre pruebas & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Mvc.\allowbreak Testing y EntityFrameworkCore.\allowbreak InMemory & 10.0.15 & API en memoria & MIT \\
+Microsoft.Playwright & 1.65.2 & Pruebas de extremo a extremo sobre Chromium & Apache-2.0 \\
+coverlet.collector & 10.1.1 & Cobertura de código & MIT \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Justificación técnica}
 
-Ejemplo: PostgreSQL vs MongoDB: Se eligió PostgreSQL por requerimientos de integridad referencial, transacciones ACID complejas, y capacidades JSON para flexibilidad. MongoDB fue descartado debido a la complejidad de joins y consistencia eventual en operaciones financieras críticas.
+Cada decisión está registrada como ADR en \texttt{docs/decisions}; aquí se resumen las que más condicionan el sistema.
+
+\textbf{Monolito en capas frente a N capas clásicas o microservicios (ADR-001).} Una arquitectura N-tier clásica acopla el dominio a la base de datos y dificulta las pruebas unitarias; los microservicios se descartaron por desproporcionados para el alcance del proyecto. El coste aceptado es que hay más archivos y que el paso entre capas obliga a convertir entre entidades y DTO.
+
+\textbf{Tres motores de persistencia (ADR-005).} El enunciado exige una ficha nutricional cuyos atributos varían de un ítem a otro, y respuestas prácticamente inmediatas en las consultas recurrentes. Una columna JSONB en PostgreSQL resolvía lo primero pero no justificaba el uso de tecnología NoSQL que evalúa la asignatura; prescindir de Redis no cumplía el requisito de latencia; y usar solo MongoDB perdía las transacciones relacionales que necesita la generación de menús. El coste es operativo: tres conexiones, tres contenedores, y que las transacciones no abarquen PostgreSQL y MongoDB a la vez, lo que se resuelve con consistencia eventual (RM-09 y RM-10).
+
+\textbf{Capa de aplicación con despachador propio (ADR-010).} Los casos de uso son registros inmutables con su manejador, validados con FluentValidation antes de ejecutarse. El despachador es una implementación propia de unas pocas decenas de líneas, en lugar de una biblioteca de mediador.
+
+\textbf{Autenticación con JWT de vida corta (ADR-011 y ADR-016).} Se prefirió una vigencia corta, ajustable hasta 60 minutos, a una larga sin \emph{refresh token}, porque un token robado sirve menos tiempo. En el cliente el token se guarda en \texttt{localStorage} para que la sesión sobreviva a recargar la página; el riesgo asumido es que un XSS podría leerlo, y la alternativa, una cookie \texttt{HttpOnly}, cambia el contrato de autenticación y añade CSRF, por lo que queda como trabajo futuro.
+
+\textbf{IA opcional y conmutable (ADR-015).} La IA solo verbaliza, sugiere o clasifica sobre datos que la base ya calculó; no escribe en la base ni introduce cifras. Al usar un puerto con un adaptador compatible con OpenAI, el proveedor (OpenAI, Ollama o NVIDIA NIM) se cambia por configuración, y Ollama en local es el valor por defecto en desarrollo.
+
+\textbf{Gráficos propios y PDF desde el navegador (ADR-017).} Los gráficos son componentes SVG propios y el PDF se genera con la impresión del navegador, para evitar una biblioteca de gráficos de unos 200 KB y un lienzo que no se puede probar. El límite aceptado es que no hay animaciones ni ventanas emergentes con información adicional.
+
+\textbf{Mismo origen mediante nginx (ADR-013).} En Docker, nginx reenvía \texttt{/api/} a la API, de modo que el navegador solo habla con un origen y no hace falta habilitar CORS; CORS solo se habilita en desarrollo, cuando cliente y API corren en orígenes distintos.
+
+\textbf{Blazor WebAssembly.} El repositorio no contiene un ADR que compare Blazor con otras tecnologías de cliente, así que esta sección no atribuye la elección a un criterio registrado. Lo que sí puede afirmarse es que cliente y servidor comparten lenguaje y plataforma (C\# sobre .NET 10), y que los componentes se prueban con bUnit sin levantar un navegador.
 
 \newpage
 

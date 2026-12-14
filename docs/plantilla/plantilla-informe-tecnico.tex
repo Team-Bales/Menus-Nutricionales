@@ -79,7 +79,7 @@
     \begin{tabular}{ll}
         \textbf{Proyecto:} & Menús Nutricionales v1.0 \\
         \textbf{Organización:} & Team-Bales \\
-        \textbf{Fecha:} & 5 de diciembre de 2026 \\
+        \textbf{Fecha:} & [DD de mes de AAAA] \\
         \textbf{Clasificación:} & [Interno / Confidencial / Público] \\
     \end{tabular}
     
@@ -561,7 +561,7 @@ Snapshot & Semanal & 12 semanas & Región alterna & 8 horas \\
 
 \subsection{Diseño de API}
 
-La API del sistema es REST y trabaja con JSON sobre HTTP. Los controladores de \texttt{src/Menus.Api/\allowbreak Controladores/} no concentran la lógica de negocio: reciben la petición, la convierten en un comando o consulta y la pasan a la capa de aplicación con \texttt{IDespachador} (CQRS, ADR-010).
+La API del sistema es REST y trabaja con JSON sobre HTTP. Los controladores de \texttt{src/Menus.Api/\allowbreak Controladores/} no concentran la lógica de negocio: reciben la petición, la convierten en un comando o consulta y la pasan a la capa de aplicación con \texttt{IDespachador} (separación de comandos y consultas, CQS, ADR-010).
 
 \begin{itemize}
     \item \textbf{Autenticación y autorización.} El acceso usa JWT Bearer (ADR-011, ADR-016). El inicio de sesión se hace en \texttt{POST /api/auth/login}; si las credenciales son válidas, la API devuelve el token, su fecha de expiración y el rol. Después el cliente envía el token en \texttt{Authorization: Bearer <token>}. Dentro del token van el rol (\texttt{Admin}, \texttt{Nutricionista} o \texttt{Paciente}) y el identificador de la entidad asociada. Los permisos se controlan con políticas RBAC (\texttt{SoloAdmin}, \texttt{SoloNutricionista}, \texttt{SoloPaciente}, \texttt{NutricionistaOAdmin}, \texttt{NutricionistaOPaciente} y \allowbreak\texttt{PacientePropio\allowbreak OPersonal}). Además, algunos casos de uso revisan reglas sobre los datos (por ejemplo RS-02, RS-03, RS-05, RF-07 y RF-16) y responden 403 cuando el usuario no tiene relación válida con el recurso. La matriz completa está en \texttt{docs/seguridad/matriz-rbac.md}.
@@ -751,7 +751,7 @@ La única integración externa posible es el proveedor de IA, y es opcional. Est
 Proveedor LLM (Ollama local u OpenAI/NVIDIA NIM) & Externa opcional & HTTP/JSON & Prompt ya transformado (sin datos personales) y respuesta JSON/texto de la IA & Deshabilitada por defecto (\texttt{IA:\allowbreak Habilitada=false}); un proveedor externo no arranca sin \texttt{IA:\allowbreak Terminos:\allowbreak Version}, \texttt{AceptadoPor}, \texttt{Fecha} y \texttt{Retencion\allowbreak Desactivada=true} (ADR-015). \\
 PostgreSQL & Interno & TCP/SQL (EF Core) & Datos transaccionales del dominio & Red interna Docker; no publicado al host. \\
 MongoDB & Interno & MongoDB Wire & Fichas nutricionales de alimentos/platos & Red interna Docker; servicio de apoyo (ADR-012). \\
-Redis & Interno & RESP & Caché de respuestas IA; la clave es un hash de la entrada & Red interna Docker; guarda solo la \texttt{RespuestaIADto} ya verificada, nunca el prompt; un fallo de caché no impide responder. \\
+Redis & Interno & RESP & Caché de la disponibilidad calórica de las dietas, de las valoraciones recientes de un paciente (ADR-005) y de las respuestas de IA (la clave de estas es un hash de la entrada) & Red interna Docker; de la IA guarda solo la \texttt{RespuestaIADto} ya verificada, nunca el prompt; un fallo de caché no impide responder. \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -64,7 +64,7 @@ docker compose down -v --rmi local   # contenedores, volúmenes (borra los datos
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > respaldo-postgres.sql
 ```
 
-Las fichas nutricionales viven en MongoDB y las colas en Redis; haz la copia de MongoDB con `mongodump` desde el contenedor `mongo` con el usuario de `.env`. No hay copias automáticas ni se ha probado la restauración.
+Las fichas nutricionales viven en MongoDB (Redis es solo caché y no necesita copia); haz la copia de MongoDB con `mongodump` desde el contenedor `mongo` con el usuario de `.env`. No hay copias automáticas ni se ha probado la restauración.
 
 ## Alcance
 

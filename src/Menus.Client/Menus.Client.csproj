@@ -21,7 +21,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.15" />
     <!-- Corrige GHSA-rqwp-67g9-2w53 (alta): el componente de formularios arrastra la 10.0.15; se corrige en la 10.0.16. -->
     <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

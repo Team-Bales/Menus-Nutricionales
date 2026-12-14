@@ -282,7 +282,7 @@ RF-002 & Descripción & CU & Componente & TP \\
 
 \subsection{Descripción del sistema}
 
-El sistema se denomina «Menús Nutricionales» y su repositorio, Menus-Nutricionales, pertenece al equipo Team-Bales. Es una aplicación web formada por una API REST desarrollada en ASP.NET Core y un cliente de página única en Blazor WebAssembly, que se sirve a través de nginx; no existe aplicación móvil ni de escritorio. Los usuarios acceden desde un navegador moderno con soporte de WebAssembly, y las pruebas de extremo a extremo se ejecutan sobre Chromium. El servidor funciona en contenedores, por lo que puede instalarse en cualquier equipo que disponga de Docker y Docker Compose. En cuanto al modelo de negocio, se trata de un sistema de uso interno de una institución de salud, desplegado en su propia infraestructura sobre un único servidor, sin esquema de suscripción ni soporte para varias instituciones.
+El sistema se denomina «Menús Nutricionales» y su repositorio, Menus-Nutricionales, pertenece al equipo Team-Bales. Es una aplicación web formada por una API REST desarrollada en ASP.NET Core y un cliente de página única en Blazor WebAssembly, que se sirve a través de nginx; no existe aplicación móvil ni de escritorio. Los usuarios acceden desde un navegador moderno con soporte de WebAssembly, y las pruebas de extremo a extremo se ejecutan sobre Chromium. El servidor funciona en contenedores, por lo que puede instalarse en cualquier equipo que disponga de Docker y Docker Compose. En cuanto al modelo de negocio, se trata de un sistema de uso interno de una institución de salud, como plantea el enunciado. El modelo de datos no contempla varias instituciones y el despliegue previsto es un único servidor con Docker Compose; el sistema no incluye ningún esquema de suscripción.
 
 \subsection{Usuarios objetivo}
 
@@ -309,7 +309,7 @@ El sistema atiende a cuatro perfiles, tres de los cuales corresponden a roles de
         \item El usuario ingresa su correo electrónico y su contraseña en la pantalla de acceso.
         \item El sistema valida el formato: el correo es obligatorio y válido, y la contraseña tiene entre 8 y 100 caracteres.
         \item El sistema busca la cuenta por el correo normalizado y verifica la contraseña contra su \emph{hash}.
-        \item El sistema emite un token JWT con vigencia de 15 minutos, que incluye el rol y, para un nutricionista, su especialidad y si es jefe de nutrición.
+        \item El sistema emite un token JWT con una vigencia que por defecto es de 15 minutos, que incluye el rol y, para un nutricionista, su especialidad y si es jefe de nutrición.
         \item El cliente guarda el token y muestra el inicio y el menú que corresponden al rol.
     \end{enumerate}
     \item \textbf{Flujos alternativos:}
@@ -485,14 +485,14 @@ El sistema atiende a cuatro perfiles, tres de los cuales corresponden a roles de
         \item El sistema comprueba que la valoración sea suya (RS-09), que no haya otra revalorización pendiente (RS-20) y que el nutricionista exista.
         \item El sistema crea la revalorización pendiente, que aparece en la lista del nutricionista elegido.
         \item El nutricionista registra el nuevo resultado.
-        \item El sistema comprueba que sea el ejecutante y crea una nueva valoración sobre la misma asignación (RS-10), vinculada a la revisada.
+        \item El sistema comprueba que sea el ejecutante (RK-11) y crea una nueva valoración sobre la misma asignación (RS-10), vinculada a la revisada.
     \end{enumerate}
     \item \textbf{Flujos alternativos:}
     \begin{itemize}
         \item \textbf{2A:} Valoración de otro paciente: 403 (RS-09).
         \item \textbf{2B:} Ya hay una revalorización pendiente: 409 (RS-20).
         \item \textbf{2C:} Valoración o nutricionista inexistente: 404.
-        \item \textbf{5A:} Nutricionista distinto del ejecutante: 409.
+        \item \textbf{5A:} Nutricionista distinto del ejecutante: 409 (RK-11).
     \end{itemize}
     \item \textbf{Postcondiciones:} Revalorización atendida y valoración nueva vinculada; se puede pedir otra.
 \end{itemize}

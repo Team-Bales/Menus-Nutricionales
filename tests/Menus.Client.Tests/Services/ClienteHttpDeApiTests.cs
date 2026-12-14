@@ -87,6 +87,25 @@ public sealed class ClienteHttpDeApiTests
         Assert.Equal(TimeSpan.FromSeconds(30), ClienteHttpDeApi.TiempoMaximoPorDefecto);
     }
 
+    [Theory]
+    [InlineData("120", 120)]
+    [InlineData("1", 1)]
+    [InlineData(" 45 ", 45)]
+    public void El_tiempo_maximo_configurado_se_lee_en_segundos(string valor, int segundos)
+        => Assert.Equal(TimeSpan.FromSeconds(segundos), ClienteHttpDeApi.LeerTiempoMaximo(valor));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("1.5")]
+    [InlineData("99999999999")]
+    public void Un_tiempo_maximo_ausente_o_invalido_usa_el_de_por_defecto(string? valor)
+        => Assert.Equal(ClienteHttpDeApi.TiempoMaximoPorDefecto, ClienteHttpDeApi.LeerTiempoMaximo(valor));
+
     [Fact]
     public async Task Una_respuesta_de_la_api_pasa_sin_cambios()
     {

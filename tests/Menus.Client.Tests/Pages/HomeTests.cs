@@ -57,14 +57,37 @@ public sealed class HomeTests : BunitContext
     [InlineData(RolesDeUsuario.Admin, "Administrador")]
     [InlineData(RolesDeUsuario.Nutricionista, "Nutricionista")]
     [InlineData(RolesDeUsuario.Paciente, "Paciente")]
-    public void La_cabecera_saluda_al_usuario_y_dice_su_rol(string rol, string etiqueta)
+    public void La_cabecera_saluda_y_dice_el_rol_sin_nombre_de_usuario(string rol, string etiqueta)
     {
         var cut = RenderComo("ana@centro.test", rol);
 
         var cabecera = cut.Find(".dashboard-hero-copy").TextContent;
-        Assert.Contains("ana@centro.test", cabecera);
+        Assert.Contains("Hola.", cabecera);
+        Assert.DoesNotContain("ana@centro.test", cabecera);
+        Assert.DoesNotContain("Hola, .", cabecera);
+        Assert.Empty(cut.FindAll(".dashboard-hero-copy strong"));
         Assert.Contains(etiqueta, cabecera);
         Assert.DoesNotContain("Gestión de la generación automática", cabecera);
+    }
+
+    /// <summary>
+    /// El token no trae el nombre de la persona, así que la identidad llega sin nombre: la cabecera no puede
+    /// dejar un saludo roto («Hola, .»).
+    /// </summary>
+    [Theory]
+    [InlineData(RolesDeUsuario.Admin)]
+    [InlineData(RolesDeUsuario.Nutricionista)]
+    [InlineData(RolesDeUsuario.Paciente)]
+    public void La_cabecera_no_deja_un_saludo_roto_si_la_identidad_no_trae_nombre(string rol)
+    {
+        AddAuthorization().SetAuthorized(string.Empty).SetRoles(rol);
+        Servicios(new CatalogoApiFalsa(), new InicioApiFalsa());
+
+        var cut = Render<Home>();
+
+        var cabecera = cut.Find(".dashboard-hero-copy").TextContent;
+        Assert.DoesNotContain("Hola, .", cabecera);
+        Assert.Contains("Hola.", cabecera);
     }
 
     [Fact]
@@ -75,7 +98,7 @@ public sealed class HomeTests : BunitContext
         var cabecera = cut.Find(".dashboard-hero-copy").TextContent;
         Assert.Contains("Panel de trabajo", cabecera);
         Assert.Contains("Gestión de menús nutricionales.", cabecera);
-        Assert.Contains("alguien@centro.test", cabecera);
+        Assert.DoesNotContain("alguien@centro.test", cabecera);
     }
 
     [Fact]

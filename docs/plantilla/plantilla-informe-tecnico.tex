@@ -1232,7 +1232,7 @@ Este manual instala el sistema en un equipo propio, con los datos de ejemplo, pa
 \subsection*{Instalación paso a paso}
 
 \begin{enumerate}
-    \item \textbf{Clonar el repositorio y levantar el sistema.} \texttt{scripts/\allowbreak iniciar-docker.sh} crea el \texttt{.env} con credenciales aleatorias (no las muestra), construye y levanta los servicios, espera a que el \texttt{migrator} aplique las migraciones y a que el resto esté \emph{healthy}. La primera vez tarda bastante, según la conexión, porque descarga las imágenes de las bases y de .NET (más de 2~GB en disco) y compila la API, el \texttt{migrator} y el cliente. Si algo falla, el script se detiene y muestra los últimos registros del servicio afectado.
+    \item \textbf{Clonar el repositorio y levantar el sistema.} \texttt{scripts/\allowbreak iniciar-docker.sh} crea el \texttt{.env} con credenciales aleatorias (no las muestra), construye y levanta los servicios, espera a que el \texttt{migrator} aplique las migraciones y a que el resto esté \emph{healthy}. La primera vez tarda bastante, según la conexión, porque descarga las imágenes de las bases y de .NET (más de 2~GB en disco) y compila la API, el \texttt{migrator} y el cliente. Si algo falla, el script se detiene y muestra los últimos registros del servicio afectado. Cuando el \texttt{.env} ya existe, por ejemplo al repetir este paso tras un fallo, el script no lo toca y solo ejecuta \texttt{docker compose up --build -d}, sin esperar al \texttt{migrator} ni a los servicios: el estado se comprueba entonces con \texttt{docker compose ps -a}, como en la verificación.
 \begin{lstlisting}[numbers=none]
 git clone https://github.com/Team-Bales/Menus-Nutricionales.git
 cd Menus-Nutricionales

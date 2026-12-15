@@ -1,0 +1,14 @@
+# Unifica las identidades de Git de cada integrante para que `git shortlog -sne`
+# y los gráficos de contribuciones cuenten a cada persona una sola vez.
+# Formato: Nombre canónico <correo canónico> Nombre usado <correo usado>
+
+Enrique Gonzalez <kikialeglez@gmail.com> Kiki <kikialeglez@gmail.com>
+Enrique Gonzalez <kikialeglez@gmail.com> Enrique Gonzalez Moreira <66502724+QuiquiMatCom2004@users.noreply.github.com>
+
+Heily Rodríguez Rodríguez <heilyrodriguez225@gmail.com> heilyrodriguez225 <heilyrodriguez225@gmail.com>
+Heily Rodríguez Rodríguez <heilyrodriguez225@gmail.com> heilyrodriguez225 <158172122+heilyrodriguez225@users.noreply.github.com>
+Heily Rodríguez Rodríguez <heilyrodriguez225@gmail.com> Heily Rodríguez Rodríguez <158172122+heilyrodriguez225@users.noreply.github.com>
+
+solerch5510 <ernestosolerchoong@gmail.com> solerch5510 <161922140+solerch5510@users.noreply.github.com>
+
+Javier Fontes Basabe <javierfontbas@gmail.com> Javier Fontes Basabe <142742715+FontesHabana@users.noreply.github.com>

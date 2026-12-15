@@ -205,8 +205,9 @@ public sealed class CatalogoPlatosTests : BunitContext
 
         Boton(cut, "Sí, eliminar").Click();
 
+        // La API falsa registra el borrado antes de que la página cierre la confirmación: se espera el cierre.
         cut.WaitForAssertion(() => Assert.Equal(CatalogoApiFalsa.PlatoId, api.UltimoEliminado));
-        Assert.Empty(cut.FindAll("#confirmar-eliminar"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#confirmar-eliminar")));
     }
 
     [Fact]
@@ -266,7 +267,7 @@ public sealed class CatalogoPlatosTests : BunitContext
         Boton(cut, "Sí, eliminar").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("El plato está asignado a un menú.", cut.Markup));
-        Assert.Empty(cut.FindAll("#confirmar-eliminar"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#confirmar-eliminar")));
     }
 
     [Fact]

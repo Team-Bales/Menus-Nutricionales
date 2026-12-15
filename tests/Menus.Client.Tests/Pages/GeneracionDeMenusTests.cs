@@ -86,8 +86,8 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var cut = Render<GeneracionDeMenus>();
         CompletarFormulario(cut);
 
-        cut.Find(campo).Change(valor);
-        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => cut.Find(campo).Change(valor));
+        cut.WaitForAssertion(() => cut.Find("form").Submit());
 
         // El aviso sale junto al campo, no solo en el resumen de arriba.
         cut.WaitForAssertion(() => Assert.Contains(aviso, cut.Find(campo).ParentElement!.TextContent));
@@ -177,10 +177,10 @@ public sealed class GeneracionDeMenusTests : BunitContext
         var cut = Render<GeneracionDeMenus>();
         cut.WaitForElement("#cantidad");
 
-        cut.Find("#cantidad").Change("12");
-        cut.Find("#porcentaje-0").Change("abc");
-        cut.Find("#grupo-0").Change(true);
-        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => cut.Find("#cantidad").Change("12"));
+        cut.WaitForAssertion(() => cut.Find("#porcentaje-0").Change("abc"));
+        cut.WaitForAssertion(() => cut.Find("#grupo-0").Change(true));
+        cut.WaitForAssertion(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() =>
         {
@@ -606,10 +606,11 @@ public sealed class GeneracionDeMenusTests : BunitContext
 
     private static void CompletarFormulario(IRenderedComponent<GeneracionDeMenus> cut, int cantidad = 12)
     {
-        cut.WaitForElement("#cantidad");
-        cut.Find("#cantidad").Change(cantidad.ToString());
-        cut.Find("#porcentaje-0").Change("100");
-        cut.Find("#grupo-0").Change(true);
+        // Si la página se vuelve a pintar entre la búsqueda y el evento, el elemento hallado ya no tiene manejador
+        // (UnknownEventHandlerIdException): cada interacción busca el elemento de nuevo y se reintenta.
+        cut.WaitForAssertion(() => cut.Find("#cantidad").Change(cantidad.ToString()));
+        cut.WaitForAssertion(() => cut.Find("#porcentaje-0").Change("100"));
+        cut.WaitForAssertion(() => cut.Find("#grupo-0").Change(true));
     }
 
     [Fact]

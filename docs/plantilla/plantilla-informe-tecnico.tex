@@ -598,7 +598,7 @@ Reportes & \texttt{GET /api/reportes/\allowbreak menus-automaticos}; \texttt{/al
 \end{tabular}
 \end{table}
 
-Los reportes exigen parámetros según el informe que calculan; sin ellos la API responde 422. La Tabla~\ref{tab:reportes-parametros} resume cada caso.
+Los reportes exigen parámetros según el informe que calculan: sin ellos la API responde 422, salvo en la correlación nutricional, cuyo período es opcional, y en los menús con consumos, donde una dieta que no existe da 404. La Tabla~\ref{tab:reportes-parametros} resume cada caso.
 
 \begin{table}[H]
 \centering
@@ -607,15 +607,15 @@ Los reportes exigen parámetros según el informe que calculan; sin ellos la API
 \small
 \begin{tabular}{@{}p{5.0cm}p{3.2cm}p{5.4cm}@{}}
 \toprule
-\textbf{Reporte} & \textbf{Parámetro obligatorio} & \textbf{Observación} \\
+\textbf{Reporte} & \textbf{Parámetro} & \textbf{Observación} \\
 \midrule
 \texttt{menus-automaticos} & \texttt{dietaId} & Menús generados automáticamente en la dieta. \\
 \texttt{alimentos-mas-usados} & \texttt{dietaId} & Alimentos con más consumos en la dieta. \\
 \texttt{desempeno-menu} & \texttt{menuId} & Desempeño de un menú concreto. \\
-\texttt{desempeno-menu/menus} & \texttt{dietaId} & Menús de la dieta con sus consumos. \\
+\texttt{desempeno-menu/menus} & \texttt{dietaId} & Menús de la dieta con sus consumos; sin ella, 404. \\
 \texttt{dictamenes} & \texttt{revisorId} & Menús dictaminados por un revisor. \\
 \texttt{comparacion-dietas} & \texttt{dietas}, dos o más & Menos de dos dietas o dietas repetidas dan 422. \\
-\texttt{correlacion-nutricional} & \texttt{desde} y \texttt{hasta} & Período en ISO 8601; \texttt{desde} debe ser anterior a \texttt{hasta}. \\
+\texttt{correlacion-nutricional} & \texttt{desde} y \texttt{hasta}, opcionales & Período en ISO 8601; sin ellos no se acota el período. Si se envían ambos, \texttt{desde} debe ser anterior a \texttt{hasta} (si no, 422). \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 
 namespace Menus.Client.Services;
@@ -10,7 +11,34 @@ namespace Menus.Client.Services;
 public static class ClienteHttpDeApi
 {
     /// <summary>Tiempo máximo de espera de una petición a la API si no se indica otro.</summary>
-    public static readonly TimeSpan TiempoMaximoPorDefecto = TimeSpan.FromSeconds(30);
+    /// <remarks>
+    /// Supera a propósito los 30 s que la API espera por defecto a la IA (<c>IA:TimeoutSegundos</c>): si ambos
+    /// fueran iguales, con un modelo lento el cliente cortaría antes de recibir la explicación determinista.
+    /// </remarks>
+    public static readonly TimeSpan TiempoMaximoPorDefecto = TimeSpan.FromSeconds(45);
+
+    /// <summary>
+    /// Tope del tiempo configurable. Un valor enorme haría que <c>CancelAfter</c> lanzara
+    /// <see cref="ArgumentOutOfRangeException"/> en todas las peticiones.
+    /// </summary>
+    private const int SegundosMaximos = 3600;
+
+    /// <summary>
+    /// Lee el tiempo máximo de espera, en segundos enteros positivos, de la configuración del cliente
+    /// (<c>Api:TiempoMaximoSegundos</c> en <c>wwwroot/appsettings.json</c>).
+    /// </summary>
+    /// <remarks>
+    /// Un valor ausente, vacío, no numérico, con decimales, cero, negativo o que no cabe en un entero se ignora y se
+    /// usa <see cref="TiempoMaximoPorDefecto"/>: un error de configuración no debe dejar el cliente sin límite de
+    /// espera. Si se sube por encima de 60 s hay que subir también <c>proxy_read_timeout</c> de nginx (por defecto,
+    /// 60 s), o nginx cortará la petición antes y llegará como un 504. Un valor por encima de 3600 s se limita a 3600.
+    /// </remarks>
+    /// <param name="valor">El texto configurado, o <see langword="null"/> si no hay.</param>
+    /// <returns>El tiempo máximo que debe usar el cliente.</returns>
+    public static TimeSpan LeerTiempoMaximo(string? valor)
+        => int.TryParse(valor, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var segundos) && segundos > 0
+            ? TimeSpan.FromSeconds(Math.Min(segundos, SegundosMaximos))
+            : TiempoMaximoPorDefecto;
 
     /// <summary>Crea el cliente hacia la API.</summary>
     /// <param name="autorizacion">Handler exterior; en la aplicación, <see cref="AutorizacionHandler"/>.</param>

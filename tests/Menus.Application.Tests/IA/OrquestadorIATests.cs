@@ -13,6 +13,7 @@ using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
 using Menus.Domain.Nomenclators;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Menus.Application.Tests.IA;
@@ -43,6 +44,7 @@ public sealed class OrquestadorIATests
     private readonly Nutricionista _nutricionista;
     private readonly AsistenteFalso _asistente = new();
     private readonly CacheEnMemoria _cache = new();
+    private readonly EspiaDeRegistros<ExplicadorIA> _registros = new();
     private readonly SalaRepositorioFalso _salas = new();
     private readonly Paciente _paciente;
     private readonly ValoracionNutricional _valoracion;
@@ -219,6 +221,72 @@ public sealed class OrquestadorIATests
 
         Assert.False((await Consultar(TareaIA.ExplicarAnalisis)).GeneradoPorIA);
         await Assert.ThrowsAsync<ServicioNoDisponibleException>(() => Consultar(TareaIA.SugerirAcciones));
+    }
+
+    // ---- registro del respaldo ----
+
+    [Fact]
+    public async Task Con_el_modelo_caido_explicar_registra_un_aviso_con_la_tarea_y_la_causa()
+    {
+        _asistente.Error = new AsistenteIANoDisponibleException("El proveedor de IA no respondió a tiempo.");
+
+        await Consultar(TareaIA.ExplicarAnalisis);
+
+        var (nivel, mensaje, excepcion) = Assert.Single(_registros.Registros);
+        Assert.Equal(LogLevel.Warning, nivel);
+        Assert.Contains(nameof(TareaIA.ExplicarAnalisis), mensaje);
+        Assert.Contains("determinista", mensaje);
+        Assert.IsType<AsistenteIANoDisponibleException>(excepcion);
+    }
+
+    [Fact]
+    public async Task Sin_determinista_el_503_tambien_se_registra()
+    {
+        _asistente.Error = new AsistenteIANoDisponibleException("Sin IA.");
+
+        await Assert.ThrowsAsync<ServicioNoDisponibleException>(() => Consultar(TareaIA.SugerirAcciones));
+
+        var (nivel, mensaje, _) = Assert.Single(_registros.Registros);
+        Assert.Equal(LogLevel.Warning, nivel);
+        Assert.Contains(nameof(TareaIA.SugerirAcciones), mensaje);
+        Assert.Contains("503", mensaje);
+    }
+
+    [Fact]
+    public async Task Una_cifra_inventada_se_registra_como_causa_del_respaldo()
+    {
+        _asistente.Texto = """{"resumen": "Aceptó el 75 % de los ítems."}""";
+
+        await Consultar(TareaIA.ExplicarAnalisis);
+
+        var (_, _, excepcion) = Assert.Single(_registros.Registros);
+        Assert.NotNull(excepcion);
+        Assert.Contains("cifras", excepcion.Message);
+    }
+
+    [Fact]
+    public async Task El_registro_del_respaldo_no_incluye_la_respuesta_del_modelo_ni_el_nombre_del_paciente()
+    {
+        _asistente.Texto = $$"""{"resumen": "Aceptó el 75 % de los ítems de {{NombreDelPaciente}}."}""";
+
+        await Consultar(TareaIA.ExplicarAnalisis, pregunta: "¿Qué pasó con la cena?");
+
+        var todo = string.Join(
+            "\n",
+            _registros.Registros.Select(r => $"{r.Mensaje} {r.Excepcion}"));
+        Assert.DoesNotContain("75 %", todo);
+        Assert.DoesNotContain(NombreDelPaciente, todo);
+        Assert.DoesNotContain("¿Qué pasó con la cena?", todo);
+    }
+
+    [Fact]
+    public async Task Cuando_el_modelo_responde_bien_no_se_registra_nada()
+    {
+        _asistente.Texto = RespuestaJson;
+
+        await Consultar(TareaIA.ExplicarAnalisis);
+
+        Assert.Empty(_registros.Registros);
     }
 
     [Fact]
@@ -497,7 +565,8 @@ public sealed class OrquestadorIATests
         new AuditorDePrompt(),
         new GeneradorDeterminista(),
         _cache,
-        _asistente);
+        _asistente,
+        _registros);
 
     private ConsultarIAHandler Handler(Guid? nutricionistaId = null)
         => new(_valoraciones, _banco.MenusRepo,

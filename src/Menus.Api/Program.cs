@@ -106,10 +106,20 @@ foreach (var red in redesDeProxy)
     redesDeProxyValidas.Add(redValida);
 }
 
+// Cuántos proxies hay entre el cliente y la API. Con solo nginx es 1; con Caddy delante de nginx (producción,
+// ADR-023) la cadena llega como "cliente, Caddy" y hacen falta 2, o el límite de peticiones agruparía a todos los
+// usuarios bajo la IP de Caddy. Caddy sobrescribe X-Forwarded-For que llegue de un cliente, así que subir el valor
+// no permite falsear la IP.
+var saltosDeProxy = builder.Configuration.GetValue("Seguridad:SaltosDeProxy", 1);
+if (saltosDeProxy < 1)
+{
+    throw new InvalidOperationException("Seguridad:SaltosDeProxy debe ser al menos 1.");
+}
+
 builder.Services.Configure<ForwardedHeadersOptions>(opciones =>
 {
     opciones.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    opciones.ForwardLimit = 1;
+    opciones.ForwardLimit = saltosDeProxy;
 
     // Si KnownIPNetworks y KnownProxies quedan vacías, el middleware acepta cabeceras reenviadas de cualquier
     // origen. Se deja siempre loopback y se añaden solo las redes configuradas, así que por defecto únicamente se

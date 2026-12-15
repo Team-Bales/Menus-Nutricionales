@@ -4,6 +4,10 @@ Tabla **requisito → pantalla → prueba** para RF-01 a RF-16 de [`informe.md`]
 usa cada pantalla. Cada fila se comprobó el 08/12/2026 con la aplicación levantada (`main`, `95b3976`) con PostgreSQL, MongoDB y Redis,
 sobre una copia de los datos de ejemplo.
 
+**Revisión del 12/12/2026 (`main`, `89a5039`).** Se comprobó que las clases de prueba, las páginas y las rutas de la
+tabla siguen existiendo en `main`, y se actualizó RF-02 porque su hueco (#544) se cerró en #555. No se volvió a
+ejecutar el recorrido manual en la aplicación: el resto de filas conserva el resultado del 08/12.
+
 ## Alcance y método
 
 - **Existencia:** para cada requisito, la pantalla que lo ofrece (con su `@page` y rol), el endpoint o manejador que lo
@@ -26,7 +30,7 @@ sobre una copia de los datos de ejemplo.
 | RF | Requisito | Pantalla (ruta, rol) | Endpoint / manejador | Pruebas automatizadas | Estado |
 |---|---|---|---|---|---|
 | RF-01 | Registrar alimentos con nombre único, grupo, tipo de preparación, nivel calórico y nutricionista descriptor | `FormularioAlimento` (`/catalogo/alimentos/nuevo`, Nutricionista) | `POST api/alimentos` (`AlimentosController`) | `FormularioAlimentoTests`, `AlimentosControllerTests`, `ValidadoresDeAlimentosTests`, `AlimentoTests` | Verificado |
-| RF-02 | Impedir ítems con nombre duplicado normalizado, alimentos o platos | `FormularioAlimento`, `FormularioPlato` (muestran el error de la API) | Validación del manejador de alimentos y platos | `ManejadoresDeAlimentosTests` (RC-01), `ManejadoresDePlatosTests` (RC-01), `IndicesUnicosAlimentoPlatoTests` | Verificado con hueco |
+| RF-02 | Impedir ítems con nombre duplicado normalizado, alimentos o platos | `FormularioAlimento`, `FormularioPlato` (muestran el error de la API) | Validación del manejador de alimentos y platos | `ManejadoresDeAlimentosTests` (RC-01), `ManejadoresDePlatosTests` (RC-01), `IndicesUnicosAlimentoPlatoTests`, `ChecksAlimentoPlatoTests`, `ItemAlimentarioRepositoryTests`, `AlimentoTests`, `PlatoTests` | Verificado |
 | RF-03 | Platos como composiciones de alimentos con cantidades, con la misma clasificación | `FormularioPlato` (Nutricionista), `DetallePlato` (Personal) | `POST api/platos`, `POST api/platos/{id}/ingredientes` (`PlatosController`) | `ComposicionDePlatosTests`, `PlatoIngredienteTests`, `PlatosControllerTests`, `ManejadoresDePlatosTests` | Verificado |
 | RF-04 | Ficha nutricional ampliada por alimento y plato (macronutrientes, micronutrientes, alérgenos, modo de preparación), con campos que varían de un elemento a otro (MongoDB), consultable y modificable de forma independiente del resto de sus datos | `FichaNutricional` (componente en `DetalleAlimento`, `DetallePlato`, `FormularioAlimento`) | `GET` y `PUT api/alimentos/{id}/ficha` y `api/platos/{id}/ficha` | `FichaNutricionalTests`, `FichaNutricionalAjustesTests`, `FichasNutricionalesEnMongoTests`, `ManejadoresDeFichasTests`, `ValidadorDeFichaTests`, `FichaEnLaApiTests` | Verificado |
 | RF-05 | Nutricionistas con especialidad; pacientes con sala de hospitalización asignada | `FormularioNutricionista`, `EditarNutricionista`, `FormularioPaciente`, `EditarPaciente`, `Salas` (Admin) | Alta: `POST api/auth/registro/nutricionista` y `POST api/auth/registro/paciente` (`AuthController`); edición y especialidad en `NutricionistasController` (`api/nutricionistas`); sala en `PacientesController` (`api/pacientes`); salas en `SalasController` (`api/salas`) | `NutricionistaTests`, `ManejadoresDeNutricionistasTests`, `PacienteTests`, `ManejadoresDeSalasTests`, `SalaTests` | Verificado |
@@ -65,7 +69,7 @@ tienen pruebas de integración contra la base en `tests/Menus.Infrastructure.Int
 | Requisito | Casos |
 |---|---|
 | RF-01 | Se registra con grupo, tipo, nivel y descriptor; el Admin no puede (no es descriptor) |
-| RF-02 | Rechaza el mismo nombre con otras mayúsculas o espacios en los extremos, y un plato llamado como un alimento |
+| RF-02 | Rechaza el mismo nombre con otras mayúsculas o espacios en los extremos, y un plato llamado como un alimento. Desde #555 también con espacios repetidos dentro del nombre (cubierto por pruebas, ver «Huecos») |
 | RF-03 | Plato con ingredientes y cantidades; sin ingredientes se rechaza |
 | RF-04 | Fichas de alimento y plato con campos distintos; modificarla no cambia el alimento; quien no lo describió no puede |
 | RF-05 | Sala, nutricionistas con especialidad y pacientes con sala; sin sala válida se rechaza |
@@ -89,9 +93,17 @@ tienen pruebas de integración contra la base en `tests/Menus.Infrastructure.Int
 
 ## Huecos
 
-- **RF-02, espacios repetidos dentro del nombre (#544).** El sistema rechaza el mismo nombre con otras mayúsculas o con espacios
-  en los extremos, pero acepta «Arroz  blanco» (dos espacios) junto a «Arroz blanco». El índice único compara
-  `lower(btrim(nombre))`, que no reduce los espacios interiores; en pantalla los dos se ven igual.
+Ninguno abierto.
+
+### Huecos cerrados
+
+- **RF-02, espacios repetidos dentro del nombre (#544): resuelto en #555.** El hueco del 08/12 era que el sistema
+  aceptaba «Arroz  blanco» (dos espacios) junto a «Arroz blanco», porque el índice único comparaba
+  `lower(btrim(nombre))` sin reducir los espacios interiores. Desde #555 el nombre se guarda recortado y con un solo
+  espacio entre palabras, el alta de alimentos y platos lo normaliza antes de comprobar duplicados, la base exige el
+  nombre canónico con un `CHECK`, y la migración `NormalizarNombresDeItems` normaliza los existentes y renombra los
+  duplicados con sufijo `(2)`, `(3)`… Está cubierto por las pruebas de dominio, aplicación e integración de ese PR;
+  no se repitió a mano en la aplicación.
 
 ## Observaciones
 

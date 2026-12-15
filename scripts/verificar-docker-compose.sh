@@ -163,12 +163,22 @@ export POSTGRES_HOST=postgres POSTGRES_PORT=5432 POSTGRES_DB=menus_nutricionales
      POSTGRES_USER=menus_app MONGO_HOST=mongo MONGO_PORT=27017 MONGO_DB=fichas_nutricionales \
      MONGO_USER=menus_app REDIS_HOST=redis REDIS_PORT=6379
 compose config --format json > "$COPIA/config.base.json"
+# El perfil opcional ia-local (ollama, ollama-modelo) también debe cumplir la regla de puertos y healthchecks.
+compose --profile ia-local config --format json > "$COPIA/config.ia-local.json"
 
-python3 - "$COPIA/config.base.json" <<'PY'
+python3 - "$COPIA/config.base.json" "$COPIA/config.ia-local.json" <<'PY'
 import json, re, sys
-with open(sys.argv[1]) as f:
-    servicios = json.load(f)["services"]
+servicios = {}
+for ruta in sys.argv[1:]:
+    with open(ruta) as f:
+        servicios.update(json.load(f)["services"])
 fallos = []
+# Las imágenes se fijan a una etiqueta concreta (nada de :latest ni sin etiqueta).
+for nombre, svc in servicios.items():
+    imagen = svc.get("image", "")
+    if imagen and (":" not in imagen.rsplit("/", 1)[-1] or imagen.endswith(":latest")):
+        if not imagen.startswith("menus"):
+            fallos.append(f"{nombre} usa la imagen sin fijar: {imagen}")
 # Solo client publica puertos hacia fuera.
 for nombre, svc in servicios.items():
     puertos = svc.get("ports") or []
@@ -194,7 +204,29 @@ for f in fallos:
     print("✗", f)
 if fallos:
     sys.exit(1)
-print("✓ solo nginx publicado y healthchecks sin secretos literales")
+print("✓ solo nginx publicado, imágenes fijadas y healthchecks sin secretos literales (incluye el perfil ia-local)")
+PY
+
+# Override de producción (ADR-023): solo Caddy publica (80 y 443), el cliente ya no publica nada y la API corre en Production.
+PUBLIC_HOST=203.0.113.10 compose -f docker-compose.yml -f docker-compose.prod.yml config --format json > "$COPIA/config.prod.json"
+
+python3 - "$COPIA/config.prod.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    servicios = json.load(f)["services"]
+fallos = []
+for nombre, svc in servicios.items():
+    publicados = sorted(int(p["target"]) for p in (svc.get("ports") or []))
+    esperado = [80, 443] if nombre == "caddy" else []
+    if publicados != esperado:
+        fallos.append(f"{nombre} publica {publicados}, se esperaba {esperado}")
+if servicios["api"].get("environment", {}).get("ASPNETCORE_ENVIRONMENT") != "Production":
+    fallos.append("la API del override de producción no corre en Production")
+for f in fallos:
+    print("✗", f)
+if fallos:
+    sys.exit(1)
+print("✓ override de producción: solo Caddy publica 80 y 443 y la API corre en Production")
 PY
 
 # ---------------------------------------------------------------------------

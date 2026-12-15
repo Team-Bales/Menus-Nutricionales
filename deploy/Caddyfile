@@ -1,0 +1,16 @@
+# Proxy inverso con TLS delante de nginx (ver docs/despliegue-produccion.md y ADR-023).
+# PUBLIC_HOST es UNA sola dirección: la IP o el dominio con el que se entra al servidor (el certificado se emite para ella). Sin dominio, Caddy emite el certificado con su CA interna
+# ("tls internal"): el tráfico va cifrado, pero el navegador avisa hasta que se confíe en esa CA (una sola vez).
+{
+	# Los navegadores no envían SNI cuando se entra por IP y la conexión llega a la IP interna del contenedor:
+	# sin esto Caddy no sabe qué certificado servir y el handshake falla ("internal error").
+	default_sni {$PUBLIC_HOST}
+}
+
+{$PUBLIC_HOST} {
+	tls internal
+	encode gzip zstd
+
+	# nginx (servicio client) sirve el cliente Blazor y pasa /api/ a la API; no se publica hacia fuera.
+	reverse_proxy client:8080
+}

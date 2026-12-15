@@ -717,7 +717,7 @@ El informe sigue el modelo de vistas 4+1 de Kruchten, adaptado al tamaño del si
 
 \begin{itemize}
     \item \textbf{Vista lógica:} las capas y sus responsabilidades (figura~\ref{fig:arquitectura-capas} y tabla~\ref{tab:componentes}). Dentro de cada capa, el código se organiza por módulo y caso de uso (ADR-010).
-    \item \textbf{Vista de procesos:} cada petición se atiende en su propio ámbito de inyección de dependencias. Atraviesa, en este orden, el tratamiento de cabeceras reenviadas, las cabeceras de seguridad, CORS, el manejador global de excepciones, la redirección a HTTPS, la autenticación, la autorización y el límite de peticiones, y llega a uno de los 17 controladores. El controlador solo habla con el despachador, que ejecuta los validadores del comando o la consulta y, si son válidos, su manejador. Fuera de las peticiones solo hay dos tareas en segundo plano, ambas sobre MongoDB (véase más abajo).
+    \item \textbf{Vista de procesos:} cada petición se atiende en su propio ámbito de inyección de dependencias. Atraviesa, en este orden, el tratamiento de cabeceras reenviadas, las cabeceras de seguridad, CORS, el manejador global de excepciones, la redirección a HTTPS, la autenticación, la autorización y el límite de peticiones, y llega a uno de los 17 controladores. El controlador solo habla con el despachador, que ejecuta los validadores del comando o la consulta y, si son válidos, su manejador. Fuera de las peticiones solo hay dos tareas en segundo plano, ambas sobre MongoDB, y dos servicios que actúan al arrancar la API (véase más abajo).
     \item \textbf{Vista de desarrollo:} la organización de los proyectos y de las pruebas, que se describe en la sección siguiente.
     \item \textbf{Vista física:} los contenedores y su red, en la sección de despliegue de este mismo apartado.
     \item \textbf{Vista de escenarios:} los casos de uso de la sección anterior, que recorren todas las capas; por ejemplo, la generación automática de un menú atraviesa el controlador, el despachador, la estrategia de selección, el repositorio y la unidad de trabajo.
@@ -737,7 +737,7 @@ Los diagramas se dibujan en TikZ (\texttt{docs/plantilla/diagramas}) y se compil
 \textbf{Componente} & \textbf{Responsabilidad} & \textbf{Tecnología} & \textbf{Dependencias} \\
 \midrule
 \texttt{Menus.\allowbreak Client} & Interfaz por rol; un cliente HTTP por recurso del catálogo (ADR-020); sesión con el JWT guardado en \texttt{localStorage} (ADR-016); cola de pendientes del inicio (ADR-021) & Blazor WebAssembly, .NET 10 & La API, por HTTP; ningún proyecto del servidor \\
-nginx (contenedor \texttt{client}) & Sirve los archivos estáticos, añade las cabeceras de seguridad y reenvía \texttt{/api/} a la API, de modo que navegador y API comparten origen (ADR-013) & nginx-unprivileged 1.31 & \texttt{Menus.Api} \\
+nginx (contenedor \texttt{client}) & Sirve los archivos estáticos, añade las cabeceras de seguridad y reenvía \texttt{/api/} a la API, de modo que navegador y API comparten origen (ADR-013) & nginx-unprivileged 1.31.7 & \texttt{Menus.Api} \\
 \texttt{Menus.\allowbreak Api} & 17 controladores REST, autenticación JWT y autorización por política, límite de peticiones, cabeceras de seguridad, CORS, traducción de excepciones a \texttt{ProblemDetails} y comprobación de salud & ASP.NET Core 10 & Application, Infrastructure \\
 \texttt{Menus.\allowbreak Application} & Casos de uso como comandos y consultas con su manejador, validadores, despachador, puertos hacia la infraestructura (caché, IA) y orquestación de la IA & C\#, FluentValidation & Domain \\
 \texttt{Menus.\allowbreak Domain} & Entidades, objetos de valor, reglas de negocio y contratos de repositorio y de unidad de trabajo & C\# sin paquetes de infraestructura & Ninguna \\
@@ -746,13 +746,15 @@ PostgreSQL & Fuente de verdad: entidades, relaciones, restricciones de integrida
 MongoDB & Ficha nutricional ampliada de cada alimento y plato, con atributos variables por documento & MongoDB 7 & --- \\
 Redis & Caché de la disponibilidad calórica de una dieta y de las valoraciones recientes de un paciente & Redis 7 & --- \\
 \texttt{migrator} & Contenedor que aplica las migraciones de PostgreSQL antes de que arranque la API y termina & Imagen \texttt{migrator} del Dockerfile de la API (SDK de .NET 10) & PostgreSQL \\
-Caddy (opcional) & Terminación TLS en el despliegue con HTTPS (ADR-023) & Caddy 2.11 & nginx \\
-Ollama (opcional) & Modelo de lenguaje local, perfil \texttt{ia-local} de Compose (ADR-015) & Ollama 0.40 & --- \\
+Caddy (opcional) & Terminación TLS en el despliegue con HTTPS (ADR-023) & Caddy 2.11.9 & nginx \\
+Ollama (opcional) & Modelo de lenguaje local, perfil \texttt{ia-local} de Compose (ADR-015) & Ollama 0.40.22 & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Las dos tareas en segundo plano viven en \texttt{Menus.Infrastructure}. \texttt{InicializacionDeFichas\allowbreak HostedService} prepara la colección de fichas al arrancar y \texttt{Conciliacion\allowbreak HostedService} elimina las fichas huérfanas y reconstruye los nombres copiados (RM-10) cada 24 horas por defecto; el intervalo y su activación se configuran con \texttt{Conciliacion:Intervalo} y \texttt{Conciliacion:Habilitada} (ADR-009).
+
+La API registra además dos servicios que solo actúan al arrancar: \texttt{AuthBootstrap\allowbreak Service} crea el administrador inicial si se configuran sus credenciales y todavía no existe ninguno, y \texttt{RegistroDeTerminosIA\allowbreak HostedService} deja constancia en el registro de la aceptación de los términos cuando la IA usa un proveedor externo.
 
 \subsection{Patrones de diseño aplicados}
 
@@ -784,7 +786,7 @@ El ADR-019, que acota el uso de \texttt{IServiceProvider} al despachador, figura
 
 \subsection{Comunicación entre componentes}
 
-Toda la comunicación entre el cliente y el servidor es síncrona: peticiones HTTP con cuerpos JSON a una API REST. No hay colas de mensajes, gRPC ni GraphQL, y la única actividad asíncrona son las dos tareas en segundo plano descritas arriba.
+Toda la comunicación entre el cliente y el servidor es síncrona: peticiones HTTP con cuerpos JSON a una API REST. No hay colas de mensajes, gRPC ni GraphQL, y lo único que se ejecuta fuera de una petición son las tareas en segundo plano y los servicios de arranque descritos arriba.
 
 \begin{table}[H]
 \centering
@@ -861,8 +863,8 @@ Las versiones son las declaradas en los archivos \texttt{.csproj}, en \texttt{do
 \toprule
 \textbf{Capa} & \textbf{Tecnología} & \textbf{Versión} & \textbf{Licencia} \\
 \midrule
-Cliente & Blazor WebAssembly & 10.0.15 & MIT \\
-Servidor & ASP.NET Core sobre .NET (\texttt{net10.0}) & 10.0.15 (paquetes) & MIT \\
+Cliente & Blazor WebAssembly & 10.0.16 & MIT \\
+Servidor & ASP.NET Core sobre .NET (\texttt{net10.0}) & 10.0.15 y 10.0.16 (paquetes) & MIT \\
 Acceso a datos & Entity Framework Core con Npgsql & 10.0.15 y 10.0.4 & MIT; PostgreSQL \\
 Base relacional & PostgreSQL & 16 & PostgreSQL \\
 Base documental & MongoDB con MongoDB.Driver & 7 y 3.14.1 & SSPL v1 (servidor); Apache-2.0 (driver) \\
@@ -895,10 +897,10 @@ Npgsql.\allowbreak EntityFrameworkCore.\allowbreak PostgreSQL & 10.0.4 & Proveed
 MongoDB.Driver & 3.14.1 & Acceso a las fichas nutricionales & Apache-2.0 \\
 StackExchange.Redis & 3.5.0 & Caché & MIT \\
 BCrypt.Net-Next & 4.2.0 & Hash de contraseñas & MIT \\
-Microsoft.\allowbreak AspNetCore.\allowbreak Authentication.\allowbreak JwtBearer & 10.0.15 & Validación del JWT (Infrastructure) & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Authentication.\allowbreak JwtBearer & 10.0.16 & Validación del JWT (Infrastructure) & MIT \\
 Microsoft.\allowbreak Bcl.\allowbreak Cryptography & 10.0.16 & Primitivas criptográficas & MIT \\
 Microsoft.\allowbreak AspNetCore.\allowbreak OpenApi & 10.0.15 & Descripción OpenAPI, solo en desarrollo (Api) & MIT \\
-Microsoft.\allowbreak AspNetCore.\allowbreak Components.\allowbreak WebAssembly y Components.\allowbreak Authorization & 10.0.15 & Cliente Blazor y estado de autenticación & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Components.\allowbreak WebAssembly y Components.\allowbreak Authorization & 10.0.16 & Cliente Blazor y estado de autenticación & MIT \\
 Microsoft.\allowbreak Extensions.\allowbreak Validation & 10.0.16 & Validación de formularios en el cliente & MIT \\
 \bottomrule
 \end{tabular}
@@ -919,7 +921,8 @@ bunit & 2.15.2 & Pruebas de componentes Blazor & MIT \\
 Moq & 4.20.71 y 4.21.0 & Dobles de prueba (dos versiones, según el proyecto) & BSD-3-Clause \\
 Testcontainers (PostgreSql, MongoDb, Redis) & 4.17.0 & Bases reales en contenedores & MIT \\
 Respawn & 7.0.0 & Restablecer la base entre pruebas & MIT \\
-Microsoft.\allowbreak AspNetCore.\allowbreak Mvc.\allowbreak Testing y EntityFrameworkCore.\allowbreak InMemory & 10.0.15 & API en memoria & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Mvc.\allowbreak Testing y EntityFrameworkCore.\allowbreak InMemory & 10.0.16 y 10.0.15 & API en memoria & MIT \\
+Microsoft.\allowbreak Extensions.\allowbreak DependencyInjection & 10.0.15 & Contenedor de servicios en las pruebas de Application & MIT \\
 Microsoft.Playwright & 1.65.2 & Pruebas de extremo a extremo sobre Chromium & Apache-2.0 \\
 coverlet.collector & 10.1.1 & Cobertura de código & MIT \\
 \bottomrule

@@ -199,9 +199,9 @@ public sealed class FormularioPacienteTests : BunitContext
         var cut = Render<FormularioPaciente>();
         cut.WaitForElement("#sala");
 
-        cut.Find("#edad").Change("setenta");
+        cut.WaitForAssertion(() => cut.Find("#edad").Change("setenta"));
 
-        Assert.Contains("La edad tiene que ser un número entero.", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains("La edad tiene que ser un número entero.", cut.Markup));
         Assert.DoesNotContain("must be a number", cut.Markup);
     }
 

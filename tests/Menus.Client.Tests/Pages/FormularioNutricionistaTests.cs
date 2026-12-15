@@ -132,9 +132,9 @@ public sealed class FormularioNutricionistaTests : BunitContext
         cut.Find("form").Submit();
         cut.WaitForAssertion(() => Assert.Contains("254 caracteres", cut.Markup));
 
-        cut.Find("#email").Change("otra@centro.test");
+        cut.WaitForAssertion(() => cut.Find("#email").Change("otra@centro.test"));
 
-        Assert.DoesNotContain("254 caracteres", cut.Markup);
+        cut.WaitForAssertion(() => Assert.DoesNotContain("254 caracteres", cut.Markup));
     }
 
     [Fact]

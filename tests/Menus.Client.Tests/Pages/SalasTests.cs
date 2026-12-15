@@ -28,8 +28,8 @@ public sealed class SalasTests : BunitContext
         var cut = Render<Salas>();
         cut.WaitForAssertion(() => Assert.Contains("Sala 101", cut.Markup));
 
-        cut.Find("#nombre-sala").Change("Sala 102");
-        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => cut.Find("#nombre-sala").Change("Sala 102"));
+        cut.WaitForAssertion(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() => Assert.Equal("Sala 102", api.SalaCreada));
     }
@@ -42,9 +42,11 @@ public sealed class SalasTests : BunitContext
         var cut = Render<Salas>();
         cut.WaitForAssertion(() => Assert.Contains("Sala 101", cut.Markup));
 
-        cut.FindAll("button").Single(b => b.TextContent == "Editar").Click();
-        cut.Find("#nombre-sala").Change("Sala A");
-        cut.Find("form").Submit();
+        // Cada interacción busca el elemento de nuevo y se reintenta: si la página se vuelve a pintar entre la
+        // búsqueda y el evento, el manejador del elemento hallado ya no existe (UnknownEventHandlerIdException).
+        cut.WaitForAssertion(() => cut.FindAll("button").Single(b => b.TextContent == "Editar").Click());
+        cut.WaitForAssertion(() => cut.Find("#nombre-sala").Change("Sala A"));
+        cut.WaitForAssertion(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() => Assert.Equal((AdministracionApiFalsa.SalaId, "Sala A"), api.SalaActualizada));
     }
@@ -93,8 +95,8 @@ public sealed class SalasTests : BunitContext
         var cut = Render<Salas>();
         cut.WaitForAssertion(() => Assert.Contains("Sala 101", cut.Markup));
 
-        cut.Find("#nombre-sala").Change("Sala 101");
-        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => cut.Find("#nombre-sala").Change("Sala 101"));
+        cut.WaitForAssertion(() => cut.Find("form").Submit());
 
         cut.WaitForAssertion(() => Assert.Contains("Ya existe una sala con ese nombre.", cut.Markup));
     }

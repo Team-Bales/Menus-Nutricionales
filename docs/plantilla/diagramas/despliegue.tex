@@ -1,0 +1,64 @@
+% Vista física: contenedores de docker-compose.yml y del override de producción (informe técnico, §5.5).
+% Se compila aparte y el PDF resultante se incluye en el informe:
+%   cd docs/plantilla/diagramas && latexmk -pdf despliegue.tex
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usetikzlibrary{arrows.meta,calc,positioning,fit,backgrounds}
+
+\tikzset{
+  cont/.style={draw, rectangle, line width=0.6pt, minimum width=3.5cm, minimum height=1.15cm,
+               align=center, font=\scriptsize, inner sep=3pt},
+  opc/.style={cont, dashed},
+  vol/.style={draw, rounded corners=5pt, line width=0.5pt, minimum width=2.6cm, minimum height=0.7cm,
+              align=center, font=\tiny},
+  con/.style={-{Stealth[length=2.2mm]}, line width=0.6pt},
+  conp/.style={-{Stealth[length=2.2mm]}, line width=0.6pt, dashed},
+  rotulo/.style={font=\tiny\itshape, fill=white, inner sep=1pt},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+  % Fuera del servidor
+  \node[cont, minimum width=3cm] (nav) at (-4.4,8.2) {\textbf{Navegador}\\del usuario};
+
+  % Contenedores
+  \node[opc] (caddy) at (0.4,8.2) {\textbf{caddy}\\TLS, puertos 80 y 443\\(solo producción)};
+  \node[cont, minimum width=4.1cm] (client) at (5.6,8.2) {\textbf{client}\\nginx, puerto interno 8080\\(sin Caddy: publicado en el 5000)};
+  \node[cont] (api) at (5.6,5.9) {\textbf{api}\\ASP.NET Core,\\puerto interno 8080};
+  \node[cont] (mig) at (0.4,5.9) {\textbf{migrator}\\aplica las migraciones\\y termina};
+  \node[cont] (pg) at (5.6,3.5) {\textbf{postgres}\\PostgreSQL 16};
+  \node[cont] (mongo) at (9.7,3.5) {\textbf{mongo}\\MongoDB 7};
+  \node[cont] (redis) at (9.7,5.9) {\textbf{redis}\\Redis 7};
+  \node[opc] (ollama) at (9.7,8.2) {\textbf{ollama}\\perfil \texttt{ia-local}};
+
+  % Volúmenes (los de datos de las bases y los de Caddy)
+  \node[vol] (vpg) at (5.6,1.7) {volumen\\de datos};
+  \node[vol] (vmo) at (9.7,1.7) {volumen\\de datos};
+
+  % Marco del anfitrión
+  \begin{scope}[on background layer]
+    \node[draw, rounded corners=4pt, line width=0.7pt, fit=(caddy)(client)(api)(mig)(pg)(mongo)(redis)(ollama)(vpg)(vmo),
+          inner sep=0.5cm,
+          label={[font=\scriptsize\bfseries]above:Servidor Linux con Docker Compose (red interna de Docker)}] (host) {};
+  \end{scope}
+
+  % Entradas
+  \draw[conp] (nav) -- node[rotulo, above] {HTTPS} (caddy);
+  \draw[con] (caddy) -- node[rotulo, above] {HTTP} (client);
+  \draw[con] (client) -- node[rotulo, right] {\texttt{/api/}} (api);
+
+  % La API y sus almacenes
+  \draw[con] (api) -- (pg);
+  \draw[con] (api.south east) -- (mongo.north west);
+  \draw[con] (api) -- (redis);
+  \draw[conp] (api.north east) -- (ollama.south west);
+  \draw[con] (mig) -- (pg.north west);
+
+  \draw[con] (pg) -- (vpg);
+  \draw[con] (mongo) -- (vmo);
+
+\end{tikzpicture}
+\end{document}

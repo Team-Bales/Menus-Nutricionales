@@ -1794,58 +1794,278 @@ Para cerrar el RNF-01 en un entorno equivalente al de producción queda una camp
 
 \section{Seguridad}
 
+Esta sección describe la seguridad que el sistema implementa y dónde está cada medida en el repositorio. Lo que no está implementado se declara como limitación. El sistema trata datos de salud de pacientes (valoraciones, consumos, edad y sala), por lo que el acceso por rol y la minimización de datos son las medidas centrales.
+
 \subsection{Autenticación y autorización}
 
-\begin{table}[H]
-\centering
-\caption{Matriz de permisos (RBAC)}
-\label{tab:rbac}
-\begin{tabular}{@{}lllll@{}}
+\textbf{Identidad y sesión.} Hay tres roles autenticados (Paciente, Nutricionista y Admin) y el acceso anónimo, que solo alcanza el inicio de sesión, la comprobación de salud y, únicamente en el entorno \texttt{Development}, el documento OpenAPI.
+\begin{itemize}
+    \item \textbf{Contraseñas:} BCrypt con factor de coste 12 (ADR-011). El inicio de sesión responde el mismo 401 para un correo inexistente y para una contraseña incorrecta; en el primer caso también verifica contra un hash ficticio para igualar el trabajo.
+    \item \textbf{Token:} JWT firmado con HMAC-SHA256. Dura 15 minutos por defecto y se puede configurar entre 1 y 60 (\texttt{Jwt:\allowbreak{}ExpiresMinutes}). La API valida emisor, audiencia, firma y caducidad (con 30 segundos de holgura), exige que el token esté firmado y lleve caducidad, y rechaza el que no traiga los claims \texttt{sub} y \texttt{role}. El token lleva además \texttt{entidad\_id} y, para los nutricionistas, la especialidad y \texttt{jefe\_\allowbreak{}nutricion}. La clave de firma exige al menos 32 bytes y la API no arranca sin ella.
+    \item \textbf{Altas:} no hay registro público. Solo el Admin registra nutricionistas y pacientes, y el primer Admin se crea al arrancar con variables de entorno, sin escribir secretos en el registro.
+    \item \textbf{Límite de intentos:} el inicio de sesión admite 60 peticiones por minuto por IP de origen (ventana fija); el exceso recibe 429 con \texttt{Retry-After}. Detrás del proxy, la IP se toma de \texttt{X-\allowbreak{}Forwarded-\allowbreak{}For} solo si el proxy está en las redes configuradas en \texttt{Seguridad:Redes\allowbreak{}De\allowbreak{}Proxy}.
+    \item \textbf{Cliente:} el token se guarda en \texttt{localStorage} y el cliente cierra la sesión cuando caduca o cuando la API responde 401 a una petición con token (ADR-016). El riesgo aceptado es que un XSS podría leerlo; lo reducen el escape de Blazor, la CSP y la corta duración del token.
+\end{itemize}
+
+\textbf{Autorización.} Cada endpoint declara una política y, si no declara ninguna, la política de reserva exige estar autenticado, de modo que un endpoint nuevo no queda abierto por olvido. La tabla~\ref{tab:politicas} resume las políticas y la tabla~\ref{tab:rbac}, la matriz resultante por recurso y acción. Ambas reproducen \texttt{docs/\allowbreak{}seguridad/\allowbreak{}matriz-\allowbreak{}rbac.\allowbreak{}md}, que se deriva del diccionario \texttt{Esperado} de \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests}; esa prueba comprueba que el diccionario coincide con los endpoints reales. El documento incluye además el detalle endpoint por endpoint.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{11.0cm}@{}}
+\caption{Políticas de autorización}
+\label{tab:politicas}\\
 \toprule
-\textbf{Recurso/Acción} & \textbf{Admin} & \textbf{Editor} & \textbf{Viewer} & \textbf{Guest} \\
+\textbf{Política} & \textbf{Roles que la cumplen} \\
 \midrule
-Usuarios - Crear & Sí & No & No & No \\
-Usuarios - Ver & Sí & Sí & Sí & No \\
-Reportes - Editar & Sí & Sí & No & No \\
-Configuración & Sí & No & No & No \\
+\endfirsthead
+\toprule
+\textbf{Política} & \textbf{Roles que la cumplen} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+\texttt{SoloAdmin} & Admin \\
+\texttt{Solo\allowbreak{}Nutricionista} & Nutricionista \\
+\texttt{SoloPaciente} & Paciente \\
+\texttt{Nutricionista\allowbreak{}OAdmin} & Nutricionista o Admin \\
+\texttt{Nutricionista\allowbreak{}OPaciente} & Nutricionista o Paciente (el paciente, solo lo suyo, lo comprueba el caso de uso) \\
+\texttt{Paciente\allowbreak{}Propio\allowbreak{}OPersonal} & Paciente dueño, Nutricionista o Admin \\
+(reserva) & Cualquier rol autenticado \\
+\texttt{[Allow\allowbreak{}Anonymous]} & Sin token \\
+\end{longtable}
+}
+
+Leyenda de la tabla~\ref{tab:rbac}: \textbf{Sí}, permitido; \textbf{No}, la API responde 403; \textbf{Dep.}, depende del recurso concreto y lo decide el caso de uso (por ejemplo, el paciente solo accede a lo suyo). Sin token, todo responde 401 salvo el inicio de sesión y la comprobación de salud.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{1.5cm}@{}}
+\caption{Matriz de permisos (RBAC): resumen por recurso y acción}
+\label{tab:rbac}\\
+\toprule
+\textbf{Recurso} & \textbf{Acción} & \textbf{Paciente} & \textbf{Nutricionista} & \textbf{Admin} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Recurso} & \textbf{Acción} & \textbf{Paciente} & \textbf{Nutricionista} & \textbf{Admin} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Autenticación & Iniciar sesión & Sí & Sí & Sí \\
+Autenticación & Consultar el perfil & Sí & Sí & Sí \\
+Usuario & Registrar nutricionista o paciente & No & No & Sí \\
+Alimento & Leer & Sí & Sí & Sí \\
+Alimento & Crear, editar o borrar & No & Sí & No \\
+Plato & Leer & Sí & Sí & Sí \\
+Plato & Crear, editar o borrar & No & Sí & No \\
+Dieta & Leer & Sí & Sí & Sí \\
+Dieta & Crear, editar o borrar & No & No & Sí \\
+Menú & Listar & No & Sí & Sí \\
+Menú & Generar, validar, reemplazar o asignar & No & Sí & No \\
+Servicio y consumo & Registrar & Dep. & Sí & No \\
+Paciente & Listar & No & Sí & Sí \\
+Paciente & Inscribir en una dieta & No & Dep. & Sí \\
+Paciente & Editar sus datos o retirarlo de una dieta & No & No & Sí \\
+Paciente & Registrar o revocar su consentimiento para la IA & No & Dep. & Sí \\
+Paciente & Ver su ficha, menús, consumos o valoraciones & Dep. & Sí & Sí \\
+Sala & Leer & No & Sí & Sí \\
+Sala & Crear, editar o borrar & No & No & Sí \\
+Nomenclador & Leer & Sí & Sí & Sí \\
+Nomenclador & Gestionar & No & No & Sí \\
+Nutricionista & Leer una ficha & No & Dep. & Sí \\
+Nutricionista & Gestionar & No & No & Sí \\
+Valoración & Registrar & No & Sí & No \\
+Valoración & Leer & Dep. & Sí & Sí \\
+Valoración & Explicación determinista & Dep. & Sí & Sí \\
+IA & Consultar tareas (ExplicarAnalisis, SugerirAcciones, GuionParaPaciente) & No & Sí & No \\
+Revalorización & Solicitar & Sí & No & No \\
+Revalorización & Ver los nutricionistas que puede elegir (id y nombre) & Sí & No & No \\
+Revalorización & Leer & Dep. & Sí & Sí \\
+Revalorización & Resolver & No & Sí & No \\
+Reporte & Consultar (C1--C6) & No & Sí & Sí \\
+\end{longtable}
+}
+
+Algunas reglas dependen de los datos y las comprueba el caso de uso, no la política (tabla~\ref{tab:reglas-dato}). Las que lanzan \texttt{Acceso\allowbreak{}Denegado\allowbreak{}Exception} responden 403 y las que lanzan \texttt{Regla\allowbreak{}De\allowbreak{}Negocio\allowbreak{}Exception} responden 409 con el código de la regla en el campo \texttt{regla}. Una norma general es que el 404 del recurso se evalúa antes que el rechazo.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{1.8cm}@{}}
+\caption{Reglas de autorización que dependen de los datos (selección)}
+\label{tab:reglas-dato}\\
+\toprule
+\textbf{Regla} & \textbf{Caso de uso} & \textbf{Qué exige} & \textbf{Respuesta} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Regla} & \textbf{Caso de uso} & \textbf{Qué exige} & \textbf{Respuesta} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RS-02 & \texttt{Actualizar\allowbreak{}Alimento\allowbreak{}Handler}, \texttt{Actualizar\allowbreak{}Plato\allowbreak{}Handler} & Un nutricionista solo modifica los ítems que él describió. & 409 \\
+RS-03 & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler}, \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & Estar autorizado para la dieta; para validar, además, ser jefe de nutrición. & 409 \\
+RS-04 & \texttt{Asignar\allowbreak{}Menu\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & El paciente solo recibe menús de las dietas en que está inscrito; tras la baja de una dieta ya no se registran servicios de sus menús. & 409 \\
+RS-05 & \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & Un nutricionista no valida un menú que él creó. & 409 \\
+RS-09 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler} & Un paciente solo solicita la revalorización de su propia valoración. & 403 \\
+RS-20 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler} & Una valoración solo admite una revalorización pendiente a la vez. & 409 \\
+RF-07 & \texttt{Listar\allowbreak{}Menus\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Menu\allowbreak{}Handler}, reportes & Un nutricionista solo consulta lo de las dietas en que está autorizado. & 403 \\
+--- & \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & Un paciente solo registra el consumo de sus propios servicios; el rechazo va antes de buscar el menú. & 403 \\
+\end{longtable}
+}
+
+La cobertura de pruebas de esta matriz está en \texttt{Matriz\allowbreak{}De\allowbreak{}Autorizacion\allowbreak{}Tests}, que genera 96 casos de acceso negativo con los tres roles actuales a partir del mismo diccionario, y en \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests} (sin token, paciente ajeno). \textbf{Limitaciones:} no hay renovación ni revocación de tokens (la sesión termina cuando caduca el token, a los 15 minutos por defecto), ni cambio de contraseña, ni verificación en dos pasos, ni bloqueo de cuenta tras intentos fallidos; solo el límite por IP descrito arriba.
 
 \subsection{Protección de datos}
 
 \begin{itemize}
-    \item \textbf{En tránsito:} TLS 1.2+, HSTS, certificados válidos.
-    \item \textbf{En reposo:} AES-256, cifrado a nivel de campo para datos sensibles.
-    \item \textbf{Hashing de contraseñas:} bcrypt, argon2, scrypt (con salt).
-    \item \textbf{Enmascaramiento:} Datos sensibles en logs y UI.
+    \item \textbf{En tránsito:} nginx emite HSTS y, en el despliegue con HTTPS (ADR-023), Caddy termina TLS con un certificado de su propia CA. En el arranque local el tráfico es HTTP sobre \texttt{localhost}, y entre contenedores circula sin cifrar por la red interna de Docker, que no se publica hacia fuera.
+    \item \textbf{Origen cruzado (CORS):} la API solo admite los orígenes declarados en \texttt{Cors:\allowbreak{}OrigenesDelCliente}; sin esa configuración no admite ninguno. En Docker el cliente llega a la API a través de nginx, desde el mismo origen (ADR-013), y no usa CORS.
+    \item \textbf{En reposo:} las contraseñas se guardan con BCrypt y no son reversibles. \textbf{La aplicación no cifra los datos de salud} (campos ni volúmenes de PostgreSQL y MongoDB): depende de la protección del servidor. Un cifrado de disco en el host sería la mitigación natural y no está implementado.
+    \item \textbf{Minimización por rol:} cada rol lee solo lo suyo. El paciente accede solo a sus datos; el nutricionista, solo a las dietas que atiende (RF-07); el correo del autor de un comunicado lo ve solo el Admin (ADR-022); quién registró el consentimiento para la IA lo ve solo el personal; y el paciente que pide una revalorización recibe de los nutricionistas solo su identificador y su nombre.
+    \item \textbf{IA generativa (ADR-015):} está apagada por defecto. Ningún dato personal llega al modelo: lo garantiza el código del servidor al construir el prompt, no una instrucción al modelo. Las combinaciones poco frecuentes solo entran con el consentimiento del paciente, que registra fecha y usuario y se revoca con efecto desde la siguiente petición. Un proveedor externo exige aceptar unos términos y declarar que se desactivó la retención; el sistema no puede comprobar esa declaración. Con un proveedor local (Ollama) los datos no salen del servidor.
+    \item \textbf{Errores y registros:} las excepciones de dominio se traducen a respuestas \texttt{ProblemDetails} con el código HTTP que corresponde, y una revisión de las llamadas de registro de \texttt{Menus.Api} y \texttt{Menus.\allowbreak{}Application} no encontró ninguna que escriba contraseñas, tokens o claves. No hay enmascaramiento de datos personales en los registros: el sistema no los escribe en ellos, y esa propiedad no la verifica ninguna prueba.
 \end{itemize}
 
 \subsection{Prevención de vulnerabilidades}
 
-OWASP Top 10 -- Medidas: validación de permisos, cifrado fuerte, queries parametrizadas, MFA, SCA tools.
+La tabla~\ref{tab:owasp} repasa las categorías de OWASP Top 10 (2021) con su estado real. «Parcial» indica que hay medidas pero también huecos declarados.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{10.6cm}@{}}
+\caption{Estado frente a OWASP Top 10 (2021)}
+\label{tab:owasp}\\
+\toprule
+\textbf{Categoría} & \textbf{Estado} & \textbf{Medida y dónde está} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Categoría} & \textbf{Estado} & \textbf{Medida y dónde está} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+A01 Control de acceso & Cubierta & Políticas por endpoint con política de reserva, reglas por datos en los casos de uso y pruebas de la matriz (tabla~\ref{tab:rbac}). \\
+A02 Fallos criptográficos & Parcial & BCrypt (factor 12), clave JWT de al menos 32 bytes y TLS en el despliegue HTTPS; sin cifrado de los datos en reposo. \\
+A03 Inyección & Cubierta & Acceso a datos con EF Core; las consultas informacionales con SQL escrito a mano usan texto constante y \texttt{Npgsql\allowbreak{}Parameter}, sin concatenar entrada. Los comandos pasan por FluentValidation y el modelo de lenguaje nunca genera SQL (ADR-015). \\
+A04 Diseño inseguro & Parcial & Reglas de negocio en el dominio (RS-xx) y rutas cerradas por defecto; no se hizo un modelado formal de amenazas. \\
+A05 Configuración incorrecta & Cubierta & Cabeceras de seguridad (CSP, X-Frame-Options, \texttt{nosniff}, Referrer-Policy, Permissions-Policy; HSTS en nginx), API sin privilegios de administrador en el contenedor (\texttt{USER}) y cliente sobre nginx sin privilegios, solo se publica nginx y Redis exige contraseña (\#426, \#536), y \texttt{Secretos\allowbreak{}YConfiguracion\allowbreak{}Tests}. \\
+A06 Componentes vulnerables & Parcial & Dependabot semanal (NuGet y GitHub Actions), SonarCloud en la integración continua de los PR y un análisis SCA manual: el del 2026-11-25 no encontró paquetes vulnerables en los 13 proyectos, tras corregir siete avisos en paquetes de pruebas (\#338). El SCA no corre en la integración continua y CodeQL no está configurado. \\
+A07 Fallos de autenticación & Parcial & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión; sin segundo factor, bloqueo de cuenta ni revocación de tokens. \\
+A08 Integridad de software y datos & Parcial & Tokens firmados y CI obligatorio por convención del equipo; las imágenes base se fijan por etiqueta, sin firma de imágenes. \\
+A09 Registro y monitoreo & Parcial & Registro con niveles y comprobaciones de salud (\texttt{/api/health}); no hay auditoría centralizada ni alertas. Las validaciones de menús y los consentimientos sí guardan fecha y autor. \\
+A10 Falsificación de peticiones del servidor & Cubierta & La única URL externa que llama la API es la del proveedor de IA, que fija quien opera el sistema por configuración y que se valida al arrancar; ningún usuario aporta URLs. \\
+\end{longtable}
+}
 
 \subsection{Gestión de secretos}
 
-Buenas prácticas: nunca hardcodear secrets, usar vaults (HashiCorp Vault, AWS Secrets Manager), rotación automática, auditoría de acceso.
+Ningún secreto real se versiona: el repositorio solo contiene marcadores en \texttt{.env.example} y los \texttt{appsettings*.\allowbreak{}json} dejan vacíos los valores sensibles. Una auditoría de los ficheros y del historial de git (\#295) no encontró secretos reales; una contraseña de desarrollo que estaba escrita en \texttt{Menus\allowbreak{}Db\allowbreak{}Context\allowbreak{}Factory} se eliminó.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{6.2cm}@{}}
+\caption{Secretos de la aplicación y dónde viven}
+\label{tab:secretos}\\
+\toprule
+\textbf{Secreto} & \textbf{Para qué} & \textbf{Dónde vive} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Secreto} & \textbf{Para qué} & \textbf{Dónde vive} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{POSTGRES\_\allowbreak{}PASSWORD}, \texttt{MONGO\_\allowbreak{}PASSWORD}, \texttt{REDIS\_\allowbreak{}PASSWORD} & Bases de datos; la de Redis es obligatoria en Docker & Fichero \texttt{.env} (ignorado por git) en Docker Compose \\
+\texttt{Jwt\_\_Key} & Firma de tokens, mínimo 32 bytes & \texttt{.env}; con \texttt{dotnet run}, variables de entorno o \texttt{user-secrets} \\
+\texttt{Auth\allowbreak{}Bootstrap\_\allowbreak{}\_\allowbreak{}Password} & Primer usuario Admin & \texttt{.env} \\
+\texttt{IA\_\_ApiKey} & Proveedor de IA, solo si lo exige & \texttt{.env} local; nunca en el repositorio \\
+\texttt{SONAR\_TOKEN}, \texttt{CODECOV\_TOKEN} & Análisis en la integración continua & Secretos del repositorio en GitHub \\
+\end{longtable}
+}
+
+\texttt{scripts/\allowbreak{}iniciar-\allowbreak{}docker.\allowbreak{}sh} crea el \texttt{.env} con permisos 0600 y genera las cinco contraseñas y claves de forma aleatoria dentro de una imagen fijada, sin imprimirlas. \texttt{Secretos\allowbreak{}YConfiguracion\allowbreak{}Tests} falla si un \texttt{appsettings*.\allowbreak{}json} trae un valor sensible, si \texttt{.env.example} trae algo distinto de un marcador o si una opción de configuración no está documentada.
+
+\textbf{Limitaciones.} No hay gestor de secretos ni rotación automática: los valores viven en texto plano en el \texttt{.env} del servidor y rotarlos es manual (si un valor real llega a subirse, se rota la credencial; borrar el commit no basta). Según la API de GitHub a 2026-12-13, el escaneo de secretos y su protección en el push no están activados en el repositorio. Los datos de ejemplo crean usuarios con una contraseña de demostración publicada y no deben cargarse en un entorno real.
 
 \newpage
 
 \section{Gestión de Riesgos}
 
+Esta sección reúne los riesgos latentes del proyecto: los de gestión, los de seguridad de los datos y los de operación. La probabilidad y el impacto se expresan como Baja, Media o Alta y son una estimación del equipo, no una medición. Cuando un riesgo admite una forma de explotación, se describe; en los riesgos de gestión no aplica.
+
 \subsection{Identificación de riesgos}
 
-\begin{itemize}
-    \item \textbf{R001} -- Dependencia de librería mantenida por una sola persona.
-    \item \textbf{R002} -- Base de datos podría no escalar adecuadamente.
-    \item \textbf{R003} -- Fuga de datos por configuración incorrecta.
-    \item \textbf{R004} -- Dependencia de conocimiento tácito de un desarrollador clave.
-    \item \textbf{R005} -- Cambio inesperado en API de terceros.
-\end{itemize}
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\caption{Riesgos latentes}
+\label{tab:riesgos}\\
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Posible explotación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Posible explotación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{5}{@{}l}{\textit{Gestión}} \\
+R001 & No llegar a la entrega del 17 de diciembre de 2026 con todas las secciones del informe redactadas y revisadas. & Alta & Alto & No aplica. \\
+R002 & Conflictos y dependencias entre PR: varias ramas editan la misma plantilla LaTeX y algunos PR dependen de otros. & Media & Medio & No aplica. \\
+R003 & Conocimiento concentrado en pocas personas y baja de integrantes: un miembro dejó el equipo. & Media & Medio & No aplica. \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Datos y seguridad}} \\
+R004 & Fuga de datos de pacientes hacia un proveedor de IA externo. & Baja & Alto & Un operador activa un proveedor externo y declara que la retención está desactivada sin que sea cierto; el sistema no puede comprobarlo. Lo que se envía son métricas anonimizadas, no el registro del paciente. \\
+R005 & Exposición de secretos (contraseñas, claves de proveedores y la clave JWT). & Media & Alto & Quien lea el \texttt{.env} del servidor obtiene todas las credenciales. Con la clave JWT podría firmar tokens con cualquier rol. \\
+R006 & Los datos de salud no se cifran en reposo. & Baja & Alto & Quien acceda al disco o a los volúmenes de Docker del servidor (una copia del volumen o el acceso al equipo) lee los datos en claro. \\
+R007 & Un token robado no se puede revocar y vive en \texttt{localStorage}. & Baja & Medio & Un XSS en el cliente leería el token y lo usaría hasta que caduque (15 minutos por defecto, 60 como máximo). No se conoce ningún XSS: Blazor escapa por defecto y no se usa \texttt{MarkupString} con datos de usuario (ADR-016). \\
+R008 & Autenticación débil frente a intentos masivos. & Media & Medio & Relleno de credenciales o fuerza bruta repartida entre varias IP: el límite es de 60 intentos por minuto por IP, no hay bloqueo de cuenta ni segundo factor y la única regla de contraseña es tener 8 caracteres. \\
+R009 & Dependencias con vulnerabilidades conocidas. & Media & Medio & Explotar una vulnerabilidad publicada de un paquete transitivo antes de que se actualice; el análisis de dependencias es manual. \\
+R010 & Sin auditoría centralizada de accesos y cambios. & Media & Bajo & Un uso indebido con credenciales legítimas sería difícil de reconstruir: solo las validaciones de menús y los consentimientos guardan quién y cuándo. \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Operación}} \\
+R011 & La IA no responde a tiempo: sin GPU, un modelo local supera los 30 s que la API espera a la IA y la consulta cae a la explicación automática; el cliente espera 45 s y nginx 60 s. & Alta & Bajo & Un nutricionista autenticado podría encadenar consultas de IA lentas: solo el inicio de sesión tiene límite de peticiones. \\
+R012 & El despliegue con HTTPS no se puede mostrar desde internet: solo se verificó por Tailscale y un equipo doméstico tras CGNAT no recibe conexiones entrantes. Además, el certificado es autofirmado. & Media & Medio & Quien acostumbre a aceptar la advertencia del navegador no notaría un certificado falso presentado por un atacante en la red. Se evita importando la CA del servidor y comprobando su huella. \\
+R013 & La respuesta inmediata (RNF-01) solo se ha medido en local y fuera del inicio de sesión no hay límite de peticiones. & Media & Medio & Ráfagas de peticiones a las consultas recurrentes con claves nuevas obligarían a calcular contra PostgreSQL. \\
+R014 & Pérdida de datos: no hay copias de seguridad automáticas. & Baja & Alto & Borrar el volumen de datos, por error o por quien tenga acceso al servidor, no se puede deshacer sin una copia. \\
+\end{longtable}
+}
 
 \subsection{Planes de mitigación}
 
-Para cada riesgo se definen estrategias como evaluar alternativas, implementar read replicas, auditorías automáticas, documentación obligatoria, capa de abstracción, etc.
+La mitigación vigente es lo que el sistema ya hace. La contingencia es el procedimiento si el riesgo se materializa. La última columna dice cómo se tratarían en versiones futuras; \textbf{son propuestas del equipo y hoy ninguna tiene un issue abierto}.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\caption{Mitigación vigente, contingencia y versiones futuras}
+\label{tab:mitigacion}\\
+\toprule
+\textbf{ID} & \textbf{Mitigación vigente} & \textbf{Contingencia} & \textbf{Versiones futuras (propuesta)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Mitigación vigente} & \textbf{Contingencia} & \textbf{Versiones futuras (propuesta)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+R001 & Orden de fusión de los PR acordado, trabajo por secciones en ramas separadas y prioridad para lo que exige el enunciado (\#96). & Entregar cada sección con sus limitaciones declaradas en lugar de omitirla. & No aplica: es un riesgo de la entrega. \\
+R002 & Cada issue toca solo sus secciones; el orden de fusión consta en los PR; \texttt{main} exige 1 aprobación. & Resolver el conflicto con \texttt{rebase} sobre \texttt{main}, sección por sección. & No aplica. \\
+R003 & Decisiones en los ADR de \texttt{docs/decisions/}, documentación en \texttt{docs/} y revisión cruzada de cada PR. & Reasignar los issues de quien sale y apoyarse en los ADR y en la matriz de trazabilidad (§4). & No aplica al código; la documentación permite incorporar a nuevos integrantes. \\
+R004 & IA apagada por defecto; anonimización en el servidor, consentimiento para combinaciones poco frecuentes, términos de uso y proveedor local posible (ADR-015). & Desactivar la IA (\texttt{IA\_\_Habilitada=false}) y rotar la clave del proveedor; la explicación determinista cubre el análisis. & Exigir proveedor local para datos de salud o un contrato que garantice la retención. Solo importa si se usa un proveedor externo. \\
+R005 & \texttt{.env} fuera de git, \texttt{Secretos\allowbreak{}Y\allowbreak{}Configuracion\allowbreak{}Tests} y contraseñas generadas por el script de arranque. & Rotar de inmediato todas las credenciales; rotar la clave JWT invalida todos los tokens emitidos. Revisar quién accedió al servidor. & Gestor de secretos y rotación periódica. \\
+R006 & Contraseñas con BCrypt; el servidor y sus volúmenes no se publican hacia fuera. & Dar de baja el volumen expuesto y restaurar desde copia; si los datos eran reales, avisar a los afectados. & Cifrado de disco en el host o de columnas sensibles. Es imprescindible antes de un uso real con datos reales. \\
+R007 & Token de vida corta (15 minutos por defecto), cierre de sesión ante 401, CSP y escape de Blazor. & Rotar la clave JWT para invalidar los tokens; si no, caducan solos (a los 15 minutos por defecto). & Cookie \texttt{HttpOnly} emitida por la API y tokens de refresco con revocación (ya anticipada en el ADR-016). \\
+R008 & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión. & Bloquear la IP en el cortafuegos del servidor y revisar los accesos del usuario afectado. & Bloqueo temporal de cuenta, política de contraseñas más estricta y segundo factor para el personal. \\
+R009 & Dependabot semanal, SonarCloud en los PR y análisis SCA manual (el del 2026-11-25 salió limpio). & Actualizar o sustituir el paquete, como se hizo con los de pruebas en \#338. & Ejecutar el SCA en la integración continua y configurar CodeQL y el escaneo de secretos. \\
+R010 & Validaciones de menús y consentimientos guardan autor y fecha; registro de la aplicación y de nginx. & Reconstruir lo ocurrido con esos registros, con el límite señalado. & Registro de auditoría de accesos y cambios sobre datos de pacientes. \\
+R011 & Explicación determinista como alternativa; proveedor externo configurable; tiempo máximo del cliente configurable (\texttt{Api:\allowbreak TiempoMaximoSegundos}, 45 s por defecto, por encima de los 30 s que la API espera a la IA); aviso de que sin GPU la IA local no es fiable. & Mostrar la explicación automática. Las otras tareas de IA responden 503. & Límite de peticiones también en la IA y un modelo con GPU o un proveedor externo. \\
+R012 & Guía de despliegue y comprobación de la configuración en la integración continua; el arranque local siempre está disponible. & Hacer la demostración con el arranque local (\texttt{http://localhost:5000}) o por la red del equipo. & Dominio propio y certificado público: basta cambiar \texttt{PUBLIC\_HOST} y quitar \texttt{tls internal}. \\
+R013 & Caché Redis con invalidación delante de PostgreSQL; si Redis falla, la consulta se resuelve en PostgreSQL (informe de diseño §2.2). & Declarar los límites de la medición (§4 y §13) y, si hay tiempo, repetirla en un entorno equivalente al de producción. & Repetir la medición con un script versionado y pasando por nginx y TLS, y poner un límite de peticiones global. \\
+R014 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despliegue; la restauración no está probada. & Volver a cargar los datos de ejemplo; con datos reales, restaurar la copia manual más reciente. & Copias automáticas y prueba de restauración. \\
+\end{longtable}
+}
+
+\textbf{Gravedad residual.} Con el alcance actual (proyecto académico, datos de ejemplo y despliegue de prueba), la mayoría de las limitaciones de seguridad son aceptables y se corregirían en versiones futuras sin rediseñar el sistema. No lo son, antes de un uso real con datos de pacientes, el cifrado en reposo (R006), la gestión de secretos con un gestor dedicado y rotación periódica (R005), las copias de seguridad (R014) y el refuerzo de la autenticación y la revocación de tokens (R007 y R008). El plazo de entrega (R001) es el único riesgo con probabilidad alta e impacto alto.
 
 \newpage
 

@@ -141,7 +141,7 @@ La solución propuesta es una aplicación web que acompaña a cada menú a lo la
 
 El alcance incluido abarca los dieciséis requisitos funcionales (RF-01 a RF-16) especificados en el informe de la base de datos: el banco de alimentos y platos, con su clasificación por grupo nutricional, tipo de preparación y nivel calórico y con su ficha nutricional; las dietas y los nomencladores; los nutricionistas y los pacientes con sus salas y autorizaciones; la generación automática y la confección manual de menús; el dictamen del jefe de nutrición; la asignación de menús a los pacientes; el registro de servicios y consumos; y las valoraciones con sus revalorizaciones. Forman parte también las seis consultas informacionales del enunciado, con ordenamiento por columna y exportación a PDF mediante la impresión del navegador, y las dos consultas recurrentes, la disponibilidad calórica de una dieta y las valoraciones recientes de un paciente, atendidas con una caché en Redis. El sistema incorpora además la autenticación con tokens JWT y tres roles, una pantalla de inicio por rol con métricas, pendientes y los comunicados que publica el administrador, un panel del paciente con exportación a PDF, el asistente de inteligencia artificial opcional, el despliegue con Docker Compose y un conjunto de pruebas automatizadas del servidor, del cliente, de integración contra bases de datos reales y de extremo a extremo.
 
-Quedan deliberadamente fuera del alcance la aplicación móvil nativa, pues el sistema se ofrece como aplicación web; la atención a varias instituciones, ya que el modelo contempla una sola; el despliegue en la nube con alta disponibilidad y el respaldo automatizado de los datos; las notificaciones personales o por correo electrónico, puesto que los pendientes se calculan cada vez que el usuario entra; el autorregistro de usuarios, dado que las cuentas las crea el administrador; y el historial de designaciones del jefe de nutrición, pues solo se conserva quién ocupa el cargo en cada momento. Tampoco se incluyen pruebas de carga: el requisito de respuesta prácticamente inmediata de las consultas recurrentes se atiende con el diseño de la caché, pero el rendimiento bajo concurrencia no se ha medido formalmente.
+Quedan deliberadamente fuera del alcance la aplicación móvil nativa, pues el sistema se ofrece como aplicación web; la atención a varias instituciones, ya que el modelo contempla una sola; el despliegue en la nube con alta disponibilidad y el respaldo automatizado de los datos; las notificaciones personales o por correo electrónico, puesto que los pendientes se calculan cada vez que el usuario entra; el autorregistro de usuarios, dado que las cuentas las crea el administrador; y el historial de designaciones del jefe de nutrición, pues solo se conserva quién ocupa el cargo en cada momento. Tampoco se incluyen pruebas de carga en un entorno equivalente al de producción: el requisito de respuesta prácticamente inmediata de las consultas recurrentes se atiende con el diseño de la caché, y el rendimiento bajo concurrencia solo se midió en una campaña local.
 
 Para la planificación se consideraron verdaderas las siguientes condiciones. El sistema atiende a una única institución desde un solo servidor. Los catálogos y las cuentas de usuario los mantiene el administrador. Estar autorizado para una dieta habilita tanto a generar como a validar menús de ella, y validar exige además ser jefe de nutrición. Como el enunciado no fija cuántos jefes de nutrición pueden coexistir, no se impone un número máximo y la designación depende de la administración. Por último, el asistente de inteligencia artificial permanece desactivado mientras no se configure y solo recibe datos de pacientes que hayan dado su consentimiento, sin su nombre ni su identificador.
 
@@ -153,98 +153,184 @@ El proyecto está sujeto a varias restricciones. Las que impone el enunciado son
 
 \subsection{Requisitos funcionales}
 
-\subsubsection*{Cómo documentar RF}
+Los requisitos funcionales proceden del enunciado de la asignatura y se formalizaron en el informe de diseño de la base de datos (\texttt{docs/\allowbreak{}informe.\allowbreak{}md}, §2.1) con los identificadores RF-01 a RF-16, que este informe conserva sin renumerar. Las reglas de integridad que los refuerzan (RC, RR, RK, RS, RM y RX) están en el §4 de ese informe y no se repiten aquí.
 
+\textbf{Criterio de prioridad.} La prioridad depende del papel del requisito en el flujo principal del sistema (generar, validar, asignar, consumir y revalorizar un menú):
 \begin{itemize}
-    \item Use formato: RF-XXX Prioridad: Descripción verificable.
-    \item Prioridades: Crítica / Alta / Media / Baja.
-    \item Cada requisito debe ser: Específico, Medible, Alcanzable, Relevante, con Tiempo definido.
-    \item Incluya criterios de aceptación para cada requisito.
+    \item \textbf{Crítica:} el requisito forma parte de uno de los tres flujos críticos que recorren las pruebas de extremo a extremo (generación y aprobación de un menú, registro de consumo y revalorización): RF-06, RF-10, RF-12, RF-14 y RF-16.
+    \item \textbf{Alta:} sin el requisito no se pueden preparar los datos de los flujos críticos o se rompe una regla que el enunciado exige expresamente.
+    \item \textbf{Media:} el requisito completa el flujo pero tiene una alternativa o no bloquea a los demás.
+    \item \textbf{Baja:} ningún requisito tiene esta prioridad, porque el enunciado exige cumplir todos los requerimientos funcionales.
 \end{itemize}
 
-\subsubsection*{Herramientas recomendadas:} Jira, Azure DevOps, Confluence, Notion.
+El criterio de aceptación de cada requisito resume los casos que se comprobaron contra la aplicación levantada, con el rol que corresponde; el detalle, con las pruebas automatizadas de cada fila, está en \texttt{docs/\allowbreak{}verificacion-\allowbreak{}requisitos.\allowbreak{}md}.
 
-\begin{table}[H]
-\centering
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{7.6cm}@{}}
 \caption{Requisitos funcionales}
-\label{tab:req-funcionales}
-\begin{tabular}{@{}lll@{}}
+\label{tab:req-funcionales}\\
 \toprule
-\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} \\
+\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
 \midrule
-RF-001 & El sistema debe permitir autenticación de usuarios mediante correo y contraseña & Crítica \\
-RF-002 & Describir funcionalidad & Prioridad \\
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requisito} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+RF-01 & Registrar alimentos con nombre único, grupo nutricional, tipo de preparación, nivel calórico y nutricionista descriptor & Alta & El alimento se registra con sus cinco datos; el Admin no puede registrarlo, porque no es descriptor. \\
+RF-02 & Impedir ítems con nombre duplicado (normalizado), sean alimentos o platos & Alta & Se rechaza el mismo nombre con otras mayúsculas, con espacios al inicio, al final o repetidos, y un plato con el nombre de un alimento. \\
+RF-03 & Registrar platos como composiciones de alimentos con cantidades y la misma clasificación & Alta & El plato se registra con ingredientes y cantidades; sin ingredientes se rechaza. \\
+RF-04 & Ficha nutricional ampliada por alimento y plato, de campos variables, consultable y modificable de forma independiente (MongoDB) & Media & Un alimento y un plato guardan fichas con campos distintos; modificar la ficha no cambia el alimento; quien no lo describió no puede modificarla. \\
+RF-05 & Gestionar nutricionistas con especialidad y pacientes con sala de hospitalización & Alta & Se registran salas, nutricionistas con especialidad y pacientes con sala; un paciente sin sala válida se rechaza. \\
+RF-06 & Controlar qué nutricionistas pueden crear menús de cada dieta; validar exige ser jefe de nutrición autorizado para esa dieta & Crítica & Sin autorización para la dieta no se generan menús; quien no es jefe de nutrición autorizado para la dieta no dictamina. \\
+RF-07 & Consultar los menús de las dietas en las que se está autorizado, sea quien sea su creador & Media & Otro nutricionista autorizado en la dieta ve los menús; uno ajeno a la dieta no puede listarlos ni abrirlos. \\
+RF-08 & Registrar la inscripción de pacientes en dietas & Alta & El Admin inscribe a un paciente y queda registrado; el paciente no se inscribe por su cuenta. \\
+RF-09 & Definir dietas con programa de atención, grupos nutricionales a cubrir y restricciones alimentarias & Alta & La dieta se registra con programa, grupos y restricciones; un nutricionista no puede crearla. \\
+RF-10 & Generación automática de menús con parámetros inmutables: proporción por tipo de preparación, cobertura de grupos y cantidad total & Crítica & El menú respeta cantidad, proporción y cobertura; los parámetros quedan guardados con el menú y no cambian; en 25 generaciones no aparece un plato con un ingrediente prohibido; unos parámetros imposibles se rechazan. \\
+RF-11 & Confección manual de menús bajo criterio del jefe de nutrición; un menú nuevo tras un rechazo queda vinculado al dictamen que lo originó & Media & El menú manual queda vinculado al rechazo que lo originó; sin autorización no se puede confeccionar; un ingrediente prohibido se advierte. \\
+RF-12 & Registrar la validación con fecha, dictamen y observaciones; el validador no puede ser el creador & Crítica & Aprobar y rechazar con observaciones deja fecha y revisor; quien creó el menú no lo dictamina y un menú ya dictaminado no admite otro dictamen. \\
+RF-13 & Asignar menús finales a pacientes inscritos en la dieta, sin asignación doble & Alta & Se asigna un menú final a un paciente inscrito; se rechaza repetir la asignación, asignar a un paciente no inscrito y asignar un menú pendiente. \\
+RF-14 & Registrar cada servicio de un menú asignado y, por ítem, si el paciente lo aceptó o lo rechazó & Crítica & El servicio guarda la aceptación o el rechazo de cada ítem y queda en el historial; se rechaza repetir el día, un día futuro y registrar a otro paciente. \\
+RF-15 & Registrar valoraciones nutricionales con fecha, resultado del nomenclador y nutricionista emisor & Media & La valoración guarda fecha, resultado y emisor; se rechaza al nutricionista ajeno a la dieta y un resultado inexistente. \\
+RF-16 & Solicitudes virtuales de revalorización, con nutricionista ejecutante y valoración revisada; al completarla se vincula la nueva valoración & Crítica & La solicitud aparece en los pendientes del ejecutante y, al completarla, la nueva valoración queda vinculada; se rechaza solicitar por otro paciente y una segunda solicitud pendiente. \\
+\end{longtable}
+}
+
+\subsubsection*{Requerimientos informacionales}
+
+Además de los RF, el enunciado pide seis consultas con resultados en tablas y gráficos, dos consultas recurrentes sujetas a RNF-01, la exportación a PDF para todo tipo de usuario y la ordenación de cada columna. El informe de diseño (§2.2) las llama Consulta 1 a Consulta 6, R1 y R2; sus especificaciones están en \texttt{docs/\allowbreak{}consultas/}.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{5.9cm}@{}}
+\caption{Requerimientos informacionales}
+\label{tab:req-informacionales}\\
+\toprule
+\textbf{ID} & \textbf{Requerimiento} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requerimiento} & \textbf{Prioridad} & \textbf{Criterio de aceptación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Consulta 1 & Menús generados automáticamente para una dieta, con creador, fecha y parámetros & Alta & Lista los menús automáticos y no el manual; un nutricionista ajeno a la dieta no la consulta. \\
+Consulta 2 & Alimentos más utilizados en los menús finales de una dieta, por nivel calórico y grupo & Alta & Cuenta los alimentos de los menús finales de la dieta. \\
+Consulta 3 & Menús validados por un revisor, con fecha y observaciones & Alta & Muestra el menú aprobado y el rechazado del revisor. \\
+Consulta 4 & Desempeño nutricional de los pacientes ante un menú, por nivel calórico, con tasas de aceptación & Alta & Las aceptaciones y los rechazos coinciden con el consumo registrado. \\
+Consulta 5 & Comparación de los menús de distintas dietas por grupo nutricional y nivel calórico & Alta & Compara dos dietas con menús finales. \\
+Consulta 6 & Por dieta, correlación entre nivel calórico y resultado nutricional; diez alimentos más rechazados; comparación de los pacientes con revalorización & Alta & Muestra el ítem rechazado y la revalorización; el paciente no la consulta. El coeficiente de correlación no se comprobó con los datos de ejemplo, que no bastan para calcularlo. \\
+R1 & Disponibilidad calórica de una dieta (consulta recurrente) & Alta & Se sirve desde caché; ver RNF-01. \\
+R2 & Valoraciones más recientes de un paciente (consulta recurrente) & Alta & Se sirve desde caché; ver RNF-01. \\
+Exportación & Exportar a PDF la información mostrada, para todo tipo de usuario & Media & Cada página de reportes ofrece la exportación desde el navegador (ADR-017). \\
+Ordenación & Ordenar cada columna de los resultados & Media & Los seis endpoints de reportes aceptan ordenación por columna (ADR-017). \\
+\end{longtable}
+}
+
+El sistema incluye además funciones que el enunciado no pide y que no llevan identificador de requisito: un asistente de IA opcional, apagado por defecto (ADR-015), y comunicados internos y colas de pendientes en la pantalla de inicio (ADR-021 y ADR-022).
 
 \subsection{Requisitos no funcionales}
 
-\subsubsection*{Categorías de RNF (ISO 25010)}
+El informe de diseño define un solo requisito no funcional, RNF-01. Los demás (RNF-02 a RNF-10) se introducen en este informe a partir de los requisitos de Ingeniería de Software del enunciado (control de versiones, multiplataforma, buenas prácticas con docstring, arquitectura desacoplada y pruebas unitarias de back-end y front-end) y de lo que puede comprobarse en el repositorio y en la integración continua. La columna \emph{Medición} dice cómo se comprobó cada métrica; donde no se midió, se dice.
 
-\begin{itemize}
-    \item \textbf{Rendimiento:} Tiempos de respuesta, throughput, capacidad.
-    \item \textbf{Seguridad:} Confidencialidad, integridad, disponibilidad.
-    \item \textbf{Usabilidad:} Facilidad de aprendizaje, operabilidad, accesibilidad.
-    \item \textbf{Fiabilidad:} Disponibilidad, recuperación de errores.
-    \item \textbf{Escalabilidad:} Crecimiento de usuarios, datos, transacciones.
-    \item \textbf{Mantenibilidad:} Modularidad, reusabilidad, capacidad de prueba.
-\end{itemize}
-
-\begin{table}[H]
-\centering
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
 \caption{Requisitos no funcionales}
-\label{tab:req-no-funcionales}
-\begin{tabular}{@{}llll@{}}
+\label{tab:req-no-funcionales}\\
 \toprule
-\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} \\
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} & \textbf{Medición} \\
 \midrule
-RNF-001 & Rendimiento & Tiempo de respuesta de consultas & $\le$200 ms (percentil 95) \\
-RNF-002 & Disponibilidad & Tiempo de actividad del sistema & 99.9\% uptime mensual \\
-RNF-003 & Seguridad & Cifrado de datos sensibles & AES-256 en tránsito y reposo \\
-RNF-004 & Usabilidad & Tiempo de aprendizaje & $\le$30 minutos para usuario nuevo \\
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Categoría} & \textbf{Descripción} & \textbf{Métrica objetivo} & \textbf{Medición} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+RNF-01 & Rendimiento & La disponibilidad calórica de una dieta y las valoraciones más recientes de un paciente responden de forma prácticamente inmediata, incluso en horarios de mayor concurrencia (enunciado) & El enunciado no fija una cifra. Mecanismo: caché Redis \emph{cache-aside} con invalidación y tiempo de vida de respaldo (informe §2.2) & \textbf{Medido solo en local} (campaña del 13/12, §13): p95 de 2,9~ms en la disponibilidad calórica y 3,1~ms en las valoraciones recientes. Sin nginx ni TLS, en un solo equipo y sin el script en el repositorio, así que no es reproducible \\
+RNF-02 & Seguridad: acceso & Todo endpoint de negocio exige token; solo son anónimos el inicio de sesión y la comprobación de salud; hay tres roles (Admin, Nutricionista, Paciente) & Ningún endpoint sin política de autorización declarada & Verificado en CI: \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests} comprueba que la matriz de políticas coincide con los endpoints reales \\
+RNF-03 & Seguridad: sesión & El token de sesión caduca y los endpoints de autenticación limitan las peticiones & Token JWT de 15 minutos; 60 peticiones por 60 segundos en autenticación & Valores por defecto de la configuración (\texttt{appsettings.\allowbreak{}json}); el detalle está en el §14 \\
+RNF-04 & Seguridad: secretos y cabeceras & Ningún secreto se versiona; las respuestas llevan cabeceras de seguridad & \texttt{.env} fuera del repositorio; API con CSP, \texttt{X-\allowbreak{}Frame-\allowbreak{}Options}, \texttt{nosniff} y \texttt{Referrer-\allowbreak{}Policy}; nginx con HSTS; en el despliegue con HTTPS (ADR-023), TLS en Caddy & Implementado en \texttt{Cabeceras\allowbreak{}De\allowbreak{}Seguridad} y \texttt{nginx.conf}; el detalle está en el §14 \\
+RNF-05 & Integridad de datos & Las restricciones de integridad del informe §4 se refuerzan en PostgreSQL con claves, \texttt{CHECK}, índices únicos y disparadores & Cada regla con objeto de base de datos figura en \texttt{docs/Equivalencias de numeración.md} & Probado en CI con pruebas de integración contra PostgreSQL real (Testcontainers) \\
+RNF-06 & Fiabilidad & Si faltan MongoDB o Redis la API sigue sirviendo; si falta PostgreSQL se declara no disponible & Sin MongoDB o sin Redis: estado \emph{Degraded}, HTTP 200; sin PostgreSQL: \emph{Unhealthy}, HTTP 503 & Verificado en CI: el smoke test \texttt{verificar-\allowbreak{}docker-\allowbreak{}compose.\allowbreak{}sh} detiene cada servicio y comprueba el estado \\
+RNF-07 & Mantenibilidad: arquitectura & Arquitectura desacoplada con las dependencias apuntando al dominio & Cero violaciones de las reglas de \texttt{Menus.\allowbreak{}Architecture.\allowbreak{}Tests} & Verificado en CI en cada ejecución de las pruebas \\
+RNF-08 & Mantenibilidad: documentación & Documentación XML de todo tipo y miembro público & Aviso CS1591 tratado como error en los cinco proyectos de \texttt{src/} & Verificado en CI: la compilación (en cualquier configuración) falla si falta un comentario \\
+RNF-09 & Mantenibilidad: pruebas & Pruebas unitarias de back-end y de front-end, más integración y extremo a extremo & Diez proyectos de prueba; cobertura $\geq$ 80\,\% en los módulos modificados (lista de comprobación de la plantilla de PR) & La cobertura la mide Codecov en cada PR y la analiza SonarCloud; el repositorio no fija un umbral global \\
+RNF-10 & Portabilidad & Aplicación web multiplataforma, desplegable con Docker Compose v2 sin instalar el SDK de .NET & Se levanta con \texttt{scripts/\allowbreak{}iniciar-\allowbreak{}docker.\allowbreak{}sh}; el cliente se ejecuta en el navegador & Verificado en Linux (desarrollo y CI en \texttt{ubuntu-latest}) y con Chromium en las pruebas E2E. \textbf{No probado} en Windows ni macOS ni en otros navegadores \\
+\end{longtable}
+}
+
+El enunciado no plantea requisitos de usabilidad, accesibilidad ni escalabilidad, y no se midieron; por eso no figuran en la tabla.
 
 \subsection{Requisitos de entorno}
 
-\subsubsection*{Entornos a documentar:} Desarrollo, Pruebas (QA), Staging, Producción.
+El proyecto no tiene entornos de \emph{staging} ni de producción separados. El mismo \texttt{docker-\allowbreak{}compose.\allowbreak{}yml} sirve para el arranque local; para exponerlo con HTTPS se añade \texttt{docker-\allowbreak{}compose.\allowbreak{}prod.\allowbreak{}yml}, que pone Caddy delante de nginx con un certificado de su CA interna (ADR-023, guía en \texttt{docs/\allowbreak{}despliegue-\allowbreak{}produccion.md}). La tabla compara el desarrollo, la integración continua y el despliegue con Docker Compose, en su variante local y en la de HTTPS. Los requisitos de hardware y las variables de entorno están en el §9.
 
-\begin{table}[H]
-\centering
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
 \caption{Requisitos de entorno}
-\label{tab:req-entorno}
-\begin{tabular}{@{}llll@{}}
+\label{tab:req-entorno}\\
 \toprule
-\textbf{Componente} & \textbf{Desarrollo} & \textbf{QA} & \textbf{Producción} \\
+\textbf{Componente} & \textbf{Desarrollo} & \textbf{Pruebas (CI)} & \textbf{Despliegue (Docker Compose)} \\
 \midrule
-Servidor & Config local & Config QA & Config producción \\
-Base de datos & SQLite/Local & PostgreSQL staging & PostgreSQL cluster \\
-Red & Localhost & VPN interna & HTTPS + WAF \\
+\endfirsthead
+\toprule
+\textbf{Componente} & \textbf{Desarrollo} & \textbf{Pruebas (CI)} & \textbf{Despliegue (Docker Compose)} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+Ejecución & SDK de .NET 10 con \texttt{dotnet run}, o Docker Compose con \texttt{docker-\allowbreak{}compose.\allowbreak{}dev.\allowbreak{}yml} & GitHub Actions, \texttt{ubuntu-latest}, .NET 10.0.x & Git, Docker con Compose v2 y un shell; no requiere el SDK. HTTPS: \texttt{scripts/\allowbreak{}iniciar-\allowbreak{}docker.\allowbreak{}sh --produccion} \\
+API & \texttt{http://\allowbreak{}localhost:5119} & Pruebas con \texttt{Web\allowbreak{}Application\allowbreak{}Factory} y contenedor en el smoke test & Contenedor \texttt{aspnet:10.0}, puerto interno 8080 \\
+Cliente & \texttt{http://\allowbreak{}localhost:5134} & Playwright con Chromium contra el stack real & nginx sin privilegios; único servicio publicado, puerto 5000 \\
+PostgreSQL & Contenedor \texttt{postgres:16} publicado solo en 127.0.0.1 & Testcontainers & \texttt{postgres:16} en la red interna \\
+MongoDB & Contenedor \texttt{mongo:7} publicado solo en 127.0.0.1; opcional & Testcontainers & \texttt{mongo:7} en la red interna \\
+Redis & Contenedor \texttt{redis:7-alpine} publicado solo en 127.0.0.1; opcional & Testcontainers & \texttt{redis:7-alpine} en la red interna, con contraseña obligatoria \\
+Red & Solo 127.0.0.1 & Efímera, por ejecución & Solo nginx (puerto 5000); con el despliegue HTTPS, solo Caddy (80 y 443). El resto, en la red interna de Docker \\
+Datos & Banco de ejemplo de \texttt{scripts/\allowbreak{}datos-\allowbreak{}ejemplo} & Banco de ejemplo en las pruebas E2E & Vacío; el Admin inicial se crea al arrancar \\
+\end{longtable}
+}
+
+El despliegue con HTTPS se verificó en un portátil Linux, accediendo por Tailscale: el \emph{stack} quedó sano, el cliente se sirvió con las cabeceras de seguridad, el inicio de sesión del administrador respondió 200 y las rutas protegidas respondieron 401 sin token. \textbf{No se verificó} el acceso desde internet a un servidor con IP pública, ni la restauración de las copias de seguridad.
 
 \subsection{Matriz de trazabilidad de requisitos}
 
-La matriz de trazabilidad vincula cada requisito con su diseño, implementación y prueba. Garantiza que nada se pierde y facilita el impacto de cambios.
+La matriz vincula cada requisito con el caso de uso que lo implementa, el componente donde se expone y las pruebas que lo verifican. En este proyecto cada caso de uso es un manejador (\emph{handler}) de la capa de Aplicación, que se invoca desde un controlador de la API y desde una página del cliente. La tabla nombra los manejadores reales; cuando el §5 fije la numeración de los casos de uso (CU), se añadirá su identificador a la columna correspondiente. Las pruebas citadas son una selección; la lista completa de cada fila está en \texttt{docs/\allowbreak{}verificacion-\allowbreak{}requisitos.\allowbreak{}md}.
 
-\subsubsection*{Herramientas:} Jira con Zephyr, TestRail, Azure DevOps Test Plans, o matrices en Excel/Sheets.
-
-\begin{table}[H]
-\centering
-\caption{Matriz de trazabilidad (extracto)}
-\label{tab:trazabilidad}
-\begin{tabular}{@{}lllll@{}}
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\caption{Matriz de trazabilidad de requisitos}
+\label{tab:trazabilidad}\\
 \toprule
-\textbf{ID Req} & \textbf{Descripción} & \textbf{Caso de uso} & \textbf{Componente} & \textbf{Caso de prueba} \\
+\textbf{ID Req} & \textbf{Caso de uso (manejador)} & \textbf{Componente} & \textbf{Pruebas} \\
 \midrule
-RF-001 & Login de usuario & CU-01 & AuthService & TP-001, TP-002 \\
-RF-002 & Descripción & CU & Componente & TP \\
+\endfirsthead
+\toprule
+\textbf{ID Req} & \textbf{Caso de uso (manejador)} & \textbf{Componente} & \textbf{Pruebas} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+RF-01 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Alimento} & \texttt{Alimentos\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Formulario\allowbreak{}Alimento\allowbreak{}Tests}, \texttt{AlimentoTests} \\
+RF-02 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler} & Índice único y \texttt{CHECK} de nombre canónico en PostgreSQL & \texttt{Manejadores\allowbreak{}De\allowbreak{}Alimentos\allowbreak{}Tests}, \texttt{Indices\allowbreak{}Unicos\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests}, \texttt{Checks\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests} \\
+RF-03 & \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Ingrediente\allowbreak{}Handler} & \texttt{Platos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Plato} & \texttt{Composicion\allowbreak{}De\allowbreak{}Platos\allowbreak{}Tests}, \texttt{Platos\allowbreak{}Controller\allowbreak{}Tests} \\
+RF-04 & \texttt{Guardar\allowbreak{}Ficha\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Ficha\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller} y \texttt{Platos\allowbreak{}Controller} (ficha); MongoDB & \texttt{Fichas\allowbreak{}Nutricionales\allowbreak{}En\allowbreak{}Mongo\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Fichas\allowbreak{}Tests} \\
+RF-05 & \texttt{Registrar\allowbreak{}Nutricionista\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Paciente\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Sala\allowbreak{}Handler} & \texttt{AuthController}, \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}, \texttt{Salas\allowbreak{}Controller} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Nutricionistas\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Salas\allowbreak{}Tests} \\
+RF-06 & \texttt{Autorizar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Asignar\allowbreak{}Rol\allowbreak{}Jefe\allowbreak{}Handler}, \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler}, \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Generacion\allowbreak{}De\allowbreak{}Menus}, \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-07 & \texttt{Listar\allowbreak{}Menus\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Reportes*} & \texttt{Consultas\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Reportes\allowbreak{}Tests} \\
+RF-08 & \texttt{Inscribir\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Desinscribir\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Pacientes\allowbreak{}Controller}; página \texttt{Detalle\allowbreak{}Paciente} & \texttt{Pacientes\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Pacientes\allowbreak{}Tests} \\
+RF-09 & \texttt{Registrar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Grupo\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Restriccion\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Dietas\allowbreak{}Controller}, \texttt{Nomencladores\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Dieta} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Dietas\allowbreak{}Tests}, \texttt{Dietas\allowbreak{}Controller\allowbreak{}Tests} \\
+RF-10 & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Generacion\allowbreak{}De\allowbreak{}Menus} & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler\allowbreak{}Tests}, \texttt{Estrategia\allowbreak{}Generacion\allowbreak{}Aleatoria\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-11 & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Reemplazo\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual}, \texttt{RevisionMenu} & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Tests}, \texttt{Revision\allowbreak{}Menu\allowbreak{}Tests} \\
+RF-12 & \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-13 & \texttt{Asignar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Asignacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Triggers\allowbreak{}Servicio\allowbreak{}Asignacion\allowbreak{}Tests} \\
+RF-14 & \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}; páginas \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente}, \texttt{PanelPaciente} & \texttt{Servicios\allowbreak{}YConsumos\allowbreak{}Tests}, \texttt{Panel\allowbreak{}Paciente\allowbreak{}Tests}; E2E \texttt{Registrar\allowbreak{}Consumo\allowbreak{}De\allowbreak{}Paciente\allowbreak{}En\allowbreak{}Servicio\allowbreak{}Del\allowbreak{}Menu} \\
+RF-15 & \texttt{Registrar\allowbreak{}Valoracion\allowbreak{}Handler} & \texttt{Valoraciones\allowbreak{}Controller}; página \texttt{Valoraciones\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Gestion\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests} \\
+RF-16 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Resultado\allowbreak{}Revalorizacion\allowbreak{}Handler} & \texttt{Revalorizaciones\allowbreak{}Controller}; páginas \texttt{PanelPaciente}, \texttt{Revalorizaciones\allowbreak{}Pendientes} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Revalorizaciones\allowbreak{}Tests}; E2E \texttt{Solicitar\allowbreak{}YEjecutar\allowbreak{}Revalorizacion} \\
+\end{longtable}
+}
 
 \newpage
 
@@ -678,20 +764,28 @@ El sistema atiende a cuatro perfiles, tres de los cuales corresponden a roles de
 
 \subsection{Vista arquitectónica general}
 
-\subsubsection*{Vistas recomendadas (4+1 de Kruchten):}
+El sistema es un monolito modular organizado en capas según Clean Architecture (ADR-001): un cliente de página única en Blazor WebAssembly que se ejecuta en el navegador y una API REST en ASP.NET Core dividida en cuatro proyectos. La regla de dependencia es estricta: \texttt{Menus.Domain} no referencia a ningún otro proyecto, \texttt{Menus.Application} solo referencia al dominio, \texttt{Menus.Infrastructure} referencia al dominio y a la aplicación, y \texttt{Menus.Api} referencia a la aplicación y a la infraestructura. El cliente no referencia a ningún proyecto del servidor. Esa regla no depende de la disciplina del equipo: \texttt{Menus.Architecture.Tests} la comprueba con doce pruebas que revisan las referencias de proyecto, los paquetes declarados y los espacios de nombres usados por cada capa. Los microservicios se descartaron en el ADR-001 por desproporcionados para el alcance del proyecto.
+
+Los datos se reparten en tres almacenes con responsabilidades distintas (ADR-005): PostgreSQL es la fuente de verdad, MongoDB guarda la ficha nutricional ampliada de alimentos y platos, y Redis actúa como caché de las consultas recurrentes. La IA generativa es un cuarto elemento, externo y opcional, que solo verbaliza datos ya calculados (ADR-015).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{diagramas/arquitectura-capas.pdf}
+\caption{Vistas lógica y de desarrollo: proyectos, dependencias y almacenes. Las flechas continuas son referencias de proyecto o uso de un almacén; las discontinuas, peticiones HTTP.}
+\label{fig:arquitectura-capas}
+\end{figure}
+
+El informe sigue el modelo de vistas 4+1 de Kruchten, adaptado al tamaño del sistema:
 
 \begin{itemize}
-    \item \textbf{Vista lógica:} Componentes funcionales y sus relaciones.
-    \item \textbf{Vista de procesos:} Concurrencia, sincronización, rendimiento.
-    \item \textbf{Vista de desarrollo:} Organización del código, módulos, capas.
-    \item \textbf{Vista física:} Hardware, redes, topología de despliegue.
-    \item \textbf{Vista de escenarios:} Casos de uso que validan la arquitectura.
+    \item \textbf{Vista lógica:} las capas y sus responsabilidades (figura~\ref{fig:arquitectura-capas} y tabla~\ref{tab:componentes}). Dentro de cada capa, el código se organiza por módulo y caso de uso (ADR-010).
+    \item \textbf{Vista de procesos:} cada petición se atiende en su propio ámbito de inyección de dependencias. Atraviesa, en este orden, el tratamiento de cabeceras reenviadas, las cabeceras de seguridad, CORS, el manejador global de excepciones, la redirección a HTTPS, la autenticación, la autorización y el límite de peticiones, y llega a uno de los 17 controladores. El controlador solo habla con el despachador, que ejecuta los validadores del comando o la consulta y, si son válidos, su manejador. Fuera de las peticiones solo hay dos tareas en segundo plano, ambas sobre MongoDB, y dos servicios que actúan al arrancar la API (véase más abajo).
+    \item \textbf{Vista de desarrollo:} la organización de los proyectos y de las pruebas, que se describe en la sección siguiente.
+    \item \textbf{Vista física:} los contenedores y su red, en la sección de despliegue de este mismo apartado.
+    \item \textbf{Vista de escenarios:} los casos de uso de la sección anterior, que recorren todas las capas; por ejemplo, la generación automática de un menú atraviesa el controlador, el despachador, la estrategia de selección, el repositorio y la unidad de trabajo.
 \end{itemize}
 
-\subsubsection*{Herramientas:} Modelado C4 con Structurizr o PlantUML.
-
-\vspace{1em}
-\noindent [Incluya diagrama de arquitectura de alto nivel]
+Los diagramas se dibujan en TikZ (\texttt{docs/plantilla/diagramas}) y se compilan junto al informe; no se utilizó Structurizr ni PlantUML.
 
 \subsection{Componentes principales}
 
@@ -699,15 +793,30 @@ El sistema atiende a cuatro perfiles, tres de los cuales corresponden a roles de
 \centering
 \caption{Componentes principales}
 \label{tab:componentes}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}@{}}
 \toprule
 \textbf{Componente} & \textbf{Responsabilidad} & \textbf{Tecnología} & \textbf{Dependencias} \\
 \midrule
-API Gateway & Enrutamiento, autenticación, rate limiting & Kong / NGINX & Servicios internos \\
-Auth Service & Gestión de identidad y tokens & Node.js + Passport & Redis, PostgreSQL \\
+\texttt{Menus.\allowbreak Client} & Interfaz por rol; un cliente HTTP por recurso del catálogo (ADR-020); sesión con el JWT guardado en \texttt{localStorage} (ADR-016); cola de pendientes del inicio (ADR-021) & Blazor WebAssembly, .NET 10 & La API, por HTTP; ningún proyecto del servidor \\
+nginx (contenedor \texttt{client}) & Sirve los archivos estáticos, añade las cabeceras de seguridad y reenvía \texttt{/api/} a la API, de modo que navegador y API comparten origen (ADR-013) & nginx-unprivileged 1.31.7 & \texttt{Menus.Api} \\
+\texttt{Menus.\allowbreak Api} & 17 controladores REST, autenticación JWT y autorización por política, límite de peticiones, cabeceras de seguridad, CORS, traducción de excepciones a \texttt{ProblemDetails} y comprobación de salud & ASP.NET Core 10 & Application, Infrastructure \\
+\texttt{Menus.\allowbreak Application} & Casos de uso como comandos y consultas con su manejador, validadores, despachador, puertos hacia la infraestructura (caché, IA) y orquestación de la IA & C\#, FluentValidation & Domain \\
+\texttt{Menus.\allowbreak Domain} & Entidades, objetos de valor, reglas de negocio y contratos de repositorio y de unidad de trabajo & C\# sin paquetes de infraestructura & Ninguna \\
+\texttt{Menus.\allowbreak Infrastructure} & Repositorios y unidad de trabajo sobre EF Core, contexto de MongoDB, caché en Redis, emisión de JWT, hash de contraseñas, adaptador de IA y tareas en segundo plano & EF Core, Npgsql, MongoDB.Driver, StackExchange.Redis, BCrypt & Domain, Application \\
+PostgreSQL & Fuente de verdad: entidades, relaciones, restricciones de integridad y las seis consultas informacionales & PostgreSQL 16 & --- \\
+MongoDB & Ficha nutricional ampliada de cada alimento y plato, con atributos variables por documento & MongoDB 7 & --- \\
+Redis & Caché de la disponibilidad calórica de una dieta y de las valoraciones recientes de un paciente & Redis 7 & --- \\
+\texttt{migrator} & Contenedor que aplica las migraciones de PostgreSQL antes de que arranque la API y termina & Imagen \texttt{migrator} del Dockerfile de la API (SDK de .NET 10) & PostgreSQL \\
+Caddy (opcional) & Terminación TLS en el despliegue con HTTPS (ADR-023) & Caddy 2.11.9 & nginx \\
+Ollama (opcional) & Modelo de lenguaje local, perfil \texttt{ia-local} de Compose (ADR-015) & Ollama 0.40.22 & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+Las dos tareas en segundo plano viven en \texttt{Menus.Infrastructure}. \texttt{InicializacionDeFichas\allowbreak HostedService} prepara la colección de fichas al arrancar y \texttt{Conciliacion\allowbreak HostedService} elimina las fichas huérfanas y reconstruye los nombres copiados (RM-10) cada 24 horas por defecto; el intervalo y su activación se configuran con \texttt{Conciliacion:Intervalo} y \texttt{Conciliacion:Habilitada} (ADR-009).
+
+La API registra además dos servicios que solo actúan al arrancar: \texttt{AuthBootstrap\allowbreak Service} crea el administrador inicial si se configuran sus credenciales y todavía no existe ninguno, y \texttt{RegistroDeTerminosIA\allowbreak HostedService} deja constancia en el registro de la aceptación de los términos cuando la IA usa un proveedor externo.
 
 \subsection{Patrones de diseño aplicados}
 
@@ -715,26 +824,89 @@ Auth Service & Gestión de identidad y tokens & Node.js + Passport & Redis, Post
 \centering
 \caption{Patrones aplicados}
 \label{tab:patrones}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
 \toprule
 \textbf{Patrón} & \textbf{Categoría} & \textbf{Aplicación en el sistema} & \textbf{Justificación} \\
 \midrule
-Repository & Estructural & Capa de acceso a datos & Desacopla lógica de negocio de persistencia \\
-JWT & Seguridad & Módulo de autenticación & Stateless, escalable, compatible con microservicios \\
+Clean Architecture & Arquitectónico & Cuatro proyectos de servidor más el cliente, con la dependencia hacia el dominio (ADR-001) & El dominio se prueba sin infraestructura y la regla de dependencia se comprueba automáticamente \\
+Repository y Unit of Work & Acceso a datos & \texttt{IRepository<TEntity, TId>} e \texttt{IUnitOfWork}, interfaces independientes en el dominio (ADR-004) & El repositorio solo acumula cambios; confirmar la transacción es decisión del caso de uso \\
+CQS & Aplicación & Cada caso de uso es un comando, que cambia estado, o una consulta, que solo lee, con su manejador (ADR-010) & Separa escritura y lectura sin mantener dos modelos de datos \\
+Mediator & Comportamiento & \texttt{Despachador}: los controladores le entregan la solicitud y él ejecuta validadores y manejador (ADR-010 y ADR-019) & Añadir un caso de uso no obliga a tocar cada controlador; la validación previa queda en un solo sitio \\
+Strategy & Comportamiento & \texttt{IEstrategia\allowbreak Generacion\allowbreak Menu} con \texttt{EstrategiaGeneracion\allowbreak Aleatoria} y \texttt{EstrategiaEquilibrada\allowbreak Por\allowbreak NivelCalorico} (ADR-014) & El criterio de selección de ítems es intercambiable sin tocar el caso de uso \\
+Puertos y adaptadores & Estructural & \texttt{ICache} con \texttt{RedisCache}; \texttt{IAsistenteIA} con \texttt{AsistenteIAOpenAI\allowbreak Compatible} (ADR-015) & La aplicación no conoce al proveedor; la IA se cambia por configuración \\
+Cache-aside & Rendimiento & Se lee de Redis, si falta se calcula en PostgreSQL y se guarda con tiempo de vida; las escrituras invalidan la clave (ADR-005) & Si Redis falla se pierde latencia, no corrección \\
+Factory Method & Creacional & \texttt{Usuario.Crear} normaliza el correo y valida las reglas de la entidad según el rol (ADR-011) & Un usuario no puede existir en un estado inválido \\
+Cadena de manejadores & Comportamiento & \texttt{Autorizacion\allowbreak Handler}, un \texttt{Delegating\allowbreak Handler} del \texttt{HttpClient} del cliente (ADR-016) & Añade el token a todas las peticiones y cierra la sesión ante un 401 en un único lugar \\
+JWT (token portador) & Seguridad & Emisión en el inicio de sesión y validación en cada petición (ADR-011) & La API no guarda sesiones en el servidor \\
+Options & Configuración & Opciones tipadas y validadas al arrancar, por ejemplo el límite de peticiones & Un valor inválido detiene el arranque en lugar de fallar en ejecución \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+El ADR-019, que acota el uso de \texttt{IServiceProvider} al despachador, figura todavía en estado \emph{Propuesto}; el resto de los ADR citados están aceptados.
+
 \subsection{Comunicación entre componentes}
 
-Protocolos síncronos: REST API, gRPC, GraphQL. Protocolos asíncronos: Message queues (RabbitMQ, Kafka), Event-driven.
+Toda la comunicación entre el cliente y el servidor es síncrona: peticiones HTTP con cuerpos JSON a una API REST. No hay colas de mensajes, gRPC ni GraphQL, y lo único que se ejecuta fuera de una petición son las tareas en segundo plano y los servicios de arranque descritos arriba.
 
-\vspace{1em}
-\noindent [Describa los mecanismos de comunicación entre componentes...]
+\begin{table}[H]
+\centering
+\caption{Enlaces entre componentes}
+\label{tab:enlaces}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}@{}}
+\toprule
+\textbf{Enlace} & \textbf{Protocolo} & \textbf{Detalle} \\
+\midrule
+Navegador $\rightarrow$ nginx o Caddy & HTTP o HTTPS & Sin Caddy, HTTP en el puerto 5000 del anfitrión; con Caddy, HTTPS en el 443 \\
+nginx $\rightarrow$ API & HTTP interno & Ruta \texttt{/api/}; reenvía \texttt{X-Forwarded-For} y \texttt{X-Forwarded-Proto} \\
+API $\rightarrow$ PostgreSQL & TCP, Npgsql & A través de EF Core \\
+API $\rightarrow$ MongoDB & TCP, MongoDB.Driver & Solo para las fichas nutricionales \\
+API $\rightarrow$ Redis & TCP, StackExchange.Redis & Con contraseña (\texttt{REDIS\_PASSWORD}) \\
+API $\rightarrow$ proveedor de IA & HTTP, API compatible con OpenAI & Opcional; \texttt{IA:Habilitada} es falso por defecto \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los errores viajan como \texttt{ProblemDetails} (RFC 9457) con dos campos propios: \texttt{regla}, con el código del informe de diseño cuando se conoce (por ejemplo, RS-03), y \texttt{errores}, con los fallos de validación por campo (ADR-010). Un fallo de validación responde 422, una regla del dominio 409, un recurso inexistente 404 y un servicio no disponible 503; ningún error 500 expone detalles internos.
+
+El sistema está pensado para degradarse sin caerse. Si Redis no responde, la consulta se calcula en PostgreSQL y el fallo se registra. Si MongoDB no responde, las operaciones sobre fichas fallan con un 503 y el resto del sistema sigue funcionando. Si la IA no está disponible o su respuesta no supera la verificación de cifras, se muestra la explicación determinista con un aviso. El estado de salud (\texttt{/api/health}) distingue \emph{Healthy}, \emph{Degraded}, cuando faltan Mongo o Redis, y \emph{Unhealthy} con un 503, cuando falta PostgreSQL.
 
 \subsection{Diagrama de despliegue}
 
-[Incluya diagrama de despliegue físico/lógico]
+El sistema completo se levanta con Docker Compose en un único servidor Linux, sin necesidad de instalar el SDK de .NET. La figura~\ref{fig:despliegue} muestra los contenedores; los trazos discontinuos indican los elementos opcionales (Caddy y Ollama).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{diagramas/despliegue.pdf}
+\caption{Vista física: contenedores de \texttt{docker-compose.yml} y del override de producción}
+\label{fig:despliegue}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Contenedores del despliegue}
+\label{tab:contenedores}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+\toprule
+\textbf{Servicio} & \textbf{Imagen} & \textbf{Observaciones} \\
+\midrule
+\texttt{postgres} & \texttt{postgres:16} & Volumen \texttt{postgres\_data} \\
+\texttt{mongo} & \texttt{mongo:7} & Volumen \texttt{mongo\_data} \\
+\texttt{redis} & \texttt{redis:7-alpine} & Con contraseña; sin volumen, porque solo es caché \\
+\texttt{migrator} & SDK de .NET 10 (objetivo \texttt{migrator}) & Termina al aplicar las migraciones; la API espera a que acabe bien \\
+\texttt{api} & ASP.NET Core 10 (\texttt{aspnet:10.0}) & Puerto interno 8080; healthcheck sobre \texttt{/api/health} \\
+\texttt{client} & \texttt{nginx-unprivileged:1.31.7} & Puerto interno 8080 \\
+\texttt{ollama} & \texttt{ollama/ollama:0.40.22} & Solo con el perfil \texttt{ia-local}; volumen \texttt{ollama\_data} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sin el override de producción, el único contenedor que publica un puerto es \texttt{client} (el 5000 por defecto, configurable con \texttt{CLIENT\_PORT}); la API y las bases quedan en la red interna de Docker, cuya subred (\texttt{PROXY\_SUBNET}) es también la única desde la que la API acepta cabeceras \texttt{X-Forwarded-*}. Con \texttt{docker-compose.prod.yml} se añade Caddy, que termina TLS y pasa a ser el único contenedor con puertos publicados (80 y 443); sin dominio, el certificado lo emite la CA interna de Caddy y el navegador pide confiar en ella una vez (ADR-023).
+
+El despliegue con HTTPS se verificó en un portátil Linux, no en un servidor público: no se probó el acceso desde fuera de esa red ni la restauración de copias de seguridad.
 
 \newpage
 
@@ -742,42 +914,102 @@ Protocolos síncronos: REST API, gRPC, GraphQL. Protocolos asíncronos: Message 
 
 \subsection{Stack tecnológico}
 
+Las versiones son las declaradas en los archivos \texttt{.csproj}, en \texttt{docker-compose.yml} y en los Dockerfile a la fecha de redacción. Las licencias son las que declara cada proyecto; no se verificaron con una herramienta de inventario de licencias.
+
 \begin{table}[H]
 \centering
-\caption{Stack tecnológico completo}
+\caption{Stack tecnológico}
 \label{tab:stack}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
 \toprule
 \textbf{Capa} & \textbf{Tecnología} & \textbf{Versión} & \textbf{Licencia} \\
 \midrule
-Frontend & React + TypeScript & 18.x & MIT \\
-Backend & Node.js + Express & 20.x / 4.x & MIT \\
-Base de datos & PostgreSQL & 15.x & PostgreSQL \\
-Cache & Redis & 7.x & BSD \\
-Contenedores & Docker & 24.x & Apache-2.0 \\
+Cliente & Blazor WebAssembly & 10.0.16 & MIT \\
+Servidor & ASP.NET Core sobre .NET (\texttt{net10.0}) & 10.0.15 y 10.0.16 (paquetes) & MIT \\
+Acceso a datos & Entity Framework Core con Npgsql & 10.0.15 y 10.0.4 & MIT; PostgreSQL \\
+Base relacional & PostgreSQL & 16 & PostgreSQL \\
+Base documental & MongoDB con MongoDB.Driver & 7 y 3.14.1 & SSPL v1 (servidor); Apache-2.0 (driver) \\
+Caché & Redis con StackExchange.Redis & 7 y 3.5.0 & Redis: BSD-3 hasta la 7.2 y RSALv2/SSPLv1 desde la 7.4; cliente: MIT \\
+Servidor web & nginx-unprivileged & 1.31.7 & BSD-2-Clause \\
+Proxy TLS (opcional) & Caddy & 2.11.9 & Apache-2.0 \\
+Contenedores & Docker y Docker Compose & Compose 2.24 o posterior con el override de producción & Apache-2.0 \\
+IA local (opcional) & Ollama & 0.40.22 & MIT \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+La etiqueta \texttt{redis:7-alpine} sigue a la última versión 7.x, por lo que la licencia efectiva del servidor depende de cuándo se descargue la imagen.
 
 \subsection{Dependencias externas}
 
 \begin{table}[H]
 \centering
-\caption{Dependencias principales}
+\caption{Paquetes NuGet de los proyectos de producción}
 \label{tab:dependencias}
-\begin{tabular}{@{}llll@{}}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}@{}}
 \toprule
 \textbf{Paquete} & \textbf{Versión} & \textbf{Propósito} & \textbf{Licencia} \\
 \midrule
-express & \string^4.18.2 & Framework web & MIT \\
-jsonwebtoken & \string^9.0.2 & Generación/verificación JWT & MIT \\
+FluentValidation y su extensión de inyección de dependencias & 12.2.0 & Validación de comandos y consultas (Application) & Apache-2.0 \\
+Microsoft.\allowbreak Extensions.\allowbreak Logging, Logging.\allowbreak Abstractions y Options & 10.0.15 & Registro y opciones tipadas (Application) & MIT \\
+Microsoft.\allowbreak EntityFrameworkCore, Relational y Design & 10.0.15 & Acceso a PostgreSQL y migraciones (Infrastructure) & MIT \\
+Npgsql.\allowbreak EntityFrameworkCore.\allowbreak PostgreSQL & 10.0.4 & Proveedor de EF Core para PostgreSQL & PostgreSQL \\
+MongoDB.Driver & 3.14.1 & Acceso a las fichas nutricionales & Apache-2.0 \\
+StackExchange.Redis & 3.5.0 & Caché & MIT \\
+BCrypt.Net-Next & 4.2.0 & Hash de contraseñas & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Authentication.\allowbreak JwtBearer & 10.0.16 & Validación del JWT (Infrastructure) & MIT \\
+Microsoft.\allowbreak Bcl.\allowbreak Cryptography & 10.0.16 & Primitivas criptográficas & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak OpenApi & 10.0.15 & Descripción OpenAPI, solo en desarrollo (Api) & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Components.\allowbreak WebAssembly y Components.\allowbreak Authorization & 10.0.16 & Cliente Blazor y estado de autenticación & MIT \\
+Microsoft.\allowbreak Extensions.\allowbreak Validation & 10.0.16 & Validación de formularios en el cliente & MIT \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Paquetes de los proyectos de prueba}
+\label{tab:dependencias-pruebas}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}@{}}
+\toprule
+\textbf{Paquete} & \textbf{Versión} & \textbf{Propósito} & \textbf{Licencia} \\
+\midrule
+xunit y xunit.\allowbreak runner.\allowbreak visualstudio & 2.9.3 y 4.0.2 & Marco de pruebas & Apache-2.0 \\
+Microsoft.NET.Test.Sdk & 18.12.0 & Ejecución de pruebas & MIT \\
+bunit & 2.15.2 & Pruebas de componentes Blazor & MIT \\
+Moq & 4.20.71 y 4.21.0 & Dobles de prueba (dos versiones, según el proyecto) & BSD-3-Clause \\
+Testcontainers (PostgreSql, MongoDb, Redis) & 4.17.0 & Bases reales en contenedores & MIT \\
+Respawn & 7.0.0 & Restablecer la base entre pruebas & MIT \\
+Microsoft.\allowbreak AspNetCore.\allowbreak Mvc.\allowbreak Testing y EntityFrameworkCore.\allowbreak InMemory & 10.0.16 y 10.0.15 & API en memoria & MIT \\
+Microsoft.\allowbreak Extensions.\allowbreak DependencyInjection & 10.0.15 & Contenedor de servicios en las pruebas de Application & MIT \\
+Microsoft.Playwright & 1.65.2 & Pruebas de extremo a extremo sobre Chromium & Apache-2.0 \\
+coverlet.collector & 10.1.1 & Cobertura de código & MIT \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Justificación técnica}
 
-Ejemplo: PostgreSQL vs MongoDB: Se eligió PostgreSQL por requerimientos de integridad referencial, transacciones ACID complejas, y capacidades JSON para flexibilidad. MongoDB fue descartado debido a la complejidad de joins y consistencia eventual en operaciones financieras críticas.
+Cada decisión está registrada como ADR en \texttt{docs/decisions}; aquí se resumen las que más condicionan el sistema.
+
+\textbf{Monolito en capas frente a N capas clásicas o microservicios (ADR-001).} Una arquitectura N-tier clásica acopla el dominio a la base de datos y dificulta las pruebas unitarias; los microservicios se descartaron por desproporcionados para el alcance del proyecto. El coste aceptado es que hay más archivos y que el paso entre capas obliga a convertir entre entidades y DTO.
+
+\textbf{Tres motores de persistencia (ADR-005).} El enunciado exige una ficha nutricional cuyos atributos varían de un ítem a otro, y respuestas prácticamente inmediatas en las consultas recurrentes. Una columna JSONB en PostgreSQL resolvía lo primero pero no justificaba el uso de tecnología NoSQL que evalúa la asignatura; prescindir de Redis no cumplía el requisito de latencia; y usar solo MongoDB perdía las transacciones relacionales que necesita la generación de menús. El coste es operativo: tres conexiones, tres contenedores, y que las transacciones no abarquen PostgreSQL y MongoDB a la vez, lo que se resuelve con consistencia eventual (RM-09 y RM-10).
+
+\textbf{Capa de aplicación con despachador propio (ADR-010).} Los casos de uso son registros inmutables con su manejador, validados con FluentValidation antes de ejecutarse. El despachador es una implementación propia de unas pocas decenas de líneas, en lugar de una biblioteca de mediador.
+
+\textbf{Autenticación con JWT de vida corta (ADR-011 y ADR-016).} Se prefirió una vigencia corta, ajustable hasta 60 minutos, a una larga sin \emph{refresh token}, porque un token robado sirve menos tiempo. En el cliente el token se guarda en \texttt{localStorage} para que la sesión sobreviva a recargar la página; el riesgo asumido es que un XSS podría leerlo, y la alternativa, una cookie \texttt{HttpOnly}, cambia el contrato de autenticación y añade CSRF, por lo que queda como trabajo futuro.
+
+\textbf{IA opcional y conmutable (ADR-015).} La IA solo verbaliza, sugiere o clasifica sobre datos que la base ya calculó; no escribe en la base ni introduce cifras. Al usar un puerto con un adaptador compatible con OpenAI, el proveedor (OpenAI, Ollama o NVIDIA NIM) se cambia por configuración, y Ollama en local es el valor por defecto en desarrollo.
+
+\textbf{Gráficos propios y PDF desde el navegador (ADR-017).} Los gráficos son componentes SVG propios y el PDF se genera con la impresión del navegador, para evitar una biblioteca de gráficos de unos 200 KB y un lienzo que no se puede probar. El límite aceptado es que no hay animaciones ni ventanas emergentes con información adicional.
+
+\textbf{Mismo origen mediante nginx (ADR-013).} En Docker, nginx reenvía \texttt{/api/} a la API, de modo que el navegador solo habla con un origen y no hace falta habilitar CORS; CORS solo se habilita en desarrollo, cuando cliente y API corren en orígenes distintos.
+
+\textbf{Blazor WebAssembly.} El repositorio no contiene un ADR que compare Blazor con otras tecnologías de cliente, así que esta sección no atribuye la elección a un criterio registrado. Lo que sí puede afirmarse es que cliente y servidor comparten lenguaje y plataforma (C\# sobre .NET 10), y que los componentes se prueban con bUnit sin levantar un navegador.
 
 \newpage
 
@@ -785,43 +1017,62 @@ Ejemplo: PostgreSQL vs MongoDB: Se eligió PostgreSQL por requerimientos de inte
 
 \subsection{Organización de directorios}
 
-\subsubsection*{Ejemplo de estructura feature-based:}
+El código sigue Clean Architecture en cuatro capas, más el cliente web (ADR-001). Cada capa es un proyecto de .NET~10 dentro de \texttt{src/}, y cada uno tiene su proyecto de pruebas en \texttt{tests/}; las pruebas E2E de los flujos críticos y las reglas de dependencia entre capas tienen el suyo. La solución que los reúne es \texttt{MenusNutricionales.slnx}.
 
-\begin{lstlisting}
+\begin{lstlisting}[numbers=none]
 src/
-features/
-  auth/
-    components/
-    hooks/
-    services/
-    types/
-  users/
-  orders/
-shared/
-  components/
-  utils/
-  types/
-config/
-App.tsx
+  Menus.Domain/           entidades, objetos de valor, nomencladores,
+                          excepciones e interfaces de repositorio
+  Menus.Application/      casos de uso por carpeta (Catalogo, GeneracionDeMenus,
+                          GestionDeMenus, Valoraciones, Revalorizaciones,
+                          Reportes, IA, Auth...), validadores y DTO
+  Menus.Infrastructure/   Persistence (EF Core, PostgreSQL, migraciones),
+                          Mongo (fichas nutricionales), Cache (Redis),
+                          Security (JWT, contraseñas), IA (proveedor HTTP)
+  Menus.Api/              controladores REST, autenticación, errores
+                          (ProblemDetails), CORS, límite de peticiones; Dockerfile
+  Menus.Client/           Blazor WebAssembly: páginas, servicios de la API,
+                          nginx.conf y Dockerfile
+tests/
+  Menus.Domain.Tests/  Menus.Application.Tests/  Menus.Application.Tests.Auth/
+  Menus.Infrastructure.Tests/  Menus.Api.Tests/  Menus.Client.Tests/
+  Menus.Infrastructure.IntegrationTests/        (Testcontainers)
+  Menus.Infrastructure.IntegrationTests.Auth/   (Testcontainers)
+  Menus.E2E.Tests/                              (Playwright)
+  Menus.Architecture.Tests/                     (reglas entre capas)
+docs/          informe de la base de datos, decisions/ (ADR-001 a ADR-022),
+               ia/, seguridad/, consultas/, plantilla/ (este informe)
+scripts/       iniciar-docker.sh, estado-servicio.sh,
+               verificar-docker-compose.sh, datos-ejemplo/, e2e/
+.github/workflows/   build.yml (CI), e2e.yml (E2E), pr.yml (título del PR)
+docker-compose.yml, docker-compose.dev.yml, docker-compose.e2e.yml,
+.env.example, Directory.Build.props
 \end{lstlisting}
+
+Las dependencias entre proyectos siguen la regla de la arquitectura: \texttt{Menus.Domain} no depende de ningún otro; \texttt{Menus.Application} depende solo del dominio; \texttt{Menus.Infrastructure} implementa las interfaces del dominio y de la aplicación; \texttt{Menus.Api} referencia la aplicación y la infraestructura (y el dominio, a través de ellas) y las compone al arrancar. \texttt{Menus.Client} no referencia a ninguno: habla con la API por HTTP. \texttt{Menus.Architecture.Tests} comprueba estas reglas en cada ejecución de las pruebas.
 
 \subsection{Convenciones de código}
 
+\begin{sloppypar}
 \begin{itemize}
-    \item \textbf{Nomenclatura:} PascalCase (clases), camelCase (variables/funciones), UPPER\_SNAKE\_CASE (constantes).
-    \item \textbf{Formato:} Prettier, ESLint, EditorConfig.
-    \item \textbf{Documentación:} JSDoc, TSDoc.
-    \item \textbf{Control de calidad:} Husky pre-commit hooks, lint-staged.
+    \item \textbf{Nomenclatura:} la de .NET (PascalCase en tipos, métodos y propiedades; camelCase en parámetros y variables locales; \texttt{\_camelCase} en campos privados). Los conceptos del dominio se nombran en español, igual que en el informe de la base de datos (\texttt{Dieta}, \texttt{Menu}, \texttt{ValoracionNutricional}); los términos técnicos conservan su nombre habitual (\texttt{Repository}, \texttt{Handler}, \texttt{Dto}).
+    \item \textbf{Formato:} \texttt{.editorconfig} en la raíz (UTF-8, fin de línea LF, sangría de 4 espacios en C\#, llaves en línea propia y obligatorias, \texttt{using System} primero). El CI ejecuta \texttt{dotnet format --verify-no-changes} y falla si algún archivo no lo cumple.
+    \item \textbf{Documentación:} comentarios XML (\texttt{///}) en los tipos y miembros públicos; los proyectos de \texttt{src/} generan su archivo de documentación (\texttt{GenerateDocumentationFile}). Las decisiones de diseño se registran como ADR en \texttt{docs/decisions/}.
+    \item \textbf{Control de calidad:} tipos de referencia anulables activados (\texttt{Nullable}) en todos los proyectos de \texttt{src/}; cualquier aviso del compilador rompe la compilación (\texttt{TreatWarningsAsErrors} en \texttt{Directory.Build.props}), salvo los de auditoría de NuGet (NU1901 a NU1904), que se muestran sin romperla; pruebas automáticas y cobertura (Codecov) en cada PR, y análisis estático (SonarCloud) en cada PR salvo los de Dependabot y los que vienen de un \emph{fork}, que no tienen su secreto.
 \end{itemize}
+\end{sloppypar}
 
 \subsection{Gestión de repositorio}
 
+\begin{sloppypar}
 \begin{itemize}
-    \item URL del repositorio y estructura de ramas (GitFlow, trunk-based).
-    \item Protección de ramas: code review obligatorio, CI passing.
-    \item Convención de commits: Conventional Commits.
-    \item Política de acceso: quién puede mergear, aprobar.
+    \item \textbf{Repositorio:} \url{https://github.com/Team-Bales/Menus-Nutricionales}. La rama principal es \texttt{main}; cada issue se trabaja en una rama propia que sale de ella, con el nombre \texttt{tipo/número-descripción} (por ejemplo, \texttt{feat/393-confeccion-manual-menus}).
+    \item \textbf{Integración:} todo cambio entra a \texttt{main} por Pull Request con al menos una aprobación. Se mergea con \emph{merge commit}, sin \emph{squash}, para conservar los commits de cada integrante; la rama se borra al mergear.
+    \item \textbf{Convención de commits:} Conventional Commits (\texttt{feat}, \texttt{fix}, \texttt{refactor}, \texttt{docs}, \texttt{test}, \texttt{chore}, \texttt{perf}, \texttt{ci}). El workflow \texttt{pr.yml} rechaza un título de PR que no la cumpla.
+    \item \textbf{Integración continua:} \texttt{build.yml} corre en cada PR y en cada push a \texttt{main}. Comprueba el formato, compila en Release, verifica que la migración de EF Core refleja el modelo, ejecuta las pruebas con cobertura y las de integración contra PostgreSQL, MongoDB y Redis reales (Testcontainers), publica la cobertura (ReportGenerator, Codecov) y el análisis de SonarCloud (con su escáner de MSBuild; no corre en los PR de Dependabot ni de \emph{forks}). Un segundo job ejecuta \texttt{scripts/\allowbreak verificar-\allowbreak docker-\allowbreak compose.sh}: en una copia aislada del repositorio construye y levanta el sistema con \texttt{iniciar-docker.sh}, comprueba que el \texttt{migrator} termina bien, que los cinco servicios llegan a \emph{healthy} y que \texttt{/api/health} responde según qué base se detenga. \texttt{e2e.yml} corre en los mismos casos: levanta el sistema completo con los datos de ejemplo y ejecuta las pruebas E2E con Playwright (\texttt{scripts/\allowbreak e2e/\allowbreak run.sh}).
+    \item \textbf{Política de acceso:} GitHub bloquea el merge de un PR hasta que tiene al menos una aprobación. Que el CI esté en verde y que no se use \emph{squash} son normas del equipo, no reglas impuestas por el repositorio, que sí permite \emph{squash}. Un administrador configura el repositorio; el resto del equipo tiene permiso de escritura, revisa y mergea los PR aprobados.
 \end{itemize}
+\end{sloppypar}
 
 \newpage
 
@@ -829,36 +1080,100 @@ App.tsx
 
 \subsection{Requisitos de hardware}
 
+El sistema completo corre en un solo equipo con Docker: PostgreSQL~16, MongoDB~7, Redis~7, la API (.NET~10) y nginx con el cliente. Con los datos de ejemplo cargados y la aplicación en uso, se midió (\texttt{docker stats}, \texttt{docker system df}): PostgreSQL 48~MB de memoria, MongoDB 287~MB, Redis 4~MB y la API 136~MB; en total, menos de 0,5~GB. En disco, las imágenes de las bases ocupan 1,9~GB y sus datos 0,37~GB (50~MB en PostgreSQL y 315~MB en MongoDB). En Windows y macOS, Docker Desktop reserva además su propia máquina virtual, que es lo que más memoria pide.
+
 \begin{table}[H]
 \centering
 \caption{Requisitos de hardware}
 \label{tab:hardware}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
 \toprule
-\textbf{Recurso} & \textbf{Mínimo} & \textbf{Recomendado} & \textbf{Producción} \\
+\textbf{Recurso} & \textbf{Mínimo} & \textbf{Recomendado} & \textbf{Producción (estimación)} \\
 \midrule
-CPU & 2 cores & 4 cores & 8+ cores (cluster) \\
-RAM & 4 GB & 8 GB & 16+ GB \\
-Almacenamiento & 20 GB SSD & 50 GB SSD & 100+ GB SSD RAID \\
-Red & 100 Mbps & 1 Gbps & 1 Gbps redundante \\
+CPU & 2 núcleos & 4 núcleos & 4 núcleos dedicados \\
+RAM & 4 GB (Linux) / 8 GB (Docker Desktop) & 8 GB & 8 GB dedicados \\
+Almacenamiento & 10 GB libres & 20 GB SSD & 40 GB SSD, más espacio para respaldos \\
+Red & Conexión a Internet para la primera construcción & Banda ancha (la primera construcción descarga las imágenes y los paquetes) & 100 Mbps; HTTPS terminado delante de nginx \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+El mínimo deja margen sobre lo medido para el sistema operativo y para construir las imágenes, que es el momento de mayor consumo (compilar la API y el cliente con el SDK de .NET). La columna de producción es una estimación para un despliegue en una institución con un solo servidor. Parte de un supuesto, no de una medida: que un hospital maneja del orden de miles de pacientes y menús, un volumen pequeño para PostgreSQL y MongoDB con estos recursos.
+
 \subsection{Variables de entorno}
 
-\subsubsection*{Buenas prácticas:}
+La API se configura con variables de entorno. \texttt{.env.example}, en la raíz, las trae todas con valores de ejemplo y sin secretos reales. La primera vez, \texttt{scripts/\allowbreak iniciar-docker.sh} lo copia a \texttt{.env} (modo 0600) y rellena con valores aleatorios las cinco credenciales: \texttt{POSTGRES\_PASSWORD}, \texttt{MONGO\_PASSWORD}, \texttt{REDIS\_PASSWORD}, \texttt{Jwt\_\_Key} y \texttt{AuthBootstrap\_\_Password}; no las muestra y nunca toca un \texttt{.env} que ya exista. \texttt{.gitignore} excluye el \texttt{.env}, y Docker Compose lo pasa a los contenedores de la API y del \texttt{migrator}. El doble guion bajo (\texttt{\_\_}) separa las secciones de la configuración de ASP.NET Core: \texttt{Jwt\_\_Key} es la clave \texttt{Jwt:Key}. La API valida al arrancar lo que no puede faltar: sin \texttt{Jwt\_\_Key} (o con el marcador de \texttt{.env.example}, o con menos de 32 bytes), o con un proveedor de IA externo sin sus términos aceptados, se detiene con un mensaje que dice qué falta.
 
-\begin{itemize}
-    \item Nunca hardcodee secrets; use variables de entorno o vaults.
-    \item Documente todas las variables requeridas con descripción y ejemplo.
-    \item Use archivos \texttt{.env.example} (sin valores reales) en repositorio.
-    \item Valide variables al inicio de la aplicación.
-\end{itemize}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.44\textwidth}@{}}
+\caption{Variables de entorno (\texttt{.env.example} y \texttt{docker-compose.yml})}\label{tab:variables}\\
+\toprule
+\textbf{Variable} & \textbf{Obligatoria} & \textbf{Descripción} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Obligatoria} & \textbf{Descripción} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{ASPNETCORE\_ENVIRONMENT} & No & Entorno de ASP.NET Core (\texttt{Development} o \texttt{Production}). \\
+\texttt{ASPNETCORE\_URLS} & No & Dirección en la que escucha la API dentro del contenedor (\texttt{http://+:8080}). \\
+\texttt{POSTGRES\_HOST}, \texttt{POSTGRES\_PORT} & Sí & Servidor y puerto de PostgreSQL (en Docker, el servicio \texttt{postgres} y 5432). \\
+\texttt{POSTGRES\_DB}, \texttt{POSTGRES\_USER}, \texttt{POSTGRES\_PASSWORD} & Sí & Base, usuario y contraseña; el contenedor de PostgreSQL los crea al iniciarse por primera vez. \\
+\texttt{ConnectionStrings\_\_Postgres} & Sí & Cadena de conexión de la API, armada con las cinco anteriores. \\
+\texttt{MONGO\_HOST}, \texttt{MONGO\_PORT}, \texttt{MONGO\_DB} & No & Servidor, puerto y base de las fichas nutricionales. \\
+\texttt{MONGO\_USER}, \texttt{MONGO\_PASSWORD} & No & Usuario administrador que crea el contenedor de MongoDB. \\
+\texttt{ConnectionStrings\_\_Mongo} & No & Cadena de conexión a MongoDB. Sin ella, la API arranca sin fichas nutricionales y sus rutas responden 503. \\
+\texttt{REDIS\_HOST}, \texttt{REDIS\_PORT} & No & Servidor y puerto de la caché. \\
+\texttt{REDIS\_PASSWORD} & Sí (Docker) & Contraseña de Redis. \texttt{docker compose} se detiene si falta, porque la caché guarda datos de pacientes. \\
+\texttt{ConnectionStrings\_\_Redis} & No & Cadena de conexión a Redis. Sin ella, la API funciona sin caché. \\
+\texttt{Jwt\_\_Key} & Sí & Clave para firmar los tokens; al menos 32 bytes y nunca versionada. \\
+\texttt{Jwt\_\_Issuer}, \texttt{Jwt\_\_Audience} & Sí & Emisor y audiencia que la API pone y exige en los tokens. \\
+\texttt{Jwt\_\_ExpiresMinutes} & No & Vigencia del token, en minutos (15). \\
+\texttt{Jwt\_\_ClockSkewSeconds} & No & Margen de reloj al validar la vigencia, en segundos (30). \\
+\texttt{AuthBootstrap\_\_Email}, \texttt{AuthBootstrap\_\_Password} & No & Primer usuario Admin, que la API crea al arrancar si todavía no hay ninguno. La contraseña que genera \texttt{iniciar-docker.sh} no se muestra; para evaluar se usan los usuarios de ejemplo. \\
+\texttt{IA\_\_Habilitada} & No & Enciende el asistente de IA (\texttt{false} por defecto). \\
+\texttt{IA\_\_BaseUrl}, \texttt{IA\_\_Model} & Si hay IA & Dirección compatible con OpenAI del proveedor (por defecto, Ollama local; con el perfil \texttt{ia-local}, \texttt{http://ollama:11434/v1}) y modelo. \\
+\texttt{IA\_LOCAL\_MODEL} & Con \texttt{ia-local} & Modelo que el servicio \texttt{ollama-modelo} descarga una sola vez en el volumen \texttt{ollama\_data} cuando se levanta el perfil \texttt{ia-local}. \\
+\texttt{IA\_\_ApiKey} & Si hay IA externa & Clave del proveedor; se define con \texttt{user-secrets} o en \texttt{.env}, nunca en el repositorio. \\
+\texttt{IA\_\_Terminos\_\_Version}, \texttt{\_\_AceptadoPor}, \texttt{\_\_Fecha}, \texttt{\_\_RetencionDesactivada} & Si hay IA externa & Constancia de que se aceptaron los términos de la integración y se desactivó la retención en el proveedor; sin ellas, la API no arranca con un proveedor externo. \\
+\texttt{CLIENT\_PORT} & No & Puerto en el que se publica nginx (5000). \\
+\texttt{DOCKER\_MTU} & No & MTU de la red de Docker: 1500 por defecto; 1280 con Tailscale u otra VPN. \\
+\texttt{PROXY\_SUBNET} & No & Subred de la red de Docker (\texttt{172.28.0.0/24}); la API acepta \texttt{X-Forwarded-For} solo desde ella. No viene en \texttt{.env.example}: se define en el \texttt{.env} si choca con otra red del equipo. \\
+\end{longtable}
+
+\begin{sloppypar}
+Otras opciones, que \texttt{.env.example} trae comentadas, tienen un valor por defecto en \texttt{appsettings.json} o en el código y no hace falta definirlas, aunque se pueden cambiar con la misma convención: \texttt{RateLimiting\_\_PermitLimit} y \texttt{RateLimiting\_\_WindowSeconds} (intentos de login por dirección y ventana, 60 en 60~s), \texttt{IA\_\_TimeoutSegundos} (30), \texttt{IA\_\_MaxBloques} y \texttt{IA\_\_MaxCaracteresDeContexto} (contexto que se envía al proveedor: 4 bloques y 6000 caracteres), \texttt{IA\_\_VersionDePrompt} (\texttt{v1}, parte de la clave de caché de las respuestas), \texttt{IA\_\_KMinimo} (5, tamaño mínimo de grupo para no identificar pacientes), \texttt{Conciliacion\_\_*} (conciliación diaria entre PostgreSQL y MongoDB, ADR-009), \texttt{Seguridad\_\_RedesDeProxy\_\_0} (la red de Docker desde la que se acepta \texttt{X-Forwarded-For}; la fija \texttt{docker-compose.yml}) y \texttt{Cors\_\_OrigenesDelCliente\_\_0} (solo en desarrollo, el origen del cliente con \texttt{dotnet run}). El cliente Blazor no lee variables de entorno: la dirección de la API está en \texttt{src/\allowbreak Menus.Client/\allowbreak wwwroot/\allowbreak appsettings*.json}.
+\end{sloppypar}
 
 \subsection{Automatización de tareas}
 
-Documente scripts disponibles: build, test, lint, deploy, etc.
+\begin{table}[H]
+\centering
+\caption{Scripts y comandos del proyecto}
+\label{tab:tareas}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45\textwidth}>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
+\toprule
+\textbf{Comando} & \textbf{Qué hace} \\
+\midrule
+\texttt{bash scripts/iniciar-docker.sh} & Única orden de arranque: crea el \texttt{.env} si no existe, construye y levanta los servicios y espera a que el \texttt{migrator} termine y los demás estén \emph{healthy}. Solo publica nginx, en el puerto 5000. \\
+\texttt{docker compose up -d --build} & Construye y levanta los servicios con un \texttt{.env} ya creado. \\
+\texttt{docker compose up migrator} & Aplica las migraciones de EF Core pendientes y termina; si no hay ninguna, termina igual con código 0. \\
+\texttt{docker compose --profile ia-local up -d} & Levanta además Ollama, para la IA local opcional, y descarga una sola vez el modelo de \texttt{IA\_LOCAL\_MODEL}. \\
+\texttt{docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d} & Publica además PostgreSQL, MongoDB, Redis y la API en \texttt{127.0.0.1}, para desarrollar con \texttt{dotnet run}. \\
+\texttt{scripts/datos-ejemplo/cargar.sh} & Carga los datos de ejemplo en los contenedores de PostgreSQL y MongoDB. \\
+\texttt{scripts/datos-ejemplo/generar.py} & Regenera \texttt{datos-ejemplo.sql} y \texttt{fichas-nutricionales.js}. \\
+\texttt{scripts/verificar-docker-compose.sh} & Prueba de humo del despliegue en una copia aislada: \texttt{iniciar-docker.sh}, \texttt{migrator}, \emph{healthchecks} y \texttt{/api/health}, sin secretos en los \emph{healthchecks} ni en los registros. La ejecuta el CI. \\
+\texttt{dotnet build MenusNutricionales.slnx} & Compila la solución. \\
+\texttt{dotnet test MenusNutricionales.slnx \allowbreak --filter "FullyQualifiedName!\textasciitilde\allowbreak IntegrationTests\&\allowbreak FullyQualifiedName!\textasciitilde\allowbreak Menus.Api.Tests.Health\&\allowbreak FullyQualifiedName!\textasciitilde\allowbreak Menus.E2E.Tests"} & Ejecuta las pruebas que no necesitan Docker. El CI usa el mismo filtro sin excluir \texttt{Menus.Api.Tests.Health}, que levanta PostgreSQL con Testcontainers y allí sí tiene Docker. Sin filtro corren también las de integración y las E2E, que fallan si no hay Docker ni el sistema levantado. \\
+\texttt{scripts/e2e/run.sh} & Levanta un sistema aparte con \texttt{docker-compose.e2e.yml} (el \texttt{migrator} aplica las migraciones), carga los datos de ejemplo y ejecuta las pruebas E2E (Playwright, Chromium); al terminar borra sus contenedores y volúmenes. \\
+\texttt{dotnet format MenusNutricionales.slnx} & Aplica el formato de \texttt{.editorconfig}. \\
+\texttt{latexmk -pdf plantilla-informe-tecnico.tex} & Compila este informe, desde \texttt{docs/plantilla/}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los workflows de GitHub Actions automatizan el resto en cada PR: \texttt{build.yml} (formato, compilación, migración al día, pruebas, cobertura, SonarCloud y la prueba de humo del despliegue con Docker), \texttt{e2e.yml} (pruebas E2E con \texttt{scripts/\allowbreak e2e/\allowbreak run.sh}) y \texttt{pr.yml} (título en Conventional Commits).
 
 \newpage
 
@@ -866,85 +1181,362 @@ Documente scripts disponibles: build, test, lint, deploy, etc.
 
 \subsection{Diagrama entidad-relación}
 
-[Incluya diagrama ER del sistema]
+El modelo de datos se diseñó como un modelo entidad-relación extendido (MERX), que se documenta por completo en el informe de base de datos (\texttt{docs/informe.md}, sección 3); aquí se resume lo esencial. El núcleo son los ítems alimentarios, que se especializan de forma total y disjunta en alimentos y platos; las dietas, con los grupos nutricionales que cubren y las restricciones que respetan; los menús, con su dictamen; y las personas: usuarios, nutricionistas y pacientes. Sobre ellos se apoya la cadena operativa: un menú se asigna a un paciente, se sirve, se registra el consumo de cada ítem, se valora y, si el paciente lo solicita, se revalora. Dos relaciones se modelan como agregaciones, la validación y la asignación, y el servicio es una entidad débil que depende de la asignación. Las Figuras~\ref{fig:merx-entidades} a~\ref{fig:merx-relaciones-3} reproducen las láminas del MERX: la de entidades y las tres de relaciones.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.40\textheight,keepaspectratio]{diagramas/merx-entidades.png}
+\caption{MERX: entidades y nomencladores}
+\label{fig:merx-entidades}
+\vspace{1.2cm}
+\centering
+\includegraphics[width=\textwidth,height=0.40\textheight,keepaspectratio]{diagramas/merx-relaciones-1.png}
+\caption{MERX, relaciones 1: clasificación de los ítems y contenido del menú}
+\label{fig:merx-relaciones-1}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.40\textheight,keepaspectratio]{diagramas/merx-relaciones-2.png}
+\caption{MERX, relaciones 2: dieta, autorizaciones y personas}
+\label{fig:merx-relaciones-2}
+\vspace{1.2cm}
+\centering
+\includegraphics[width=\textwidth,height=0.40\textheight,keepaspectratio]{diagramas/merx-relaciones-3.png}
+\caption{MERX, relaciones 3: validación, distribución, asignación, servicio y valoración}
+\label{fig:merx-relaciones-3}
+\end{figure}
 
 \subsection{Esquema de base de datos}
 
+PostgreSQL 16 es la fuente de verdad. Su esquema lo generan las migraciones de EF Core y consta de 30 tablas, 43 claves foráneas, 29 restricciones \texttt{CHECK} y 14 índices únicos, además de las claves primarias. Las reglas que no se pueden expresar con una restricción declarativa se hacen cumplir con 31 disparadores repartidos en 14 tablas, que invocan 22 funciones de disparador; el esquema incluye además 11 funciones SQL auxiliares. Estas cifras se obtuvieron sobre la base con las migraciones aplicadas y se pueden comprobar con consultas a los catálogos \texttt{pg\_constraint}, \texttt{pg\_trigger} e \texttt{pg\_index}.
+
+La Tabla~\ref{tab:tablas-por-area} agrupa las tablas por área, y las Tablas~\ref{tab:usuarios} a~\ref{tab:valoraciones} detallan las más representativas: \texttt{usuarios}, \texttt{menus}, \texttt{servicios} y \texttt{valoraciones\_nutricionales}. Las claves foráneas usan \texttt{ON DELETE RESTRICT}, salvo seis que unen filas de composición o parametrización con su dueño y borran en cascada: \texttt{cubre\_\allowbreak{}dieta}, \texttt{restringe}, \texttt{composicion}, \texttt{menu\_\allowbreak{}distribucion}, \texttt{menu\_\allowbreak{}grupo\_\allowbreak{}nutricional} y \texttt{menu\_\allowbreak{}item} (regla RX-02). En total son 37 con \texttt{RESTRICT} y 6 en cascada. Las fichas nutricionales ampliadas no están en PostgreSQL, sino en MongoDB, en la colección \texttt{fichas\_nutricionales}, referenciadas por el identificador del alimento o del plato.
+
 \begin{table}[H]
 \centering
-\caption{Tabla: users}
-\label{tab:users}
-\begin{tabular}{@{}llll@{}}
+\caption{Tablas del esquema agrupadas por área}
+\label{tab:tablas-por-area}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{4.8cm}@{}}
 \toprule
-\textbf{Campo} & \textbf{Tipo} & \textbf{Constraints} & \textbf{Descripción} \\
+\textbf{Área} & \textbf{Tablas} & \textbf{Contenido} \\
 \midrule
-id & UUID & PK, auto-generado & Identificador único \\
-email & VARCHAR(255) & UNIQUE, NOT NULL & Correo electrónico \\
-password hash & VARCHAR(255) & NOT NULL & Hash bcrypt de contraseña \\
-role & ENUM & NOT NULL, DEFAULT `user' & Rol del usuario \\
-created at & TIMESTAMP & DEFAULT NOW() & Fecha de creación \\
+Nomencladores y salas (8) & \texttt{grupos\_\allowbreak{}nutricionales}, \texttt{tipos\_\allowbreak{}preparacion}, \texttt{niveles\_\allowbreak{}caloricos}, \texttt{programas\_\allowbreak{}atencion}, \texttt{restricciones\_\allowbreak{}alimentarias}, \texttt{especialidades}, \texttt{resultados\_\allowbreak{}nutricionales}, \texttt{salas} & Catálogos cerrados que clasifican y configuran el resto del modelo. \\
+Alimentos y platos (2) & \texttt{items\_\allowbreak{}alimentarios}, \texttt{composicion} & Ítem alimentario (alimento o plato) y composición de cada plato. \\
+Dietas (4) & \texttt{dietas}, \texttt{cubre\_\allowbreak{}dieta}, \texttt{restringe}, \texttt{excluye} & Dietas, grupos que cubren, restricciones que respetan y grupos que excluye cada restricción. \\
+Personas y acceso (5) & \texttt{usuarios}, \texttt{nutricionistas}, \texttt{pacientes}, \texttt{autoriza}, \texttt{paciente\_\allowbreak{}dieta} & Cuentas, personas, dietas autorizadas a cada nutricionista e inscripciones de los pacientes. \\
+Menús (5) & \texttt{menus}, \texttt{menu\_\allowbreak{}item}, \texttt{menu\_\allowbreak{}distribucion}, \texttt{menu\_\allowbreak{}grupo\_\allowbreak{}nutricional}, \texttt{validacion} & Menú, ítems incluidos, proporción por tipo de preparación, grupos cubiertos y dictamen. \\
+Atención (5) & \texttt{asignacion}, \texttt{servicios}, \texttt{consumo}, \texttt{valoraciones\_\allowbreak{}nutricionales}, \texttt{revalorizaciones} & Asignación de menús a pacientes, servicio, consumo por ítem, valoraciones y revalorizaciones. \\
+Comunicados (1) & \texttt{comunicados} & Avisos del administrador, dirigidos a todos, al personal o a los pacientes. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Tabla \texttt{usuarios}}
+\label{tab:usuarios}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+\textbf{Campo} & \textbf{Tipo} & \textbf{Restricciones} & \textbf{Descripción} \\
+\midrule
+\texttt{id} & UUID & PK & Identificador único de la cuenta. \\
+\texttt{email} & VARCHAR(254) & NOT NULL; UNIQUE; no vacío & Correo con el que se inicia sesión. \\
+\texttt{password\_\allowbreak{}hash} & TEXT & NOT NULL; no vacío & Hash bcrypt de la contraseña. \\
+\texttt{rol} & VARCHAR(20) & NOT NULL; CHECK: Admin, Nutricionista o Paciente & Rol de la cuenta. \\
+\texttt{entidad\_\allowbreak{}id} & UUID & NULL; UNIQUE si no es nulo; CHECK: el Admin no la lleva y los demás sí & Nutricionista o paciente al que corresponde la cuenta. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Tabla \texttt{menus}}
+\label{tab:menus}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+\textbf{Campo} & \textbf{Tipo} & \textbf{Restricciones} & \textbf{Descripción} \\
+\midrule
+\texttt{id} & UUID & PK & Identificador del menú. \\
+\texttt{dieta\_\allowbreak{}id} & UUID & NOT NULL; FK a dietas & Dieta para la que se prepara. \\
+\texttt{nutricionista\_\allowbreak{}creador\_\allowbreak{}id} & UUID & NOT NULL; FK a nutricionistas & Nutricionista que lo creó. \\
+\texttt{fecha\_\allowbreak{}creacion} & TIMESTAMPTZ & NOT NULL & Fecha y hora de creación. \\
+\texttt{cantidad\_\allowbreak{}total\_\allowbreak{}alimentos} & INTEGER & NOT NULL; CHECK mayor que 0 & Cantidad de ítems del menú. \\
+\texttt{es\_\allowbreak{}automatico} & BOOLEAN & NOT NULL & Si se generó de forma automática o a mano. \\
+\texttt{validacion\_\allowbreak{}origen\_\allowbreak{}id} & UUID & NULL; FK a validacion; UNIQUE; CHECK distinto del propio id & Dictamen de rechazo que origina este menú de reemplazo. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Tabla \texttt{servicios}}
+\label{tab:servicios}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+\textbf{Campo} & \textbf{Tipo} & \textbf{Restricciones} & \textbf{Descripción} \\
+\midrule
+\texttt{menu\_\allowbreak{}id} & UUID & PK (parte); FK a asignacion & Menú servido. \\
+\texttt{paciente\_\allowbreak{}id} & UUID & PK (parte); FK a asignacion & Paciente al que se sirvió. \\
+\texttt{fecha\_\allowbreak{}servicio} & DATE & PK (parte) & Día del servicio. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La clave primaria de \texttt{servicios} es compuesta y su clave foránea apunta a la asignación, por lo que un servicio no existe sin ella: es la entidad débil del MERX. Cada fila de \texttt{consumo} añade a esa clave el ítem y si fue aceptado.
+
+\begin{table}[H]
+\centering
+\caption{Tabla \texttt{valoraciones\_nutricionales}}
+\label{tab:valoraciones}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+\textbf{Campo} & \textbf{Tipo} & \textbf{Restricciones} & \textbf{Descripción} \\
+\midrule
+\texttt{id} & UUID & PK & Identificador de la valoración. \\
+\texttt{menu\_\allowbreak{}id, paciente\_\allowbreak{}id} & UUID & NOT NULL; FK compuesta a asignacion & Asignación valorada. \\
+\texttt{nutricionista\_\allowbreak{}id} & UUID & NOT NULL; FK a nutricionistas & Nutricionista que valora. \\
+\texttt{resultado\_\allowbreak{}nutricional\_\allowbreak{}id} & UUID & NOT NULL; FK a resultados\_nutricionales & Resultado elegido del catálogo. \\
+\texttt{fecha\_\allowbreak{}valoracion} & TIMESTAMPTZ & NOT NULL & Fecha y hora de la valoración. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Estrategia de respaldo}
 
+Hoy el sistema no tiene respaldo automatizado. Los datos de PostgreSQL y de MongoDB residen en volúmenes de Docker (\texttt{postgres\_data} y \texttt{mongo\_data}), que sobreviven a los reinicios y a \texttt{docker compose down}, pero se pierden con \texttt{down -v} o ante un fallo del disco. Redis no se respalda, porque solo guarda caché que se reconstruye. El esquema se reconstruye con las migraciones y los datos de demostración con \texttt{scripts/datos-ejemplo}, pero eso no restaura los datos reales.
+
+Se recomienda, y no está implementado, el plan de la Tabla~\ref{tab:respaldo}: un volcado diario de PostgreSQL y de MongoDB, guardado fuera del servidor, con una retención de 14 días y una restauración de prueba periódica. Como objetivos propuestos, que deben validarse con esa prueba, la pérdida máxima aceptable sería de 24 horas y la recuperación tardaría menos de 2 horas. La restauración se haría con \texttt{pg\_restore} y \texttt{mongorestore} sobre los contenedores nuevos, y se comprobaría con \texttt{/api/health}.
+
 \begin{table}[H]
 \centering
-\caption{Plan de respaldo}
+\caption{Plan de respaldo recomendado (no implementado)}
 \label{tab:respaldo}
-\begin{tabular}{@{}llllll@{}}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.0cm}@{}}
 \toprule
-\textbf{Tipo} & \textbf{Frecuencia} & \textbf{Retención} & \textbf{Ubicación} & \textbf{RTO} \\
+\textbf{Qué} & \textbf{Herramienta} & \textbf{Frecuencia} & \textbf{Retención} & \textbf{Ubicación} \\
 \midrule
-Completo & Diario (02:00) & 30 días & S3 + Local & 4 horas \\
-Incremental & Cada hora & 7 días & S3 & 1 hora \\
-Snapshot & Semanal & 12 semanas & Región alterna & 8 horas \\
+PostgreSQL & \texttt{pg\_dump}, formato personalizado & Diaria & 14 días & Fuera del servidor \\
+MongoDB & \texttt{mongodump}, archivo comprimido & Diaria & 14 días & Fuera del servidor \\
+Redis & No se respalda: caché reconstruible & --- & --- & --- \\
+Configuración & Copia del archivo \texttt{.env} (secretos) & Al cambiarla & Última versión & Gestor de secretos, fuera del repositorio \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \newpage
 
+\begingroup
+\setlength{\emergencystretch}{3em}
+
 \section{API e Integraciones}
 
 \subsection{Diseño de API}
 
-Estilos: REST, GraphQL, gRPC, WebSocket. Especificación: OpenAPI (Swagger), AsyncAPI.
+La API del sistema es REST y trabaja con JSON sobre HTTP. Los controladores de \texttt{src/Menus.Api/\allowbreak Controladores/} no concentran la lógica de negocio: reciben la petición, la convierten en un comando o consulta y la pasan a la capa de aplicación con \texttt{IDespachador} (separación de comandos y consultas, CQS, ADR-010).
+
+\begin{itemize}
+    \item \textbf{Autenticación y autorización.} El acceso usa JWT Bearer (ADR-011, ADR-016). El inicio de sesión se hace en \texttt{POST /api/auth/login}; si las credenciales son válidas, la API devuelve el token, su fecha de expiración y el rol. Después el cliente envía el token en \texttt{Authorization: Bearer <token>}. Dentro del token van el rol (\texttt{Admin}, \texttt{Nutricionista} o \texttt{Paciente}) y el identificador de la entidad asociada. Los permisos se controlan con políticas RBAC (\texttt{SoloAdmin}, \texttt{SoloNutricionista}, \texttt{SoloPaciente}, \texttt{NutricionistaOAdmin}, \texttt{NutricionistaOPaciente} y \allowbreak\texttt{PacientePropio\allowbreak OPersonal}). Además, algunos casos de uso revisan reglas sobre los datos (por ejemplo RS-02, RS-03, RS-05, RF-07 y RF-16) y responden 403 cuando el usuario no tiene relación válida con el recurso. La matriz completa está en \texttt{docs/seguridad/matriz-rbac.md}.
+    \item \textbf{Estado del servicio.} \texttt{GET /api/health} es anónimo, responde \texttt{text/plain} y solo devuelve \texttt{Healthy}, \texttt{Degraded} o \texttt{Unhealthy}. Responde 200 con \texttt{Healthy} cuando todo está disponible y con \texttt{Degraded} si MongoDB o Redis están caídos; responde 503 con \texttt{Unhealthy} si PostgreSQL no responde o quedan migraciones pendientes. No publica nombres de comprobaciones, versiones ni mensajes de excepción, y es el punto que usan Docker Compose y Nginx para el \textit{healthcheck}.
+    \item \textbf{Errores.} Los errores salen en formato \texttt{ProblemDetails} (RFC 9457), con \texttt{application/\allowbreak problem+json}, desde \texttt{ManejadorDeExcepciones}. En la práctica: 400 si la solicitud viene mal formada (JSON inválido o cuerpo no interpretable), 401 si falta autenticación o las credenciales no son válidas, 403 si no hay permiso, 404 si el recurso no existe, 409 si hay conflicto de negocio o de base de datos, 422 si falla una validación, 429 si se pasa el límite de intentos del login y 503 cuando un servicio requerido no está disponible (por ejemplo, la IA en tareas que no tienen respaldo determinista). Las respuestas 500 no muestran mensajes internos de excepción. Cuando aplica, el cuerpo también incluye \texttt{regla} y \texttt{errores} por campo.
+    \item \textbf{Paginación.} Los listados paginados reciben \texttt{page} y \texttt{size} (por defecto 1 y 20; \texttt{size} admite de 1 a 100). La respuesta usa \texttt{ResultadoPaginado<T>} con estos campos: \texttt{data}, \texttt{total}, \texttt{page} y \texttt{size}. Se usa en listados como alimentos, platos, dietas, menús, pacientes, nutricionistas y salas.
+    \item \textbf{Protección de la entrada.} El login tiene límite de peticiones por ventana fija (\textit{rate limiting}, política \texttt{autenticacion}). El CORS solo permite el origen configurado del cliente. La API confía en cabeceras reenviadas (\texttt{X-Forwarded-For}/\texttt{X-Forwarded-Proto}) únicamente cuando vienen de redes de proxy configuradas en \texttt{Seguridad:RedesDeProxy}; en despliegue Nginx queda como \textit{reverse proxy} (ADR-013).
+\end{itemize}
 
 \subsection{Documentación de endpoints}
 
-\subsubsection*{Ejemplo: POST /api/v1/auth/login}
-
-\begin{lstlisting}
-Descripción: Autentica usuario y retorna token JWT
-Headers: Content-Type: application/json
-Body: {
-  "email": "usuario@ejemplo.com",
-  "password": "contrasenaSegura123"
-}
-Respuesta 200 OK: {
-  "token": "eyJhbGciOiJIUzI1NiIs...",
-  "user": { "id": "uid", "email": "usuario@ejemplo.com", "role": "admin" }
-}
-Respuesta 401 Unauthorized: Credenciales invalidas
-\end{lstlisting}
-
-\subsection{Integraciones externas}
+La Tabla~\ref{tab:endpoints-resumen} resume los endpoints principales. El detalle por método, política y regla de acceso está en \texttt{docs/seguridad/matriz-rbac.md} y también en los atributos \texttt{Authorize}/\allowbreak\texttt{ProducesResponseType} de los controladores.
 
 \begin{table}[H]
 \centering
-\caption{Integraciones externas}
-\label{tab:integraciones}
-\begin{tabular}{@{}lllll@{}}
+\caption{Resumen de endpoints principales de la API}
+\label{tab:endpoints-resumen}
+\footnotesize
+\begin{tabular}{@{}p{2.7cm}p{5.0cm}p{3.3cm}p{3.1cm}@{}}
 \toprule
-\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{SLA} \\
+\textbf{Recurso} & \textbf{Endpoints representativos} & \textbf{Acceso} & \textbf{Respuesta típica} \\
 \midrule
-Auth0 & Autenticación & OAuth 2.0 / OIDC & Tokens, perfiles de usuario & 99.9\% \\
-Stripe & Pagos & REST API & Transacciones, webhooks & 99.99\% \\
+Salud & \texttt{GET /api/health} & Anónimo & 200 \texttt{text/plain} (\texttt{Healthy}/\texttt{Degraded}); 503 (\texttt{Unhealthy}) \\
+Autenticación & \texttt{POST /api/auth/login}; \texttt{GET /api/auth/perfil}; \texttt{POST /api/auth/\allowbreak registro/\allowbreak nutricionista} y \texttt{/registro/paciente} & Anónimo / autenticado / SoloAdmin & 200 token y perfil, 201 creado; 401/409/422 \\
+Inicio & \texttt{GET /api/inicio/resumen}; \texttt{GET /api/inicio/pendientes} & Autenticado; cada rol recibe solo lo suyo & 200 métricas o pendientes; 401/403 \\
+Alimentos y platos & \texttt{GET/POST/PUT/DELETE /api/alimentos}; \texttt{/api/platos}; ingredientes y ficha nutricional & Lectura autenticada; escritura solo Nutricionista & 200/201/204; 401/403/404/422 \\
+Dietas y nomencladores & \texttt{GET/POST/PUT/DELETE /api/dietas}; \texttt{/api/nomencladores/*} & Lectura autenticada; gestión SoloAdmin & 200/201/204; 401/403/404/409 \\
+Menús & \texttt{POST /api/dietas/\allowbreak\{dietaId\}/\allowbreak menus/\allowbreak generacion-\allowbreak automatica}; \texttt{POST /api/dietas/\allowbreak\{dietaId\}/\allowbreak menus}; \texttt{GET /api/menus}; validar, reemplazar, asignar y servicios & Nutricionista/\allowbreak Admin según la acción & 200/201; 401/403/404/409/422 \\
+Pacientes y salas & \texttt{GET/PUT /api/pacientes}; dietas del paciente; consentimiento de IA; \texttt{/api/salas} & Nutricionista/\allowbreak Admin; el paciente solo lo propio & 200/201/204; 401/403/404/409 \\
+Comunicados & \texttt{GET /api/comunicados} (filtra por rol y admite \texttt{?recientes=N}); \texttt{GET /api/comunicados/todos}; \texttt{POST/PUT/DELETE /api/comunicados} & Autenticado; gestión SoloAdmin & 200/201/204; 401/403/404/409/422 \\
+Valoraciones, revalorizaciones e IA & \texttt{POST/GET /api/valoraciones}; \texttt{POST/GET /api/\allowbreak revalorizaciones}; \texttt{POST /api/ia/consultas} & Paciente/\allowbreak Nutricionista/\allowbreak Admin según la acción; la IA solo para Nutricionista & 200/201; 401, 403, 404, 409, 422 y 503 \\
+Reportes & \texttt{GET /api/reportes/\allowbreak menus-automaticos}; \texttt{/alimentos-mas-usados}; \texttt{/dictamenes}; \texttt{/desempeno-menu}; \texttt{/desempeno-menu/menus}; \texttt{/comparacion-dietas}; \texttt{/correlacion-nutricional} & \texttt{Nutricionista\allowbreak OAdmin}, con RF-07 por dieta & 200; 401/403/404/422 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+Los reportes exigen parámetros según el informe que calculan: sin ellos la API responde 422, salvo en la correlación nutricional, cuyo período es opcional, y en los menús con consumos, donde una dieta que no existe da 404. La Tabla~\ref{tab:reportes-parametros} resume cada caso.
+
+\begin{table}[H]
+\centering
+\caption{Parámetros obligatorios de los reportes}
+\label{tab:reportes-parametros}
+\small
+\begin{tabular}{@{}p{5.0cm}p{3.2cm}p{5.4cm}@{}}
+\toprule
+\textbf{Reporte} & \textbf{Parámetro} & \textbf{Observación} \\
+\midrule
+\texttt{menus-automaticos} & \texttt{dietaId} & Menús generados automáticamente en la dieta. \\
+\texttt{alimentos-mas-usados} & \texttt{dietaId} & Alimentos con más consumos en la dieta. \\
+\texttt{desempeno-menu} & \texttt{menuId} & Desempeño de un menú concreto. \\
+\texttt{desempeno-menu/menus} & \texttt{dietaId} & Menús de la dieta con sus consumos; sin ella, 404. \\
+\texttt{dictamenes} & \texttt{revisorId} & Menús dictaminados por un revisor. \\
+\texttt{comparacion-dietas} & \texttt{dietas}, dos o más & Menos de dos dietas o dietas repetidas dan 422. \\
+\texttt{correlacion-nutricional} & \texttt{desde} y \texttt{hasta}, opcionales & Período en ISO 8601; sin ellos no se acota el período. Si se envían ambos, \texttt{desde} debe ser anterior a \texttt{hasta} (si no, 422). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection*{Ejemplo: GET /api/health}
+
+Solicitud anónima:
+\begin{lstlisting}
+GET /api/health
+\end{lstlisting}
+
+Respuesta \texttt{200 OK} (\texttt{text/plain}, capturada el 13 de diciembre de 2026):
+\begin{lstlisting}
+Healthy
+\end{lstlisting}
+
+Si PostgreSQL no responde o hay migraciones pendientes, el mismo endpoint devuelve \texttt{503 Service Unavailable} con el texto \texttt{Unhealthy}. Si solo fallan MongoDB o Redis, devuelve \texttt{200 OK} con \texttt{Degraded}.
+
+\subsubsection*{Ejemplo: POST /api/auth/login (exitoso)}
+
+Solicitud con un usuario de demostración:
+\begin{lstlisting}
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "gabriela.delgado@menus.demo",
+  "password": "Demo1234!"
+}
+\end{lstlisting}
+
+Respuesta \texttt{200 OK} (capturada el 13 de diciembre de 2026):
+\begin{lstlisting}
+{
+  "token": "<jwt>",
+  "expira": "2026-12-13T22:45:05.174201Z",
+  "rol": "Paciente"
+}
+\end{lstlisting}
+
+\subsubsection*{Ejemplo: POST /api/auth/login (credenciales inválidas)}
+
+Solicitud con la misma cuenta y una contraseña incorrecta. La API no indica si falló el correo o la contraseña.
+
+Respuesta \texttt{401 Unauthorized} (\texttt{application/problem+json}):
+\begin{lstlisting}
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "Credenciales inválidas.",
+  "traceId": "00-<trace>-<span>-00"
+}
+\end{lstlisting}
+
+\subsubsection*{Ejemplo: GET /api/alimentos paginado}
+
+Solicitud autenticada:
+\begin{lstlisting}
+GET /api/alimentos?page=1&size=2
+Authorization: Bearer <jwt>
+\end{lstlisting}
+
+Respuesta \texttt{200 OK} (capturada el 13 de diciembre de 2026; identificadores reales del catálogo de demostración):
+\begin{lstlisting}
+{
+  "data": [
+    {
+      "id": "17e30000-0000-4000-8000-000000000068",
+      "nombre": "Aceite vegetal",
+      "grupoNutricionalId": "11111111-0000-0000-0000-000000000005",
+      "tipoPreparacionId": "55555555-0000-0000-0000-000000000001",
+      "nivelCaloricoId": "66666666-0000-0000-0000-000000000003",
+      "nutricionistaId": "0a7e0000-0000-4000-8000-000000000007"
+    },
+    {
+      "id": "17e30000-0000-4000-8000-000000000065",
+      "nombre": "Aguacate",
+      "grupoNutricionalId": "11111111-0000-0000-0000-000000000005",
+      "tipoPreparacionId": "55555555-0000-0000-0000-000000000001",
+      "nivelCaloricoId": "66666666-0000-0000-0000-000000000003",
+      "nutricionistaId": "0a7e0000-0000-4000-8000-000000000009"
+    }
+  ],
+  "total": 69,
+  "page": 1,
+  "size": 2
+}
+\end{lstlisting}
+
+\subsubsection*{Ejemplo: POST /api/ia/consultas con IA no disponible}
+
+Cuando la IA está deshabilitada (\texttt{IA:\allowbreak Habilitada=false}) o el proveedor no responde, las tareas que no tienen respaldo determinista devuelven 503. La explicación de un análisis (\texttt{ExplicarAnalisis}) puede resolverse de forma determinista.
+
+Solicitud con un nutricionista autorizado en la dieta:
+\begin{lstlisting}
+POST /api/ia/consultas
+Authorization: Bearer <jwt-nutricionista>
+Content-Type: application/json
+
+{
+  "tarea": "SugerirAcciones",
+  "valoracionId": "7a100000-0000-4000-8000-000000000001"
+}
+\end{lstlisting}
+
+Respuesta \texttt{503 Service Unavailable} (capturada el 13 de diciembre de 2026):
+\begin{lstlisting}
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "La IA no está disponible ahora. Inténtalo de nuevo más tarde.",
+  "traceId": "00-<trace>-<span>-00"
+}
+\end{lstlisting}
+
+El mismo endpoint responde 403 si lo llama un rol sin permiso (por ejemplo, un Paciente) y 422 si la tarea o la valoración no son válidas.
+
+\subsection{Integraciones externas}
+
+La única integración externa posible es el proveedor de IA, y es opcional. Está deshabilitada por defecto (\texttt{IA:\allowbreak Habilitada=false}): en ese estado la API no crea ningún cliente HTTP hacia el proveedor y las tareas sin respaldo determinista responden 503. PostgreSQL, MongoDB y Redis son servicios internos: se levantan junto con la API dentro de la red de Docker (ADR-005, ADR-012, ADR-013).
+
+\begin{table}[H]
+\centering
+\caption{Integraciones y servicios externos/internos}
+\label{tab:integraciones}
+\small
+\begin{tabular}{@{}p{2.4cm}p{1.8cm}p{2.3cm}p{4.2cm}p{3.5cm}@{}}
+\toprule
+\textbf{Servicio} & \textbf{Tipo} & \textbf{Protocolo} & \textbf{Datos intercambiados} & \textbf{Configuración / observación} \\
+\midrule
+Proveedor LLM (Ollama local u OpenAI/NVIDIA NIM) & Externa opcional & HTTP/JSON & Prompt ya transformado (sin datos personales) y respuesta JSON/texto de la IA & Deshabilitada por defecto (\texttt{IA:\allowbreak Habilitada=false}); un proveedor externo no arranca sin \texttt{IA:\allowbreak Terminos:\allowbreak Version}, \texttt{AceptadoPor}, \texttt{Fecha} y \texttt{Retencion\allowbreak Desactivada=true} (ADR-015). \\
+PostgreSQL & Interno & TCP/SQL (EF Core) & Datos transaccionales del dominio & Red interna Docker; no publicado al host. \\
+MongoDB & Interno & MongoDB Wire & Fichas nutricionales de alimentos/platos & Red interna Docker; servicio de apoyo (ADR-012). \\
+Redis & Interno & RESP & Caché de la disponibilidad calórica de las dietas, de las valoraciones recientes de un paciente (ADR-005) y de las respuestas de IA (la clave de estas es un hash de la entrada) & Red interna Docker; de la IA guarda solo la \texttt{RespuestaIADto} ya verificada, nunca el prompt; un fallo de caché no impide responder. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La integración de IA sigue el contrato \texttt{IAsistenteIA} (\texttt{docs/ia/contrato-iasistenteia.md}, ADR-015). El orquestador arma el contexto por bloques, transforma los datos sensibles antes de construir el prompt y registra la auditoría de entrada. Al modelo solo se le envía el texto final. No se envían nombres, identificadores personales, sala ni fechas exactas; la edad se maneja por categorías y las combinaciones clínicas poco frecuentes se generalizan cuando el paciente no dio su consentimiento. El consentimiento es opt-in: lo registra y lo revoca el Admin o el Nutricionista que atiende al paciente mediante \texttt{POST/DELETE /api/pacientes/\{id\}/consentimiento-ia}, queda con fecha y usuario, y la revocación surte efecto desde la siguiente petición. El acceso a las tareas respeta RF-07: el Nutricionista solo consulta las valoraciones de las dietas en las que está autorizado. La respuesta se devuelve después de verificar sus cifras contra el resumen. En Redis se guarda únicamente la \texttt{RespuestaIADto} ya verificada, con la clave \texttt{ia:\{tarea\}:\{modo\}:\{VersionDePrompt\}:\{sha256(entrada)\}} y un TTL de 24 horas que solo limpia claves huérfanas; el prompt no se almacena. La API key del proveedor, cuando se usa, va solo en la cabecera HTTP del adaptador y no se incluye en el prompt ni en los logs.
+
+\endgroup
 
 \newpage
 
@@ -952,30 +1544,112 @@ Stripe & Pagos & REST API & Transacciones, webhooks & 99.99\% \\
 
 \subsection{Estrategia de pruebas}
 
+\begin{sloppypar}
+El proyecto aplica una estrategia por niveles. Las pruebas unitarias verifican las reglas del dominio y los casos de uso con dobles de las dependencias; las de componente montan páginas y componentes Blazor con bUnit; las de integración levantan la API y los tres motores reales con Testcontainers; las E2E recorren la aplicación desplegada con un navegador; y las de arquitectura comprueban que las dependencias entre capas no se rompan. La intención es que cada nivel responda a una pregunta distinta y que los fallos se detecten lo antes posible, sin repetir en un nivel lo que ya cubre el anterior.
+\end{sloppypar}
+
 \begin{table}[H]
 \centering
+\small
 \caption{Estrategia de pruebas}
 \label{tab:pruebas}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}p{2.7cm}p{3.7cm}p{5.0cm}p{2.6cm}@{}}
 \toprule
-\textbf{Tipo} & \textbf{Herramienta} & \textbf{Cobertura objetivo} & \textbf{Automatizado} \\
+\textbf{Tipo} & \textbf{Herramienta} & \textbf{Qué cubre} & \textbf{Automatizado} \\
 \midrule
-Unitarias & Jest & 80\%+ & Sí (CI) \\
-Integración API & Supertest & Todos los endpoints & Sí (CI) \\
-E2E críticos & Cypress & Flujos principales & Sí (nightly) \\
-Accesibilidad & axe-core & WCAG 2.1 AA & Sí (CI) \\
-Rendimiento & k6 & Latencia p95 $\le$200 ms & Sí (staging) \\
+Unitarias y de dominio & xUnit, Moq & Entidades, objetos de valor, validadores y manejadores con dobles de repositorios y servicios. & Sí (CI) \\
+Componente Blazor & bUnit & Renderizado, eventos y estados de páginas y componentes del cliente. & Sí (CI) \\
+Integración & xUnit, WebApplicationFactory, Testcontainers, Respawn & API completa contra PostgreSQL~16, MongoDB~7 y Redis~7 reales; autenticación, autorización y persistencia. & Sí (CI) \\
+Arquitectura & xUnit y reflexión sobre ensamblados & Regla de dependencia de Clean Architecture: qué proyectos y paquetes puede referenciar cada capa. & Sí (CI) \\
+E2E & Playwright y Chromium & Seis flujos críticos sobre el stack levantado con Docker. & Sí (CI) \\
+Humo de despliegue & Docker Compose y script & Arranque, \emph{healthchecks} y \texttt{/api/health}. & Sí (CI) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{sloppypar}
+Las pruebas de integración no simulan la base de datos: Testcontainers levanta instancias reales de PostgreSQL, MongoDB y Redis, compartidas por colección, y antes de cada clase se vacían las tablas de datos con Respawn (los catálogos sembrados por las migraciones se conservan). Esa decisión hace las pruebas más lentas que unas unitarias, pero permite comprobar de verdad las restricciones, los índices, las transacciones y la coherencia entre PostgreSQL y MongoDB, que es donde han aparecido la mayor parte de los defectos del proyecto. Las E2E se ejecutan en un flujo separado (\texttt{e2e.yml}) con Chromium y el stack completo; si fallan, el workflow adjunta trazas y capturas como evidencia.
+\end{sloppypar}
+
+\begin{sloppypar}
+La integración continua ejecuta todo lo anterior en cada \emph{push} a \texttt{main} y en cada cambio propuesto. \texttt{build.yml} comprueba el formato con \texttt{dotnet format --verify-no-changes}, compila en Release con los avisos tratados como errores, verifica que la migración de EF Core refleja el modelo, ejecuta las pruebas con cobertura y publica los resultados en Codecov y SonarCloud. Un segundo job construye la imagen de la API y levanta el stack con Docker para comprobar los \emph{healthchecks}. Nada de eso se deja a la ejecución manual: si una comprobación falla, el cambio no se puede integrar.
+\end{sloppypar}
+
 \subsection{Cobertura de código}
 
-Reporte actual de cobertura por módulo...
+\begin{sloppypar}
+La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pruebas unitarias y las de integración. No se cuentan las migraciones de EF Core, el código generado por el compilador ni los puntos de entrada de la API y del cliente, porque no aportan información sobre la lógica del sistema. Esas exclusiones se aplicaron al agregar los informes para esta tabla; el resumen que publica la integración continua no las aplica todas y por eso muestra porcentajes menores. La tabla~\ref{tab:cobertura} resume el resultado de la ejecución del 13 de diciembre de 2026 sobre \texttt{main} (\texttt{84870f3}).
+\end{sloppypar}
+
+\begin{table}[H]
+\centering
+\caption{Cobertura por módulo}
+\label{tab:cobertura}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Módulo} & \textbf{Líneas} & \textbf{Cubiertas} & \textbf{Cobertura de línea} & \textbf{Cobertura de rama} \\
+\midrule
+Menus.Domain & 677 & 676 & 99,9\,\% & 98,7\,\% \\
+Menus.Application & 4.392 & 4.392 & 100,0\,\% & 99,5\,\% \\
+Menus.Infrastructure & 1.972 & 1.955 & 99,1\,\% & 95,8\,\% \\
+Menus.Api & 651 & 651 & 100,0\,\% & 99,5\,\% \\
+Menus.Client & 4.228 & 4.202 & 99,4\,\% & 99,1\,\% \\
+\midrule
+\textbf{Total} & \textbf{11.920} & \textbf{11.876} & \textbf{99,6\,\%} & \textbf{99,0\,\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+Las capas de aplicación y API quedan al 100\,\% de líneas, y el dominio al 99,9\,\%. El 0,9\,\% que falta en infraestructura corresponde a código de arranque y composición (configuración del contexto de EF Core, inicialización de Mongo y declaración de restricciones no declarativas) y a ramas defensivas que no se pueden provocar de forma determinista en las pruebas. El cliente queda en 99,4\,\%: las 26 líneas sin cubrir se reparten entre ramas condicionales de seis páginas y componentes de la interfaz.
+\end{sloppypar}
+
+\begin{sloppypar}
+La cobertura global es alta porque las pruebas de integración cubren también los repositorios y las consultas, no solo los manejadores. Aun así, la métrica no se usa como objetivo aislado: una línea ejecutada no demuestra que el comportamiento sea correcto, y por eso el proyecto combina la cobertura con pruebas de contrato, pruebas de arquitectura y los flujos E2E. SonarCloud mide además la cobertura del código nuevo; en el último análisis es del 95,1\,\%, por encima del umbral del 80\,\% configurado en el \emph{quality gate}.
+\end{sloppypar}
 
 \subsection{Resultados y métricas}
 
-Herramientas de análisis: SonarQube, CodeClimate, ESLint, Snyk, Codacy.
+\begin{sloppypar}
+La suite reúne 4.175 casos: 3.780 unitarios y de componente, 389 de integración y 6 E2E. La tabla~\ref{tab:suites} los desglosa por proyecto. En la ejecución de referencia, el 13 de diciembre de 2026 sobre \texttt{84870f3}, los workflows de CI y E2E de ese commit concluyeron correctamente.
+\end{sloppypar}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Pruebas por proyecto}
+\label{tab:suites}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Proyecto} & \textbf{Pruebas} \\
+\midrule
+Menus.Domain.Tests & 396 \\
+Menus.Application.Tests & 1.404 \\
+Menus.Application.Tests.Auth & 12 \\
+Menus.Architecture.Tests & 15 \\
+Menus.Client.Tests & 1.334 \\
+Menus.Infrastructure.Tests & 139 \\
+Menus.Api.Tests & 480 \\
+Menus.Infrastructure.IntegrationTests & 364 \\
+Menus.Infrastructure.IntegrationTests.Auth & 25 \\
+Menus.E2E.Tests & 6 \\
+\midrule
+\textbf{Total} & \textbf{4.175} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+El coste de la suite es contenido: el job \texttt{Build · Tests · Análisis} tarda unos 7 minutos, el de E2E unos 4 minutos y el de Docker unos 3 minutos y medio, en \emph{runners} estándar de GitHub Actions. La compilación en Release termina sin avisos, y los proyectos de \texttt{src/} tienen activados los tipos de referencia anulables, los analizadores de .NET y la generación de documentación XML.
+\end{sloppypar}
+
+\begin{sloppypar}
+El análisis estático se apoya en SonarCloud, que analiza también el código C\#, y en Codecov para la evolución de la cobertura. Los resultados de la última revisión de la rama \texttt{main} sobre código nuevo son: 2,1\,\% de líneas duplicadas, calificación A de mantenibilidad, 100\,\% de \emph{security hotspots} revisados y 95,1\,\% de cobertura. El \emph{quality gate} de \texttt{main} no pasa por dos condiciones: la calificación de fiabilidad del código nuevo es 3 y la de seguridad es 5. Los hallazgos que las provocan son cuatro \emph{bugs} (dos consultas de EF Core que conviene partir con \texttt{AsSplitQuery}, un bucle que solo itera una vez y una expresión regular del script de PDF) y avisos de seguridad concentrados en los hashes bcrypt de los datos de ejemplo y en expresiones regulares sin tiempo máximo. Ninguno afecta a la corrección funcional, pero quedan registrados como trabajo de saneamiento: excluir los datos de ejemplo del análisis, corregir las consultas y añadir el tiempo máximo a las expresiones regulares.
+\end{sloppypar}
+
+\begin{sloppypar}
+Como control adicional, 15 pruebas de arquitectura comprueban en cada ejecución que el dominio no depende de otras capas, que la aplicación solo depende del dominio y que el cliente no referencia proyectos del servidor. Es una red de seguridad barata que impide que una dependencia cómoda rompa la estructura a medio plazo.
+\end{sloppypar}
 
 \newpage
 
@@ -983,89 +1657,391 @@ Herramientas de análisis: SonarQube, CodeClimate, ESLint, Snyk, Codacy.
 
 \subsection{Métricas de rendimiento}
 
+\begin{sloppypar}
+El requisito no funcional de rendimiento (RNF-01) se midió en la campaña de carga descrita en la sección~\ref{sec:carga}. La tabla~\ref{tab:slo} combina los objetivos con lo medido el 13 de diciembre de 2026 sobre \texttt{84870f3}; las cifras corresponden a la API en Release, con PostgreSQL~16, MongoDB~7 y Redis~7, los datos de ejemplo y la integración con IA deshabilitada.
+\end{sloppypar}
+
 \begin{table}[H]
 \centering
-\caption{Objetivos de rendimiento (SLOs)}
+\small
+\caption{Objetivos y resultados de rendimiento (SLOs)}
 \label{tab:slo}
-\begin{tabular}{@{}lllll@{}}
+\begin{tabular}{@{}p{4.2cm}p{2.0cm}p{3.8cm}p{1.9cm}p{1.9cm}@{}}
 \toprule
-\textbf{Métrica} & \textbf{Objetivo} & \textbf{Alerta} & \textbf{Crítico} \\
+\textbf{Métrica} & \textbf{Objetivo} & \textbf{Medido} & \textbf{Alerta} & \textbf{Crítico} \\
 \midrule
-Latencia p95 & $\le$200 ms & 300 ms & 500 ms \\
-RPS & 1000/s & 800/s & 500/s \\
-Disponibilidad & 99.9\% & 99.5\% & 99\% \\
-Tasa de error & $\le$0.1\% & 0.5\% & 1\% \\
+Lectura p95 (50 a 200 VUs) & $\le$200 ms & 14,6 a 30,4 ms & 300 ms & 500 ms \\
+Escritura p95 (menú manual) & $\le$500 ms & 33,1 ms & 750 ms & 1 s \\
+Generación automática p95 & $\le$2 s & 30,9 ms & 3 s & 5 s \\
+Tasa de error & $\le$0,1\,\% & 0,00\,\% & 0,5\,\% & 1\,\% \\
+Aciertos de caché & 80\,\% & No medido & 70\,\% & 50\,\% \\
+Disponibilidad mensual & 99,5\,\% & No medida & 99,0\,\% & 98,0\,\% \\
+Asistencia con IA & 30 s & No medida & 30 s & 30 s \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{sloppypar}
+Los tres objetivos de latencia y el de tasa de error se cumplen con holgura: la lectura queda entre 14,6 y 30,4~ms de p95, la escritura manual en 33,1~ms y la generación automática en 30,9~ms. La disponibilidad mensual y la asistencia con IA no se pudieron medir: no hay monitorización continua y la IA estaba deshabilitada. En la caché, con Redis vacío la primera consulta de disponibilidad tardó 18,8~ms y la de valoraciones 8,6~ms; con la clave presente, el p95 bajó a 2,9~ms y 3,1~ms respectivamente. La tasa de aciertos no se instrumentó, por eso figura como no medida.
+\end{sloppypar}
+
+\begin{sloppypar}
+El consumo se midió con \texttt{docker stats} durante la campaña y con \texttt{ps} y \texttt{/proc} sobre el proceso de la API. PostgreSQL promedió 45\,\% de CPU (máximo 197\,\%, unos dos núcleos) y 211~MB de memoria (máximo 401~MB); MongoDB, 2,3\,\% (máximo 11,2\,\%) y 87~MB; Redis, 1,4\,\% (máximo 3,2\,\%) y 5~MB. En una verificación de 60~s a 50 usuarios virtuales, la API consumió 80\,\% de un núcleo y 261~MB. En el estrés, el equipo promedió 22,8\,\% de CPU de usuario, con un máximo de 77\,\% y una inactividad mínima del 18\,\%. En la resistencia de una hora, con 98 peticiones por segundo, PostgreSQL promedió 19,9\,\% de CPU (máximo 33,6\,\%) y 152~MB; MongoDB, 0,7\,\% (máximo 2,4\,\%) y 171~MB; y Redis, 1,2\,\% (máximo 1,5\,\%) y 15~MB. El equipo promedió 13,4\,\% de CPU de usuario y 5,7\,\% de sistema, con un \emph{iowait} de 0,29\,\%; la memoria libre se mantuvo entre 4,43 y 4,92~GiB y no se usó swap. El proceso de la API terminó la hora con 276~MB. En disco, las imágenes de las bases suman 1,9~GB y los datos 0,37~GB; la base de prueba de escritura terminó con 7.388 menús, 38.738 ítems y 21~MB. Son cifras de un equipo de desarrollo, no de un servidor de producción, y en Windows y macOS hay que sumar la máquina virtual de Docker Desktop.
+\end{sloppypar}
+
+\begin{sloppypar}
+El límite de peticiones del login (60 peticiones por minuto y por dirección de origen, con ventana fija y sin cola) es una defensa contra la fuerza bruta, no un límite de capacidad del resto de la API. Cuando se supera, la API responde 429 con \texttt{ProblemDetails} y \texttt{Retry-After}; hay pruebas automatizadas que lo comprueban.
+\end{sloppypar}
+
 \subsection{Estrategia de escalabilidad}
 
-Patrones: horizontal (agregar instancias), vertical (aumentar recursos), auto-scaling, sharding, read replicas, caché.
+\begin{sloppypar}
+La arquitectura está pensada para escalar en horizontal sin cambios de código. La API es sin estado: la identidad viaja en un JWT firmado y no hay sesión de servidor, así que se pueden levantar varias instancias detrás de un balanceador sin sesiones pegajosas. El cliente es una aplicación Blazor WebAssembly estática servida por nginx, de modo que también se puede replicar o publicar en una CDN. Los tres almacenes son independientes y escalan por separado: PostgreSQL para los datos transaccionales, MongoDB para las fichas nutricionales y Redis para la caché.
+\end{sloppypar}
+
+\begin{sloppypar}
+Las decisiones que más influyen en el rendimiento son:
+\end{sloppypar}
+
+\begin{itemize}
+  \item \textbf{Paginación en la base.} Los listados aceptan \texttt{page} y \texttt{size}, con un máximo de 100 elementos por página, y el recuento y la página se calculan en SQL; no se traen colecciones completas al servidor.
+  \item \textbf{Lecturas sin seguimiento.} Las consultas de solo lectura usan \texttt{AsNoTracking} (48 usos en el código), lo que evita el coste de materializar el contexto de EF Core para entidades que no se van a modificar.
+  \item \textbf{Índices.} Las configuraciones de EF Core declaran 14 índices, varios únicos (nombres de nomencladores, correo de usuario, revalorización pendiente por valoración), además de los que EF crea para las claves foráneas. En MongoDB, la ficha nutricional tiene un índice único por origen.
+  \item \textbf{Caché \emph{cache-aside}.} Redis guarda la disponibilidad calórica de cada dieta y las valoraciones recientes de cada paciente, con un tiempo de vida de una hora como respaldo. La invalidación es por evento: los casos de uso que cambian la dieta, el banco de alimentos o las valoraciones borran la clave. Si Redis no responde, la consulta se resuelve contra PostgreSQL y solo se pierde latencia, no corrección.
+  \item \textbf{Integración con IA opcional y acotada.} El proveedor está deshabilitado por defecto, tiene un tiempo de espera de 30 segundos y limita el contexto a 4 bloques y 6.000 caracteres. Si falla o no está configurado, el flujo manual sigue disponible; la IA no está en el camino crítico.
+  \item \textbf{Despliegue reproducible.} Docker Compose levanta los cinco servicios con \emph{healthchecks} y un contenedor de migraciones que se ejecuta antes de la API. Para crecer, el mismo conjunto se puede llevar a un orquestador, sustituir las bases por servicios gestionados y añadir réplicas de lectura.
+\end{itemize}
+
+\begin{sloppypar}
+Los límites actuales son claros. El despliegue de referencia es un solo nodo, sin balanceador ni réplicas; Redis es una caché, no un almacén duradero, y su caída degrada la latencia; las fichas de MongoDB ocupan la mayor parte del disco; y la generación de menús se ejecuta en memoria del proceso, de modo que su coste crece con el número de combinaciones y con el tamaño del banco de alimentos. En la campaña, el primer recurso que creció fue PostgreSQL, que llegó a unos dos núcleos, seguido de la CPU del equipo; MongoDB y Redis se mantuvieron por debajo del 12\,\% y del 4\,\% respectivamente. No se alcanzó saturación con 200 usuarios virtuales, pero el generador compartía el equipo, así que ese número es una cota inferior y no un techo de producción. La integración con IA añade una dependencia externa cuyo coste y latencia no controla el proyecto (ADR-015); por eso es opcional y se mide aparte del resto de la API.
+\end{sloppypar}
 
 \subsection{Pruebas de carga}
+\label{sec:carga}
 
-Herramientas: k6, Artillery, Locust, JMeter. Escenarios: carga normal, spike, stress, soak.
+\begin{sloppypar}
+Sí se ejecutó una primera campaña de carga. Se hizo el 13 de diciembre de 2026 sobre \texttt{84870f3}, con la API en Release y entorno Production, PostgreSQL~16, MongoDB~7 y Redis~7 con los datos de ejemplo, y la IA deshabilitada. La API se ejecutó como proceso .NET en el host, con el binario Release compilado desde ese mismo commit, no dentro de la imagen de Docker Compose; los tres almacenes sí eran los contenedores. La base de prueba se creó desde cero y se migró con ese código. El equipo fue un AMD Ryzen~5 PRO 3500U de 8 núcleos virtuales y 13~GiB de RAM; la API y el generador compartieron el mismo equipo de desarrollo, así que los resultados son una cota inferior de la capacidad en una red real. No se usó k6 porque no estaba disponible: el generador fue un script concurrente en Node.js~20 con conexiones HTTP persistentes y un JWT reutilizado. Ese script no está versionado en el repositorio, así que las cifras de esta sección no se pueden reproducir con lo publicado ni se han vuelto a medir. El inicio de sesión quedó fuera de la mezcla por el límite de 60 peticiones por minuto; en una prueba aislada de 20 intentos tardó 283~ms de mediana y 318~ms de p95, y se usó un token válido durante toda la campaña.
+\end{sloppypar}
 
-\vspace{1em}
-\noindent [Resultados de pruebas de carga realizadas...]
+\begin{sloppypar}
+La tabla~\ref{tab:resultados-carga} resume los escenarios. La pasada principal envió 130.220 peticiones y la mixta 80/20, 14.363; la resistencia de una hora añadió 352.893. En total, 497.476 peticiones y cero errores HTTP. El reporte original de la campaña atribuía además otras 17.457 peticiones a la pasada principal sin indicar a qué escenario corresponden; como no se pueden comprobar, no se incluyen. La base de prueba de los escenarios de escritura pasó de 64 a 7.388 menús y terminó con 38.738 ítems y 21~MB; para la resistencia se recreó desde los datos de ejemplo y se mantuvo en solo lectura.
+\end{sloppypar}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Resultados de la campaña de carga}
+\label{tab:resultados-carga}
+\begin{tabular}{@{}p{3.0cm}p{2.6cm}r r r r@{}}
+\toprule
+\textbf{Escenario} & \textbf{Carga} & \textbf{Duración} & \textbf{Peticiones} & \textbf{p95} & \textbf{Errores} \\
+\midrule
+Humo & 2 VUs & 5 s & 81 & 66,9 ms & 0 \\
+Lectura & 50 VUs & 120 s & 29.271 & 14,6 ms & 0 \\
+Mixta 90/10 & 50 VUs & 90 s & 21.794 & 22,9 ms & 0 \\
+Escritura manual & 5 VUs & 60 s & 1.518 & 33,1 ms & 0 \\
+Generación automática & 3 VUs & 60 s & 569 & 30,9 ms & 0 \\
+Estrés & 10 a 200 VUs & 6 $\times$ 30 s & 76.987 & 30,4 ms & 0 \\
+Mixta 80/20 & 50 VUs & 60 s & 14.363 & 24,3 ms & 0 \\
+Resistencia & 30 VUs & 60 min & 352.893 & 12,3 ms & 0 \\
+\midrule
+\textbf{Total} & & 70 min & \textbf{497.476} & & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+La lectura sostuvo 243,9 peticiones por segundo con 50 usuarios virtuales y un p95 de 14,6~ms. En la curva de estrés, el caudal pasó de 48,4 a 940,3 peticiones por segundo al subir de 10 a 200 usuarios virtuales, y el p95 se mantuvo entre 14,8 y 30,4~ms; no se encontró el punto de saturación. El primer recurso que se acercó al límite fue PostgreSQL, con un máximo de 197\,\% de CPU (unos dos núcleos), y después la CPU del equipo, con un 77\,\% de usuario y un 18\,\% de inactividad mínima. La mezcla 80/20 (2.166 menús manuales y 679 automáticos en 60~s) mantuvo un p95 global de 24,3~ms, con 29,2~ms en la escritura manual y 24,1~ms en la generación automática.
+\end{sloppypar}
+
+\begin{sloppypar}
+La resistencia de una hora mantuvo 30 usuarios virtuales sobre una mezcla de solo lectura, con 98,0 peticiones por segundo. Se completaron 352.893 peticiones sin un solo error, con p50 de 5,3~ms, p95 de 12,3~ms y p99 de 23,8~ms. El p95 de cada ventana de cinco minutos se movió entre 11,3 y 13,4~ms y el p50 entre 5,2 y 5,4~ms, sin tendencia creciente: no hubo degradación progresiva. Hubo cinco picos aislados de 0,8 a 1~s, compatibles con pausas del recolector de basura, que no movieron los percentiles. Por operación, el p95 fue de 2,9~ms en disponibilidad calórica, 3,1~ms en valoraciones de paciente, 3,9~ms en nomencladores, 6,1~ms en alimentos, 7,7~ms en platos, 8,0~ms en el reporte de menús, 8,4~ms en dietas, 9,5~ms en menús y en el reporte de alimentos, y 26,6~ms en valoraciones de dieta. El proceso de la API terminó la hora con 276~MB.
+\end{sloppypar}
+
+\begin{sloppypar}
+Los límites de la campaña son importantes. Se ejecutó en un solo equipo, con el generador compitiendo por CPU con la API y los contenedores; no incluyó la latencia de nginx ni de TLS, ni el cliente Blazor, ni el proveedor de IA, ni la caída de Redis. La base de prueba partió de los datos de ejemplo (8 dietas, 48 pacientes, 69 alimentos, 27 platos y 64 menús) y creció hasta 7.388 menús, pero no representa el volumen de producción. La resistencia cubrió una hora, no las dos del plan, y en ella la memoria del proceso que atendió las peticiones solo se midió al final (276~MB): el muestreo periódico no capturó ese proceso sino el de la API del contenedor, que estaba inactivo, así que no hay curva de memoria por minuto y no se puede afirmar la ausencia de fugas lentas; la latencia, en cambio, sí se midió en cada ventana de cinco minutos. Por todo ello, las cifras se publican como una primera medición orientativa y no como un certificado de capacidad.
+\end{sloppypar}
+
+\begin{sloppypar}
+Para cerrar el RNF-01 en un entorno equivalente al de producción queda una campaña con k6 contra \emph{staging}, con las mismas mezclas, 10 minutos de carga normal y las 2 horas de resistencia del plan, muestreando la memoria del proceso que atiende las peticiones y pasando por nginx y TLS. Conviene añadir a esa campaña la caída de Redis para comprobar el fallback, la IA habilitada para medir su latencia aparte, y la instrumentación de aciertos y fallos de caché. Los objetivos de la tabla~\ref{tab:slo} pueden usarse como umbrales de alerta desde el primer día; hoy no hay una herramienta conectada que los evalúe.
+\end{sloppypar}
 
 \newpage
 
 \section{Seguridad}
 
+Esta sección describe la seguridad que el sistema implementa y dónde está cada medida en el repositorio. Lo que no está implementado se declara como limitación. El sistema trata datos de salud de pacientes (valoraciones, consumos, edad y sala), por lo que el acceso por rol y la minimización de datos son las medidas centrales.
+
 \subsection{Autenticación y autorización}
 
-\begin{table}[H]
-\centering
-\caption{Matriz de permisos (RBAC)}
-\label{tab:rbac}
-\begin{tabular}{@{}lllll@{}}
+\textbf{Identidad y sesión.} Hay tres roles autenticados (Paciente, Nutricionista y Admin) y el acceso anónimo, que solo alcanza el inicio de sesión, la comprobación de salud y, únicamente en el entorno \texttt{Development}, el documento OpenAPI.
+\begin{itemize}
+    \item \textbf{Contraseñas:} BCrypt con factor de coste 12 (ADR-011). El inicio de sesión responde el mismo 401 para un correo inexistente y para una contraseña incorrecta; en el primer caso también verifica contra un hash ficticio para igualar el trabajo.
+    \item \textbf{Token:} JWT firmado con HMAC-SHA256. Dura 15 minutos por defecto y se puede configurar entre 1 y 60 (\texttt{Jwt:\allowbreak{}ExpiresMinutes}). La API valida emisor, audiencia, firma y caducidad (con 30 segundos de holgura), exige que el token esté firmado y lleve caducidad, y rechaza el que no traiga los claims \texttt{sub} y \texttt{role}. El token lleva además \texttt{entidad\_id} y, para los nutricionistas, la especialidad y \texttt{jefe\_\allowbreak{}nutricion}. La clave de firma exige al menos 32 bytes y la API no arranca sin ella.
+    \item \textbf{Altas:} no hay registro público. Solo el Admin registra nutricionistas y pacientes, y el primer Admin se crea al arrancar con variables de entorno, sin escribir secretos en el registro.
+    \item \textbf{Límite de intentos:} el inicio de sesión admite 60 peticiones por minuto por IP de origen (ventana fija); el exceso recibe 429 con \texttt{Retry-After}. Detrás del proxy, la IP se toma de \texttt{X-\allowbreak{}Forwarded-\allowbreak{}For} solo si el proxy está en las redes configuradas en \texttt{Seguridad:Redes\allowbreak{}De\allowbreak{}Proxy}.
+    \item \textbf{Cliente:} el token se guarda en \texttt{localStorage} y el cliente cierra la sesión cuando caduca o cuando la API responde 401 a una petición con token (ADR-016). El riesgo aceptado es que un XSS podría leerlo; lo reducen el escape de Blazor, la CSP y la corta duración del token.
+\end{itemize}
+
+\textbf{Autorización.} Cada endpoint declara una política y, si no declara ninguna, la política de reserva exige estar autenticado, de modo que un endpoint nuevo no queda abierto por olvido. La tabla~\ref{tab:politicas} resume las políticas y la tabla~\ref{tab:rbac}, la matriz resultante por recurso y acción. Ambas reproducen \texttt{docs/\allowbreak{}seguridad/\allowbreak{}matriz-\allowbreak{}rbac.\allowbreak{}md}, que se deriva del diccionario \texttt{Esperado} de \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests}; esa prueba comprueba que el diccionario coincide con los endpoints reales. El documento incluye además el detalle endpoint por endpoint.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{11.0cm}@{}}
+\caption{Políticas de autorización}
+\label{tab:politicas}\\
 \toprule
-\textbf{Recurso/Acción} & \textbf{Admin} & \textbf{Editor} & \textbf{Viewer} & \textbf{Guest} \\
+\textbf{Política} & \textbf{Roles que la cumplen} \\
 \midrule
-Usuarios - Crear & Sí & No & No & No \\
-Usuarios - Ver & Sí & Sí & Sí & No \\
-Reportes - Editar & Sí & Sí & No & No \\
-Configuración & Sí & No & No & No \\
+\endfirsthead
+\toprule
+\textbf{Política} & \textbf{Roles que la cumplen} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
-\end{table}
+\endfoot
+\texttt{SoloAdmin} & Admin \\
+\texttt{Solo\allowbreak{}Nutricionista} & Nutricionista \\
+\texttt{SoloPaciente} & Paciente \\
+\texttt{Nutricionista\allowbreak{}OAdmin} & Nutricionista o Admin \\
+\texttt{Nutricionista\allowbreak{}OPaciente} & Nutricionista o Paciente (el paciente, solo lo suyo, lo comprueba el caso de uso) \\
+\texttt{Paciente\allowbreak{}Propio\allowbreak{}OPersonal} & Paciente dueño, Nutricionista o Admin \\
+(reserva) & Cualquier rol autenticado \\
+\texttt{[Allow\allowbreak{}Anonymous]} & Sin token \\
+\end{longtable}
+}
+
+Leyenda de la tabla~\ref{tab:rbac}: \textbf{Sí}, permitido; \textbf{No}, la API responde 403; \textbf{Dep.}, depende del recurso concreto y lo decide el caso de uso (por ejemplo, el paciente solo accede a lo suyo). Sin token, todo responde 401 salvo el inicio de sesión y la comprobación de salud.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{1.5cm}@{}}
+\caption{Matriz de permisos (RBAC): resumen por recurso y acción}
+\label{tab:rbac}\\
+\toprule
+\textbf{Recurso} & \textbf{Acción} & \textbf{Paciente} & \textbf{Nutricionista} & \textbf{Admin} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Recurso} & \textbf{Acción} & \textbf{Paciente} & \textbf{Nutricionista} & \textbf{Admin} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Autenticación & Iniciar sesión & Sí & Sí & Sí \\
+Autenticación & Consultar el perfil & Sí & Sí & Sí \\
+Usuario & Registrar nutricionista o paciente & No & No & Sí \\
+Alimento & Leer & Sí & Sí & Sí \\
+Alimento & Crear, editar o borrar & No & Sí & No \\
+Plato & Leer & Sí & Sí & Sí \\
+Plato & Crear, editar o borrar & No & Sí & No \\
+Dieta & Leer & Sí & Sí & Sí \\
+Dieta & Crear, editar o borrar & No & No & Sí \\
+Menú & Listar & No & Sí & Sí \\
+Menú & Generar, validar, reemplazar o asignar & No & Sí & No \\
+Servicio y consumo & Registrar & Dep. & Sí & No \\
+Paciente & Listar & No & Sí & Sí \\
+Paciente & Inscribir en una dieta & No & Dep. & Sí \\
+Paciente & Editar sus datos o retirarlo de una dieta & No & No & Sí \\
+Paciente & Registrar o revocar su consentimiento para la IA & No & Dep. & Sí \\
+Paciente & Ver su ficha, menús, consumos o valoraciones & Dep. & Sí & Sí \\
+Sala & Leer & No & Sí & Sí \\
+Sala & Crear, editar o borrar & No & No & Sí \\
+Nomenclador & Leer & Sí & Sí & Sí \\
+Nomenclador & Gestionar & No & No & Sí \\
+Nutricionista & Leer una ficha & No & Dep. & Sí \\
+Nutricionista & Gestionar & No & No & Sí \\
+Valoración & Registrar & No & Sí & No \\
+Valoración & Leer & Dep. & Sí & Sí \\
+Valoración & Explicación determinista & Dep. & Sí & Sí \\
+IA & Consultar tareas (ExplicarAnalisis, SugerirAcciones, GuionParaPaciente) & No & Sí & No \\
+Revalorización & Solicitar & Sí & No & No \\
+Revalorización & Ver los nutricionistas que puede elegir (id y nombre) & Sí & No & No \\
+Revalorización & Leer & Dep. & Sí & Sí \\
+Revalorización & Resolver & No & Sí & No \\
+Reporte & Consultar (C1--C6) & No & Sí & Sí \\
+\end{longtable}
+}
+
+Algunas reglas dependen de los datos y las comprueba el caso de uso, no la política (tabla~\ref{tab:reglas-dato}). Las que lanzan \texttt{Acceso\allowbreak{}Denegado\allowbreak{}Exception} responden 403 y las que lanzan \texttt{Regla\allowbreak{}De\allowbreak{}Negocio\allowbreak{}Exception} responden 409 con el código de la regla en el campo \texttt{regla}. Una norma general es que el 404 del recurso se evalúa antes que el rechazo.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{1.8cm}@{}}
+\caption{Reglas de autorización que dependen de los datos (selección)}
+\label{tab:reglas-dato}\\
+\toprule
+\textbf{Regla} & \textbf{Caso de uso} & \textbf{Qué exige} & \textbf{Respuesta} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Regla} & \textbf{Caso de uso} & \textbf{Qué exige} & \textbf{Respuesta} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+RS-02 & \texttt{Actualizar\allowbreak{}Alimento\allowbreak{}Handler}, \texttt{Actualizar\allowbreak{}Plato\allowbreak{}Handler} & Un nutricionista solo modifica los ítems que él describió. & 409 \\
+RS-03 & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler}, \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & Estar autorizado para la dieta; para validar, además, ser jefe de nutrición. & 409 \\
+RS-04 & \texttt{Asignar\allowbreak{}Menu\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & El paciente solo recibe menús de las dietas en que está inscrito; tras la baja de una dieta ya no se registran servicios de sus menús. & 409 \\
+RS-05 & \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & Un nutricionista no valida un menú que él creó. & 409 \\
+RS-09 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler} & Un paciente solo solicita la revalorización de su propia valoración. & 403 \\
+RS-20 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler} & Una valoración solo admite una revalorización pendiente a la vez. & 409 \\
+RF-07 & \texttt{Listar\allowbreak{}Menus\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Menu\allowbreak{}Handler}, reportes & Un nutricionista solo consulta lo de las dietas en que está autorizado. & 403 \\
+--- & \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & Un paciente solo registra el consumo de sus propios servicios; el rechazo va antes de buscar el menú. & 403 \\
+\end{longtable}
+}
+
+La cobertura de pruebas de esta matriz está en \texttt{Matriz\allowbreak{}De\allowbreak{}Autorizacion\allowbreak{}Tests}, que genera 96 casos de acceso negativo con los tres roles actuales a partir del mismo diccionario, y en \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests} (sin token, paciente ajeno). \textbf{Limitaciones:} no hay renovación ni revocación de tokens (la sesión termina cuando caduca el token, a los 15 minutos por defecto), ni cambio de contraseña, ni verificación en dos pasos, ni bloqueo de cuenta tras intentos fallidos; solo el límite por IP descrito arriba.
 
 \subsection{Protección de datos}
 
 \begin{itemize}
-    \item \textbf{En tránsito:} TLS 1.2+, HSTS, certificados válidos.
-    \item \textbf{En reposo:} AES-256, cifrado a nivel de campo para datos sensibles.
-    \item \textbf{Hashing de contraseñas:} bcrypt, argon2, scrypt (con salt).
-    \item \textbf{Enmascaramiento:} Datos sensibles en logs y UI.
+    \item \textbf{En tránsito:} nginx emite HSTS y, en el despliegue con HTTPS (ADR-023), Caddy termina TLS con un certificado de su propia CA. En el arranque local el tráfico es HTTP sobre \texttt{localhost}, y entre contenedores circula sin cifrar por la red interna de Docker, que no se publica hacia fuera.
+    \item \textbf{Origen cruzado (CORS):} la API solo admite los orígenes declarados en \texttt{Cors:\allowbreak{}OrigenesDelCliente}; sin esa configuración no admite ninguno. En Docker el cliente llega a la API a través de nginx, desde el mismo origen (ADR-013), y no usa CORS.
+    \item \textbf{En reposo:} las contraseñas se guardan con BCrypt y no son reversibles. \textbf{La aplicación no cifra los datos de salud} (campos ni volúmenes de PostgreSQL y MongoDB): depende de la protección del servidor. Un cifrado de disco en el host sería la mitigación natural y no está implementado.
+    \item \textbf{Minimización por rol:} cada rol lee solo lo suyo. El paciente accede solo a sus datos; el nutricionista, solo a las dietas que atiende (RF-07); el correo del autor de un comunicado lo ve solo el Admin (ADR-022); quién registró el consentimiento para la IA lo ve solo el personal; y el paciente que pide una revalorización recibe de los nutricionistas solo su identificador y su nombre.
+    \item \textbf{IA generativa (ADR-015):} está apagada por defecto. Ningún dato personal llega al modelo: lo garantiza el código del servidor al construir el prompt, no una instrucción al modelo. Las combinaciones poco frecuentes solo entran con el consentimiento del paciente, que registra fecha y usuario y se revoca con efecto desde la siguiente petición. Un proveedor externo exige aceptar unos términos y declarar que se desactivó la retención; el sistema no puede comprobar esa declaración. Con un proveedor local (Ollama) los datos no salen del servidor.
+    \item \textbf{Errores y registros:} las excepciones de dominio se traducen a respuestas \texttt{ProblemDetails} con el código HTTP que corresponde, y una revisión de las llamadas de registro de \texttt{Menus.Api} y \texttt{Menus.\allowbreak{}Application} no encontró ninguna que escriba contraseñas, tokens o claves. No hay enmascaramiento de datos personales en los registros: el sistema no los escribe en ellos, y esa propiedad no la verifica ninguna prueba.
 \end{itemize}
 
 \subsection{Prevención de vulnerabilidades}
 
-OWASP Top 10 -- Medidas: validación de permisos, cifrado fuerte, queries parametrizadas, MFA, SCA tools.
+La tabla~\ref{tab:owasp} repasa las categorías de OWASP Top 10 (2021) con su estado real. «Parcial» indica que hay medidas pero también huecos declarados.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{10.6cm}@{}}
+\caption{Estado frente a OWASP Top 10 (2021)}
+\label{tab:owasp}\\
+\toprule
+\textbf{Categoría} & \textbf{Estado} & \textbf{Medida y dónde está} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Categoría} & \textbf{Estado} & \textbf{Medida y dónde está} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+A01 Control de acceso & Cubierta & Políticas por endpoint con política de reserva, reglas por datos en los casos de uso y pruebas de la matriz (tabla~\ref{tab:rbac}). \\
+A02 Fallos criptográficos & Parcial & BCrypt (factor 12), clave JWT de al menos 32 bytes y TLS en el despliegue HTTPS; sin cifrado de los datos en reposo. \\
+A03 Inyección & Cubierta & Acceso a datos con EF Core; las consultas informacionales con SQL escrito a mano usan texto constante y \texttt{Npgsql\allowbreak{}Parameter}, sin concatenar entrada. Los comandos pasan por FluentValidation y el modelo de lenguaje nunca genera SQL (ADR-015). \\
+A04 Diseño inseguro & Parcial & Reglas de negocio en el dominio (RS-xx) y rutas cerradas por defecto; no se hizo un modelado formal de amenazas. \\
+A05 Configuración incorrecta & Cubierta & Cabeceras de seguridad (CSP, X-Frame-Options, \texttt{nosniff}, Referrer-Policy, Permissions-Policy; HSTS en nginx), API sin privilegios de administrador en el contenedor (\texttt{USER}) y cliente sobre nginx sin privilegios, solo se publica nginx y Redis exige contraseña (\#426, \#536), y \texttt{Secretos\allowbreak{}YConfiguracion\allowbreak{}Tests}. \\
+A06 Componentes vulnerables & Parcial & Dependabot semanal (NuGet y GitHub Actions), SonarCloud en la integración continua de los PR y un análisis SCA manual: el del 2026-11-25 no encontró paquetes vulnerables en los 13 proyectos, tras corregir siete avisos en paquetes de pruebas (\#338). El SCA no corre en la integración continua y CodeQL no está configurado. \\
+A07 Fallos de autenticación & Parcial & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión; sin segundo factor, bloqueo de cuenta ni revocación de tokens. \\
+A08 Integridad de software y datos & Parcial & Tokens firmados y CI obligatorio por convención del equipo; las imágenes base se fijan por etiqueta, sin firma de imágenes. \\
+A09 Registro y monitoreo & Parcial & Registro con niveles y comprobaciones de salud (\texttt{/api/health}); no hay auditoría centralizada ni alertas. Las validaciones de menús y los consentimientos sí guardan fecha y autor. \\
+A10 Falsificación de peticiones del servidor & Cubierta & La única URL externa que llama la API es la del proveedor de IA, que fija quien opera el sistema por configuración y que se valida al arrancar; ningún usuario aporta URLs. \\
+\end{longtable}
+}
 
 \subsection{Gestión de secretos}
 
-Buenas prácticas: nunca hardcodear secrets, usar vaults (HashiCorp Vault, AWS Secrets Manager), rotación automática, auditoría de acceso.
+Ningún secreto real se versiona: el repositorio solo contiene marcadores en \texttt{.env.example} y los \texttt{appsettings*.\allowbreak{}json} dejan vacíos los valores sensibles. Una auditoría de los ficheros y del historial de git (\#295) no encontró secretos reales; una contraseña de desarrollo que estaba escrita en \texttt{Menus\allowbreak{}Db\allowbreak{}Context\allowbreak{}Factory} se eliminó.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{6.2cm}@{}}
+\caption{Secretos de la aplicación y dónde viven}
+\label{tab:secretos}\\
+\toprule
+\textbf{Secreto} & \textbf{Para qué} & \textbf{Dónde vive} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Secreto} & \textbf{Para qué} & \textbf{Dónde vive} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{POSTGRES\_\allowbreak{}PASSWORD}, \texttt{MONGO\_\allowbreak{}PASSWORD}, \texttt{REDIS\_\allowbreak{}PASSWORD} & Bases de datos; la de Redis es obligatoria en Docker & Fichero \texttt{.env} (ignorado por git) en Docker Compose \\
+\texttt{Jwt\_\_Key} & Firma de tokens, mínimo 32 bytes & \texttt{.env}; con \texttt{dotnet run}, variables de entorno o \texttt{user-secrets} \\
+\texttt{Auth\allowbreak{}Bootstrap\_\allowbreak{}\_\allowbreak{}Password} & Primer usuario Admin & \texttt{.env} \\
+\texttt{IA\_\_ApiKey} & Proveedor de IA, solo si lo exige & \texttt{.env} local; nunca en el repositorio \\
+\texttt{SONAR\_TOKEN}, \texttt{CODECOV\_TOKEN} & Análisis en la integración continua & Secretos del repositorio en GitHub \\
+\end{longtable}
+}
+
+\texttt{scripts/\allowbreak{}iniciar-\allowbreak{}docker.\allowbreak{}sh} crea el \texttt{.env} con permisos 0600 y genera las cinco contraseñas y claves de forma aleatoria dentro de una imagen fijada, sin imprimirlas. \texttt{Secretos\allowbreak{}YConfiguracion\allowbreak{}Tests} falla si un \texttt{appsettings*.\allowbreak{}json} trae un valor sensible, si \texttt{.env.example} trae algo distinto de un marcador o si una opción de configuración no está documentada.
+
+\textbf{Limitaciones.} No hay gestor de secretos ni rotación automática: los valores viven en texto plano en el \texttt{.env} del servidor y rotarlos es manual (si un valor real llega a subirse, se rota la credencial; borrar el commit no basta). Según la API de GitHub a 2026-12-13, el escaneo de secretos y su protección en el push no están activados en el repositorio. Los datos de ejemplo crean usuarios con una contraseña de demostración publicada y no deben cargarse en un entorno real.
 
 \newpage
 
 \section{Gestión de Riesgos}
 
+Esta sección reúne los riesgos latentes del proyecto: los de gestión, los de seguridad de los datos y los de operación. La probabilidad y el impacto se expresan como Baja, Media o Alta y son una estimación del equipo, no una medición. Cuando un riesgo admite una forma de explotación, se describe; en los riesgos de gestión no aplica.
+
 \subsection{Identificación de riesgos}
 
-\begin{itemize}
-    \item \textbf{R001} -- Dependencia de librería mantenida por una sola persona.
-    \item \textbf{R002} -- Base de datos podría no escalar adecuadamente.
-    \item \textbf{R003} -- Fuga de datos por configuración incorrecta.
-    \item \textbf{R004} -- Dependencia de conocimiento tácito de un desarrollador clave.
-    \item \textbf{R005} -- Cambio inesperado en API de terceros.
-\end{itemize}
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\caption{Riesgos latentes}
+\label{tab:riesgos}\\
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Posible explotación} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Riesgo} & \textbf{Prob.} & \textbf{Impacto} & \textbf{Posible explotación} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{5}{@{}l}{\textit{Gestión}} \\
+R001 & No llegar a la entrega del 17 de diciembre de 2026 con todas las secciones del informe redactadas y revisadas. & Alta & Alto & No aplica. \\
+R002 & Conflictos y dependencias entre PR: varias ramas editan la misma plantilla LaTeX y algunos PR dependen de otros. & Media & Medio & No aplica. \\
+R003 & Conocimiento concentrado en pocas personas y baja de integrantes: un miembro dejó el equipo. & Media & Medio & No aplica. \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Datos y seguridad}} \\
+R004 & Fuga de datos de pacientes hacia un proveedor de IA externo. & Baja & Alto & Un operador activa un proveedor externo y declara que la retención está desactivada sin que sea cierto; el sistema no puede comprobarlo. Lo que se envía son métricas anonimizadas, no el registro del paciente. \\
+R005 & Exposición de secretos (contraseñas, claves de proveedores y la clave JWT). & Media & Alto & Quien lea el \texttt{.env} del servidor obtiene todas las credenciales. Con la clave JWT podría firmar tokens con cualquier rol. \\
+R006 & Los datos de salud no se cifran en reposo. & Baja & Alto & Quien acceda al disco o a los volúmenes de Docker del servidor (una copia del volumen o el acceso al equipo) lee los datos en claro. \\
+R007 & Un token robado no se puede revocar y vive en \texttt{localStorage}. & Baja & Medio & Un XSS en el cliente leería el token y lo usaría hasta que caduque (15 minutos por defecto, 60 como máximo). No se conoce ningún XSS: Blazor escapa por defecto y no se usa \texttt{MarkupString} con datos de usuario (ADR-016). \\
+R008 & Autenticación débil frente a intentos masivos. & Media & Medio & Relleno de credenciales o fuerza bruta repartida entre varias IP: el límite es de 60 intentos por minuto por IP, no hay bloqueo de cuenta ni segundo factor y la única regla de contraseña es tener 8 caracteres. \\
+R009 & Dependencias con vulnerabilidades conocidas. & Media & Medio & Explotar una vulnerabilidad publicada de un paquete transitivo antes de que se actualice; el análisis de dependencias es manual. \\
+R010 & Sin auditoría centralizada de accesos y cambios. & Media & Bajo & Un uso indebido con credenciales legítimas sería difícil de reconstruir: solo las validaciones de menús y los consentimientos guardan quién y cuándo. \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Operación}} \\
+R011 & La IA no responde a tiempo: sin GPU, un modelo local supera los 30 s que la API espera a la IA y la consulta cae a la explicación automática; el cliente espera 45 s y nginx 60 s. & Alta & Bajo & Un nutricionista autenticado podría encadenar consultas de IA lentas: solo el inicio de sesión tiene límite de peticiones. \\
+R012 & El despliegue con HTTPS no se puede mostrar desde internet: solo se verificó por Tailscale y un equipo doméstico tras CGNAT no recibe conexiones entrantes. Además, el certificado es autofirmado. & Media & Medio & Quien acostumbre a aceptar la advertencia del navegador no notaría un certificado falso presentado por un atacante en la red. Se evita importando la CA del servidor y comprobando su huella. \\
+R013 & La respuesta inmediata (RNF-01) solo se ha medido en local y fuera del inicio de sesión no hay límite de peticiones. & Media & Medio & Ráfagas de peticiones a las consultas recurrentes con claves nuevas obligarían a calcular contra PostgreSQL. \\
+R014 & Pérdida de datos: no hay copias de seguridad automáticas. & Baja & Alto & Borrar el volumen de datos, por error o por quien tenga acceso al servidor, no se puede deshacer sin una copia. \\
+\end{longtable}
+}
 
 \subsection{Planes de mitigación}
 
-Para cada riesgo se definen estrategias como evaluar alternativas, implementar read replicas, auditorías automáticas, documentación obligatoria, capa de abstracción, etc.
+La mitigación vigente es lo que el sistema ya hace. La contingencia es el procedimiento si el riesgo se materializa. La última columna dice cómo se tratarían en versiones futuras; \textbf{son propuestas del equipo y hoy ninguna tiene un issue abierto}.
+
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\caption{Mitigación vigente, contingencia y versiones futuras}
+\label{tab:mitigacion}\\
+\toprule
+\textbf{ID} & \textbf{Mitigación vigente} & \textbf{Contingencia} & \textbf{Versiones futuras (propuesta)} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Mitigación vigente} & \textbf{Contingencia} & \textbf{Versiones futuras (propuesta)} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+R001 & Orden de fusión de los PR acordado, trabajo por secciones en ramas separadas y prioridad para lo que exige el enunciado (\#96). & Entregar cada sección con sus limitaciones declaradas en lugar de omitirla. & No aplica: es un riesgo de la entrega. \\
+R002 & Cada issue toca solo sus secciones; el orden de fusión consta en los PR; \texttt{main} exige 1 aprobación. & Resolver el conflicto con \texttt{rebase} sobre \texttt{main}, sección por sección. & No aplica. \\
+R003 & Decisiones en los ADR de \texttt{docs/decisions/}, documentación en \texttt{docs/} y revisión cruzada de cada PR. & Reasignar los issues de quien sale y apoyarse en los ADR y en la matriz de trazabilidad (§4). & No aplica al código; la documentación permite incorporar a nuevos integrantes. \\
+R004 & IA apagada por defecto; anonimización en el servidor, consentimiento para combinaciones poco frecuentes, términos de uso y proveedor local posible (ADR-015). & Desactivar la IA (\texttt{IA\_\_Habilitada=false}) y rotar la clave del proveedor; la explicación determinista cubre el análisis. & Exigir proveedor local para datos de salud o un contrato que garantice la retención. Solo importa si se usa un proveedor externo. \\
+R005 & \texttt{.env} fuera de git, \texttt{Secretos\allowbreak{}Y\allowbreak{}Configuracion\allowbreak{}Tests} y contraseñas generadas por el script de arranque. & Rotar de inmediato todas las credenciales; rotar la clave JWT invalida todos los tokens emitidos. Revisar quién accedió al servidor. & Gestor de secretos y rotación periódica. \\
+R006 & Contraseñas con BCrypt; el servidor y sus volúmenes no se publican hacia fuera. & Dar de baja el volumen expuesto y restaurar desde copia; si los datos eran reales, avisar a los afectados. & Cifrado de disco en el host o de columnas sensibles. Es imprescindible antes de un uso real con datos reales. \\
+R007 & Token de vida corta (15 minutos por defecto), cierre de sesión ante 401, CSP y escape de Blazor. & Rotar la clave JWT para invalidar los tokens; si no, caducan solos (a los 15 minutos por defecto). & Cookie \texttt{HttpOnly} emitida por la API y tokens de refresco con revocación (ya anticipada en el ADR-016). \\
+R008 & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión. & Bloquear la IP en el cortafuegos del servidor y revisar los accesos del usuario afectado. & Bloqueo temporal de cuenta, política de contraseñas más estricta y segundo factor para el personal. \\
+R009 & Dependabot semanal, SonarCloud en los PR y análisis SCA manual (el del 2026-11-25 salió limpio). & Actualizar o sustituir el paquete, como se hizo con los de pruebas en \#338. & Ejecutar el SCA en la integración continua y configurar CodeQL y el escaneo de secretos. \\
+R010 & Validaciones de menús y consentimientos guardan autor y fecha; registro de la aplicación y de nginx. & Reconstruir lo ocurrido con esos registros, con el límite señalado. & Registro de auditoría de accesos y cambios sobre datos de pacientes. \\
+R011 & Explicación determinista como alternativa; proveedor externo configurable; tiempo máximo del cliente configurable (\texttt{Api:\allowbreak TiempoMaximoSegundos}, 45 s por defecto, por encima de los 30 s que la API espera a la IA); aviso de que sin GPU la IA local no es fiable. & Mostrar la explicación automática. Las otras tareas de IA responden 503. & Límite de peticiones también en la IA y un modelo con GPU o un proveedor externo. \\
+R012 & Guía de despliegue y comprobación de la configuración en la integración continua; el arranque local siempre está disponible. & Hacer la demostración con el arranque local (\texttt{http://localhost:5000}) o por la red del equipo. & Dominio propio y certificado público: basta cambiar \texttt{PUBLIC\_HOST} y quitar \texttt{tls internal}. \\
+R013 & Caché Redis con invalidación delante de PostgreSQL; si Redis falla, la consulta se resuelve en PostgreSQL (informe de diseño §2.2). & Declarar los límites de la medición (§4 y §13) y, si hay tiempo, repetirla en un entorno equivalente al de producción. & Repetir la medición con un script versionado y pasando por nginx y TLS, y poner un límite de peticiones global. \\
+R014 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despliegue; la restauración no está probada. & Volver a cargar los datos de ejemplo; con datos reales, restaurar la copia manual más reciente. & Copias automáticas y prueba de restauración. \\
+\end{longtable}
+}
+
+\textbf{Gravedad residual.} Con el alcance actual (proyecto académico, datos de ejemplo y despliegue de prueba), la mayoría de las limitaciones de seguridad son aceptables y se corregirían en versiones futuras sin rediseñar el sistema. No lo son, antes de un uso real con datos de pacientes, el cifrado en reposo (R006), la gestión de secretos con un gestor dedicado y rotación periódica (R005), las copias de seguridad (R014) y el refuerzo de la autenticación y la revocación de tokens (R007 y R008). El plazo de entrega (R001) es el único riesgo con probabilidad alta e impacto alto.
 
 \newpage
 
@@ -1125,16 +2101,80 @@ M006 & Eliminación de comunicados desde la interfaz. & Baja & v1.2 & L006 \\
 
 \section{Manual de Instalación para Evaluadores}
 
-Requisitos previos detallados, comandos paso a paso, verificación, solución de problemas.
+Este manual instala el sistema en un equipo propio, con los datos de ejemplo, para recorrerlo con todos los roles. Sigue los mismos pasos que el \texttt{README.md} del repositorio.
 
-\begin{lstlisting}
-# Verificacion de instalacion
-npm run health-check
-# Esperado: Database connected, Redis connected, API responding
+\subsection*{Requisitos previos}
 
-# Verificacion de endpoints
-curl http://localhost:3000/api/health
-# Esperado: {"status":"ok","version":"1.0.0"}
+\begin{itemize}
+    \item \textbf{Git} y una terminal \textbf{bash}: en Linux y macOS, la del sistema; en Windows, Git Bash (se instala con Git for Windows) o WSL. Los comandos de este manual se escriben en esa terminal.
+    \item \textbf{Docker} con Docker Compose~v2 (Docker Desktop en Windows y macOS), en marcha. No hace falta el SDK de .NET: la API, el \texttt{migrator} y el cliente se compilan dentro de Docker.
+    \item El \textbf{puerto 5000} libre en el equipo: es el único que se publica.
+    \item Los recursos del cuadro~\ref{tab:hardware} y conexión a Internet para la primera construcción.
+\end{itemize}
+
+\subsection*{Instalación paso a paso}
+
+\begin{enumerate}
+    \item \textbf{Clonar el repositorio y levantar el sistema.} \texttt{scripts/\allowbreak iniciar-docker.sh} crea el \texttt{.env} con credenciales aleatorias (no las muestra), construye y levanta los servicios, espera a que el \texttt{migrator} aplique las migraciones y a que el resto esté \emph{healthy}. La primera vez tarda bastante, según la conexión, porque descarga las imágenes de las bases y de .NET (más de 2~GB en disco) y compila la API, el \texttt{migrator} y el cliente. Si algo falla, el script se detiene y muestra los últimos registros del servicio afectado. Cuando el \texttt{.env} ya existe, por ejemplo al repetir este paso tras un fallo, el script no lo toca y solo ejecuta \texttt{docker compose up --build -d}, sin esperar al \texttt{migrator} ni a los servicios: el estado se comprueba entonces con \texttt{docker compose ps -a}, como en la verificación.
+\begin{lstlisting}[numbers=none]
+git clone https://github.com/Team-Bales/Menus-Nutricionales.git
+cd Menus-Nutricionales
+bash scripts/iniciar-docker.sh
+\end{lstlisting}
+
+    \item \textbf{Cargar los datos de ejemplo} en PostgreSQL y MongoDB (unos segundos). Termina con \texttt{Fichas nutricionales escritas: 87} y \texttt{Listo.}
+\begin{lstlisting}[numbers=none]
+bash scripts/datos-ejemplo/cargar.sh
+\end{lstlisting}
+\end{enumerate}
+
+\subsection*{Verificación}
+
+\begin{enumerate}
+    \item Los servicios están en marcha: \texttt{docker compose ps} muestra \texttt{postgres}, \texttt{mongo}, \texttt{redis}, \texttt{api} y \texttt{client} como \texttt{healthy}. El \texttt{migrator} no aparece porque ya terminó; \texttt{docker compose ps -a} lo muestra como \texttt{Exited (0)}.
+    \item La API responde a través de nginx. El estado de salud es \texttt{Healthy}; un usuario de ejemplo recibe su token (código 200), y sin token una ruta protegida responde 401:
+\begin{lstlisting}[numbers=none]
+curl http://localhost:5000/api/health
+# Esperado: Healthy
+curl -i -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@menus.demo","password":"Demo1234!"}'
+# Esperado: HTTP/1.1 200 OK y {"token":"eyJ...",...}
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5000/api/dietas
+# Esperado: 401
+\end{lstlisting}
+    \item En el navegador, \url{http://localhost:5000} muestra el inicio de sesión. Con \texttt{admin@menus.demo} y la contraseña \texttt{Demo1234!} se entra a la portada, que muestra 69 alimentos, 27 platos, 8 dietas, 10 nutricionistas, 6 salas y 48 pacientes. Todos los usuarios de ejemplo usan esa contraseña (nutricionistas, jefes de nutrición y pacientes; la lista está en \texttt{scripts/\allowbreak datos-ejemplo/\allowbreak README.md}). Es solo para demostración.
+\end{enumerate}
+
+\subsection*{Solución de problemas}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.52\textwidth}@{}}
+\caption{Problemas frecuentes de la instalación}\label{tab:problemas}\\
+\toprule
+\textbf{Síntoma} & \textbf{Causa y solución} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Síntoma} & \textbf{Causa y solución} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+«permission denied while trying to connect to the docker API» & El usuario no puede usar Docker. En Linux, añadirlo al grupo \texttt{docker} y volver a iniciar sesión; en Windows y macOS, abrir Docker Desktop. \\
+«port is already allocated» o «address already in use» al levantar los servicios & Otro programa usa el puerto 5000. Detenerlo, o definir otro puerto con \texttt{CLIENT\_PORT} en el \texttt{.env}, y repetir el paso~1. \\
+La descarga de una imagen se corta («connection reset by peer», «TLS handshake timeout») & Fallo de red con el registro de imágenes. Repetir el paso~1: lo ya descargado no se vuelve a bajar. \\
+«El migrator termino con error» & El script muestra los registros del \texttt{migrator}; \texttt{docker compose logs migrator} los repite. Corregida la causa, repetir el paso~1. \\
+«El servicio \ldots{} no llego a healthy» & El script muestra el estado de salud y los registros del servicio. Con \texttt{.env} creado a mano, revisar que no queden marcadores de \texttt{.env.example} (por ejemplo, en \texttt{Jwt\_\_Key}). \\
+El login muestra «No se pudo conectar con el servidor» & La API no está en marcha: \texttt{docker compose ps} y \texttt{docker compose logs api}. \\
+\texttt{cargar.sh}: «La base no tiene las migraciones aplicadas» & El \texttt{migrator} no terminó: \texttt{docker compose up migrator} y repetir el paso~2. \\
+\texttt{cargar.sh} se detiene con «Los datos de ejemplo ya están cargados» (lo lanza \texttt{datos-ejemplo.sql}) & Ya se cargaron; no hace falta repetirlo. Para empezar de cero: \texttt{docker compose down -v} y volver al paso~1. \\
+\end{longtable}
+
+\subsection*{Detener y borrar los datos}
+
+\begin{lstlisting}[numbers=none]
+docker compose down      # detiene los servicios y conserva los datos
+docker compose down -v   # además borra las bases (los datos de ejemplo se pierden)
 \end{lstlisting}
 
 \newpage

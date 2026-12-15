@@ -68,10 +68,13 @@ docker exec -i "$ID_POSTGRES" psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d 
 echo "  Datos cargados."
 
 echo "MongoDB ($ID_MONGO, base $MONGO_DB)"
+# Como archivo y no por la entrada estándar: así mongosh no lo trata como una sesión interactiva.
+# Las rutas del contenedor en `docker exec` van con doble barra: en Windows, Git Bash convierte en ruta de Windows un
+# argumento que empieza por una sola / (y mongosh no encontraría el archivo); en Linux, //tmp es lo mismo que /tmp.
 docker cp -q "$CARPETA/fichas-nutricionales.js" "$ID_MONGO:/tmp/fichas-nutricionales.js"
 docker exec "$ID_MONGO" mongosh --quiet \
     "mongodb://$MONGO_USER:$MONGO_PASSWORD@localhost:27017/$MONGO_DB?authSource=admin" \
-    --file /tmp/fichas-nutricionales.js
-docker exec "$ID_MONGO" rm -f /tmp/fichas-nutricionales.js
+    --file //tmp/fichas-nutricionales.js
+docker exec "$ID_MONGO" rm -f //tmp/fichas-nutricionales.js
 
 echo "Listo. Usuarios de ejemplo: contraseña Demo1234! (ver README)."

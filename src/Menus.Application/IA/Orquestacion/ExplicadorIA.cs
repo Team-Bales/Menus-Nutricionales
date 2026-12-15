@@ -2,6 +2,7 @@ using Menus.Application.Comun;
 using Menus.Domain.Abstractions.Repositories;
 using Menus.Domain.Entidades;
 using Menus.Domain.Excepciones;
+using Microsoft.Extensions.Logging;
 
 namespace Menus.Application.IA.Orquestacion;
 
@@ -33,7 +34,9 @@ namespace Menus.Application.IA.Orquestacion;
 /// fechas relativas es la de la valoración, así que el mismo caso da siempre el mismo texto, y la caché lo encuentra.
 /// </para>
 /// <para>
-/// No se registra ni el prompt ni la respuesta (§3).
+/// No se registra ni el prompt ni la respuesta (§3). Sí se registra, como aviso, que se cayó al respaldo, con la
+/// tarea y la causa (los mensajes de esas excepciones son fijos y no llevan ni el cuerpo del proveedor ni datos del
+/// paciente): sin ese rastro, un modelo caído o mal configurado solo se nota porque el texto cambia.
 /// </para>
 /// </remarks>
 internal sealed class ExplicadorIA(
@@ -45,7 +48,8 @@ internal sealed class ExplicadorIA(
     IAuditorDePrompt auditor,
     IGeneradorDeterminista determinista,
     ICacheDeRespuestasIA cache,
-    IAsistenteIA asistente)
+    IAsistenteIA asistente,
+    ILogger<ExplicadorIA> logger)
 {
     /// <summary>Advertencia cuando la respuesta del modelo no vino en el formato pedido.</summary>
     internal const string AvisoFormato = "La respuesta de la IA no vino con el formato esperado: se muestra como texto.";
@@ -103,9 +107,11 @@ internal sealed class ExplicadorIA(
         {
             if (tarea != TareaIA.ExplicarAnalisis)
             {
+                logger.LogWarning(ex, "La IA falló en la tarea {Tarea} y no tiene camino determinista: se responde 503.", tarea);
                 throw new ServicioNoDisponibleException(MensajeNoDisponible, ex);
             }
 
+            logger.LogWarning(ex, "La IA falló en la tarea {Tarea}: se responde con la explicación determinista.", tarea);
             return await DeterministaAsync(caso, advertencias.Append(AvisoRespaldo).ToList(), ct);
         }
     }

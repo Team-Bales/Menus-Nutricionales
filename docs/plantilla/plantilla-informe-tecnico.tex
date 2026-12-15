@@ -1121,7 +1121,7 @@ La integración continua ejecuta todo lo anterior en cada \emph{push} a \texttt{
 \subsection{Cobertura de código}
 
 \begin{sloppypar}
-La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pruebas unitarias y las de integración. No se cuentan las migraciones de EF Core, el código generado por el compilador ni los puntos de entrada de la API y del cliente, porque no aportan información sobre la lógica del sistema. La tabla~\ref{tab:cobertura} resume el resultado de la ejecución del 13 de diciembre de 2026 sobre \texttt{main} (\texttt{84870f3}).
+La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pruebas unitarias y las de integración. No se cuentan las migraciones de EF Core, el código generado por el compilador ni los puntos de entrada de la API y del cliente, porque no aportan información sobre la lógica del sistema. Esas exclusiones se aplicaron al agregar los informes para esta tabla; el resumen que publica la integración continua no las aplica todas y por eso muestra porcentajes menores. La tabla~\ref{tab:cobertura} resume el resultado de la ejecución del 13 de diciembre de 2026 sobre \texttt{main} (\texttt{84870f3}).
 \end{sloppypar}
 
 \begin{table}[H]
@@ -1187,7 +1187,7 @@ El coste de la suite es contenido: el job \texttt{Build · Tests · Análisis} t
 \end{sloppypar}
 
 \begin{sloppypar}
-El análisis estático se apoya en SonarCloud, que analiza también el código C\#, y en Codecov para la evolución de la cobertura. Los resultados de la última revisión sobre código nuevo son: 2,1\,\% de líneas duplicadas, calificación A de mantenibilidad, 100\,\% de \emph{security hotspots} revisados y 95,1\,\% de cobertura. El \emph{quality gate} no pasa por dos condiciones: la calificación de fiabilidad del código nuevo es 3 y la de seguridad es 5. Los hallazgos que las provocan son cuatro \emph{bugs} (dos consultas de EF Core que conviene partir con \texttt{AsSplitQuery}, un bucle que solo itera una vez y una expresión regular del script de PDF) y avisos de seguridad concentrados en los hashes bcrypt de los datos de ejemplo y en expresiones regulares sin tiempo máximo. Ninguno afecta a la corrección funcional, pero quedan registrados como trabajo de saneamiento: excluir los datos de ejemplo del análisis, corregir las consultas y añadir el tiempo máximo a las expresiones regulares.
+El análisis estático se apoya en SonarCloud, que analiza también el código C\#, y en Codecov para la evolución de la cobertura. Los resultados de la última revisión de la rama \texttt{main} sobre código nuevo son: 2,1\,\% de líneas duplicadas, calificación A de mantenibilidad, 100\,\% de \emph{security hotspots} revisados y 95,1\,\% de cobertura. El \emph{quality gate} de \texttt{main} no pasa por dos condiciones: la calificación de fiabilidad del código nuevo es 3 y la de seguridad es 5. Los hallazgos que las provocan son cuatro \emph{bugs} (dos consultas de EF Core que conviene partir con \texttt{AsSplitQuery}, un bucle que solo itera una vez y una expresión regular del script de PDF) y avisos de seguridad concentrados en los hashes bcrypt de los datos de ejemplo y en expresiones regulares sin tiempo máximo. Ninguno afecta a la corrección funcional, pero quedan registrados como trabajo de saneamiento: excluir los datos de ejemplo del análisis, corregir las consultas y añadir el tiempo máximo a las expresiones regulares.
 \end{sloppypar}
 
 \begin{sloppypar}
@@ -1201,7 +1201,7 @@ Como control adicional, 15 pruebas de arquitectura comprueban en cada ejecución
 \subsection{Métricas de rendimiento}
 
 \begin{sloppypar}
-El requisito no funcional de rendimiento (RNF-01) se verificó con la campaña de carga descrita en la sección~\ref{sec:carga}. La tabla~\ref{tab:slo} combina los objetivos con lo medido el 13 de diciembre de 2026 sobre \texttt{84870f3}; las cifras corresponden a la API en Release, con PostgreSQL~16, MongoDB~7 y Redis~7, los datos de ejemplo y la integración con IA deshabilitada.
+El requisito no funcional de rendimiento (RNF-01) se midió en la campaña de carga descrita en la sección~\ref{sec:carga}. La tabla~\ref{tab:slo} combina los objetivos con lo medido el 13 de diciembre de 2026 sobre \texttt{84870f3}; las cifras corresponden a la API en Release, con PostgreSQL~16, MongoDB~7 y Redis~7, los datos de ejemplo y la integración con IA deshabilitada.
 \end{sloppypar}
 
 \begin{table}[H]
@@ -1263,11 +1263,11 @@ Los límites actuales son claros. El despliegue de referencia es un solo nodo, s
 \label{sec:carga}
 
 \begin{sloppypar}
-Sí se ejecutó una primera campaña de carga. Se hizo el 13 de diciembre de 2026 sobre \texttt{84870f3}, con la API en Release y entorno Production, PostgreSQL~16, MongoDB~7 y Redis~7 con los datos de ejemplo, y la IA deshabilitada. La API se ejecutó como proceso .NET en el host, con el binario Release compilado desde ese mismo commit, no dentro de la imagen de Docker Compose; los tres almacenes sí eran los contenedores. La base de prueba se creó desde cero y se migró con ese código. El equipo fue un AMD Ryzen~5 PRO 3500U de 8 núcleos virtuales y 13~GiB de RAM; la API y el generador compartieron el mismo equipo de desarrollo, así que los resultados son una cota inferior de la capacidad en una red real. No se usó k6 porque no estaba disponible: el generador fue un script concurrente en Node.js~20 con conexiones HTTP persistentes y un JWT reutilizado. El inicio de sesión quedó fuera de la mezcla por el límite de 60 peticiones por minuto; en una prueba aislada de 20 intentos tardó 283~ms de mediana y 318~ms de p95, y se usó un token válido durante toda la campaña.
+Sí se ejecutó una primera campaña de carga. Se hizo el 13 de diciembre de 2026 sobre \texttt{84870f3}, con la API en Release y entorno Production, PostgreSQL~16, MongoDB~7 y Redis~7 con los datos de ejemplo, y la IA deshabilitada. La API se ejecutó como proceso .NET en el host, con el binario Release compilado desde ese mismo commit, no dentro de la imagen de Docker Compose; los tres almacenes sí eran los contenedores. La base de prueba se creó desde cero y se migró con ese código. El equipo fue un AMD Ryzen~5 PRO 3500U de 8 núcleos virtuales y 13~GiB de RAM; la API y el generador compartieron el mismo equipo de desarrollo, así que los resultados son una cota inferior de la capacidad en una red real. No se usó k6 porque no estaba disponible: el generador fue un script concurrente en Node.js~20 con conexiones HTTP persistentes y un JWT reutilizado. Ese script no está versionado en el repositorio, así que las cifras de esta sección no se pueden reproducir con lo publicado ni se han vuelto a medir. El inicio de sesión quedó fuera de la mezcla por el límite de 60 peticiones por minuto; en una prueba aislada de 20 intentos tardó 283~ms de mediana y 318~ms de p95, y se usó un token válido durante toda la campaña.
 \end{sloppypar}
 
 \begin{sloppypar}
-La tabla~\ref{tab:resultados-carga} resume los escenarios. La pasada principal envió 147.677 peticiones y la mixta 80/20, 14.363: 162.040 en 13 minutos. La resistencia de una hora añadió 352.893. En total, 514.933 peticiones y cero errores HTTP. La base de prueba de los escenarios de escritura pasó de 64 a 7.388 menús y terminó con 38.738 ítems y 21~MB; para la resistencia se recreó desde los datos de ejemplo y se mantuvo en solo lectura.
+La tabla~\ref{tab:resultados-carga} resume los escenarios. La pasada principal envió 130.220 peticiones y la mixta 80/20, 14.363; la resistencia de una hora añadió 352.893. En total, 497.476 peticiones y cero errores HTTP. El reporte original de la campaña atribuía además otras 17.457 peticiones a la pasada principal sin indicar a qué escenario corresponden; como no se pueden comprobar, no se incluyen. La base de prueba de los escenarios de escritura pasó de 64 a 7.388 menús y terminó con 38.738 ítems y 21~MB; para la resistencia se recreó desde los datos de ejemplo y se mantuvo en solo lectura.
 \end{sloppypar}
 
 \begin{table}[H]
@@ -1288,7 +1288,7 @@ Estrés & 10 a 200 VUs & 6 $\times$ 30 s & 76.987 & 30,4 ms & 0 \\
 Mixta 80/20 & 50 VUs & 60 s & 14.363 & 24,3 ms & 0 \\
 Resistencia & 30 VUs & 60 min & 352.893 & 12,3 ms & 0 \\
 \midrule
-\textbf{Total} & & 73 min & \textbf{514.933} & & \textbf{0} \\
+\textbf{Total} & & 70 min & \textbf{497.476} & & \textbf{0} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1302,7 +1302,7 @@ La resistencia de una hora mantuvo 30 usuarios virtuales sobre una mezcla de sol
 \end{sloppypar}
 
 \begin{sloppypar}
-Los límites de la campaña son importantes. Se ejecutó en un solo equipo, con el generador compitiendo por CPU con la API y los contenedores; no incluyó la latencia de nginx ni de TLS, ni el cliente Blazor, ni el proveedor de IA, ni la caída de Redis. La base de prueba partió de los datos de ejemplo (8 dietas, 48 pacientes, 69 alimentos, 27 platos y 64 menús) y creció hasta 7.388 menús, pero no representa el volumen de producción. La resistencia cubrió una hora, no las dos del plan, y en ella la memoria del proceso que atendió las peticiones solo se midió al final (276~MB): el muestreo periódico no capturó ese proceso sino el de la API del contenedor, que estaba inactivo, así que no hay curva de memoria por minuto y no se puede afirmar la ausencia de fugas lentas; la latencia, en cambio, sí se midió en cada ventana de cinco minutos. Por todo ello, las cifras se publican como una primera medición reproducible y no como un certificado de capacidad.
+Los límites de la campaña son importantes. Se ejecutó en un solo equipo, con el generador compitiendo por CPU con la API y los contenedores; no incluyó la latencia de nginx ni de TLS, ni el cliente Blazor, ni el proveedor de IA, ni la caída de Redis. La base de prueba partió de los datos de ejemplo (8 dietas, 48 pacientes, 69 alimentos, 27 platos y 64 menús) y creció hasta 7.388 menús, pero no representa el volumen de producción. La resistencia cubrió una hora, no las dos del plan, y en ella la memoria del proceso que atendió las peticiones solo se midió al final (276~MB): el muestreo periódico no capturó ese proceso sino el de la API del contenedor, que estaba inactivo, así que no hay curva de memoria por minuto y no se puede afirmar la ausencia de fugas lentas; la latencia, en cambio, sí se midió en cada ventana de cinco minutos. Por todo ello, las cifras se publican como una primera medición orientativa y no como un certificado de capacidad.
 \end{sloppypar}
 
 \begin{sloppypar}

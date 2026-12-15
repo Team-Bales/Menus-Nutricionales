@@ -165,7 +165,7 @@ La solución propuesta es una aplicación web que acompaña a cada menú a lo la
 
 El alcance incluido abarca los dieciséis requisitos funcionales (RF-01 a RF-16) especificados en el informe de la base de datos: el banco de alimentos y platos, con su clasificación por grupo nutricional, tipo de preparación y nivel calórico y con su ficha nutricional; las dietas y los nomencladores; los nutricionistas y los pacientes con sus salas y autorizaciones; la generación automática y la confección manual de menús; el dictamen del jefe de nutrición; la asignación de menús a los pacientes; el registro de servicios y consumos; y las valoraciones con sus revalorizaciones. Forman parte también las seis consultas informacionales del enunciado, con ordenamiento por columna y exportación a PDF mediante la impresión del navegador, y las dos consultas recurrentes, la disponibilidad calórica de una dieta y las valoraciones recientes de un paciente, atendidas con una caché en Redis. El sistema incorpora además la autenticación con tokens JWT y tres roles, una pantalla de inicio por rol con métricas, pendientes y los comunicados que publica el administrador, un panel del paciente con exportación a PDF, el asistente de inteligencia artificial opcional, el despliegue con Docker Compose y un conjunto de pruebas automatizadas del servidor, del cliente, de integración contra bases de datos reales y de extremo a extremo.
 
-Quedan deliberadamente fuera del alcance la aplicación móvil nativa, pues el sistema se ofrece como aplicación web; la atención a varias instituciones, ya que el modelo contempla una sola; el despliegue en la nube con alta disponibilidad y el respaldo automatizado de los datos; las notificaciones personales o por correo electrónico, puesto que los pendientes se calculan cada vez que el usuario entra; el autorregistro de usuarios, dado que las cuentas las crea el administrador; y el historial de designaciones del jefe de nutrición, pues solo se conserva quién ocupa el cargo en cada momento. Tampoco se incluyen pruebas de carga: el requisito de respuesta prácticamente inmediata de las consultas recurrentes se atiende con el diseño de la caché, pero el rendimiento bajo concurrencia no se ha medido formalmente.
+Quedan deliberadamente fuera del alcance la aplicación móvil nativa, pues el sistema se ofrece como aplicación web; la atención a varias instituciones, ya que el modelo contempla una sola; el despliegue en la nube con alta disponibilidad y el respaldo automatizado de los datos; las notificaciones personales o por correo electrónico, puesto que los pendientes se calculan cada vez que el usuario entra; el autorregistro de usuarios, dado que las cuentas las crea el administrador; y el historial de designaciones del jefe de nutrición, pues solo se conserva quién ocupa el cargo en cada momento. Tampoco se incluyen pruebas de carga en un entorno equivalente al de producción: el requisito de respuesta prácticamente inmediata de las consultas recurrentes se atiende con el diseño de la caché, y el rendimiento bajo concurrencia solo se midió en una campaña local.
 
 Para la planificación se consideraron verdaderas las siguientes condiciones. El sistema atiende a una única institución desde un solo servidor. Los catálogos y las cuentas de usuario los mantiene el administrador. Estar autorizado para una dieta habilita tanto a generar como a validar menús de ella, y validar exige además ser jefe de nutrición. Como el enunciado no fija cuántos jefes de nutrición pueden coexistir, no se impone un número máximo y la designación depende de la administración. Por último, el asistente de inteligencia artificial permanece desactivado mientras no se configure y solo recibe datos de pacientes que hayan dado su consentimiento, sin su nombre ni su identificador.
 
@@ -1316,30 +1316,112 @@ Stripe & Pagos & REST API & Transacciones, webhooks & 99.99\% \\
 
 \subsection{Estrategia de pruebas}
 
+\begin{sloppypar}
+El proyecto aplica una estrategia por niveles. Las pruebas unitarias verifican las reglas del dominio y los casos de uso con dobles de las dependencias; las de componente montan páginas y componentes Blazor con bUnit; las de integración levantan la API y los tres motores reales con Testcontainers; las E2E recorren la aplicación desplegada con un navegador; y las de arquitectura comprueban que las dependencias entre capas no se rompan. La intención es que cada nivel responda a una pregunta distinta y que los fallos se detecten lo antes posible, sin repetir en un nivel lo que ya cubre el anterior.
+\end{sloppypar}
+
 \begin{table}[H]
 \centering
+\small
 \caption{Estrategia de pruebas}
 \label{tab:pruebas}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}p{2.7cm}p{3.7cm}p{5.0cm}p{2.6cm}@{}}
 \toprule
-\textbf{Tipo} & \textbf{Herramienta} & \textbf{Cobertura objetivo} & \textbf{Automatizado} \\
+\textbf{Tipo} & \textbf{Herramienta} & \textbf{Qué cubre} & \textbf{Automatizado} \\
 \midrule
-Unitarias & Jest & 80\%+ & Sí (CI) \\
-Integración API & Supertest & Todos los endpoints & Sí (CI) \\
-E2E críticos & Cypress & Flujos principales & Sí (nightly) \\
-Accesibilidad & axe-core & WCAG 2.1 AA & Sí (CI) \\
-Rendimiento & k6 & Latencia p95 $\le$200 ms & Sí (staging) \\
+Unitarias y de dominio & xUnit, Moq & Entidades, objetos de valor, validadores y manejadores con dobles de repositorios y servicios. & Sí (CI) \\
+Componente Blazor & bUnit & Renderizado, eventos y estados de páginas y componentes del cliente. & Sí (CI) \\
+Integración & xUnit, WebApplicationFactory, Testcontainers, Respawn & API completa contra PostgreSQL~16, MongoDB~7 y Redis~7 reales; autenticación, autorización y persistencia. & Sí (CI) \\
+Arquitectura & xUnit y reflexión sobre ensamblados & Regla de dependencia de Clean Architecture: qué proyectos y paquetes puede referenciar cada capa. & Sí (CI) \\
+E2E & Playwright y Chromium & Seis flujos críticos sobre el stack levantado con Docker. & Sí (CI) \\
+Humo de despliegue & Docker Compose y script & Arranque, \emph{healthchecks} y \texttt{/api/health}. & Sí (CI) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{sloppypar}
+Las pruebas de integración no simulan la base de datos: Testcontainers levanta instancias reales de PostgreSQL, MongoDB y Redis, compartidas por colección, y antes de cada clase se vacían las tablas de datos con Respawn (los catálogos sembrados por las migraciones se conservan). Esa decisión hace las pruebas más lentas que unas unitarias, pero permite comprobar de verdad las restricciones, los índices, las transacciones y la coherencia entre PostgreSQL y MongoDB, que es donde han aparecido la mayor parte de los defectos del proyecto. Las E2E se ejecutan en un flujo separado (\texttt{e2e.yml}) con Chromium y el stack completo; si fallan, el workflow adjunta trazas y capturas como evidencia.
+\end{sloppypar}
+
+\begin{sloppypar}
+La integración continua ejecuta todo lo anterior en cada \emph{push} a \texttt{main} y en cada cambio propuesto. \texttt{build.yml} comprueba el formato con \texttt{dotnet format --verify-no-changes}, compila en Release con los avisos tratados como errores, verifica que la migración de EF Core refleja el modelo, ejecuta las pruebas con cobertura y publica los resultados en Codecov y SonarCloud. Un segundo job construye la imagen de la API y levanta el stack con Docker para comprobar los \emph{healthchecks}. Nada de eso se deja a la ejecución manual: si una comprobación falla, el cambio no se puede integrar.
+\end{sloppypar}
+
 \subsection{Cobertura de código}
 
-Reporte actual de cobertura por módulo...
+\begin{sloppypar}
+La cobertura se mide con coverlet, en formato abierto, y se agrega la de las pruebas unitarias y las de integración. No se cuentan las migraciones de EF Core, el código generado por el compilador ni los puntos de entrada de la API y del cliente, porque no aportan información sobre la lógica del sistema. Esas exclusiones se aplicaron al agregar los informes para esta tabla; el resumen que publica la integración continua no las aplica todas y por eso muestra porcentajes menores. La tabla~\ref{tab:cobertura} resume el resultado de la ejecución del 13 de diciembre de 2026 sobre \texttt{main} (\texttt{84870f3}).
+\end{sloppypar}
+
+\begin{table}[H]
+\centering
+\caption{Cobertura por módulo}
+\label{tab:cobertura}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Módulo} & \textbf{Líneas} & \textbf{Cubiertas} & \textbf{Cobertura de línea} & \textbf{Cobertura de rama} \\
+\midrule
+Menus.Domain & 677 & 676 & 99,9\,\% & 98,7\,\% \\
+Menus.Application & 4.392 & 4.392 & 100,0\,\% & 99,5\,\% \\
+Menus.Infrastructure & 1.972 & 1.955 & 99,1\,\% & 95,8\,\% \\
+Menus.Api & 651 & 651 & 100,0\,\% & 99,5\,\% \\
+Menus.Client & 4.228 & 4.202 & 99,4\,\% & 99,1\,\% \\
+\midrule
+\textbf{Total} & \textbf{11.920} & \textbf{11.876} & \textbf{99,6\,\%} & \textbf{99,0\,\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+Las capas de aplicación y API quedan al 100\,\% de líneas, y el dominio al 99,9\,\%. El 0,9\,\% que falta en infraestructura corresponde a código de arranque y composición (configuración del contexto de EF Core, inicialización de Mongo y declaración de restricciones no declarativas) y a ramas defensivas que no se pueden provocar de forma determinista en las pruebas. El cliente queda en 99,4\,\%: las 26 líneas sin cubrir se reparten entre ramas condicionales de seis páginas y componentes de la interfaz.
+\end{sloppypar}
+
+\begin{sloppypar}
+La cobertura global es alta porque las pruebas de integración cubren también los repositorios y las consultas, no solo los manejadores. Aun así, la métrica no se usa como objetivo aislado: una línea ejecutada no demuestra que el comportamiento sea correcto, y por eso el proyecto combina la cobertura con pruebas de contrato, pruebas de arquitectura y los flujos E2E. SonarCloud mide además la cobertura del código nuevo; en el último análisis es del 95,1\,\%, por encima del umbral del 80\,\% configurado en el \emph{quality gate}.
+\end{sloppypar}
 
 \subsection{Resultados y métricas}
 
-Herramientas de análisis: SonarQube, CodeClimate, ESLint, Snyk, Codacy.
+\begin{sloppypar}
+La suite reúne 4.175 casos: 3.780 unitarios y de componente, 389 de integración y 6 E2E. La tabla~\ref{tab:suites} los desglosa por proyecto. En la ejecución de referencia, el 13 de diciembre de 2026 sobre \texttt{84870f3}, los workflows de CI y E2E de ese commit concluyeron correctamente.
+\end{sloppypar}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Pruebas por proyecto}
+\label{tab:suites}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Proyecto} & \textbf{Pruebas} \\
+\midrule
+Menus.Domain.Tests & 396 \\
+Menus.Application.Tests & 1.404 \\
+Menus.Application.Tests.Auth & 12 \\
+Menus.Architecture.Tests & 15 \\
+Menus.Client.Tests & 1.334 \\
+Menus.Infrastructure.Tests & 139 \\
+Menus.Api.Tests & 480 \\
+Menus.Infrastructure.IntegrationTests & 364 \\
+Menus.Infrastructure.IntegrationTests.Auth & 25 \\
+Menus.E2E.Tests & 6 \\
+\midrule
+\textbf{Total} & \textbf{4.175} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+El coste de la suite es contenido: el job \texttt{Build · Tests · Análisis} tarda unos 7 minutos, el de E2E unos 4 minutos y el de Docker unos 3 minutos y medio, en \emph{runners} estándar de GitHub Actions. La compilación en Release termina sin avisos, y los proyectos de \texttt{src/} tienen activados los tipos de referencia anulables, los analizadores de .NET y la generación de documentación XML.
+\end{sloppypar}
+
+\begin{sloppypar}
+El análisis estático se apoya en SonarCloud, que analiza también el código C\#, y en Codecov para la evolución de la cobertura. Los resultados de la última revisión de la rama \texttt{main} sobre código nuevo son: 2,1\,\% de líneas duplicadas, calificación A de mantenibilidad, 100\,\% de \emph{security hotspots} revisados y 95,1\,\% de cobertura. El \emph{quality gate} de \texttt{main} no pasa por dos condiciones: la calificación de fiabilidad del código nuevo es 3 y la de seguridad es 5. Los hallazgos que las provocan son cuatro \emph{bugs} (dos consultas de EF Core que conviene partir con \texttt{AsSplitQuery}, un bucle que solo itera una vez y una expresión regular del script de PDF) y avisos de seguridad concentrados en los hashes bcrypt de los datos de ejemplo y en expresiones regulares sin tiempo máximo. Ninguno afecta a la corrección funcional, pero quedan registrados como trabajo de saneamiento: excluir los datos de ejemplo del análisis, corregir las consultas y añadir el tiempo máximo a las expresiones regulares.
+\end{sloppypar}
+
+\begin{sloppypar}
+Como control adicional, 15 pruebas de arquitectura comprueban en cada ejecución que el dominio no depende de otras capas, que la aplicación solo depende del dominio y que el cliente no referencia proyectos del servidor. Es una red de seguridad barata que impide que una dependencia cómoda rompa la estructura a medio plazo.
+\end{sloppypar}
 
 \newpage
 
@@ -1347,32 +1429,114 @@ Herramientas de análisis: SonarQube, CodeClimate, ESLint, Snyk, Codacy.
 
 \subsection{Métricas de rendimiento}
 
+\begin{sloppypar}
+El requisito no funcional de rendimiento (RNF-01) se midió en la campaña de carga descrita en la sección~\ref{sec:carga}. La tabla~\ref{tab:slo} combina los objetivos con lo medido el 13 de diciembre de 2026 sobre \texttt{84870f3}; las cifras corresponden a la API en Release, con PostgreSQL~16, MongoDB~7 y Redis~7, los datos de ejemplo y la integración con IA deshabilitada.
+\end{sloppypar}
+
 \begin{table}[H]
 \centering
-\caption{Objetivos de rendimiento (SLOs)}
+\small
+\caption{Objetivos y resultados de rendimiento (SLOs)}
 \label{tab:slo}
-\begin{tabular}{@{}lllll@{}}
+\begin{tabular}{@{}p{4.2cm}p{2.0cm}p{3.8cm}p{1.9cm}p{1.9cm}@{}}
 \toprule
-\textbf{Métrica} & \textbf{Objetivo} & \textbf{Alerta} & \textbf{Crítico} \\
+\textbf{Métrica} & \textbf{Objetivo} & \textbf{Medido} & \textbf{Alerta} & \textbf{Crítico} \\
 \midrule
-Latencia p95 & $\le$200 ms & 300 ms & 500 ms \\
-RPS & 1000/s & 800/s & 500/s \\
-Disponibilidad & 99.9\% & 99.5\% & 99\% \\
-Tasa de error & $\le$0.1\% & 0.5\% & 1\% \\
+Lectura p95 (50 a 200 VUs) & $\le$200 ms & 14,6 a 30,4 ms & 300 ms & 500 ms \\
+Escritura p95 (menú manual) & $\le$500 ms & 33,1 ms & 750 ms & 1 s \\
+Generación automática p95 & $\le$2 s & 30,9 ms & 3 s & 5 s \\
+Tasa de error & $\le$0,1\,\% & 0,00\,\% & 0,5\,\% & 1\,\% \\
+Aciertos de caché & 80\,\% & No medido & 70\,\% & 50\,\% \\
+Disponibilidad mensual & 99,5\,\% & No medida & 99,0\,\% & 98,0\,\% \\
+Asistencia con IA & 30 s & No medida & 30 s & 30 s \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{sloppypar}
+Los tres objetivos de latencia y el de tasa de error se cumplen con holgura: la lectura queda entre 14,6 y 30,4~ms de p95, la escritura manual en 33,1~ms y la generación automática en 30,9~ms. La disponibilidad mensual y la asistencia con IA no se pudieron medir: no hay monitorización continua y la IA estaba deshabilitada. En la caché, con Redis vacío la primera consulta de disponibilidad tardó 18,8~ms y la de valoraciones 8,6~ms; con la clave presente, el p95 bajó a 2,9~ms y 3,1~ms respectivamente. La tasa de aciertos no se instrumentó, por eso figura como no medida.
+\end{sloppypar}
+
+\begin{sloppypar}
+El consumo se midió con \texttt{docker stats} durante la campaña y con \texttt{ps} y \texttt{/proc} sobre el proceso de la API. PostgreSQL promedió 45\,\% de CPU (máximo 197\,\%, unos dos núcleos) y 211~MB de memoria (máximo 401~MB); MongoDB, 2,3\,\% (máximo 11,2\,\%) y 87~MB; Redis, 1,4\,\% (máximo 3,2\,\%) y 5~MB. En una verificación de 60~s a 50 usuarios virtuales, la API consumió 80\,\% de un núcleo y 261~MB. En el estrés, el equipo promedió 22,8\,\% de CPU de usuario, con un máximo de 77\,\% y una inactividad mínima del 18\,\%. En la resistencia de una hora, con 98 peticiones por segundo, PostgreSQL promedió 19,9\,\% de CPU (máximo 33,6\,\%) y 152~MB; MongoDB, 0,7\,\% (máximo 2,4\,\%) y 171~MB; y Redis, 1,2\,\% (máximo 1,5\,\%) y 15~MB. El equipo promedió 13,4\,\% de CPU de usuario y 5,7\,\% de sistema, con un \emph{iowait} de 0,29\,\%; la memoria libre se mantuvo entre 4,43 y 4,92~GiB y no se usó swap. El proceso de la API terminó la hora con 276~MB. En disco, las imágenes de las bases suman 1,9~GB y los datos 0,37~GB; la base de prueba de escritura terminó con 7.388 menús, 38.738 ítems y 21~MB. Son cifras de un equipo de desarrollo, no de un servidor de producción, y en Windows y macOS hay que sumar la máquina virtual de Docker Desktop.
+\end{sloppypar}
+
+\begin{sloppypar}
+El límite de peticiones del login (60 peticiones por minuto y por dirección de origen, con ventana fija y sin cola) es una defensa contra la fuerza bruta, no un límite de capacidad del resto de la API. Cuando se supera, la API responde 429 con \texttt{ProblemDetails} y \texttt{Retry-After}; hay pruebas automatizadas que lo comprueban.
+\end{sloppypar}
+
 \subsection{Estrategia de escalabilidad}
 
-Patrones: horizontal (agregar instancias), vertical (aumentar recursos), auto-scaling, sharding, read replicas, caché.
+\begin{sloppypar}
+La arquitectura está pensada para escalar en horizontal sin cambios de código. La API es sin estado: la identidad viaja en un JWT firmado y no hay sesión de servidor, así que se pueden levantar varias instancias detrás de un balanceador sin sesiones pegajosas. El cliente es una aplicación Blazor WebAssembly estática servida por nginx, de modo que también se puede replicar o publicar en una CDN. Los tres almacenes son independientes y escalan por separado: PostgreSQL para los datos transaccionales, MongoDB para las fichas nutricionales y Redis para la caché.
+\end{sloppypar}
+
+\begin{sloppypar}
+Las decisiones que más influyen en el rendimiento son:
+\end{sloppypar}
+
+\begin{itemize}
+  \item \textbf{Paginación en la base.} Los listados aceptan \texttt{page} y \texttt{size}, con un máximo de 100 elementos por página, y el recuento y la página se calculan en SQL; no se traen colecciones completas al servidor.
+  \item \textbf{Lecturas sin seguimiento.} Las consultas de solo lectura usan \texttt{AsNoTracking} (48 usos en el código), lo que evita el coste de materializar el contexto de EF Core para entidades que no se van a modificar.
+  \item \textbf{Índices.} Las configuraciones de EF Core declaran 14 índices, varios únicos (nombres de nomencladores, correo de usuario, revalorización pendiente por valoración), además de los que EF crea para las claves foráneas. En MongoDB, la ficha nutricional tiene un índice único por origen.
+  \item \textbf{Caché \emph{cache-aside}.} Redis guarda la disponibilidad calórica de cada dieta y las valoraciones recientes de cada paciente, con un tiempo de vida de una hora como respaldo. La invalidación es por evento: los casos de uso que cambian la dieta, el banco de alimentos o las valoraciones borran la clave. Si Redis no responde, la consulta se resuelve contra PostgreSQL y solo se pierde latencia, no corrección.
+  \item \textbf{Integración con IA opcional y acotada.} El proveedor está deshabilitado por defecto, tiene un tiempo de espera de 30 segundos y limita el contexto a 4 bloques y 6.000 caracteres. Si falla o no está configurado, el flujo manual sigue disponible; la IA no está en el camino crítico.
+  \item \textbf{Despliegue reproducible.} Docker Compose levanta los cinco servicios con \emph{healthchecks} y un contenedor de migraciones que se ejecuta antes de la API. Para crecer, el mismo conjunto se puede llevar a un orquestador, sustituir las bases por servicios gestionados y añadir réplicas de lectura.
+\end{itemize}
+
+\begin{sloppypar}
+Los límites actuales son claros. El despliegue de referencia es un solo nodo, sin balanceador ni réplicas; Redis es una caché, no un almacén duradero, y su caída degrada la latencia; las fichas de MongoDB ocupan la mayor parte del disco; y la generación de menús se ejecuta en memoria del proceso, de modo que su coste crece con el número de combinaciones y con el tamaño del banco de alimentos. En la campaña, el primer recurso que creció fue PostgreSQL, que llegó a unos dos núcleos, seguido de la CPU del equipo; MongoDB y Redis se mantuvieron por debajo del 12\,\% y del 4\,\% respectivamente. No se alcanzó saturación con 200 usuarios virtuales, pero el generador compartía el equipo, así que ese número es una cota inferior y no un techo de producción. La integración con IA añade una dependencia externa cuyo coste y latencia no controla el proyecto (ADR-015); por eso es opcional y se mide aparte del resto de la API.
+\end{sloppypar}
 
 \subsection{Pruebas de carga}
+\label{sec:carga}
 
-Herramientas: k6, Artillery, Locust, JMeter. Escenarios: carga normal, spike, stress, soak.
+\begin{sloppypar}
+Sí se ejecutó una primera campaña de carga. Se hizo el 13 de diciembre de 2026 sobre \texttt{84870f3}, con la API en Release y entorno Production, PostgreSQL~16, MongoDB~7 y Redis~7 con los datos de ejemplo, y la IA deshabilitada. La API se ejecutó como proceso .NET en el host, con el binario Release compilado desde ese mismo commit, no dentro de la imagen de Docker Compose; los tres almacenes sí eran los contenedores. La base de prueba se creó desde cero y se migró con ese código. El equipo fue un AMD Ryzen~5 PRO 3500U de 8 núcleos virtuales y 13~GiB de RAM; la API y el generador compartieron el mismo equipo de desarrollo, así que los resultados son una cota inferior de la capacidad en una red real. No se usó k6 porque no estaba disponible: el generador fue un script concurrente en Node.js~20 con conexiones HTTP persistentes y un JWT reutilizado. Ese script no está versionado en el repositorio, así que las cifras de esta sección no se pueden reproducir con lo publicado ni se han vuelto a medir. El inicio de sesión quedó fuera de la mezcla por el límite de 60 peticiones por minuto; en una prueba aislada de 20 intentos tardó 283~ms de mediana y 318~ms de p95, y se usó un token válido durante toda la campaña.
+\end{sloppypar}
 
-\vspace{1em}
-\noindent [Resultados de pruebas de carga realizadas...]
+\begin{sloppypar}
+La tabla~\ref{tab:resultados-carga} resume los escenarios. La pasada principal envió 130.220 peticiones y la mixta 80/20, 14.363; la resistencia de una hora añadió 352.893. En total, 497.476 peticiones y cero errores HTTP. El reporte original de la campaña atribuía además otras 17.457 peticiones a la pasada principal sin indicar a qué escenario corresponden; como no se pueden comprobar, no se incluyen. La base de prueba de los escenarios de escritura pasó de 64 a 7.388 menús y terminó con 38.738 ítems y 21~MB; para la resistencia se recreó desde los datos de ejemplo y se mantuvo en solo lectura.
+\end{sloppypar}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Resultados de la campaña de carga}
+\label{tab:resultados-carga}
+\begin{tabular}{@{}p{3.0cm}p{2.6cm}r r r r@{}}
+\toprule
+\textbf{Escenario} & \textbf{Carga} & \textbf{Duración} & \textbf{Peticiones} & \textbf{p95} & \textbf{Errores} \\
+\midrule
+Humo & 2 VUs & 5 s & 81 & 66,9 ms & 0 \\
+Lectura & 50 VUs & 120 s & 29.271 & 14,6 ms & 0 \\
+Mixta 90/10 & 50 VUs & 90 s & 21.794 & 22,9 ms & 0 \\
+Escritura manual & 5 VUs & 60 s & 1.518 & 33,1 ms & 0 \\
+Generación automática & 3 VUs & 60 s & 569 & 30,9 ms & 0 \\
+Estrés & 10 a 200 VUs & 6 $\times$ 30 s & 76.987 & 30,4 ms & 0 \\
+Mixta 80/20 & 50 VUs & 60 s & 14.363 & 24,3 ms & 0 \\
+Resistencia & 30 VUs & 60 min & 352.893 & 12,3 ms & 0 \\
+\midrule
+\textbf{Total} & & 70 min & \textbf{497.476} & & \textbf{0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+La lectura sostuvo 243,9 peticiones por segundo con 50 usuarios virtuales y un p95 de 14,6~ms. En la curva de estrés, el caudal pasó de 48,4 a 940,3 peticiones por segundo al subir de 10 a 200 usuarios virtuales, y el p95 se mantuvo entre 14,8 y 30,4~ms; no se encontró el punto de saturación. El primer recurso que se acercó al límite fue PostgreSQL, con un máximo de 197\,\% de CPU (unos dos núcleos), y después la CPU del equipo, con un 77\,\% de usuario y un 18\,\% de inactividad mínima. La mezcla 80/20 (2.166 menús manuales y 679 automáticos en 60~s) mantuvo un p95 global de 24,3~ms, con 29,2~ms en la escritura manual y 24,1~ms en la generación automática.
+\end{sloppypar}
+
+\begin{sloppypar}
+La resistencia de una hora mantuvo 30 usuarios virtuales sobre una mezcla de solo lectura, con 98,0 peticiones por segundo. Se completaron 352.893 peticiones sin un solo error, con p50 de 5,3~ms, p95 de 12,3~ms y p99 de 23,8~ms. El p95 de cada ventana de cinco minutos se movió entre 11,3 y 13,4~ms y el p50 entre 5,2 y 5,4~ms, sin tendencia creciente: no hubo degradación progresiva. Hubo cinco picos aislados de 0,8 a 1~s, compatibles con pausas del recolector de basura, que no movieron los percentiles. Por operación, el p95 fue de 2,9~ms en disponibilidad calórica, 3,1~ms en valoraciones de paciente, 3,9~ms en nomencladores, 6,1~ms en alimentos, 7,7~ms en platos, 8,0~ms en el reporte de menús, 8,4~ms en dietas, 9,5~ms en menús y en el reporte de alimentos, y 26,6~ms en valoraciones de dieta. El proceso de la API terminó la hora con 276~MB.
+\end{sloppypar}
+
+\begin{sloppypar}
+Los límites de la campaña son importantes. Se ejecutó en un solo equipo, con el generador compitiendo por CPU con la API y los contenedores; no incluyó la latencia de nginx ni de TLS, ni el cliente Blazor, ni el proveedor de IA, ni la caída de Redis. La base de prueba partió de los datos de ejemplo (8 dietas, 48 pacientes, 69 alimentos, 27 platos y 64 menús) y creció hasta 7.388 menús, pero no representa el volumen de producción. La resistencia cubrió una hora, no las dos del plan, y en ella la memoria del proceso que atendió las peticiones solo se midió al final (276~MB): el muestreo periódico no capturó ese proceso sino el de la API del contenedor, que estaba inactivo, así que no hay curva de memoria por minuto y no se puede afirmar la ausencia de fugas lentas; la latencia, en cambio, sí se midió en cada ventana de cinco minutos. Por todo ello, las cifras se publican como una primera medición orientativa y no como un certificado de capacidad.
+\end{sloppypar}
+
+\begin{sloppypar}
+Para cerrar el RNF-01 en un entorno equivalente al de producción queda una campaña con k6 contra \emph{staging}, con las mismas mezclas, 10 minutos de carga normal y las 2 horas de resistencia del plan, muestreando la memoria del proceso que atiende las peticiones y pasando por nginx y TLS. Conviene añadir a esa campaña la caída de Redis para comprobar el fallback, la IA habilitada para medir su latencia aparte, y la instrumentación de aciertos y fallos de caché. Los objetivos de la tabla~\ref{tab:slo} pueden usarse como umbrales de alerta desde el primer día; hoy no hay una herramienta conectada que los evalúe.
+\end{sloppypar}
 
 \newpage
 

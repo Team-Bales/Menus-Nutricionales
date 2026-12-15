@@ -84,7 +84,7 @@ public sealed class ClienteHttpDeApiTests
         using var cliente = ClienteHttpDeApi.Crear(new PasoDirecto(), new Transporte(_ => new HttpResponseMessage()), Base);
 
         Assert.Equal(Timeout.InfiniteTimeSpan, cliente.Timeout);
-        Assert.Equal(TimeSpan.FromSeconds(30), ClienteHttpDeApi.TiempoMaximoPorDefecto);
+        Assert.Equal(TimeSpan.FromSeconds(45), ClienteHttpDeApi.TiempoMaximoPorDefecto);
     }
 
     [Theory]
@@ -93,6 +93,14 @@ public sealed class ClienteHttpDeApiTests
     [InlineData(" 45 ", 45)]
     public void El_tiempo_maximo_configurado_se_lee_en_segundos(string valor, int segundos)
         => Assert.Equal(TimeSpan.FromSeconds(segundos), ClienteHttpDeApi.LeerTiempoMaximo(valor));
+
+    [Theory]
+    [InlineData("3600")]
+    [InlineData("3601")]
+    [InlineData("4294968")]
+    [InlineData("2147483647")]
+    public void Un_tiempo_maximo_excesivo_se_limita_a_una_hora(string valor)
+        => Assert.Equal(TimeSpan.FromHours(1), ClienteHttpDeApi.LeerTiempoMaximo(valor));
 
     [Theory]
     [InlineData(null)]

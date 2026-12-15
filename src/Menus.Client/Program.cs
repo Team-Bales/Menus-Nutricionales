@@ -21,7 +21,7 @@ var apiBaseUrl = Uri.TryCreate(configuredApiBaseUrl, UriKind.Absolute, out var c
     ? configuredApiUri.AbsoluteUri
     : builder.HostEnvironment.BaseAddress;
 
-// Tiempo máximo de espera de cada petición a la API: Api:TiempoMaximoSegundos de wwwroot/appsettings.json (30 s si
+// Tiempo máximo de espera de cada petición a la API: Api:TiempoMaximoSegundos de wwwroot/appsettings.json (45 s si
 // falta o no es válido). Una consulta a la IA con un modelo local lento puede necesitar más; en ese caso hay que
 // subir también proxy_read_timeout de nginx.
 var tiempoMaximoDeLaApi = ClienteHttpDeApi.LeerTiempoMaximo(builder.Configuration["Api:TiempoMaximoSegundos"]);
@@ -34,8 +34,8 @@ builder.Services.AddScoped<ProveedorDeEstadoDeAutenticacion>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<ProveedorDeEstadoDeAutenticacion>());
 builder.Services.AddScoped<ISesionAutenticada>(sp => sp.GetRequiredService<ProveedorDeEstadoDeAutenticacion>());
 // HttpClient hacia la API: AutorizacionHandler le agrega el token a cada pedido y ConexionHandler convierte la
-// falta de conexión o de respuesta a tiempo (Api:TiempoMaximoSegundos, 30 s por defecto) en un ApiException con el mensaje de conexión, que todas las
-// páginas ya muestran (#388).
+// falta de conexión o de respuesta a tiempo (Api:TiempoMaximoSegundos, 45 s por defecto) en un ApiException con el
+// mensaje de conexión, que todas las páginas ya muestran (#388).
 builder.Services.AddScoped<AutorizacionHandler>();
 // Reloj del cliente: usa el del sistema para que el código use siempre UTC (como la API) y pueda
 // reemplazarse por un FakeTimeProvider en las pruebas (ver TimeProviderFalso).

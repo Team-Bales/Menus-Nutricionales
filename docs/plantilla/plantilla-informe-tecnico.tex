@@ -108,6 +108,13 @@ Cada fila corresponde a un avance del documento fusionado en \texttt{main}. Las 
 0.1.0 & 20/11/2026 & Enrique González & Plantilla oficial del informe técnico en LaTeX. \\
 0.2.0 & 12/12/2026 & Heily Rodríguez & Alcance y objetivos. \\
 0.3.0 & 13/12/2026 & Heily Rodríguez & Contexto y casos de uso. \\
+0.4.0 & 15/12/2026 & Enrique A. González & Requisitos del sistema. \\
+0.5.0 & 15/12/2026 & Enrique A. González & Arquitectura del sistema y tecnologías y dependencias. \\
+0.6.0 & 15/12/2026 & Ernesto A. Soler & Estructura del código fuente, configuración y entorno, y manual de instalación. \\
+0.7.0 & 15/12/2026 & Heily Rodríguez & Modelo de datos y persistencia. \\
+0.8.0 & 15/12/2026 & Ernesto J. Govea & API e integraciones. \\
+0.9.0 & 15/12/2026 & Enrique A. González & Pruebas y calidad, y rendimiento y escalabilidad. \\
+0.10.0 & 15/12/2026 & Enrique A. González & Seguridad y gestión de riesgos. \\
 1.0.0 & 17/12/2026 & Equipo Team-Bales & Cierre del informe: resumen ejecutivo, limitaciones y trabajo futuro, glosario, referencias y PDF final. \\
 \bottomrule
 \end{tabular}
@@ -121,8 +128,7 @@ Menús Nutricionales es un sistema web para la generación, validación y seguim
 
 El sistema está construido con .NET 10 sobre Clean Architecture, con un cliente Blazor WebAssembly. PostgreSQL es la fuente de verdad (30 tablas), MongoDB guarda las fichas nutricionales y Redis actúa como caché. Un asistente de IA opcional explica los análisis sin enviar datos personales al proveedor. Se despliega con Docker Compose, con HTTPS opcional mediante Caddy, y sus 23 decisiones de arquitectura están documentadas.
 
-El proyecto está terminado en su versión 1.0. Quedan como limitaciones conocidas la ausencia de copias de seguridad automáticas, de renovación de sesión y de cambio de contraseña (sección «Limitaciones y Trabajo Futuro»).
-% TODO al cerrar el informe: añadir nº de pruebas, cobertura e incidencias cerradas con las cifras finales del CI (#592).
+El proyecto está terminado en su versión 1.0. Lo respaldan 4.175 pruebas automatizadas, con una cobertura de línea del 99,6\,\%, y un rendimiento que se midió solo en un equipo local. Quedan como limitaciones conocidas la ausencia de copias de seguridad automáticas, de cifrado de los datos de salud en reposo y de renovación de sesión (sección «Limitaciones y Trabajo Futuro»).
 
 
 \newpage
@@ -2049,25 +2055,30 @@ R014 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despli
 
 \subsection{Limitaciones conocidas}
 
-Las limitaciones salen de lo que el proyecto declara fuera de alcance o sin probar en sus decisiones de arquitectura (ADR) y en la verificación de requisitos. No se incluye ningún caso que el código ya resuelva.
+Las limitaciones reúnen lo que las secciones del informe y las decisiones de arquitectura (ADR) declaran fuera de alcance o sin probar; la última columna dice dónde se detalla cada una. No se incluye ningún caso que el código ya resuelva.
 
 \begin{table}[H]
 \centering
 \small
 \caption{Limitaciones del sistema}
 \label{tab:limitaciones}
-\begin{tabular}{@{}p{1.2cm}p{6.6cm}p{2.2cm}p{1.7cm}p{1.8cm}@{}}
+\begin{tabular}{@{}p{1.2cm}p{6.2cm}p{2.2cm}p{1.7cm}p{2.2cm}@{}}
 \toprule
 \textbf{ID} & \textbf{Limitación} & \textbf{Categoría} & \textbf{Impacto} & \textbf{Fuente} \\
 \midrule
 L001 & La sesión dura 15 minutos y no hay \emph{refresh token}: al vencer hay que volver a iniciar sesión. & Seguridad & Medio & ADR-011 \\
-L002 & No hay cambio ni recuperación de contraseña; solo el administrador crea las cuentas. & Seguridad & Medio & ADR-011 \\
-L003 & No hay copias de seguridad automáticas; solo comandos manuales, y no se probó una restauración. & Operación & Alto & §9 \\
-L004 & El despliegue con HTTPS se verificó en local, no en el servidor de producción. El acceso es por IP, sin dominio. & Despliegue & Medio & ADR-023 \\
-L005 & La edición de comunicados no controla la concurrencia: con dos ediciones simultáneas gana la última. & Funcional & Bajo & ADR-022 \\
-L006 & Los comunicados no se pueden eliminar desde la interfaz, solo retirar. & Funcional & Bajo & Aplicación \\
-L007 & La IA es opcional; con un modelo local la respuesta puede tardar y, sin IA, se muestra la explicación determinista. & Técnica & Bajo & ADR-015 \\
-L008 & Las cifras de la campaña de carga no se pueden reproducir porque no hay un script en el repositorio. & Rendimiento & Medio & §12 \\
+L002 & No hay cambio ni recuperación de contraseña, segundo factor ni bloqueo de cuenta; solo el límite de peticiones por IP en el inicio de sesión. & Seguridad & Medio & ADR-011, Seguridad \\
+L003 & Los datos de salud no se cifran en reposo: dependen de la protección del servidor. & Seguridad & Alto & Seguridad \\
+L004 & No hay copias de seguridad automáticas; solo comandos manuales, y no se probó una restauración. & Operación & Alto & Modelo de datos, ADR-023 \\
+L005 & Los secretos viven en texto plano en el \texttt{.env} del servidor, sin gestor de secretos ni rotación automática. & Seguridad & Medio & Seguridad \\
+L006 & El despliegue con HTTPS se verificó en local, no en un servidor con IP pública. El acceso es por IP, sin dominio. & Despliegue & Medio & ADR-023 \\
+L007 & El rendimiento se midió solo en un equipo local, sin nginx ni TLS, con un script no versionado, así que las cifras no son reproducibles. Fuera del inicio de sesión no hay límite de peticiones. & Rendimiento & Medio & Rendimiento \\
+L008 & El \emph{quality gate} de SonarCloud en \texttt{main} no pasa por hallazgos de código nuevo, y el análisis de dependencias es manual (sin SCA ni CodeQL en la integración continua). & Calidad & Medio & Pruebas y calidad \\
+L009 & No hay auditoría centralizada de accesos y cambios; solo las validaciones de menús y los consentimientos guardan autor y fecha. & Seguridad & Bajo & Gestión de riesgos \\
+L010 & Solo se probó en Linux y con Chromium; no se probó en Windows, macOS ni otros navegadores. & Portabilidad & Bajo & Requisitos \\
+L011 & La IA es opcional; con un modelo local la respuesta puede tardar y, sin IA, se muestra la explicación determinista. & Técnica & Bajo & ADR-015 \\
+L012 & La edición de comunicados no controla la concurrencia: con dos ediciones simultáneas gana la última. & Funcional & Bajo & ADR-022 \\
+L013 & Los comunicados no se pueden eliminar desde la interfaz, solo retirar. & Funcional & Bajo & Aplicación \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -2085,12 +2096,17 @@ Cada mejora responde a una limitación de la tabla anterior. Las versiones son u
 \toprule
 \textbf{ID} & \textbf{Mejora} & \textbf{Prioridad} & \textbf{Versión} & \textbf{Resuelve} \\
 \midrule
-M001 & Copias automáticas de PostgreSQL y MongoDB, con restauración probada. & Alta & v1.1 & L003 \\
-M002 & \emph{Refresh token} y cambio de contraseña. & Alta & v1.1 & L001, L002 \\
-M003 & Dominio propio y certificado público en el servidor. & Media & v1.1 & L004 \\
-M004 & Script de carga versionado en el repositorio. & Media & v1.2 & L008 \\
-M005 & Control de concurrencia en la edición de comunicados. & Baja & v1.2 & L005 \\
-M006 & Eliminación de comunicados desde la interfaz. & Baja & v1.2 & L006 \\
+M001 & Copias automáticas de PostgreSQL y MongoDB, con restauración probada. & Alta & v1.1 & L004 \\
+M002 & Cifrado de disco en el servidor o de las columnas sensibles. & Alta & v1.1 & L003 \\
+M003 & \emph{Refresh token}, cambio de contraseña, bloqueo temporal de cuenta y segundo factor para el personal. & Alta & v1.1 & L001, L002 \\
+M004 & Dominio propio y certificado público en el servidor. & Media & v1.1 & L006 \\
+M005 & Gestor de secretos con rotación periódica. & Media & v1.2 & L005 \\
+M006 & Campaña de carga con un script versionado, por nginx y TLS en un entorno equivalente al de producción, y límite de peticiones global. & Media & v1.2 & L007 \\
+M007 & Sanear los hallazgos de SonarCloud y ejecutar SCA y CodeQL en la integración continua. & Media & v1.2 & L008 \\
+M008 & Registro de auditoría de accesos y cambios sobre datos de pacientes. & Baja & v2.0 & L009 \\
+M009 & Pruebas en Windows, macOS y otros navegadores. & Baja & v1.2 & L010 \\
+M010 & Control de concurrencia en la edición de comunicados. & Baja & v1.2 & L012 \\
+M011 & Eliminación de comunicados desde la interfaz. & Baja & v1.2 & L013 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -2224,6 +2240,8 @@ Testcontainers & Biblioteca que levanta bases de datos reales en contenedores pa
     \item Martin, R. C. (2017). Clean Architecture: A Craftsman's Guide to Software Structure and Design. Prentice Hall.
     \item Nygard, M. (2011). Documenting Architecture Decisions.\newline \url{https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions}
     \item Meyer, B. (1988). Object-Oriented Software Construction. Prentice Hall.
+    \item Nottingham, M., Wilde, E. y Dalal, S. (2023). Problem Details for HTTP APIs. RFC 9457. \url{https://www.rfc-editor.org/rfc/rfc9457}
+    \item ISO 8601-1:2019. Date and time -- Representations for information interchange -- Part 1: Basic rules.
 \end{enumerate}
 
 \end{document}

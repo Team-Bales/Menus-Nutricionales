@@ -1,5 +1,5 @@
 # Unifica las identidades de Git de cada integrante para que `git shortlog -sne`
-# y los gráficos de contribuciones cuenten a cada persona una sola vez.
+# y `git log`/`git blame` cuenten a cada persona una sola vez (GitHub no usa este fichero en sus gráficos).
 # Formato: Nombre canónico <correo canónico> Nombre usado <correo usado>
 
 Enrique Gonzalez <kikialeglez@gmail.com> Kiki <kikialeglez@gmail.com>
@@ -13,7 +13,7 @@ solerch5510 <ernestosolerchoong@gmail.com> solerch5510 <161922140+solerch5510@us
 
 Javier Fontes Basabe <javierfontbas@gmail.com> Javier Fontes Basabe <142742715+FontesHabana@users.noreply.github.com>
 
-# Commits de mi entorno de agentes de IA en el VPS (mismo autor).
+# Commits del entorno de agentes de IA de Enrique en el VPS (mismo autor).
 Enrique Gonzalez <kikialeglez@gmail.com> aegis <aegis@local>
 Enrique Gonzalez <kikialeglez@gmail.com> aegis <aegis@lesli-Latitude-5400>
 Enrique Gonzalez <kikialeglez@gmail.com> lesli <lesli@localhost>

@@ -1,5 +1,5 @@
 ﻿@* Portada (/), para cualquier usuario con sesión (#337, #510). Resume lo que importa al rol de quien entra: una
-   cabecera con su nombre y su rol, las métricas (un único resumen de la API, #511, que decide cuáles corresponden al
+   cabecera con su rol (el token no trae el nombre de la persona, así que el saludo no lo lleva), las métricas (un único resumen de la API, #511, que decide cuáles corresponden al
    rol), lo pendiente con enlace a la acción (#512), las novedades del centro (#513) y, al paciente, accesos directos a
    su atención. Los enlaces a las secciones viven en el menú lateral (NavMenu): el inicio no los repite. Ocultar un
    acceso no protege la página: cada una declara su propio [Authorize]. *@
@@ -18,7 +18,7 @@
             <div class="dashboard-hero-copy">
                 <span class="eyebrow">@EtiquetaDeRol(estado.User)</span>
                 <h1>Menús nutricionales</h1>
-                <p>Hola, <strong>@estado.User.Identity!.Name</strong>. @ResumenDeRol(estado.User)</p>
+                <p>Hola. @ResumenDeRol(estado.User)</p>
             </div>
         </div>
     </Authorized>

@@ -33,7 +33,7 @@ Cierra #<!-- número del issue -->
 ### Buenas prácticas (IS)
 
 - [ ] Commits siguen Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, etc.)
-- [ ] El nombre de la rama sigue el patrón `feat/issue-XX-descripcion`
+- [ ] El nombre de la rama sigue el patrón `tipo/numero-descripcion` (por ejemplo, `feat/510-inicio-acciones`)
 - [ ] No hay `console.log`, `Debug.WriteLine` ni código comentado innecesario
 
 ---

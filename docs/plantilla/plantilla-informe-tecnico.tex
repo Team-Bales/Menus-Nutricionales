@@ -78,9 +78,9 @@
     
     \begin{tabular}{ll}
         \textbf{Proyecto:} & Menús Nutricionales v1.0 \\
-        \textbf{Organización:} & Team-Bales \\
-        \textbf{Fecha:} & [DD de mes de AAAA] \\
-        \textbf{Clasificación:} & [Interno / Confidencial / Público] \\
+        \textbf{Organización:} & Team-Bales (Bases de Datos II e Ingeniería de Software, curso 2026-2027) \\
+        \textbf{Fecha:} & 17 de diciembre de 2026 \\
+        \textbf{Clasificación:} & Público \\
     \end{tabular}
     
     \vfill
@@ -95,59 +95,41 @@
 
 \section{Control de Versiones}
 
-\subsection*{Guía de llenado}
-
-\begin{itemize}
-    \item Registre cada cambio significativo en el documento con número de versión semántica (MAJOR.MINOR.PATCH).
-    \item Incluya autor, fecha y descripción detallada de modificaciones.
-    \item Mantenga trazabilidad con solicitudes de cambio o tickets relacionados.
-\end{itemize}
+Cada fila corresponde a un avance del documento fusionado en \texttt{main}. Las ramas de sección se integran por pull request revisada, de modo que el autor y la fecha son los de cada fusión.
 
 \begin{table}[H]
 \centering
 \caption{Historial de cambios del documento}
 \label{tab:historial-cambios}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}p{1.7cm}p{2.3cm}p{3.6cm}p{5.5cm}@{}}
 \toprule
 \textbf{Versión} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripción del cambio} \\
 \midrule
-0.1.0 & [DD/MM/AAAA] & [Nombre] & Creación inicial del documento con estructura base \\
-0.2.0 & [DD/MM/AAAA] & [Nombre] & [Descripción] \\
-1.0.0 & [DD/MM/AAAA] & [Nombre] & [Descripción] \\
+0.1.0 & 20/11/2026 & Enrique González & Plantilla oficial del informe técnico en LaTeX. \\
+0.2.0 & 12/12/2026 & Heily Rodríguez & Alcance y objetivos. \\
+0.3.0 & 13/12/2026 & Heily Rodríguez & Contexto y casos de uso. \\
+0.4.0 & 15/12/2026 & Enrique A. González & Requisitos del sistema. \\
+0.5.0 & 15/12/2026 & Enrique A. González & Arquitectura del sistema y tecnologías y dependencias. \\
+0.6.0 & 15/12/2026 & Ernesto A. Soler & Estructura del código fuente, configuración y entorno, y manual de instalación. \\
+0.7.0 & 15/12/2026 & Heily Rodríguez & Modelo de datos y persistencia. \\
+0.8.0 & 15/12/2026 & Ernesto J. Govea & API e integraciones. \\
+0.9.0 & 15/12/2026 & Enrique A. González & Pruebas y calidad, y rendimiento y escalabilidad. \\
+0.10.0 & 15/12/2026 & Enrique A. González & Seguridad y gestión de riesgos. \\
+1.0.0 & 17/12/2026 & Equipo Team-Bales & Cierre del informe: resumen ejecutivo, limitaciones y trabajo futuro, glosario, referencias y PDF final. \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\subsection*{Herramientas recomendadas}
-
-\begin{itemize}
-    \item Control de versiones: Git con GitHub Flow.
-    \item Documentación colaborativa: Confluence, Notion, o Markdown en repositorio.
-    \item Revisión: Pull requests con revisores obligatorios.
-\end{itemize}
 
 \newpage
 
 \section{Resumen Ejecutivo}
 
-\subsection*{Qué incluir en esta sección}
+Menús Nutricionales es un sistema web para la generación, validación y seguimiento de menús nutricionales en una institución de salud. Resuelve un trabajo que hoy se hace a mano: armar menús que cubran los grupos nutricionales de cada dieta, respeten las restricciones de cada paciente y pasen por la revisión de un jefe de nutrición. El administrador gestiona el catálogo y las cuentas; los nutricionistas generan menús de forma automática o manual, los validan, registran servicios y valoraciones y atienden revalorizaciones; los pacientes consultan sus menús, solicitan revalorizaciones y descargan sus informes.
 
-\begin{itemize}
-    \item Propósito principal del sistema y problema que resuelve (máximo 300 palabras).
-    \item Tecnologías clave utilizadas y arquitectura general.
-    \item Estado actual del proyecto (en desarrollo, en producción, etapa de pruebas).
-    \item Resultados principales alcanzados o esperados.
-    \item Público objetivo y beneficios de negocio.
-\end{itemize}
+El sistema está construido con .NET 10 sobre Clean Architecture, con un cliente Blazor WebAssembly. PostgreSQL es la fuente de verdad (30 tablas), MongoDB guarda las fichas nutricionales y Redis actúa como caché. Un asistente de IA opcional explica los análisis sin enviar datos personales al proveedor. Se despliega con Docker Compose, con HTTPS opcional mediante Caddy, y sus 23 decisiones de arquitectura están documentadas.
 
-\subsection*{Ejemplo}
+El proyecto está terminado en su versión 1.0. Lo respaldan 4.175 pruebas automatizadas, con una cobertura de línea del 99,6\,\%, y un rendimiento que se midió solo en un equipo local. Quedan como limitaciones conocidas la ausencia de copias de seguridad automáticas, de cifrado de los datos de salud en reposo y de renovación de sesión (sección «Limitaciones y Trabajo Futuro»).
 
-\begin{quote}
-``El Sistema de Gestión de Inventarios (SGI) es una aplicación web desarrollada para optimizar el control de stock en tiempo real para medianas empresas del sector retail. Construido con React en el frontend y Node.js en el backend, utiliza arquitectura de microservicios desplegada en AWS. Actualmente en fase de pruebas de usuario, ha demostrado reducir el tiempo de inventario en un 40\% y eliminar discrepancias de stock en un 95\%.''
-\end{quote}
-
-\vspace{1em}
-\noindent [Escriba aquí el resumen ejecutivo del proyecto...]
 
 \newpage
 
@@ -840,7 +822,7 @@ Ollama (opcional) & Modelo de lenguaje local, perfil \texttt{ia-local} de Compos
 
 Las dos tareas en segundo plano viven en \texttt{Menus.Infrastructure}. \texttt{InicializacionDeFichas\allowbreak HostedService} prepara la colección de fichas al arrancar y \texttt{Conciliacion\allowbreak HostedService} elimina las fichas huérfanas y reconstruye los nombres copiados (RM-10) cada 24 horas por defecto; el intervalo y su activación se configuran con \texttt{Conciliacion:Intervalo} y \texttt{Conciliacion:Habilitada} (ADR-009).
 
-La API registra además dos servicios que solo actúan al arrancar: \texttt{AuthBootstrap\allowbreak Service} crea el administrador inicial si se configuran sus credenciales y todavía no existe ninguno, y \texttt{RegistroDeTerminosIA\allowbreak HostedService} deja constancia en el registro de la aceptación de los términos cuando la IA usa un proveedor externo.
+La API registra además dos servicios que solo actúan al arrancar: \texttt{AuthBootstrap\allowbreak Service} crea el administrador inicial si se configuran sus credenciales y todavía no existe ninguno, y \texttt{Registro\allowbreak{}De\allowbreak{}Terminos\allowbreak{}IA\allowbreak{}Hosted\allowbreak{}Service} deja constancia en el registro de la aceptación de los términos cuando la IA usa un proveedor externo.
 
 \subsection{Patrones de diseño aplicados}
 
@@ -1918,7 +1900,7 @@ La cobertura de pruebas de esta matriz está en \texttt{Matriz\allowbreak{}De\al
 
 \begin{itemize}
     \item \textbf{En tránsito:} nginx emite HSTS y, en el despliegue con HTTPS (ADR-023), Caddy termina TLS con un certificado de su propia CA. En el arranque local el tráfico es HTTP sobre \texttt{localhost}, y entre contenedores circula sin cifrar por la red interna de Docker, que no se publica hacia fuera.
-    \item \textbf{Origen cruzado (CORS):} la API solo admite los orígenes declarados en \texttt{Cors:\allowbreak{}OrigenesDelCliente}; sin esa configuración no admite ninguno. En Docker el cliente llega a la API a través de nginx, desde el mismo origen (ADR-013), y no usa CORS.
+    \item \textbf{Origen cruzado (CORS):} la API solo admite los orígenes declarados en \texttt{Cors:\allowbreak{}Origenes\allowbreak{}Del\allowbreak{}Cliente}; sin esa configuración no admite ninguno. En Docker el cliente llega a la API a través de nginx, desde el mismo origen (ADR-013), y no usa CORS.
     \item \textbf{En reposo:} las contraseñas se guardan con BCrypt y no son reversibles. \textbf{La aplicación no cifra los datos de salud} (campos ni volúmenes de PostgreSQL y MongoDB): depende de la protección del servidor. Un cifrado de disco en el host sería la mitigación natural y no está implementado.
     \item \textbf{Minimización por rol:} cada rol lee solo lo suyo. El paciente accede solo a sus datos; el nutricionista, solo a las dietas que atiende (RF-07); el correo del autor de un comunicado lo ve solo el Admin (ADR-022); quién registró el consentimiento para la IA lo ve solo el personal; y el paciente que pide una revalorización recibe de los nutricionistas solo su identificador y su nombre.
     \item \textbf{IA generativa (ADR-015):} está apagada por defecto. Ningún dato personal llega al modelo: lo garantiza el código del servidor al construir el prompt, no una instrucción al modelo. Las combinaciones poco frecuentes solo entran con el consentimiento del paciente, que registra fecha y usuario y se revoca con efecto desde la siguiente petición. Un proveedor externo exige aceptar unos términos y declarar que se desactivó la retención; el sistema no puede comprobar esa declaración. Con un proveedor local (Ollama) los datos no salen del servidor.
@@ -2073,34 +2055,58 @@ R014 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despli
 
 \subsection{Limitaciones conocidas}
 
+Las limitaciones reúnen lo que las secciones del informe y las decisiones de arquitectura (ADR) declaran fuera de alcance o sin probar; la última columna dice dónde se detalla cada una. No se incluye ningún caso que el código ya resuelva.
+
 \begin{table}[H]
 \centering
+\small
 \caption{Limitaciones del sistema}
 \label{tab:limitaciones}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}p{1.2cm}p{6.2cm}p{2.2cm}p{1.7cm}p{2.2cm}@{}}
 \toprule
-\textbf{ID} & \textbf{Limitación} & \textbf{Categoría} & \textbf{Impacto} \\
+\textbf{ID} & \textbf{Limitación} & \textbf{Categoría} & \textbf{Impacto} & \textbf{Fuente} \\
 \midrule
-L001 & No soporta modo offline & Técnica & Alto \\
-L002 & Máximo 1000 usuarios concurrentes & Arquitectura & Medio \\
-L003 & Solo idioma español & Negocio & Medio \\
+L001 & La sesión dura 15 minutos y no hay \emph{refresh token}: al vencer hay que volver a iniciar sesión. & Seguridad & Medio & ADR-011 \\
+L002 & No hay cambio ni recuperación de contraseña, segundo factor ni bloqueo de cuenta; solo el límite de peticiones por IP en el inicio de sesión. & Seguridad & Medio & ADR-011, Seguridad \\
+L003 & Los datos de salud no se cifran en reposo: dependen de la protección del servidor. & Seguridad & Alto & Seguridad \\
+L004 & No hay copias de seguridad automáticas; solo comandos manuales, y no se probó una restauración. & Operación & Alto & Modelo de datos, ADR-023 \\
+L005 & Los secretos viven en texto plano en el \texttt{.env} del servidor, sin gestor de secretos ni rotación automática. & Seguridad & Medio & Seguridad \\
+L006 & El despliegue con HTTPS se verificó en local, no en un servidor con IP pública. El acceso es por IP, sin dominio. & Despliegue & Medio & ADR-023 \\
+L007 & El rendimiento se midió solo en un equipo local, sin nginx ni TLS, con un script no versionado, así que las cifras no son reproducibles. Fuera del inicio de sesión no hay límite de peticiones. & Rendimiento & Medio & Rendimiento \\
+L008 & El \emph{quality gate} de SonarCloud en \texttt{main} no pasa por hallazgos de código nuevo, y el análisis de dependencias es manual (sin SCA ni CodeQL en la integración continua). & Calidad & Medio & Pruebas y calidad \\
+L009 & No hay auditoría centralizada de accesos y cambios; solo las validaciones de menús y los consentimientos guardan autor y fecha. & Seguridad & Bajo & Gestión de riesgos \\
+L010 & Solo se probó en Linux y con Chromium; no se probó en Windows, macOS ni otros navegadores. & Portabilidad & Bajo & Requisitos \\
+L011 & La IA es opcional; con un modelo local la respuesta puede tardar y, sin IA, se muestra la explicación determinista. & Técnica & Bajo & ADR-015 \\
+L012 & La edición de comunicados no controla la concurrencia: con dos ediciones simultáneas gana la última. & Funcional & Bajo & ADR-022 \\
+L013 & Los comunicados no se pueden eliminar desde la interfaz, solo retirar. & Funcional & Bajo & Aplicación \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Roadmap de mejoras}
 
+Cada mejora responde a una limitación de la tabla anterior. Las versiones son una propuesta de priorización, no un compromiso de entrega.
+
 \begin{table}[H]
 \centering
+\small
 \caption{Backlog de mejoras}
 \label{tab:roadmap}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}p{1.2cm}p{6.3cm}p{1.9cm}p{2.0cm}p{1.8cm}@{}}
 \toprule
-\textbf{ID} & \textbf{Mejora} & \textbf{Prioridad} & \textbf{Versión estimada} \\
+\textbf{ID} & \textbf{Mejora} & \textbf{Prioridad} & \textbf{Versión} & \textbf{Resuelve} \\
 \midrule
-M001 & App móvil nativa (iOS/Android) & Alta & v2.0 \\
-M002 & Reportes personalizables & Media & v1.5 \\
-M003 & Integración con SAP & Baja & v2.1 \\
+M001 & Copias automáticas de PostgreSQL y MongoDB, con restauración probada. & Alta & v1.1 & L004 \\
+M002 & Cifrado de disco en el servidor o de las columnas sensibles. & Alta & v1.1 & L003 \\
+M003 & \emph{Refresh token}, cambio de contraseña, bloqueo temporal de cuenta y segundo factor para el personal. & Alta & v1.1 & L001, L002 \\
+M004 & Dominio propio y certificado público en el servidor. & Media & v1.1 & L006 \\
+M005 & Gestor de secretos con rotación periódica. & Media & v1.2 & L005 \\
+M006 & Campaña de carga con un script versionado, por nginx y TLS en un entorno equivalente al de producción, y límite de peticiones global. & Media & v1.2 & L007 \\
+M007 & Sanear los hallazgos de SonarCloud y ejecutar SCA y CodeQL en la integración continua. & Media & v1.2 & L008 \\
+M008 & Registro de auditoría de accesos y cambios sobre datos de pacientes. & Baja & v2.0 & L009 \\
+M009 & Pruebas en Windows, macOS y otros navegadores. & Baja & v1.2 & L010 \\
+M010 & Control de concurrencia en la edición de comunicados. & Baja & v1.2 & L012 \\
+M011 & Eliminación de comunicados desde la interfaz. & Baja & v1.2 & L013 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -2195,14 +2201,30 @@ docker compose down -v   # además borra las bases (los datos de ejemplo se pier
 \centering
 \caption{Glosario}
 \label{tab:glosario}
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}p{3.6cm}p{11.2cm}@{}}
 \toprule
 \textbf{Término} & \textbf{Definición} \\
 \midrule
-JWT & JSON Web Token -- estándar para tokens de autenticación compactos y seguros \\
-ORM & Object-Relational Mapping -- técnica para mapear objetos a tablas de base de datos \\
-CI/CD & Continuous Integration / Continuous Deployment -- automatización de integración y despliegue \\
-\bottomrule
+Menú nutricional & Conjunto de alimentos y platos que se prepara para una dieta, generado de forma automática o confeccionado a mano por un nutricionista. \\
+Dieta & Plan de alimentación con un programa de atención, las restricciones que respeta y los grupos nutricionales que debe cubrir. \\
+Nomenclador & Catálogo cerrado que clasifica y configura el resto del modelo, como grupos nutricionales, tipos de preparación y niveles calóricos. \\
+Grupo nutricional & Clasificación de los alimentos que una dieta debe cubrir o excluir. \\
+Ficha nutricional ampliada & Documento de macronutrientes, micronutrientes, alérgenos y modo de preparación de un alimento o plato, con estructura variable; se guarda en MongoDB. \\
+Jefe de nutrición & Nutricionista autorizado para revisar y dictaminar los menús de una dieta. \\
+Dictamen & Resultado de la revisión de un menú por un jefe de nutrición: aprobado o rechazado, con fecha y observaciones. \\
+Asignación & Vínculo que da a un paciente acceso a un menú aprobado; un menú no se asigna dos veces al mismo paciente. \\
+Servicio & Registro de que un menú asignado se sirvió a un paciente en una fecha; hay uno por menú, paciente y fecha. \\
+Consumo & Aceptación o rechazo de cada ítem de un servicio. \\
+Valoración nutricional & Evaluación del estado de un paciente para un menú asignado, con un resultado de cinco categorías. \\
+Revalorización & Solicitud del paciente para que un nutricionista revise una valoración. \\
+JWT & \emph{JSON Web Token}: formato de token firmado con el que la API identifica al usuario y su rol. \\
+RBAC & Control de acceso basado en roles: los permisos dependen del rol del usuario (administrador, nutricionista o paciente). \\
+CQS & Separación de comandos y consultas: cada caso de uso cambia el estado o solo lo lee. \\
+Clean Architecture & Organización por capas en la que las dependencias apuntan hacia el dominio. \\
+ADR & \emph{Architecture Decision Record}: documento corto que registra una decisión de arquitectura y sus alternativas. \\
+MERX & Modelo entidad-relación extendido usado para el diseño de la base de datos. \\
+\emph{Cache-aside} & Patrón de caché: se lee de Redis y, si el dato falta, se calcula en PostgreSQL y se guarda. \\
+Testcontainers & Biblioteca que levanta bases de datos reales en contenedores para las pruebas de integración. \\
 \end{tabular}
 \end{table}
 
@@ -2212,13 +2234,14 @@ CI/CD & Continuous Integration / Continuous Deployment -- automatización de int
 
 \begin{enumerate}
     \item OWASP Foundation. (2021). OWASP Top 10:2021. \url{https://owasp.org/Top10/}
-    \item Fielding, R. (2000). Architectural Styles and the Design of Network-based Software Architectures. Doctoral dissertation, University of California, Irvine.
-    \item Richardson, C. (2018). Microservices Patterns. Manning Publications.
-    \item W3C. (2018). Web Content Accessibility Guidelines (WCAG) 2.1. \url{https://www.w3.org/WAI/WCAG21/quickref/}
     \item ISO/IEC 25010:2011. Systems and software engineering -- Systems and software Quality Requirements and Evaluation (SQuaRE).
-    \item ISO/IEC 27001:2022. Information security management systems -- Requirements.
-    \item Reglamento (UE) 2016/679 (GDPR). Protección de datos personales.
-    \item Ley N°19.628 (Chile). Sobre protección de la vida privada.
+    \item Fielding, R. (2000). Architectural Styles and the Design of Network-based Software Architectures. Doctoral dissertation, University of California, Irvine.
+    \item Jones, M., Bradley, J. y Sakimura, N. (2015). JSON Web Token (JWT). RFC 7519. \url{https://www.rfc-editor.org/rfc/rfc7519}
+    \item Martin, R. C. (2017). Clean Architecture: A Craftsman's Guide to Software Structure and Design. Prentice Hall.
+    \item Nygard, M. (2011). Documenting Architecture Decisions.\newline \url{https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions}
+    \item Meyer, B. (1988). Object-Oriented Software Construction. Prentice Hall.
+    \item Nottingham, M., Wilde, E. y Dalal, S. (2023). Problem Details for HTTP APIs. RFC 9457. \url{https://www.rfc-editor.org/rfc/rfc9457}
+    \item ISO 8601-1:2019. Date and time -- Representations for information interchange -- Part 1: Basic rules.
 \end{enumerate}
 
 \end{document}

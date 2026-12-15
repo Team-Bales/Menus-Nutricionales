@@ -1,210 +1,221 @@
 # Auditoría reproducible del estado integrado de #96 — checklist final IS
 
-**Repositorio:** Team-Bales/Menus-Nutricionales (proyecto `menus`, tipo `equipo`)
+**Repositorio:** Team-Bales/Menus-Nutricionales
 **Issue:** #96 — `chore: checklist final IS — patrones, arquitectura, buenas prácticas`
-**Rama de trabajo:** `chore/96-checklist-final-is`
-**SHA auditado (final):** `2fd7ab61ce8740771d7a923933b5bcf728776a7f`
-**Fecha del SHA:** 2026-12-11 09:30 (-05)
-**Origen:** `origin/main` (merge de PR #559, `fix/issue-547-rs11-nombra-dietas`)
-**Worktree local:** `<worktree-de-auditoria>` (creado con `git worktree add -b chore/96-checklist-final-is <ruta> origin/main`; no se tocó el checkout principal)
+**SHA auditado:** `84870f3c3eda28dfa06f1a742124704a06d19048` (merge de la PR #572)
+**Fecha del SHA:** 2026-12-12 22:10 (-05)
+**Corrida de CI sobre ese SHA:** `CI` id 49060114904 y `E2E` id 49060114944, las dos en verde.
+**Versión del documento:** 2 (13/12/2026). La versión 1 auditó `2fd7ab6` (11/12/2026) y concluyó BLOQUEADO por Docker.
 
 ## Estado global del checklist
 
 | Criterio | Estado |
 |---|---|
 | (1) 2+ patrones de diseño implementados, con código, composición y pruebas | CUMPLE |
-| (2) Clean Architecture desacoplada y dirección de dependencias entre capas | CUMPLE (diseño estático) |
-| (3) Docker Compose funcional, arranque/smoke repetible e idempotente | FALTA |
-| (4) Sin secretos confirmados en archivos rastreados ni historial; ejemplos con marcadores seguros | CUMPLE |
-| (5) Cadenas visibles de la UI sin faltas ortográficas, corpus y excepciones documentados | CUMPLE |
-| Build (`dotnet build` por proyecto) | 0 errores de compilación; el `.slnx` da 2 NETSDK1226 de entorno (§8) |
-| Tests no E2E (`dotnet test` por proyecto) | 3.894 pasados, 0 fallidos (§8); E2E no re-ejecutados aquí |
+| (2) Arquitectura desacoplada (Clean Architecture) y dirección de dependencias entre capas | CUMPLE, ahora con guarda automática |
+| (3) Docker Compose funcional, arranque y smoke repetibles e idempotentes | CUMPLE |
+| (4) Sin secretos en el repositorio; ejemplos con marcadores seguros | CUMPLE (con la limitación del §6.4) |
+| (5) Cadenas visibles de la UI sin faltas ortográficas | CUMPLE |
+| Build y pruebas | 4.169 pruebas no E2E pasan, 6 pruebas E2E pasan, 0 fallos (§8) |
 
-**Resultado del checklist: BLOCKED** — porque el criterio (3) Docker está FALTA. Por tanto este documento y su PR usan `Refs #96` (sin `Closes #96`) y enumeran el issue/PR dueño (§10). No se fusiona, cierra ni etiqueta nada.
+**Resultado del checklist: CUMPLE.** Este documento y su PR usan `Closes #96`.
 
-## 1. Snapshot del estado integrado auditado
+## 0. Qué cambió desde la versión 1
 
-- SHA: `2fd7ab61ce8740771d7a923933b5bcf728776a7f` (merge commit de PR #559)
-- Fecha: vie 11 dic 2026 09:30 -05
-- Rama base: `origin/main`
-- Branch de auditoría: `chore/96-checklist-final-is`
-- Worktree: `<worktree-de-auditoria>`
-- Trazabilidad: `git fetch -q origin` (exit 0); `git worktree add -b chore/96-checklist-final-is <ruta> origin/main` (exit 0)
+La versión 1 dejó el criterio (3) en FALTA y lo asignó a #535 / PR #550. Desde entonces se fusionaron las PR que cerraban los defectos señalados:
 
-La rama de esta PR, `chore/96-checklist-final-is`, sí existe en `origin`, pero no es la fuente de la auditoría: el SHA auditado es `origin/main`. Tampoco se usa el checkout principal de trabajo. El worktree se borra al cerrar la auditoría.
+| PR | Qué resolvió | Criterio |
+|---|---|---|
+| #550 | Arranque solo con Docker: `/api/health`, migrador de un solo uso y healthchecks | (3) |
+| #565 | Contenedores sin root y cliente construido en el CI | (3) |
+| #554 | `Menus.Architecture.Tests`: guarda automática de la dirección de dependencias | (2) |
+| #568 | `TreatWarningsAsErrors`: el build de la CI ya no admite avisos | calidad |
+
+## 1. Snapshot auditado
+
+- SHA: `84870f3c3eda28dfa06f1a742124704a06d19048`, historial de 1.286 commits.
+- La evidencia sale del código de ese SHA (worktree desechable) y de la corrida de CI sobre él. El checkout principal de trabajo no se usó.
+- Trazabilidad: `git fetch -q origin`; `git worktree add --detach <ruta> 84870f3`.
 
 ## 2. Matriz CUMPLE / FALTA
 
-| # | Criterio del issue | Estado | Dueño del defecto (si FALTA) |
+| # | Criterio del issue | Estado | Evidencia |
 |---|---|---|---|
-| 1 | 2+ patrones de diseño implementados y demostrados con código, composición y pruebas | CUMPLE | — |
-| 2 | Clean Architecture desacoplada y dirección de dependencias entre capas | CUMPLE | — |
-| 3 | Docker Compose funcional, arranque/smoke repetible e idempotente | FALTA | issue #535 / PR #550 (abiertos) |
-| 4 | Sin secretos confirmados en archivos rastreados ni historial | CUMPLE | — |
-| 5 | Cadenas visibles de la UI sin faltas ortográficas | CUMPLE | — |
+| 1 | 2+ patrones de diseño con código, composición y pruebas | CUMPLE | §3 |
+| 2 | Clean Architecture desacoplada | CUMPLE | §4 |
+| 3 | Docker Compose funcional, arranque/smoke repetible e idempotente | CUMPLE | §5 |
+| 4 | Sin secretos en el repositorio | CUMPLE | §6 |
+| 5 | Cadenas visibles de la UI sin faltas ortográficas | CUMPLE | §7 |
 
-El criterio 3 bloquea la auditoría completa: con cualquiera FALTA, el documento y el PR dicen BLOCKED/FALTA, usan `Refs #96` sin `Closes`, y enumeran el issue/PR dueño.
+## 3. Patrones de diseño (ADR → tipos → composición → pruebas)
 
-## 3. Evidencia observada (ruta/línea/comando/resultado, sanitizado)
+### 3.1 Strategy — ADR-014 (Aceptado)
 
-### 3.1 Patrón Strategy — ADR-014 → tipos → composición → pruebas
+- **Tipos:** `src/Menus.Application/GeneracionDeMenus/IEstrategiaGeneracionMenu.cs:L12` (contrato con `SeleccionarItems`, L26). Dos implementaciones: `EstrategiaGeneracionAleatoria.cs:L13` y `EstrategiaEquilibradaPorNivelCalorico.cs:L15`. Un selector, `EstrategiaDeGeneracion.cs:L12` (enumeración) y `L22`/`L30` (`IEstrategiasDeGeneracion.Obtener(...)`), elige la estrategia en tiempo de ejecución.
+- **Composición (DI):** `src/Menus.Application/DependencyInjection.cs:L57-L59` registra las dos estrategias y el selector.
+- **Uso:** `GenerarMenuAutomaticamenteHandler.cs:L21` recibe `IEstrategiasDeGeneracion` por constructor y delega en `estrategias.Obtener(solicitud.Estrategia)` (L54); la elección viaja en el comando como parámetro opcional.
+- **Pruebas:** `tests/Menus.Application.Tests/GeneracionDeMenus/EstrategiaGeneracionAleatoriaTests.cs`, `EstrategiaEquilibradaPorNivelCaloricoTests.cs` y `ConversorDeEstrategiaDeGeneracionTests.cs`.
 
-- **ADR:** `docs/decisions/ADR-014-strategy-generacion-automatica-menu.md` (Aceptado), referenciado en el código de la interfaz y la implementación.
-- **Tipos:** `src/Menus.Application/GeneracionDeMenus/IEstrategiaGeneracionMenu.cs:L12` (`IEstrategiaGeneracionMenu` con `SeleccionarItems(...)`); `src/Menus.Application/GeneracionDeMenus/EstrategiaGeneracionAleatoria.cs:L13` (`EstrategiaGeneracionAleatoria : IEstrategiaGeneracionMenu`).
-- **Composición (DI):** `src/Menus.Application/DependencyInjection.cs:L57` — `services.AddScoped<IEstrategiaGeneracionMenu, EstrategiaGeneracionAleatoria>()`; el caso de uso la recibe inyectada.
-- **Uso:** `src/Menus.Application/GeneracionDeMenus/GenerarMenuAutomaticamente/GenerarMenuAutomaticamenteHandler.cs:L21` — inyección por constructor `IEstrategiaGeneracionMenu estrategia` y delegación `estrategia.SeleccionarItems(...)`.
-- **Pruebas:** `tests/Menus.Application.Tests/GeneracionDeMenus/EstrategiaGeneracionAleatoriaTests.cs` (cantidad total, proporción por tipo, prioridad de grupos cubiertos); `tests/Menus.Application.Tests/GeneracionDeMenus/ValidadorDeGenerarMenuAutomaticamenteTests.cs:L60` (`La_estrategia_se_registra_con_la_capa_de_aplicacion`).
+Con la versión 1 había una sola implementación; ahora hay dos intercambiables, que es lo que hace que el patrón se vea y no solo se declare.
 
-### 3.2 Patrón Mediator — ADR-019 / ADR-010 → tipos → composición → pruebas
+### 3.2 Mediator — ADR-019 (Propuesto) y ADR-010
 
-- **ADR:** `docs/decisions/ADR-019-despachador-como-mediador.md` (Propuesto, issue #528) y `docs/decisions/ADR-010-capa-de-aplicacion.md` (§1).
-- **Tipos:** `src/Menus.Application/Comun/Despachador.cs:L10` (`IDespachador`, `EnviarAsync<TResultado>`); `:L33` (`Despachador : IDespachador`, mediador con caché de ejecutores); `src/Menus.Application/Comun/Solicitudes.cs:12` (`ISolicitud<TResultado>`); `:32` (`IHandler<in TSolicitud, TResultado>`).
-- **Composición (DI):** `src/Menus.Application/DependencyInjection.cs:L40` — `services.AddScoped<IDespachador, Despachador>();` + registro por reflexión de todos los `IHandler<,>` y `IValidator`.
-- **Uso:** controladores de `src/Menus.Api/Controladores/` (`MenusController.cs:L38`, `DietasController.cs:L27`, `PlatosController.cs:L25`, …) inyectan `IDespachador`.
-- **Pruebas:** `tests/Menus.Application.Tests/Comun/DespachadorTests.cs` (comando válido ejecuta manejador; errores lanzan `ValidationException` sin ejecutar manejador; sin manejador lanza `InvalidOperationException`; registro por alcance y ensamblado); `tests/Menus.Api.Tests/Controladores/DespachadorFalso.cs:L6` (doble `IDespachador` en tests de API).
+- **Tipos:** `src/Menus.Application/Comun/Despachador.cs:L10` (`IDespachador`, `EnviarAsync`, L20) y su implementación `Despachador`.
+- **Composición (DI):** `src/Menus.Application/DependencyInjection.cs:L40` registra `IDespachador`; L45 registra por reflexión todos los `IHandler<,>`.
+- **Uso:** los controladores de `src/Menus.Api/Controladores/` reciben `IDespachador` (`MenusController.cs:L38`, `DietasController.cs:L27`, …).
+- **Pruebas:** `tests/Menus.Application.Tests/Comun/DespachadorTests.cs`.
+- **Observación no bloqueante:** el ADR-019 sigue en estado «Propuesto». El patrón está implementado y probado; falta que el equipo confirme el estado, como se hizo con el ADR-018.
 
-### 3.3 Patrón Repository / Unit of Work — respaldo (ADR-004)
+### 3.3 Repository y Unit of Work — ADR-004 (Aceptado)
 
-- **ADR:** `docs/decisions/ADR-004-repository-unit-of-work.md` (Aceptado).
-- **Tipos:** `src/Menus.Domain/Abstractions/IRepository.cs`, `src/Menus.Domain/Abstractions/IUnitOfWork.cs`; repositorios en `src/Menus.Infrastructure/Persistence/Repositories/` (menu, dieta, plato, alimento, …).
-- **Composición:** `src/Menus.Infrastructure/Persistence/Repositories/UnitOfWork.cs` — `UnitOfWork(MenusDbContext) : IUnitOfWork`, `CommitAsync` = `SaveChangesAsync`.
-- **Uso:** `GenerarMenuAutomaticamenteHandler` inyecta `IDietaRepository`, `IItemAlimentarioRepository`, `IMenuRepository`, `INutricionistaRepository`, `IUnitOfWork` y llama a `unidadDeTrabajo.CommitAsync`.
-- **Pruebas:** `tests/Menus.Infrastructure.Tests` y `tests/Menus.Infrastructure.IntegrationTests` (Testcontainers, CI).
+- **Tipos:** `src/Menus.Domain/Abstractions/IRepository.cs:L10` e `IUnitOfWork.cs:L9`; repositorios en `src/Menus.Infrastructure/Persistence/Repositories/`.
+- **Composición:** `src/Menus.Infrastructure/DependencyInjection.cs:L70` (`IUnitOfWork` → `UnitOfWork`, cuyo `CommitAsync` está en `UnitOfWork.cs:L10`).
+- **Pruebas:** `tests/Menus.Infrastructure.Tests` y `tests/Menus.Infrastructure.IntegrationTests` (Testcontainers, en la CI).
 
-Cadena de trazabilidad por patrón: ADR → interfaz/tipos → registro DI → caso de uso/controlador → prueba unitaria (y doble de prueba para el mediador). Cada ADR tiene tipos, composición y pruebas; mencionar un ADR sin implementación no cuenta, y aquí no ocurre.
+El enunciado exige al menos dos patrones: hay tres, cada uno con ADR, código, registro y pruebas.
 
 ## 4. Arquitectura — cinco `.csproj` contra ADR-001
 
-ADR-001 (`docs/decisions/ADR-001-clean-architecture.md`, Aceptado): Domain sin capas/paquetes externos; Application solo Domain; Client sin servidor; Infrastructure sin Api ni Client; Api sin Client.
+ADR-001 (Aceptado): el dominio no depende de nada; la aplicación solo del dominio; el cliente no usa el servidor; la infraestructura no usa la API ni el cliente; la API no usa el cliente.
 
-| Proyecto | Referencias a proyectos | Paquetes de infraestructura/web declarados | ¿Cumple ADR-001? |
+| Proyecto | Referencias a proyectos | Paquetes declarados | ¿Cumple? |
 |---|---|---|---|
-| `src/Menus.Domain/Menus.Domain.csproj` | (ninguna) | (ninguna) | CUMPLE |
-| `src/Menus.Application/Menus.Application.csproj` | `Menus.Domain` | FluentValidation, Microsoft.Extensions.* (solo abstracciones opciones/logging; sin ASP.NET, sin EF Core) | CUMPLE |
-| `src/Menus.Client/Menus.Client.csproj` | (ninguna; `Microsoft.NET.Sdk.BlazorWebAssembly`) | Blazor WebAssembly solo (UI, no servidor) | CUMPLE |
-| `src/Menus.Infrastructure/Menus.Infrastructure.csproj` | `Menus.Domain`, `Menus.Application` | EF Core, Npgsql, MongoDB, Redis, BCrypt, JwtBearer | CUMPLE (no referencia Api ni Client) |
-| `src/Menus.Api/Menus.Api.csproj` | `Menus.Application`, `Menus.Infrastructure` | Microsoft.AspNetCore.OpenApi | CUMPLE (no referencia Client) |
+| `Menus.Domain` | ninguna | ninguno | CUMPLE |
+| `Menus.Application` | `Menus.Domain` | FluentValidation y abstracciones de `Microsoft.Extensions` (opciones y logging) | CUMPLE |
+| `Menus.Client` | ninguna | Blazor WebAssembly, autorización de componentes y validación | CUMPLE |
+| `Menus.Infrastructure` | `Menus.Domain`, `Menus.Application` | EF Core, Npgsql, MongoDB, Redis, BCrypt, JwtBearer | CUMPLE |
+| `Menus.Api` | `Menus.Application`, `Menus.Infrastructure` | OpenAPI | CUMPLE |
 
-Dirección de dependencias verificada estáticamente sobre los `.csproj` (y por reflexión de ensamblados cargados): `Domain → ∅`, `Application → Domain`, `Client → ∅ (servidor)`, `Infrastructure → Domain, Application`, `Api → Application, Infrastructure`. Sin referencias ciclíclicas ni capas internas que conozcan externas.
+**Guarda automática (nueva):** `tests/Menus.Architecture.Tests` (PR #554) tiene 15 pruebas que pasan en la CI: 12 reglas de dependencia (por ejemplo, `El_dominio_no_declara_referencias_a_otros_proyectos`, `La_aplicacion_solo_declara_una_referencia_a_otro_proyecto_el_dominio`, `La_api_no_usa_el_cliente`) y 3 que comprueban el detector. La versión 1 señalaba la falta de esta guarda como riesgo; ya no lo es.
 
-**Guarda automática ausente:** `tests/Menus.Architecture.Tests` no existe en `origin/main` (PR #554, `test/539-dependencia-entre-capas`, cierra #539, ABIERTO). Mientras siga abierto no se copia ni cuenta su código. Se registra falta de guarda automática de dependencias entre capas; el diseño estático cumple ADR-001 pero no está protegido por prueba automatizada en el repo.
+## 5. Docker — criterio (3)
 
-## 5. Docker
+### 5.1 Configuración
 
-### 5.1 Inspección del YAML sin resolver (antes de levantar nada)
+`docker-compose.yml` no fija `container_name` (la nota de cabecera lo dice: `COMPOSE_PROJECT_NAME` aísla stacks), parametriza el puerto del cliente (`CLIENT_PORT`, L136) y la subred (`PROXY_SUBNET`, L117 y L162), y solo publica nginx; el servicio de IA local (perfil `ia-local`) no se levanta por defecto. La versión 1 describía nombres, puerto y subred fijos; eso ya no es así.
 
-`docker-compose.yml` (estado integrado, no se modifica):
-- `container_name` fijo en los 5 servicios: `menus_postgres`, `menus_mongo`, `menus_redis`, `menus_api`, `menus_client` → bloquea aislamiento con `COMPOSE_PROJECT_NAME`.
-- Puerto publicado: `client` → `${CLIENT_PORT:-5000}:8080` (nginx sin root escucha en 8080).
-- Red interna fija: subnet `172.28.0.0/24` (`networks.default.ipam`).
-- Volúmenes con nombre fijo: `postgres_data`, `mongo_data` (sin prefijo de proyecto).
-- `redis` arranca con `--requirepass "${REDIS_PASSWORD:?...}"`; `env_file: .env` en `api`.
+### 5.2 Smoke test en la CI
 
-### 5.2 `docker compose config --quiet`
+El job «Docker · API» ejecuta `scripts/verificar-docker-compose.sh` y pasó en la corrida 49060114904. El script trabaja sobre una copia aislada, con proyecto, puerto y subred exclusivos. Resultado, comprobación por comprobación:
 
-Comando: `docker compose -f docker-compose.yml config --quiet` (sintaxis únicamente; no se captura ni versiona el YAML resuelto). Resultado: exit 1, `required variable REDIS_PASSWORD is missing a value` (`.env` no existe ni se versiona; `.gitignore` excluye `.env`, solo permite `.env.example`). Sin un `.env` real no se puede validar el Compose resuelto, y el brief prohíbe capturar/versionar `docker compose config` resuelto.
+- Un wrapper de Docker que falla no deja un `.env` definitivo.
+- El `.env` se crea desde cero con modo 0600 y las cinco fuentes de secreto quedan rellenas.
+- Las cadenas de conexión conservan referencias coherentes.
+- Solo nginx publica puertos, las imágenes están fijadas y los healthchecks no llevan secretos literales; esto incluye el perfil `ia-local`.
+- Una segunda ejecución deja el `.env` intacto (misma huella y modo 0600): arranque idempotente.
+- El migrador termina con código 0 y su segunda ejecución también: migración idempotente.
+- Los cinco servicios largos (`postgres`, `mongo`, `redis`, `api`, `client`) llegan a `healthy`.
+- La API corre como uid 1654 y el cliente como uid 101: sin root.
+- `/api/health`: Healthy/200 con todo activo; con MongoDB o Redis caídos, Degraded/200; con PostgreSQL caído, Unhealthy/503; y vuelve a Healthy/200 al restaurarlos.
+- Sin secretos en los registros.
+- Resultado final: «Smoke test Docker aislado completado con éxito».
 
-### 5.3 Decisión de aislamiento y ejecución del smoke
+### 5.3 Límite
 
-#550 (`chore/535-levantar-solo-con-docker`, cierra #535) está ABIERTO en `origin` (no fusionado en `origin/main`). El Compose integrado no permite aislamiento efectivo (nombres fijos, puerto fijo, volúmenes sin prefijo de proyecto). Con `docker compose config` fallando sin `.env` y 5 contenedores ya en el daemon del servidor, no se arriesgan recursos: **no se ejecuta `scripts/verificar-docker-compose.sh`**, no se levanta ningún contenedor, no se borra ningún recurso externo.
+El demonio de Docker no estaba disponible en el equipo de esta re-auditoría, así que este criterio se apoya en la corrida de CI sobre el mismo SHA y no en una ejecución local. Esa corrida es reproducible desde el repositorio con `scripts/verificar-docker-compose.sh`.
 
-Estado Docker: **FALTA**. Se devuelve al carril dueño (issue #535 / PR #550).
-
-## 6. Secretos
+## 6. Secretos — criterio (4)
 
 ### 6.1 Método
-gitleaks v8.30.0 en su imagen Docker oficial (no instalado en el sistema), ejecutado con la imagen `zricethezav/gitleaks:v8.30.0` sobre `origin/main` (`git --redact --log-opts=origin/main`): 757 commits, ~32,7 MB, 4 hallazgos (ver §6.2). La cifra anterior (798 commits, ~17,9 MB) no se reproduce. Revisión adicional de `.env.example`, `.github/workflows/` (build.yml, e2e.yml, pr.yml), `docker-compose.yml` y el documento final.
+
+- **Versión 1:** gitleaks v8.30.0 sobre 757 commits y archivos rastreados: 4 hallazgos, todos falsos positivos (dos líneas de ejemplo ficticio en la plantilla del informe, vistas en dos commits).
+- **Esta versión:** gitleaks no se pudo ejecutar de nuevo (requiere Docker, §5.3). Se hizo un escaneo alternativo, **más limitado**, sobre las líneas añadidas de los 1.286 commits de `main`, con siete patrones (anexo A). No sustituye a gitleaks.
 
 ### 6.2 Resultados
-- Archivos rastreados: 2 hallazgos, ambos en `docs/plantilla/plantilla-informe-tecnico.tex`:
-  - L572: `"password": "contrasenaSegura123"` (ejemplo de cuerpo de respuesta de `POST /api/v1/auth/login`, en `lstlisting` de documentación).
-  - L575: `"token": "eyJhbGciOiJIUzI1NiIs..."` (mismo ejemplo, token JWT ficticio de ilustración).
-  - Clasificación: **falso positivo justificado** — valores inventados de documentación de ejemplo (request/respuesta de API), no credenciales reales ni secretos del sistema; aparecen en una plantilla de informe técnico (LaTeX) como ilustración de formato.
-- Historial de `origin/main` (757 commits): 4 hallazgos, los mismos dos líneas (L572 y L575) en dos commits: `bcb24bfa` (2026-11-20, `docs(plantilla): plantilla oficial del informe técnico en LaTeX`) y `e47f5bd0` (2026-12-08).
-- `.env.example`: solo marcadores seguros (`change_me`, `change_me_to_a_long_random_secret_at_least_32_bytes`, `cambiar_por_password_seguro_min_8_chars`, `IA__ApiKey=` vacío). Nunca valores reales.
-- Workflows y Compose: sin secretos literales (usan `${VAR}` y `$$VAR`; `REDIS_PASSWORD` con `:?` falla si falta, sin imprimir el valor).
 
-### 6.3 Conclusión
-**Cero secretos confirmados.** Se escaneó archivos rastreados + historial completo con `--redact`; los únicos hallazgos son ejemplos documentados justificados como falsos positivos.
+| Patrón | Coincidencias |
+|---|---|
+| Clave privada (PEM/OpenSSH) | 0 |
+| Clave de acceso de AWS | 0 |
+| Token de GitHub | 0 |
+| Clave de API de proveedor (`nvapi-`, `sk-`) | 0 |
+| JWT completo | 0 |
+| URL con credenciales | 17 en 7 archivos |
+| Asignación sospechosa (`password`, `secret`, `apikey`, `token` con valor largo) | 22 en 11 archivos |
 
-## 7. Ortografía de la UI
+Además, `.env` no se versionó nunca (`git log --diff-filter=A -- .env` vacío) y `.gitignore` lo excluye (`.env` y `.env.*`).
 
-### 7.1 Corpus
-Extraído con el script del anexo B sobre `src/Menus.Client/**/*.razor`, `*.cs` y `wwwroot/**/*.json` de `2fd7ab6`: **6.025 cadenas brutas** (literales entre comillas, texto entre etiquetas y valores JSON), de las que quedan **1.224 palabras distintas** de 4 o más letras tras descartar URLs, correos, CSS/HTML, hexadecimales e identificadores en camelCase. Con el mismo script, `82413aa` da 5.983 y 1.219. Las cifras de la versión anterior de este documento (10.952 y 6.870) no se reproducen con ningún método documentado y se retiran.
+### 6.3 Clasificación de las 39 coincidencias genéricas
 
-### 7.2 Herramienta y versión
-Entorno efímero: venv temporal fuera del repo, Python 3.14. Diccionario español: `wordfreq==3.1.1` (lista `es`) y `pyspellchecker==0.7.3` (`language='es'`). Una palabra es válida si `zipf_frequency(w, 'es') > 0` o si está en el diccionario de `pyspellchecker`.
+- **Marcadores seguros:** `.env.example`, `README.md` y `scripts/datos-ejemplo/README.md` usan `change_me`, `cambiar_por_password_seguro…`, `<MONGO_PASSWORD>` o referencias `${VAR}`. Nunca valores reales.
+- **Credenciales fijas de pilas efímeras de prueba:** `scripts/e2e/run.sh` (el stack E2E publica sus puertos solo en `127.0.0.1`, `docker-compose.e2e.yml`) y `scripts/verificar-docker-compose.sh` (copia aislada, proyecto y puerto exclusivos). Son valores de pruebas que se crean y se destruyen con el stack; no abren ningún sistema real. También las contraseñas de prueba de `AuthEndpointsTests`.
+- **Falsos positivos de código:** `cancellationToken`, `GenerateToken`, `CrearToken`, `ClaveDelToken` (el nombre de una clave de almacenamiento del navegador, no un valor secreto).
+- **Ejemplo ficticio de documentación:** dos líneas (L572 y L575) de `docs/plantilla/plantilla-informe-tecnico.tex` muestran el cuerpo de ejemplo de un inicio de sesión (contraseña y token inventados). Son los mismos dos hallazgos de gitleaks de la versión 1. Este documento no reproduce los valores, para no generar nuevos hallazgos.
+- Los workflows solo usan secretos mediante el contexto `secrets` (`SONAR_TOKEN`, `CODECOV_TOKEN`, `MENUS_E2E_PASSWORD`, `GITHUB_TOKEN`); no hay literales.
 
-### 7.3 Hallazgos
-En `2fd7ab6` salen **27 palabras** fuera del diccionario, las mismas 27 que en `82413aa`: `authorize blazor breadcrumb caloricos clipboard descending deserializada desinscribir desinscrito ienumerable logout muted navbar noopener nowrap oninput ordenable paginada repinten revalorizacion semibold toggler topbar truncate typeof unstyled utensils`.
+### 6.4 Conclusión y limitación
 
-Todas son código, CSS, URL, inglés técnico o claves de código. Casos revisados a mano:
-- `caloricos`: solo aparece dentro de rutas (`api/nomencladores/niveles-caloricos`), no en texto visible. El texto visible usa «calóricos».
-- `repinten`: solo en un comentario `///` (`ColaDePendientes.cs`), no visible.
-- `revalorizacion` (sin tilde): clave de diccionario de pluralización en `src/Menus.Client/Inicio/Pendientes.cs:L23` y `src/Menus.Client/Pages/Home.razor:L215` — código, no texto visible.
-- `desinscrito` (`src/Menus.Client/Pages/DetallePaciente.razor:L154`, `"Paciente desinscrito de la dieta."`): voz válida del español (RAE), no falta.
-- `ordenable`/`ordenables`/`paginada`/`paginadas`: léxico de dominio informático aceptado, no faltas ortográficas.
+**Cero secretos reales encontrados.** La limitación: el escaneo alternativo cubre patrones conocidos y genéricos, no la entropía de cadenas, y no reemplaza a gitleaks. Conviene repetir gitleaks (anexo A) en un equipo con Docker antes de la entrega.
 
-**Criterio ortografía: CUMPLE** — sin faltas en cadenas visibles de la UI. El conteo incluye comentarios XML, así que es una cota superior de candidatas, no el número exacto de cadenas visibles.
+## 7. Ortografía de la UI — criterio (5)
 
-## 8. Build y tests
+### 7.1 Método y corpus
 
-Ejecutado en `2fd7ab6` (worktree de re-auditoría) con el SDK de .NET 10.0.114.
+El del anexo B, sobre `src/Menus.Client` del SHA auditado: **6.223 cadenas brutas** y **1.252 palabras distintas** de cuatro o más letras (en la versión 1, 6.025 y 1.224). Herramienta: `wordfreq==3.1.1` y `pyspellchecker==0.7.3` (lista `es`), en un entorno temporal fuera del repositorio.
 
-- `dotnet build` de cada proyecto de `src/` y `tests/`: **compila sin errores**.
-- `dotnet build MenusNutricionales.slnx`: **2 errores NETSDK1226** («no se encontraron los datos del paquete de eliminación Microsoft.AspNetCore.App») en `Menus.Api.Tests`. Es un problema de datos de paquetes del SDK de este equipo, no del código: el proyecto compila por separado y el CI de la PR compila y pasa. No se corrige aquí.
-- `dotnet test` por proyecto con `--filter "FullyQualifiedName!~Menus.E2E.Tests"`:
+### 7.2 Hallazgos
 
-| Ensamblado | Pasados | Fallidos | Total |
-|---|---|---|---|
-| Menus.Domain.Tests | 370 | 0 | 370 |
-| Menus.Application.Tests | 1316 | 0 | 1316 |
-| Menus.Application.Tests.Auth | 12 | 0 | 12 |
-| Menus.Client.Tests | 1265 | 0 | 1265 |
-| Menus.Api.Tests | 411 | 0 | 411 |
-| Menus.Infrastructure.Tests | 146 | 0 | 146 |
-| Menus.Infrastructure.IntegrationTests | 349 | 0 | 349 |
-| Menus.Infrastructure.IntegrationTests.Auth | 25 | 0 | 25 |
+**27 palabras** fuera del diccionario, las mismas que en la versión 1 aunque la interfaz creció: `authorize blazor breadcrumb caloricos clipboard descending deserializada desinscribir desinscrito ienumerable logout muted navbar noopener nowrap oninput ordenable paginada repinten revalorizacion semibold toggler topbar truncate typeof unstyled utensils`. Todas son código, CSS, inglés técnico o léxico informático aceptado (por ejemplo, `desinscrito` es una voz válida del español). No apareció ninguna palabra nueva.
 
-Total no-E2E: **3.894 pasados, 0 fallidos**. La versión anterior de este documento decía 4.249, cifra que tampoco coincidía con su propia tabla (que suma 3.849).
+### 7.3 Comprobación complementaria de tildes
 
-Las pruebas de integración usan Testcontainers y necesitan Docker en el equipo que las ejecuta.
+El diccionario no detecta una tilde que falta en una palabra que también existe sin ella. Se buscaron formas sin tilde de palabras comunes (`menu`, `pagina`, `dia`, `valoracion`, `informacion`, `-cion`, etc.) en el texto visible de los `.razor`: las coincidencias son plurales correctos en `-ciones` o identificadores de código dentro de expresiones (`@valoracion.MenuId`, `@_restriccion.Nombre`), no texto visible. Ningún hallazgo real.
 
-**E2E:** no ejecutados en esta re-auditoría. Requieren `MENUS_E2E_PASSWORD`, Chromium y el stack completo. El job «Pruebas E2E (Playwright)» de la PR pasa en CI.
+**Criterio ortografía: CUMPLE.** El conteo incluye comentarios XML, así que es una cota superior de candidatas.
+
+## 8. Build y pruebas (corrida de CI sobre el SHA auditado)
+
+- **Build:** compila en Release y el CI rechaza cualquier aviso (`Directory.Build.props`, #568).
+- **Pruebas no E2E**, por ensamblado (job «Build · Tests · Análisis»):
+
+| Ensamblado | Pasadas | Fallidas |
+|---|---|---|
+| Menus.Domain.Tests | 396 | 0 |
+| Menus.Application.Tests | 1.404 | 0 |
+| Menus.Application.Tests.Auth | 12 | 0 |
+| Menus.Architecture.Tests | 15 | 0 |
+| Menus.Infrastructure.Tests | 139 | 0 |
+| Menus.Infrastructure.IntegrationTests | 364 | 0 |
+| Menus.Infrastructure.IntegrationTests.Auth | 25 | 0 |
+| Menus.Api.Tests | 480 | 0 |
+| Menus.Client.Tests | 1.334 | 0 |
+| **Total** | **4.169** | **0** |
+
+- **E2E (Playwright):** 6 pruebas pasadas, 0 fallidas (corrida `E2E` 49060114944).
+- La cifra de la versión 1 (3.894) no es comparable: entonces no estaban `Menus.Architecture.Tests` ni los cambios posteriores.
+- Las pruebas de integración y los `Menus.Api.Tests.Health` usan Testcontainers y necesitan Docker; en la CI lo hay.
 
 ## 9. Límites y riesgos
 
-- **Docker sin aislar:** nombres de contenedor fijos, puerto fijo `5000:80`, red fija `172.28.0.0/24`, volúmenes sin prefijo de proyecto; `docker compose config --quiet` falla sin `.env` (no versionado). No se levantó nada ni se borró recurso externo. Debido a #550 abierto, el criterio (3) es FALTA y se devuelve al dueño (issue #535 / PR #550).
-- **Guarda de arquitectura ausente:** `Menus.Architecture.Tests` no existe (PR #554 abierto). El diseño estático cumple ADR-001 pero no está protegido por prueba automatizada.
-- **E2E no verificables localmente:** requieren credencial de demo (`MENUS_E2E_PASSWORD`), Chromium y stack Docker; se dejan al CI.
-- **Ortografía:** revisión asistida por diccionario + lectura manual; posible subregistro de términos muy especializados del dominio nutricional, pero los términos clave están verificados.
-- **Secretos:** ausencia confirmada en rastreo e historial completo con `--redact`; no se garantiza sobre ramas no rastreadas ni secretos fuera del repo (user-secrets, CI secrets).
+- **Docker y E2E no se ejecutaron en el equipo de esta auditoría:** se apoyan en la CI sobre el mismo SHA.
+- **Secretos:** escaneo alternativo, no gitleaks (§6.4). No se garantiza nada sobre ramas no rastreadas ni sobre secretos fuera del repositorio (user-secrets, secretos de la CI).
+- **Ortografía:** revisión asistida por diccionario más una comprobación de tildes; posible subregistro de términos muy especializados del dominio nutricional.
+- **Estado de los ADR:** el ADR-019 sigue «Propuesto» (§3.2).
+- **Evidencia anclada a un SHA:** si `main` cambia, se repiten las comprobaciones afectadas (siempre build y pruebas).
 
-## 10. Conclusión y PR
+## 10. Conclusión
 
-Cuatro de cinco criterios están CUMPLE (patrones, arquitectura estática, secretos, ortografía) y los tests no E2E pasan (§8). El criterio (3) Docker está FALTA porque #550 (cierra #535) no está fusionado y el Compose integrado no permite aislamiento efectivo. Por tanto:
+Los cinco criterios están en CUMPLE. El defecto de la versión 1 (Docker) se resolvió con #550 y #565, y la falta de guarda de arquitectura con #554. La evidencia corresponde al SHA `84870f3c3eda28dfa06f1a742124704a06d19048`, con la CI en verde.
 
-- La auditoría entrega **BLOCKED/FALTA**.
-- El documento y el PR usan **`Refs #96` sin `Closes #96`**.
-- Issue/PR dueño del defecto: **issue #535 / PR #550** (QuiquiMatCom2004, autor de la PR y asignado al issue #535), rama `chore/535-levantar-solo-con-docker`.
-- Nunca se fusiona, cierra ni etiqueta PRs/issues.
+Recomendaciones no bloqueantes antes de la entrega:
 
-La evidencia corresponde al SHA final auditado `2fd7ab61ce8740771d7a923933b5bcf728776a7f`. Tras cualquier cambio en `origin/main`, la rama se actualiza y se re-ancla la evidencia; si el SHA cambia, se repiten las comprobaciones afectadas (siempre build y tests).
+1. Confirmar el estado del ADR-019 y, si procede, pasarlo a «Aceptado».
+2. Repetir gitleaks (anexo A) en un equipo con Docker.
+3. Sustituir el ejemplo ficticio de inicio de sesión de la plantilla cuando se redacte la sección de la API (#438).
 
 ## Anexo — método reproducible
 
-**A. Secretos (gitleaks):** desde la raíz del repositorio, con el SHA a auditar en `origin/main`:
+**A. Secretos.** Con Docker, gitleaks sobre el SHA:
 
 ```bash
 mkdir -p /tmp/gitleaks-out
 docker run --rm -v "$PWD:/repo:ro" -v /tmp/gitleaks-out:/out -w /repo zricethezav/gitleaks:v8.30.0 \
   git --redact --no-banner --log-opts="origin/main" --report-format json --report-path /out/gitleaks.json .
-# Los hallazgos quedan en /tmp/gitleaks-out/gitleaks.json. gitleaks sale con código 1 cuando encuentra algo (aquí, 4 hallazgos).
 ```
 
-Resultado en `2fd7ab6`: 757 commits, 4 hallazgos (generic-api-key) en `docs/plantilla/plantilla-informe-tecnico.tex`, L572 y L575, en los commits `bcb24bfa` y `e47f5bd0`.
+Sin Docker, el escaneo alternativo recorre `git log -p --diff-filter=AM` y busca, en las líneas añadidas, estos patrones: clave privada (`-----BEGIN … PRIVATE KEY-----`), `AKIA[0-9A-Z]{16}`, `ghp_…` / `github_pat_…`, `nvapi-…` / `sk-…`, JWT (`eyJ….….…`), URL con credenciales (`://usuario:clave@`) y asignaciones de `password`, `secret`, `api_key` o `token` con un valor de 16 o más caracteres. Se imprime solo archivo, commit y recuento, nunca el valor.
 
-**B. Ortografía:** en un venv temporal fuera del repo (`pip install wordfreq==3.1.1 pyspellchecker==0.7.3`), con el worktree del SHA como argumento:
+**B. Ortografía.** En un entorno temporal fuera del repositorio (`pip install wordfreq==3.1.1 pyspellchecker==0.7.3`):
 
 ```python
 import re, os, sys, glob
@@ -237,6 +248,6 @@ print(f"cadenas_brutas={len(cadenas)} palabras_distintas={len(palabras)} fuera_d
 print(' '.join(fuera))
 ```
 
-Salida en `2fd7ab6`: `cadenas_brutas=6025 palabras_distintas=1224 fuera_diccionario=27`.
+Salida en `84870f3`: `cadenas_brutas=6223 palabras_distintas=1252 fuera_diccionario=27`.
 
-**C. Tests:** por proyecto, `dotnet test tests/<Proyecto>/<Proyecto>.csproj --filter "FullyQualifiedName!~Menus.E2E.Tests"`, y se suman los «Superado».
+**C. Pruebas.** Las cifras del §8 salen de la corrida de CI sobre el SHA (`gh run view <id> --log`, líneas «Passed!» por ensamblado). En local, por proyecto: `dotnet test tests/<Proyecto>/<Proyecto>.csproj --filter "FullyQualifiedName!~Menus.E2E.Tests"`.

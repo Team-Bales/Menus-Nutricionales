@@ -30,10 +30,10 @@
     filecolor=blue,
     urlcolor=blue,
     citecolor=blue,
-    pdftitle={Plantilla Informe Técnico de Software},
-    pdfauthor={},
-    pdfsubject={Documento Técnico / Informe Técnico de Software},
-    pdfkeywords={informe técnico, plantilla, software, documentación}
+    pdftitle={Menús Nutricionales — Informe Técnico},
+    pdfauthor={Team-Bales},
+    pdfsubject={Informe técnico de software de Menús Nutricionales v1.0},
+    pdfkeywords={informe técnico, menús nutricionales, .NET, Blazor, PostgreSQL, MongoDB, Redis}
 }
 
 \titleformat{\section}{\large\bfseries}{\thesection}{0.5em}{}
@@ -93,7 +93,9 @@
 
 \newpage
 
-\section{Control de Versiones}
+\section*{Control de Versiones}
+\addcontentsline{toc}{section}{Control de Versiones}
+\markboth{\MakeUppercase{Control de Versiones}}{\MakeUppercase{Control de Versiones}}
 
 Cada fila corresponde a un avance del documento fusionado en \texttt{main}. Las ramas de sección se integran por pull request revisada, de modo que el autor y la fecha son los de cada fusión.
 
@@ -101,20 +103,20 @@ Cada fila corresponde a un avance del documento fusionado en \texttt{main}. Las 
 \centering
 \caption{Historial de cambios del documento}
 \label{tab:historial-cambios}
-\begin{tabular}{@{}p{1.7cm}p{2.3cm}p{3.6cm}p{5.5cm}@{}}
+\begin{tabular}{@{}p{1.5cm}p{2.1cm}>{\raggedright\arraybackslash}p{5.7cm}p{5.1cm}@{}}
 \toprule
 \textbf{Versión} & \textbf{Fecha} & \textbf{Autor} & \textbf{Descripción del cambio} \\
 \midrule
-0.1.0 & 20/11/2026 & Enrique González & Plantilla oficial del informe técnico en LaTeX. \\
-0.2.0 & 12/12/2026 & Heily Rodríguez & Alcance y objetivos. \\
-0.3.0 & 13/12/2026 & Heily Rodríguez & Contexto y casos de uso. \\
-0.4.0 & 15/12/2026 & Enrique A. González & Requisitos del sistema. \\
-0.5.0 & 15/12/2026 & Enrique A. González & Arquitectura del sistema y tecnologías y dependencias. \\
-0.6.0 & 15/12/2026 & Ernesto A. Soler & Estructura del código fuente, configuración y entorno, y manual de instalación. \\
-0.7.0 & 15/12/2026 & Heily Rodríguez & Modelo de datos y persistencia. \\
+0.1.0 & 20/11/2026 & Enrique Alejandro González Moreira & Plantilla oficial del informe técnico en LaTeX. \\
+0.2.0 & 12/12/2026 & Heily Rodríguez Rodríguez & Alcance y objetivos. \\
+0.3.0 & 13/12/2026 & Heily Rodríguez Rodríguez & Contexto y casos de uso. \\
+0.4.0 & 15/12/2026 & Enrique Alejandro González Moreira & Requisitos del sistema. \\
+0.5.0 & 15/12/2026 & Enrique Alejandro González Moreira & Arquitectura del sistema y tecnologías y dependencias. \\
+0.6.0 & 15/12/2026 & Ernesto Alejandro Soler Choong & Estructura del código fuente, configuración y entorno, y manual de instalación. \\
+0.7.0 & 15/12/2026 & Heily Rodríguez Rodríguez & Modelo de datos y persistencia. \\
 0.8.0 & 15/12/2026 & Ernesto J. Govea & API e integraciones. \\
-0.9.0 & 15/12/2026 & Enrique A. González & Pruebas y calidad, y rendimiento y escalabilidad. \\
-0.10.0 & 15/12/2026 & Enrique A. González & Seguridad y gestión de riesgos. \\
+0.9.0 & 15/12/2026 & Enrique González González & Pruebas y calidad, y rendimiento y escalabilidad. \\
+0.10.0 & 15/12/2026 & Enrique Alejandro González Moreira & Seguridad y gestión de riesgos. \\
 1.0.0 & 17/12/2026 & Equipo Team-Bales & Cierre del informe: resumen ejecutivo, limitaciones y trabajo futuro, glosario, referencias y PDF final. \\
 \bottomrule
 \end{tabular}
@@ -255,10 +257,10 @@ El informe de diseño define un solo requisito no funcional, RNF-01. Los demás 
 \endhead
 \bottomrule
 \endfoot
-RNF-01 & Rendimiento & La disponibilidad calórica de una dieta y las valoraciones más recientes de un paciente responden de forma prácticamente inmediata, incluso en horarios de mayor concurrencia (enunciado) & El enunciado no fija una cifra. Mecanismo: caché Redis \emph{cache-aside} con invalidación y tiempo de vida de respaldo (informe §2.2) & \textbf{Medido solo en local} (campaña del 13/12, §13): p95 de 2,9~ms en la disponibilidad calórica y 3,1~ms en las valoraciones recientes. Sin nginx ni TLS, en un solo equipo y sin el script en el repositorio, así que no es reproducible \\
+RNF-01 & Rendimiento & La disponibilidad calórica de una dieta y las valoraciones más recientes de un paciente responden de forma prácticamente inmediata, incluso en horarios de mayor concurrencia (enunciado) & El enunciado no fija una cifra. Mecanismo: caché Redis \emph{cache-aside} con invalidación y tiempo de vida de respaldo (informe §2.2) & \textbf{Medido solo en local} (campaña del 13/12, §12): p95 de 2,9~ms en la disponibilidad calórica y 3,1~ms en las valoraciones recientes. Sin nginx ni TLS, en un solo equipo y sin el script en el repositorio, así que no es reproducible \\
 RNF-02 & Seguridad: acceso & Todo endpoint de negocio exige token; solo son anónimos el inicio de sesión y la comprobación de salud; hay tres roles (Admin, Nutricionista, Paciente) & Ningún endpoint sin política de autorización declarada & Verificado en CI: \texttt{Autorizacion\allowbreak{}En\allowbreak{}La\allowbreak{}Api\allowbreak{}Tests} comprueba que la matriz de políticas coincide con los endpoints reales \\
-RNF-03 & Seguridad: sesión & El token de sesión caduca y los endpoints de autenticación limitan las peticiones & Token JWT de 15 minutos; 60 peticiones por 60 segundos en autenticación & Valores por defecto de la configuración (\texttt{appsettings.\allowbreak{}json}); el detalle está en el §14 \\
-RNF-04 & Seguridad: secretos y cabeceras & Ningún secreto se versiona; las respuestas llevan cabeceras de seguridad & \texttt{.env} fuera del repositorio; API con CSP, \texttt{X-\allowbreak{}Frame-\allowbreak{}Options}, \texttt{nosniff} y \texttt{Referrer-\allowbreak{}Policy}; nginx con HSTS; en el despliegue con HTTPS (ADR-023), TLS en Caddy & Implementado en \texttt{Cabeceras\allowbreak{}De\allowbreak{}Seguridad} y \texttt{nginx.conf}; el detalle está en el §14 \\
+RNF-03 & Seguridad: sesión & El token de sesión caduca y los endpoints de autenticación limitan las peticiones & Token JWT de 15 minutos; 60 peticiones por 60 segundos en autenticación & Valores por defecto de la configuración (\texttt{appsettings.\allowbreak{}json}); el detalle está en el §13 \\
+RNF-04 & Seguridad: secretos y cabeceras & Ningún secreto se versiona; las respuestas llevan cabeceras de seguridad & \texttt{.env} fuera del repositorio; API con CSP, \texttt{X-\allowbreak{}Frame-\allowbreak{}Options}, \texttt{nosniff} y \texttt{Referrer-\allowbreak{}Policy}; nginx con HSTS; en el despliegue con HTTPS (ADR-023), TLS en Caddy & Implementado en \texttt{Cabeceras\allowbreak{}De\allowbreak{}Seguridad} y \texttt{nginx.conf}; el detalle está en el §13 \\
 RNF-05 & Integridad de datos & Las restricciones de integridad del informe §4 se refuerzan en PostgreSQL con claves, \texttt{CHECK}, índices únicos y disparadores & Cada regla con objeto de base de datos figura en \texttt{docs/Equivalencias de numeración.md} & Probado en CI con pruebas de integración contra PostgreSQL real (Testcontainers) \\
 RNF-06 & Fiabilidad & Si faltan MongoDB o Redis la API sigue sirviendo; si falta PostgreSQL se declara no disponible & Sin MongoDB o sin Redis: estado \emph{Degraded}, HTTP 200; sin PostgreSQL: \emph{Unhealthy}, HTTP 503 & Verificado en CI: el smoke test \texttt{verificar-\allowbreak{}docker-\allowbreak{}compose.\allowbreak{}sh} detiene cada servicio y comprueba el estado \\
 RNF-07 & Mantenibilidad: arquitectura & Arquitectura desacoplada con las dependencias apuntando al dominio & Cero violaciones de las reglas de \texttt{Menus.\allowbreak{}Architecture.\allowbreak{}Tests} & Verificado en CI en cada ejecución de las pruebas \\
@@ -272,7 +274,7 @@ El enunciado no plantea requisitos de usabilidad, accesibilidad ni escalabilidad
 
 \subsection{Requisitos de entorno}
 
-El proyecto no tiene entornos de \emph{staging} ni de producción separados. El mismo \texttt{docker-\allowbreak{}compose.\allowbreak{}yml} sirve para el arranque local; para exponerlo con HTTPS se añade \texttt{docker-\allowbreak{}compose.\allowbreak{}prod.\allowbreak{}yml}, que pone Caddy delante de nginx con un certificado de su CA interna (ADR-023, guía en \texttt{docs/\allowbreak{}despliegue-\allowbreak{}produccion.md}). La tabla compara el desarrollo, la integración continua y el despliegue con Docker Compose, en su variante local y en la de HTTPS. Los requisitos de hardware y las variables de entorno están en el §9.
+El proyecto no tiene entornos de \emph{staging} ni de producción separados. El mismo \texttt{docker-\allowbreak{}compose.\allowbreak{}yml} sirve para el arranque local; para exponerlo con HTTPS se añade \texttt{docker-\allowbreak{}compose.\allowbreak{}prod.\allowbreak{}yml}, que pone Caddy delante de nginx con un certificado de su CA interna (ADR-023, guía en \texttt{docs/\allowbreak{}despliegue-\allowbreak{}produccion.md}). La tabla compara el desarrollo, la integración continua y el despliegue con Docker Compose, en su variante local y en la de HTTPS. Los requisitos de hardware y las variables de entorno están en el §8.
 
 {\small\setlength{\tabcolsep}{3pt}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
@@ -303,38 +305,38 @@ El despliegue con HTTPS se verificó en un portátil Linux, accediendo por Tails
 
 \subsection{Matriz de trazabilidad de requisitos}
 
-La matriz vincula cada requisito con el caso de uso que lo implementa, el componente donde se expone y las pruebas que lo verifican. En este proyecto cada caso de uso es un manejador (\emph{handler}) de la capa de Aplicación, que se invoca desde un controlador de la API y desde una página del cliente. La tabla nombra los manejadores reales; cuando el §5 fije la numeración de los casos de uso (CU), se añadirá su identificador a la columna correspondiente. Las pruebas citadas son una selección; la lista completa de cada fila está en \texttt{docs/\allowbreak{}verificacion-\allowbreak{}requisitos.\allowbreak{}md}.
+La matriz vincula cada requisito con el caso de uso que lo implementa, el componente donde se expone y las pruebas que lo verifican. En este proyecto cada caso de uso es un manejador (\emph{handler}) de la capa de Aplicación, que se invoca desde un controlador de la API y desde una página del cliente. La tabla da el identificador del caso de uso (CU) tal como lo numera el §4.4 y nombra los manejadores reales que lo implementan. Las pruebas citadas son una selección; la lista completa de cada fila está en \texttt{docs/\allowbreak{}verificacion-\allowbreak{}requisitos.\allowbreak{}md}.
 
 {\footnotesize\setlength{\tabcolsep}{3pt}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
 \caption{Matriz de trazabilidad de requisitos}
 \label{tab:trazabilidad}\\
 \toprule
-\textbf{ID Req} & \textbf{Caso de uso (manejador)} & \textbf{Componente} & \textbf{Pruebas} \\
+\textbf{ID Req} & \textbf{CU} & \textbf{Manejador} & \textbf{Componente} & \textbf{Pruebas} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{ID Req} & \textbf{Caso de uso (manejador)} & \textbf{Componente} & \textbf{Pruebas} \\
+\textbf{ID Req} & \textbf{CU} & \textbf{Manejador} & \textbf{Componente} & \textbf{Pruebas} \\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-RF-01 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Alimento} & \texttt{Alimentos\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Formulario\allowbreak{}Alimento\allowbreak{}Tests}, \texttt{AlimentoTests} \\
-RF-02 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler} & Índice único y \texttt{CHECK} de nombre canónico en PostgreSQL & \texttt{Manejadores\allowbreak{}De\allowbreak{}Alimentos\allowbreak{}Tests}, \texttt{Indices\allowbreak{}Unicos\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests}, \texttt{Checks\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests} \\
-RF-03 & \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Ingrediente\allowbreak{}Handler} & \texttt{Platos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Plato} & \texttt{Composicion\allowbreak{}De\allowbreak{}Platos\allowbreak{}Tests}, \texttt{Platos\allowbreak{}Controller\allowbreak{}Tests} \\
-RF-04 & \texttt{Guardar\allowbreak{}Ficha\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Ficha\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller} y \texttt{Platos\allowbreak{}Controller} (ficha); MongoDB & \texttt{Fichas\allowbreak{}Nutricionales\allowbreak{}En\allowbreak{}Mongo\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Fichas\allowbreak{}Tests} \\
-RF-05 & \texttt{Registrar\allowbreak{}Nutricionista\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Paciente\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Sala\allowbreak{}Handler} & \texttt{AuthController}, \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}, \texttt{Salas\allowbreak{}Controller} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Nutricionistas\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Salas\allowbreak{}Tests} \\
-RF-06 & \texttt{Autorizar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Asignar\allowbreak{}Rol\allowbreak{}Jefe\allowbreak{}Handler}, \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler}, \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Generacion\allowbreak{}De\allowbreak{}Menus}, \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
-RF-07 & \texttt{Listar\allowbreak{}Menus\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Reportes*} & \texttt{Consultas\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Reportes\allowbreak{}Tests} \\
-RF-08 & \texttt{Inscribir\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Desinscribir\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Pacientes\allowbreak{}Controller}; página \texttt{Detalle\allowbreak{}Paciente} & \texttt{Pacientes\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Pacientes\allowbreak{}Tests} \\
-RF-09 & \texttt{Registrar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Grupo\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Restriccion\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Dietas\allowbreak{}Controller}, \texttt{Nomencladores\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Dieta} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Dietas\allowbreak{}Tests}, \texttt{Dietas\allowbreak{}Controller\allowbreak{}Tests} \\
-RF-10 & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Generacion\allowbreak{}De\allowbreak{}Menus} & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler\allowbreak{}Tests}, \texttt{Estrategia\allowbreak{}Generacion\allowbreak{}Aleatoria\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
-RF-11 & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Reemplazo\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual}, \texttt{RevisionMenu} & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Tests}, \texttt{Revision\allowbreak{}Menu\allowbreak{}Tests} \\
-RF-12 & \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
-RF-13 & \texttt{Asignar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Asignacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Triggers\allowbreak{}Servicio\allowbreak{}Asignacion\allowbreak{}Tests} \\
-RF-14 & \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}; páginas \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente}, \texttt{PanelPaciente} & \texttt{Servicios\allowbreak{}YConsumos\allowbreak{}Tests}, \texttt{Panel\allowbreak{}Paciente\allowbreak{}Tests}; E2E \texttt{Registrar\allowbreak{}Consumo\allowbreak{}De\allowbreak{}Paciente\allowbreak{}En\allowbreak{}Servicio\allowbreak{}Del\allowbreak{}Menu} \\
-RF-15 & \texttt{Registrar\allowbreak{}Valoracion\allowbreak{}Handler} & \texttt{Valoraciones\allowbreak{}Controller}; página \texttt{Valoraciones\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Gestion\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests} \\
-RF-16 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Resultado\allowbreak{}Revalorizacion\allowbreak{}Handler} & \texttt{Revalorizaciones\allowbreak{}Controller}; páginas \texttt{PanelPaciente}, \texttt{Revalorizaciones\allowbreak{}Pendientes} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Revalorizaciones\allowbreak{}Tests}; E2E \texttt{Solicitar\allowbreak{}YEjecutar\allowbreak{}Revalorizacion} \\
+RF-01 & CU-11 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Alimento} & \texttt{Alimentos\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Formulario\allowbreak{}Alimento\allowbreak{}Tests}, \texttt{AlimentoTests} \\
+RF-02 & CU-11 & \texttt{Registrar\allowbreak{}Alimento\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler} & Índice único y \texttt{CHECK} de nombre canónico en PostgreSQL & \texttt{Manejadores\allowbreak{}De\allowbreak{}Alimentos\allowbreak{}Tests}, \texttt{Indices\allowbreak{}Unicos\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests}, \texttt{Checks\allowbreak{}Alimento\allowbreak{}Plato\allowbreak{}Tests} \\
+RF-03 & CU-11 & \texttt{Registrar\allowbreak{}Plato\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Ingrediente\allowbreak{}Handler} & \texttt{Platos\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Plato} & \texttt{Composicion\allowbreak{}De\allowbreak{}Platos\allowbreak{}Tests}, \texttt{Platos\allowbreak{}Controller\allowbreak{}Tests} \\
+RF-04 & CU-11 & \texttt{Guardar\allowbreak{}Ficha\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Ficha\allowbreak{}Handler} & \texttt{Alimentos\allowbreak{}Controller} y \texttt{Platos\allowbreak{}Controller} (ficha); MongoDB & \texttt{Fichas\allowbreak{}Nutricionales\allowbreak{}En\allowbreak{}Mongo\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Fichas\allowbreak{}Tests} \\
+RF-05 & CU-15, CU-16, CU-17 & \texttt{Registrar\allowbreak{}Nutricionista\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Paciente\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Sala\allowbreak{}Handler} & \texttt{AuthController}, \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}, \texttt{Salas\allowbreak{}Controller} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Nutricionistas\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Salas\allowbreak{}Tests} \\
+RF-06 & CU-18, CU-03, CU-05 & \texttt{Autorizar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Asignar\allowbreak{}Rol\allowbreak{}Jefe\allowbreak{}Handler}, \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler}, \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Nutricionistas\allowbreak{}Controller}, \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Generacion\allowbreak{}De\allowbreak{}Menus}, \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-07 & CU-10 & \texttt{Listar\allowbreak{}Menus\allowbreak{}Handler}, \texttt{Obtener\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Reportes*} & \texttt{Consultas\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Reportes\allowbreak{}Tests} \\
+RF-08 & CU-02 & \texttt{Inscribir\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Desinscribir\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Pacientes\allowbreak{}Controller}; página \texttt{Detalle\allowbreak{}Paciente} & \texttt{Pacientes\allowbreak{}Controller\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Pacientes\allowbreak{}Tests} \\
+RF-09 & CU-13, CU-14 & \texttt{Registrar\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Grupo\allowbreak{}Dieta\allowbreak{}Handler}, \texttt{Agregar\allowbreak{}Restriccion\allowbreak{}Dieta\allowbreak{}Handler} & \texttt{Dietas\allowbreak{}Controller}, \texttt{Nomencladores\allowbreak{}Controller}; página \texttt{Formulario\allowbreak{}Dieta} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Dietas\allowbreak{}Tests}, \texttt{Dietas\allowbreak{}Controller\allowbreak{}Tests} \\
+RF-10 & CU-03 & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Generacion\allowbreak{}De\allowbreak{}Menus} & \texttt{Generar\allowbreak{}Menu\allowbreak{}Automaticamente\allowbreak{}Handler\allowbreak{}Tests}, \texttt{Estrategia\allowbreak{}Generacion\allowbreak{}Aleatoria\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-11 & CU-04 & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Reemplazo\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; páginas \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual}, \texttt{RevisionMenu} & \texttt{Confeccionar\allowbreak{}Menu\allowbreak{}Manual\allowbreak{}Tests}, \texttt{Revision\allowbreak{}Menu\allowbreak{}Tests} \\
+RF-12 & CU-05 & \texttt{Validar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{RevisionMenu} & \texttt{Validacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Validacion\allowbreak{}Tests}; E2E \texttt{Generar\allowbreak{}Menu\allowbreak{}YQue\allowbreak{}Jefa\allowbreak{}Lo\allowbreak{}Apruebe\allowbreak{}Hasta\allowbreak{}Estado\allowbreak{}Final} \\
+RF-13 & CU-06 & \texttt{Asignar\allowbreak{}Menu\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}; página \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Asignacion\allowbreak{}De\allowbreak{}Menus\allowbreak{}Tests}, \texttt{Triggers\allowbreak{}Servicio\allowbreak{}Asignacion\allowbreak{}Tests} \\
+RF-14 & CU-07 & \texttt{Registrar\allowbreak{}Servicio\allowbreak{}Handler} & \texttt{Menus\allowbreak{}Controller}, \texttt{Pacientes\allowbreak{}Controller}; páginas \texttt{Menus\allowbreak{}Del\allowbreak{}Paciente}, \texttt{PanelPaciente} & \texttt{Servicios\allowbreak{}YConsumos\allowbreak{}Tests}, \texttt{Panel\allowbreak{}Paciente\allowbreak{}Tests}; E2E \texttt{Registrar\allowbreak{}Consumo\allowbreak{}De\allowbreak{}Paciente\allowbreak{}En\allowbreak{}Servicio\allowbreak{}Del\allowbreak{}Menu} \\
+RF-15 & CU-08 & \texttt{Registrar\allowbreak{}Valoracion\allowbreak{}Handler} & \texttt{Valoraciones\allowbreak{}Controller}; página \texttt{Valoraciones\allowbreak{}Del\allowbreak{}Paciente} & \texttt{Gestion\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests}, \texttt{Manejadores\allowbreak{}De\allowbreak{}Valoraciones\allowbreak{}Tests} \\
+RF-16 & CU-09 & \texttt{Solicitar\allowbreak{}Revalorizacion\allowbreak{}Handler}, \texttt{Registrar\allowbreak{}Resultado\allowbreak{}Revalorizacion\allowbreak{}Handler} & \texttt{Revalorizaciones\allowbreak{}Controller}; páginas \texttt{PanelPaciente}, \texttt{Revalorizaciones\allowbreak{}Pendientes} & \texttt{Manejadores\allowbreak{}De\allowbreak{}Revalorizaciones\allowbreak{}Tests}; E2E \texttt{Solicitar\allowbreak{}YEjecutar\allowbreak{}Revalorizacion} \\
 \end{longtable}
 }
 
@@ -770,7 +772,7 @@ El sistema atiende a cuatro perfiles, tres de los cuales corresponden a roles de
 
 \subsection{Vista arquitectónica general}
 
-El sistema es un monolito modular organizado en capas según Clean Architecture (ADR-001): un cliente de página única en Blazor WebAssembly que se ejecuta en el navegador y una API REST en ASP.NET Core dividida en cuatro proyectos. La regla de dependencia es estricta: \texttt{Menus.Domain} no referencia a ningún otro proyecto, \texttt{Menus.Application} solo referencia al dominio, \texttt{Menus.Infrastructure} referencia al dominio y a la aplicación, y \texttt{Menus.Api} referencia a la aplicación y a la infraestructura. El cliente no referencia a ningún proyecto del servidor. Esa regla no depende de la disciplina del equipo: \texttt{Menus.Architecture.Tests} la comprueba con doce pruebas que revisan las referencias de proyecto, los paquetes declarados y los espacios de nombres usados por cada capa. Los microservicios se descartaron en el ADR-001 por desproporcionados para el alcance del proyecto.
+El sistema es un monolito modular organizado en capas según Clean Architecture (ADR-001): un cliente de página única en Blazor WebAssembly que se ejecuta en el navegador y una API REST en ASP.NET Core dividida en cuatro proyectos. La regla de dependencia es estricta: \texttt{Menus.Domain} no referencia a ningún otro proyecto, \texttt{Menus.Application} solo referencia al dominio, \texttt{Menus.Infrastructure} referencia al dominio y a la aplicación, y \texttt{Menus.Api} referencia a la aplicación y a la infraestructura. El cliente no referencia a ningún proyecto del servidor. Esa regla no depende de la disciplina del equipo: \texttt{Menus.Architecture.Tests} la comprueba con quince pruebas: doce revisan las referencias de proyecto, los paquetes declarados y los espacios de nombres usados por cada capa, y tres verifican que el propio detector señala las infracciones. Los microservicios se descartaron en el ADR-001 por desproporcionados para el alcance del proyecto.
 
 Los datos se reparten en tres almacenes con responsabilidades distintas (ADR-005): PostgreSQL es la fuente de verdad, MongoDB guarda la ficha nutricional ampliada de alimentos y platos, y Redis actúa como caché de las consultas recurrentes. La IA generativa es un cuarto elemento, externo y opcional, que solo verbaliza datos ya calculados (ADR-015).
 
@@ -1046,7 +1048,7 @@ tests/
   Menus.Infrastructure.IntegrationTests.Auth/   (Testcontainers)
   Menus.E2E.Tests/                              (Playwright)
   Menus.Architecture.Tests/                     (reglas entre capas)
-docs/          informe de la base de datos, decisions/ (ADR-001 a ADR-022),
+docs/          informe de la base de datos, decisions/ (ADR-001 a ADR-023),
                ia/, seguridad/, consultas/, plantilla/ (este informe)
 scripts/       iniciar-docker.sh, estado-servicio.sh,
                verificar-docker-compose.sh, datos-ejemplo/, e2e/
@@ -1158,6 +1160,7 @@ Otras opciones, que \texttt{.env.example} trae comentadas, tienen un valor por d
 \centering
 \caption{Scripts y comandos del proyecto}
 \label{tab:tareas}
+\small
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45\textwidth}>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
 \toprule
 \textbf{Comando} & \textbf{Qué hace} \\
@@ -1972,7 +1975,7 @@ Ningún secreto real se versiona: el repositorio solo contiene marcadores en \te
 
 \section{Gestión de Riesgos}
 
-Esta sección reúne los riesgos latentes del proyecto: los de gestión, los de seguridad de los datos y los de operación. La probabilidad y el impacto se expresan como Baja, Media o Alta y son una estimación del equipo, no una medición. Cuando un riesgo admite una forma de explotación, se describe; en los riesgos de gestión no aplica.
+Esta sección reúne los riesgos latentes del proyecto: los de seguridad de los datos y los de operación. La probabilidad y el impacto se expresan como Baja, Media o Alta y son una estimación del equipo, no una medición. Cuando un riesgo admite una forma de explotación, se describe.
 
 \subsection{Identificación de riesgos}
 
@@ -1990,25 +1993,20 @@ Esta sección reúne los riesgos latentes del proyecto: los de gestión, los de 
 \endhead
 \bottomrule
 \endfoot
-\multicolumn{5}{@{}l}{\textit{Gestión}} \\
-R001 & No llegar a la entrega del 17 de diciembre de 2026 con todas las secciones del informe redactadas y revisadas. & Alta & Alto & No aplica. \\
-R002 & Conflictos y dependencias entre PR: varias ramas editan la misma plantilla LaTeX y algunos PR dependen de otros. & Media & Medio & No aplica. \\
-R003 & Conocimiento concentrado en pocas personas y baja de integrantes: un miembro dejó el equipo. & Media & Medio & No aplica. \\
-\midrule
 \multicolumn{5}{@{}l}{\textit{Datos y seguridad}} \\
-R004 & Fuga de datos de pacientes hacia un proveedor de IA externo. & Baja & Alto & Un operador activa un proveedor externo y declara que la retención está desactivada sin que sea cierto; el sistema no puede comprobarlo. Lo que se envía son métricas anonimizadas, no el registro del paciente. \\
-R005 & Exposición de secretos (contraseñas, claves de proveedores y la clave JWT). & Media & Alto & Quien lea el \texttt{.env} del servidor obtiene todas las credenciales. Con la clave JWT podría firmar tokens con cualquier rol. \\
-R006 & Los datos de salud no se cifran en reposo. & Baja & Alto & Quien acceda al disco o a los volúmenes de Docker del servidor (una copia del volumen o el acceso al equipo) lee los datos en claro. \\
-R007 & Un token robado no se puede revocar y vive en \texttt{localStorage}. & Baja & Medio & Un XSS en el cliente leería el token y lo usaría hasta que caduque (15 minutos por defecto, 60 como máximo). No se conoce ningún XSS: Blazor escapa por defecto y no se usa \texttt{MarkupString} con datos de usuario (ADR-016). \\
-R008 & Autenticación débil frente a intentos masivos. & Media & Medio & Relleno de credenciales o fuerza bruta repartida entre varias IP: el límite es de 60 intentos por minuto por IP, no hay bloqueo de cuenta ni segundo factor y la única regla de contraseña es tener 8 caracteres. \\
-R009 & Dependencias con vulnerabilidades conocidas. & Media & Medio & Explotar una vulnerabilidad publicada de un paquete transitivo antes de que se actualice; el análisis de dependencias es manual. \\
-R010 & Sin auditoría centralizada de accesos y cambios. & Media & Bajo & Un uso indebido con credenciales legítimas sería difícil de reconstruir: solo las validaciones de menús y los consentimientos guardan quién y cuándo. \\
+R001 & Fuga de datos de pacientes hacia un proveedor de IA externo. & Baja & Alto & Un operador activa un proveedor externo y declara que la retención está desactivada sin que sea cierto; el sistema no puede comprobarlo. Lo que se envía son métricas anonimizadas, no el registro del paciente. \\
+R002 & Exposición de secretos (contraseñas, claves de proveedores y la clave JWT). & Media & Alto & Quien lea el \texttt{.env} del servidor obtiene todas las credenciales. Con la clave JWT podría firmar tokens con cualquier rol. \\
+R003 & Los datos de salud no se cifran en reposo. & Baja & Alto & Quien acceda al disco o a los volúmenes de Docker del servidor (una copia del volumen o el acceso al equipo) lee los datos en claro. \\
+R004 & Un token robado no se puede revocar y vive en \texttt{localStorage}. & Baja & Medio & Un XSS en el cliente leería el token y lo usaría hasta que caduque (15 minutos por defecto, 60 como máximo). No se conoce ningún XSS: Blazor escapa por defecto y no se usa \texttt{MarkupString} con datos de usuario (ADR-016). \\
+R005 & Autenticación débil frente a intentos masivos. & Media & Medio & Relleno de credenciales o fuerza bruta repartida entre varias IP: el límite es de 60 intentos por minuto por IP, no hay bloqueo de cuenta ni segundo factor y la única regla de contraseña es tener 8 caracteres. \\
+R006 & Dependencias con vulnerabilidades conocidas. & Media & Medio & Explotar una vulnerabilidad publicada de un paquete transitivo antes de que se actualice; el análisis de dependencias es manual. \\
+R007 & Sin auditoría centralizada de accesos y cambios. & Media & Bajo & Un uso indebido con credenciales legítimas sería difícil de reconstruir: solo las validaciones de menús y los consentimientos guardan quién y cuándo. \\
 \midrule
 \multicolumn{5}{@{}l}{\textit{Operación}} \\
-R011 & La IA no responde a tiempo: sin GPU, un modelo local supera los 30 s que la API espera a la IA y la consulta cae a la explicación automática; el cliente espera 45 s y nginx 60 s. & Alta & Bajo & Un nutricionista autenticado podría encadenar consultas de IA lentas: solo el inicio de sesión tiene límite de peticiones. \\
-R012 & El despliegue con HTTPS no se puede mostrar desde internet: solo se verificó por Tailscale y un equipo doméstico tras CGNAT no recibe conexiones entrantes. Además, el certificado es autofirmado. & Media & Medio & Quien acostumbre a aceptar la advertencia del navegador no notaría un certificado falso presentado por un atacante en la red. Se evita importando la CA del servidor y comprobando su huella. \\
-R013 & La respuesta inmediata (RNF-01) solo se ha medido en local y fuera del inicio de sesión no hay límite de peticiones. & Media & Medio & Ráfagas de peticiones a las consultas recurrentes con claves nuevas obligarían a calcular contra PostgreSQL. \\
-R014 & Pérdida de datos: no hay copias de seguridad automáticas. & Baja & Alto & Borrar el volumen de datos, por error o por quien tenga acceso al servidor, no se puede deshacer sin una copia. \\
+R008 & La IA no responde a tiempo: sin GPU, un modelo local supera los 30 s que la API espera a la IA y la consulta cae a la explicación automática; el cliente espera 45 s y nginx 60 s. & Alta & Bajo & Un nutricionista autenticado podría encadenar consultas de IA lentas: solo el inicio de sesión tiene límite de peticiones. \\
+R009 & El despliegue con HTTPS no se puede mostrar desde internet: solo se verificó por Tailscale y un equipo doméstico tras CGNAT no recibe conexiones entrantes. Además, el certificado es autofirmado. & Media & Medio & Quien acostumbre a aceptar la advertencia del navegador no notaría un certificado falso presentado por un atacante en la red. Se evita importando la CA del servidor y comprobando su huella. \\
+R010 & La respuesta inmediata (RNF-01) solo se ha medido en local y fuera del inicio de sesión no hay límite de peticiones. & Media & Medio & Ráfagas de peticiones a las consultas recurrentes con claves nuevas obligarían a calcular contra PostgreSQL. \\
+R011 & Pérdida de datos: no hay copias de seguridad automáticas. & Baja & Alto & Borrar el volumen de datos, por error o por quien tenga acceso al servidor, no se puede deshacer sin una copia. \\
 \end{longtable}
 }
 
@@ -2030,24 +2028,21 @@ La mitigación vigente es lo que el sistema ya hace. La contingencia es el proce
 \endhead
 \bottomrule
 \endfoot
-R001 & Orden de fusión de los PR acordado, trabajo por secciones en ramas separadas y prioridad para lo que exige el enunciado (\#96). & Entregar cada sección con sus limitaciones declaradas en lugar de omitirla. & No aplica: es un riesgo de la entrega. \\
-R002 & Cada issue toca solo sus secciones; el orden de fusión consta en los PR; \texttt{main} exige 1 aprobación. & Resolver el conflicto con \texttt{rebase} sobre \texttt{main}, sección por sección. & No aplica. \\
-R003 & Decisiones en los ADR de \texttt{docs/decisions/}, documentación en \texttt{docs/} y revisión cruzada de cada PR. & Reasignar los issues de quien sale y apoyarse en los ADR y en la matriz de trazabilidad (§4). & No aplica al código; la documentación permite incorporar a nuevos integrantes. \\
-R004 & IA apagada por defecto; anonimización en el servidor, consentimiento para combinaciones poco frecuentes, términos de uso y proveedor local posible (ADR-015). & Desactivar la IA (\texttt{IA\_\_Habilitada=false}) y rotar la clave del proveedor; la explicación determinista cubre el análisis. & Exigir proveedor local para datos de salud o un contrato que garantice la retención. Solo importa si se usa un proveedor externo. \\
-R005 & \texttt{.env} fuera de git, \texttt{Secretos\allowbreak{}Y\allowbreak{}Configuracion\allowbreak{}Tests} y contraseñas generadas por el script de arranque. & Rotar de inmediato todas las credenciales; rotar la clave JWT invalida todos los tokens emitidos. Revisar quién accedió al servidor. & Gestor de secretos y rotación periódica. \\
-R006 & Contraseñas con BCrypt; el servidor y sus volúmenes no se publican hacia fuera. & Dar de baja el volumen expuesto y restaurar desde copia; si los datos eran reales, avisar a los afectados. & Cifrado de disco en el host o de columnas sensibles. Es imprescindible antes de un uso real con datos reales. \\
-R007 & Token de vida corta (15 minutos por defecto), cierre de sesión ante 401, CSP y escape de Blazor. & Rotar la clave JWT para invalidar los tokens; si no, caducan solos (a los 15 minutos por defecto). & Cookie \texttt{HttpOnly} emitida por la API y tokens de refresco con revocación (ya anticipada en el ADR-016). \\
-R008 & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión. & Bloquear la IP en el cortafuegos del servidor y revisar los accesos del usuario afectado. & Bloqueo temporal de cuenta, política de contraseñas más estricta y segundo factor para el personal. \\
-R009 & Dependabot semanal, SonarCloud en los PR y análisis SCA manual (el del 2026-11-25 salió limpio). & Actualizar o sustituir el paquete, como se hizo con los de pruebas en \#338. & Ejecutar el SCA en la integración continua y configurar CodeQL y el escaneo de secretos. \\
-R010 & Validaciones de menús y consentimientos guardan autor y fecha; registro de la aplicación y de nginx. & Reconstruir lo ocurrido con esos registros, con el límite señalado. & Registro de auditoría de accesos y cambios sobre datos de pacientes. \\
-R011 & Explicación determinista como alternativa; proveedor externo configurable; tiempo máximo del cliente configurable (\texttt{Api:\allowbreak TiempoMaximoSegundos}, 45 s por defecto, por encima de los 30 s que la API espera a la IA); aviso de que sin GPU la IA local no es fiable. & Mostrar la explicación automática. Las otras tareas de IA responden 503. & Límite de peticiones también en la IA y un modelo con GPU o un proveedor externo. \\
-R012 & Guía de despliegue y comprobación de la configuración en la integración continua; el arranque local siempre está disponible. & Hacer la demostración con el arranque local (\texttt{http://localhost:5000}) o por la red del equipo. & Dominio propio y certificado público: basta cambiar \texttt{PUBLIC\_HOST} y quitar \texttt{tls internal}. \\
-R013 & Caché Redis con invalidación delante de PostgreSQL; si Redis falla, la consulta se resuelve en PostgreSQL (informe de diseño §2.2). & Declarar los límites de la medición (§4 y §13) y, si hay tiempo, repetirla en un entorno equivalente al de producción. & Repetir la medición con un script versionado y pasando por nginx y TLS, y poner un límite de peticiones global. \\
-R014 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despliegue; la restauración no está probada. & Volver a cargar los datos de ejemplo; con datos reales, restaurar la copia manual más reciente. & Copias automáticas y prueba de restauración. \\
+R001 & IA apagada por defecto; anonimización en el servidor, consentimiento para combinaciones poco frecuentes, términos de uso y proveedor local posible (ADR-015). & Desactivar la IA (\texttt{IA\_\_Habilitada=false}) y rotar la clave del proveedor; la explicación determinista cubre el análisis. & Exigir proveedor local para datos de salud o un contrato que garantice la retención. Solo importa si se usa un proveedor externo. \\
+R002 & \texttt{.env} fuera de git, \texttt{Secretos\allowbreak{}Y\allowbreak{}Configuracion\allowbreak{}Tests} y contraseñas generadas por el script de arranque. & Rotar de inmediato todas las credenciales; rotar la clave JWT invalida todos los tokens emitidos. Revisar quién accedió al servidor. & Gestor de secretos y rotación periódica. \\
+R003 & Contraseñas con BCrypt; el servidor y sus volúmenes no se publican hacia fuera. & Dar de baja el volumen expuesto y restaurar desde copia; si los datos eran reales, avisar a los afectados. & Cifrado de disco en el host o de columnas sensibles. Es imprescindible antes de un uso real con datos reales. \\
+R004 & Token de vida corta (15 minutos por defecto), cierre de sesión ante 401, CSP y escape de Blazor. & Rotar la clave JWT para invalidar los tokens; si no, caducan solos (a los 15 minutos por defecto). & Cookie \texttt{HttpOnly} emitida por la API y tokens de refresco con revocación (ya anticipada en el ADR-016). \\
+R005 & BCrypt, 401 uniforme y límite de 60 intentos por minuto por IP en el inicio de sesión. & Bloquear la IP en el cortafuegos del servidor y revisar los accesos del usuario afectado. & Bloqueo temporal de cuenta, política de contraseñas más estricta y segundo factor para el personal. \\
+R006 & Dependabot semanal, SonarCloud en los PR y análisis SCA manual (el del 2026-11-25 salió limpio). & Actualizar o sustituir el paquete, como se hizo con los de pruebas en \#338. & Ejecutar el SCA en la integración continua y configurar CodeQL y el escaneo de secretos. \\
+R007 & Validaciones de menús y consentimientos guardan autor y fecha; registro de la aplicación y de nginx. & Reconstruir lo ocurrido con esos registros, con el límite señalado. & Registro de auditoría de accesos y cambios sobre datos de pacientes. \\
+R008 & Explicación determinista como alternativa; proveedor externo configurable; tiempo máximo del cliente configurable (\texttt{Api:\allowbreak TiempoMaximoSegundos}, 45 s por defecto, por encima de los 30 s que la API espera a la IA); aviso de que sin GPU la IA local no es fiable. & Mostrar la explicación automática. Las otras tareas de IA responden 503. & Límite de peticiones también en la IA y un modelo con GPU o un proveedor externo. \\
+R009 & Guía de despliegue y comprobación de la configuración en la integración continua; el arranque local siempre está disponible. & Hacer la demostración con el arranque local (\texttt{http://localhost:5000}) o por la red del equipo. & Dominio propio y certificado público: basta cambiar \texttt{PUBLIC\_HOST} y quitar \texttt{tls internal}. \\
+R010 & Caché Redis con invalidación delante de PostgreSQL; si Redis falla, la consulta se resuelve en PostgreSQL (informe de diseño §2.2). & Declarar los límites de la medición (§3 y §12) y, si hay tiempo, repetirla en un entorno equivalente al de producción. & Repetir la medición con un script versionado y pasando por nginx y TLS, y poner un límite de peticiones global. \\
+R011 & Comandos de respaldo manual de PostgreSQL y MongoDB en la guía de despliegue; la restauración no está probada. & Volver a cargar los datos de ejemplo; con datos reales, restaurar la copia manual más reciente. & Copias automáticas y prueba de restauración. \\
 \end{longtable}
 }
 
-\textbf{Gravedad residual.} Con el alcance actual (proyecto académico, datos de ejemplo y despliegue de prueba), la mayoría de las limitaciones de seguridad son aceptables y se corregirían en versiones futuras sin rediseñar el sistema. No lo son, antes de un uso real con datos de pacientes, el cifrado en reposo (R006), la gestión de secretos con un gestor dedicado y rotación periódica (R005), las copias de seguridad (R014) y el refuerzo de la autenticación y la revocación de tokens (R007 y R008). El plazo de entrega (R001) es el único riesgo con probabilidad alta e impacto alto.
+\textbf{Gravedad residual.} Con el alcance actual (proyecto académico, datos de ejemplo y despliegue de prueba), la mayoría de las limitaciones de seguridad son aceptables y se corregirían en versiones futuras sin rediseñar el sistema. No lo son, antes de un uso real con datos de pacientes, el cifrado en reposo (R003), la gestión de secretos con un gestor dedicado y rotación periódica (R002), las copias de seguridad (R011) y el refuerzo de la autenticación y la revocación de tokens (R004 y R005).
 
 \newpage
 
@@ -2235,8 +2230,6 @@ Testcontainers & Biblioteca que levanta bases de datos reales en contenedores pa
 
 \begin{enumerate}
     \item OWASP Foundation. (2021). OWASP Top 10:2021. \url{https://owasp.org/Top10/}
-    \item ISO/IEC 25010:2011. Systems and software engineering -- Systems and software Quality Requirements and Evaluation (SQuaRE).
-    \item Fielding, R. (2000). Architectural Styles and the Design of Network-based Software Architectures. Doctoral dissertation, University of California, Irvine.
     \item Jones, M., Bradley, J. y Sakimura, N. (2015). JSON Web Token (JWT). RFC 7519. \url{https://www.rfc-editor.org/rfc/rfc7519}
     \item Martin, R. C. (2017). Clean Architecture: A Craftsman's Guide to Software Structure and Design. Prentice Hall.
     \item Nygard, M. (2011). Documenting Architecture Decisions.\newline \url{https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions}

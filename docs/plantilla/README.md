@@ -1,31 +1,32 @@
-# Plantilla Oficial del Informe Técnico
+# Informe Técnico de Software
 
-Esta carpeta contiene la plantilla oficial de entrega del informe técnico en formato LaTeX, lista para rellenar con los datos del proyecto.
+Esta carpeta contiene el informe técnico de Menús Nutricionales (versión 1.0.0), redactado sobre la planilla oficial de la escuela.
 
 ## Archivos
 
-- `plantilla-informe-tecnico.tex` — Documento LaTeX principal (clase `article`, A4, español con `babel`, `hyperref` con enlaces en azul, `booktabs` para tablas, `listings` para bloques de código).
-- `plantilla-informe-tecnico.pdf` — PDF compilado de referencia (24 páginas).
-- `PlanillaInformeTecnicoIS.pdf` — Plantilla original en PDF proporcionada por la escuela.
+- `plantilla-informe-tecnico.tex` — Fuente LaTeX del informe (clase `article`, A4, español con `babel`). Conserva el nombre de la plantilla de la que partió.
+- `plantilla-informe-tecnico.pdf` — PDF compilado del informe (74 páginas).
+- `PlanillaInformeTecnicoIS.pdf` — Planilla original en blanco, proporcionada por la escuela. No es el informe.
+- `diagramas/` — Figuras que incluye el `.tex`: casos de uso, arquitectura y despliegue (fuente `.tex` y `.pdf` compilado) y las láminas del MERX (copias de las de `../MERX consolidado/`).
+
+La copia para la entrega está en [`../Informe Técnico de Software.pdf`](../Informe%20T%C3%A9cnico%20de%20Software.pdf).
 
 ## Cómo compilar
 
+Desde esta carpeta:
+
 ```bash
-pdflatex plantilla-informe-tecnico.tex
-pdflatex plantilla-informe-tecnico.tex   # Segunda pasada para el índice
+latexmk -pdf plantilla-informe-tecnico.tex
+cp plantilla-informe-tecnico.pdf "../Informe Técnico de Software.pdf"
 ```
 
-O usar `latexmk -pdf plantilla-informe-tecnico.tex` para compilar automáticamente las pasadas necesarias.
+`latexmk` hace las pasadas que necesitan el índice y las referencias cruzadas. La copia no se actualiza sola: el segundo comando la sustituye por el PDF recién compilado.
 
-Requisitos: TeX Live con `pdflatex` y paquetes estándar (`babel-spanish`, `booktabs`, `hyperref`, `listings`, `xcolor`, `fancyhdr`, `lastpage`, `geometry`, `titlesec`, `caption`, `enumitem`, `float`, `longtable`, `array`). No requiere `lualatex` ni `xelatex`.
+Requisitos: TeX Live con `pdflatex` y los paquetes que declara el preámbulo del `.tex`. No requiere `lualatex` ni `xelatex`.
 
 ## Estructura del documento
 
-La plantilla reproduce fielmente la planilla oficial incluyendo:
-
-- Portada con campos: Proyecto, Organización, Fecha, Clasificación
-- Índice automático
-- Control de Versiones (Cuadro 1)
-- 15 secciones numeradas (Resumen Ejecutivo, Alcance, Requisitos, Contexto, Arquitectura, Tecnologías, Código Fuente, Configuración, Modelo de Datos, API, Pruebas, Rendimiento, Seguridad, Riesgos, Limitaciones)
-- 3 Apéndices (Manual de Instalación, Glosario - Cuadro 19, Referencias)
-- 19 cuadros/tablas con contenido guía y placeholders entre corchetes
+- Portada e índice.
+- Control de Versiones, sin numerar.
+- 15 secciones numeradas: Resumen Ejecutivo; Alcance y Objetivos; Requisitos del Sistema; Contexto y Casos de Uso; Arquitectura del Sistema; Tecnologías y Dependencias; Estructura del Código Fuente; Configuración y Entorno; Modelo de Datos y Persistencia; API e Integraciones; Pruebas y Calidad; Rendimiento y Escalabilidad; Seguridad; Gestión de Riesgos; Limitaciones y Trabajo Futuro.
+- 3 apéndices: A, Manual de Instalación para Evaluadores; B, Glosario de Términos Técnicos; C, Referencias Bibliográficas y Normativas.
